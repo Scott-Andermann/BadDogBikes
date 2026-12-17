@@ -1,6 +1,6 @@
 # badDogBikes design system: Neon Alley
 
-Status: agreed visual direction recorded; builder defaults below are proposals for implementation. No artwork or UI has been built or visually approved yet.
+The [Neon Alley v1 artwork](../../../assets/source/neon-alley-v1/README.md) is approved for visual reference. UI implementation defaults remain proposals.
 
 ## Intent and scope
 
@@ -96,11 +96,11 @@ Use motion to convey pedaling, effort, Surge, and results. Avoid continuous flas
 
 ## Asset production workflow
 
-### Establish references first
+### Approved references
 
-Review one Dog, one bike, and one Region scene together before treating any art as the style reference. Include the Dog at race size, its portrait, and scene compositions for both orientations. Confirm silhouette, expression, stroke weight, glow, and layering. Palette approval does not constitute approval of unseen artwork.
+Use the [v1 reference sheet](../../../assets/source/neon-alley-v1/review.html) for the terrier portrait, riding silhouette, coral BMX and Blue Hour waterfront. Use scene-canal.png for scenery. Keep nearby signs bright, soften distant structures and match water reflections to the lights above them.
 
-The agreed working interpretation is to create routine assets autonomously once those reference assets are approved, asking again when introducing a materially new visual direction. Preserve this distinction in future work.
+Create routine assets using these references. Seek review for a materially new visual direction. Keep the approved PNGs intact and build layered production art separately.
 
 ### Create each asset
 
@@ -131,8 +131,8 @@ The prompt supports consistency; the reference sheet and production review are a
 - Tokens feed both native UI and Skia without competing color definitions.
 - Representative components demonstrate interaction states, readable text, and non-color cues.
 - A Ride composition works in both orientations without losing required telemetry.
-- The initial Dog, bike, and scene receive visual review and become versioned references.
+- Compare production art with the approved v1 references at race size in both orientations.
 - A second asset can be produced from the saved brief, prompt, source conventions, and references without inventing a new style.
 - On-device checks cover text scaling, contrast, touch interaction, reduced motion, and representative animation performance before the system is called production-ready.
 
-No product code, generated assets, test changes, or dependency installation are included in this documentation step.
+The reference set covers concept art. Runtime vectors, animation rigs and UI implementation remain separate work.
