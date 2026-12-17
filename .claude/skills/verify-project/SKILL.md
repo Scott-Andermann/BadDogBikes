@@ -55,10 +55,11 @@ Record each command’s output and exit status. If a key is absent, record `<key
 
 1. `device_list` — confirm target row; note `hostId` and `deviceId`.
 2. `device_open(hostId, deviceId)` — returns an `agent-device` command. Save it; losing it means calling `device_open` again.
-3. `npm start` in the project root to start Metro.
+3. `npm start` in the project root to start Metro. Wait for readiness and note the development build URL and port printed for this checkout.
 4. `agent-device open com.baddogbikes.app` — launches the installed dev build.
 5. Use the returned command for every relaunch and device interaction, including taps, text entry and settings. Use `device_screenshot` to inspect the screen and capture evidence.
-6. If a device tool or its returned command fails: quote the error verbatim, follow its advice once, stop if still failing. Never retry via any shell route.
+6. If the [Expo launcher](https://docs.expo.dev/develop/development-builds/use-development-builds/#the-launcher-screen) appears, select the development server matching this Metro session using the bound command. If discovery misses it, open the exact development build URL from step 3 with that command’s deep-link action. Accept the app-open prompt if shown. Wait for this Metro session to serve the bundle before checking the home screen. If the client cannot connect, verify the host and port are reachable from the target, retry the connection once and record a connection blocker with the visible error if it persists.
+7. If a device tool or its returned command fails: quote the error verbatim, follow its advice once, stop if still failing. Never retry via any shell route.
 
 Never: scan a QR code with Expo Go, run `expo run:ios`, run `expo run:android`, or retry via `xcrun simctl` / `adb` after a device tool failure.
 
