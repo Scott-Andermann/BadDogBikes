@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+package-lock.json
+*.png
+*.jpg
+*.svg
+# Existing documentation — not owned by this scaffold
+assets/
+docs/
+DESIGN_SYSTEM.md
+GLOSSARY.md
