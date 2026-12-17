@@ -59,3 +59,22 @@ test('allows static imports from core modules and pure packages', async () => {
 test('allows native dependencies outside core', async () => {
   expect(await lint("import 'react-native'", 'src/design/example.ts')).toEqual([])
 })
+
+test.each([
+  ['src/core/example.tsx', '<></>'],
+  ['src/core/nested/example.tsx', '<View />'],
+  ['src/core/example.jsx', '<View />'],
+  ['src/core/nested/example.jsx', '<></>'],
+  ['src/core/example.js', '<></>'],
+])('rejects JSX in %s', async (filePath, jsx) => {
+  expect(await lint(`export const view = ${jsx}`, filePath)).toEqual([
+    expect.objectContaining({ severity: 2, message: expect.stringContaining('src/core') }),
+  ])
+})
+
+test.each(['src/design/example.tsx', 'src/design/example.jsx'])(
+  'allows JSX outside core in %s',
+  async (filePath) => {
+    expect(await lint('export const view = <><View /></>', filePath)).toEqual([])
+  },
+)

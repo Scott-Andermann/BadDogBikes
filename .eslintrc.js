@@ -18,13 +18,21 @@ module.exports = {
       env: { jest: true },
     },
     {
+      files: ['**/*.jsx'],
+      parserOptions: { sourceType: 'module', ecmaFeatures: { jsx: true } },
+    },
+    {
       files: ['src/core/**/*.{js,jsx,ts,tsx}'],
       plugins: ['core-boundary'],
-      parserOptions: { ecmaFeatures: { jsx: true } },
+      parserOptions: { sourceType: 'module', ecmaFeatures: { jsx: true } },
       rules: {
         'core-boundary/core-imports': 'error',
         'no-restricted-syntax': [
           'error',
+          {
+            selector: 'JSXElement, JSXFragment',
+            message: 'Keep JSX elements and fragments outside src/core.',
+          },
           {
             selector: [
               'Identifier[name="require"]',
