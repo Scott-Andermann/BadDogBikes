@@ -22,7 +22,7 @@ module.exports = {
       plugins: ['core-boundary'],
       parserOptions: { ecmaFeatures: { jsx: true } },
       rules: {
-        'core-boundary/no-external-relative-imports': 'error',
+        'core-boundary/core-imports': 'error',
         'no-restricted-syntax': [
           'error',
           {
@@ -34,34 +34,6 @@ module.exports = {
               'TSImportType',
             ].join(', '),
             message: 'Use static ES module imports in src/core.',
-          },
-        ],
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: ['react', 'react/*'],
-                message: 'src/core must not import React.',
-              },
-              {
-                group: [
-                  'react-native',
-                  'react-native/*',
-                  '@react-native/*',
-                  '@react-native-community/*',
-                ],
-                message: 'src/core must not import React Native.',
-              },
-              {
-                group: ['@shopify/react-native-skia', '@shopify/react-native-skia/*'],
-                message: 'src/core must not import Skia.',
-              },
-              {
-                group: ['react-native-ble-*', 'expo-ble', 'expo-ble/*', 'react-native-bluetooth*'],
-                message: 'src/core must not import BLE.',
-              },
-            ],
           },
         ],
       },

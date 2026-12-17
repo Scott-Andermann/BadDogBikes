@@ -1,3 +1,4 @@
+const path = require('node:path')
 const { ESLint } = require('eslint')
 
 const eslint = new ESLint()
@@ -9,6 +10,14 @@ async function lint(source, filePath = coreFile) {
 }
 
 test.each([
+  ['absolute app paths', `import ${JSON.stringify(path.resolve('App.tsx'))}`],
+  ['Windows drive paths', String.raw`import 'C:\\project\\App.tsx'`],
+  ['Windows network paths', String.raw`import '\\\\server\\project\\App.tsx'`],
+  ['package self-references', "import 'bad-dog-bikes/App'"],
+  ['Expo', "import 'expo'"],
+  ['unlisted native packages', "import 'react-native-gesture-handler'"],
+  ['unlisted package re-exports', "export * from 'expo-dev-client'"],
+  ['pure package subpaths', "import 'decimal.js/internal'"],
   ['React', "import 'react'"],
   ['React subpaths', "import 'react/jsx-runtime'"],
   ['React Native', "import 'react-native'"],
