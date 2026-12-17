@@ -1,0 +1,119 @@
+# Indoor Cycling Roguelike
+
+A mobile-first indoor cycling app that controls a smart trainer through a structured workout and plays a roguelike game on top of it, with retro neon visuals and dog characters.
+
+## Language
+
+### Training
+
+**Ride**:
+One real workout performed on the trainer, from start to finish.
+_Avoid_: Session, workout (when meaning the performed instance)
+
+**Level Type**:
+The kind of training a Ride targets (Endurance, Threshold, VO2 Max, etc.), which determines the Run's structure and theme.
+_Avoid_: Mode, category, level (alone)
+
+**Plan**:
+The prescribed power targets for a Ride, derived from Level Type, target duration and FTP. It is the floor of work; the game can never lower it.
+_Avoid_: Workout, program
+
+**FTP**:
+The rider's functional threshold power in watts, used to turn the Plan's zones into absolute targets.
+
+**Ramp Test**:
+A special Ride that measures FTP.
+_Avoid_: FTP test, assessment
+
+**ERG**:
+Trainer control mode where the app sets a target wattage and the trainer holds it regardless of cadence. Used for all structured work.
+
+### Game
+
+**Run**:
+The roguelike playthrough generated for, and lasting exactly as long as, one Ride.
+_Avoid_: Game, match, session
+
+**Challenge**:
+One hard interval in the Plan, framed as a race against an NPC competitor.
+_Avoid_: Interval (in game context), round, stage
+
+**Recovery**:
+The easy period between Challenges; the only phase where the rider makes game choices such as picking Upgrades.
+_Avoid_: Rest, break
+
+**Compliance**:
+How closely the rider's actual power tracked the Plan during a Challenge, with cadence staying above a collapse floor. Decides Pass or loss.
+_Avoid_: Accuracy, score
+
+**Surge**:
+An opt-in, short above-target burst the rider triggers during a Challenge to gain on the NPC, raising Reward grade at a cost later.
+_Avoid_: Boost, sprint, attack
+
+**Drill**:
+A short in-zone variation (e.g. cadence change) inserted into an Endurance Challenge to keep it interactive without leaving the zone.
+
+### Progression
+
+**Region**:
+The persistent game area belonging to one Level Type; Rides of that Level Type push it deeper.
+_Avoid_: World, zone (reserved for training zones), level
+
+**Depth**:
+How far the rider has progressed into a Region. Deeper means both tougher NPCs and longer or harder Plans; the rider may always choose a shallower Depth.
+_Avoid_: Tier, rank
+
+**Bones**:
+The single currency; spent on Upgrades within a Run and on Dogs and cosmetics across Runs.
+_Avoid_: Coins, gold, credits
+
+**Dog**:
+A playable character; unlocked across Runs, each with different starting perks.
+_Avoid_: Avatar, hero, pup
+
+**Map**:
+The branching path of Nodes generated for a Run. Branches change the game (Rival, Reward type, Events), never the Plan.
+_Avoid_: Route, path, course
+
+**Node**:
+One stop on the Map, pairing a Challenge with the game content attached to it.
+
+**Event**:
+A non-race game occurrence on a Node, resolved during Recovery.
+
+**Rival**:
+The NPC Dog the rider races in a regular Challenge; its pace follows the Plan plus its own quirks.
+_Avoid_: Opponent, enemy, bot
+
+**Boss**:
+The named NPC Dog of a Region raced in a Run's final Challenge, with signature mechanics that scale with Depth.
+
+**Shop**:
+A Node type where the rider spends Bones on Upgrades during Recovery.
+_Avoid_: Store, market
+
+**Pacer**:
+The NPC Dog raced in a Ramp Test; the step where the rider can no longer hold on sets FTP.
+
+**Forfeit**:
+A Run ended early because the rider quit the Ride. Earned Rewards are kept; no Depth is gained.
+_Avoid_: Abandon, death, fail
+
+**Upgrade**:
+A Run-scoped game modifier earned during a Ride. Affects race and Reward mechanics only; never lowers the Plan or loosens Compliance.
+_Avoid_: Power-up, perk, buff
+
+**Pass**:
+A Challenge the rider completes successfully.
+_Avoid_: Win, clear
+
+**Grade**:
+The quality tier of a Reward: Grey, Cyan, Magenta, Gold (lowest to highest).
+_Avoid_: Rarity, tier, level
+
+**Streak**:
+Consecutive Passes within a Run; longer Streaks raise the grade of Rewards.
+
+**Reward**:
+What the rider earns after a Challenge; its grade rises with Passes and Streaks and falls (but never to nothing) on a loss.
+_Avoid_: Loot, drop
