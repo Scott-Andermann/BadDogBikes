@@ -45,7 +45,7 @@ Read `package.json` first. Only run scripts listed there. No fallback commands.
 | `test` | `npm run test` |
 | `format:check` | `npm run format:check` |
 
-Record each command’s output and exit status. If a key is absent, record `<key> not in manifest; skipped`. For #2, missing or failing `lint`, `typecheck`, or `test` blocks its script acceptance independently of the device launch result.
+Record each command’s output and exit status. If a key is absent, record `<key> not in manifest; skipped`. For the scaffold and subsequent branches, any missing or failing check, including `format:check`, blocks verification and push. Stop before launch, resolve the cause and rerun all four checks.
 
 ---
 
@@ -58,7 +58,7 @@ Record each command’s output and exit status. If a key is absent, record `<key
 3. `npm start` in the project root to start Metro. Wait for readiness and note the development build URL and port printed for this checkout.
 4. `agent-device open com.baddogbikes.app` — launches the installed dev build.
 5. Use the returned command for every relaunch and device interaction, including taps, text entry and settings. Use `device_screenshot` to inspect the screen and capture evidence.
-6. If the [Expo launcher](https://docs.expo.dev/develop/development-builds/use-development-builds/#the-launcher-screen) appears, select the development server matching this Metro session using the bound command. If discovery misses it, open the exact development build URL from step 3 with that command’s deep-link action. Accept the app-open prompt if shown. Wait for this Metro session to serve the bundle before checking the home screen. If the client cannot connect, verify the host and port are reachable from the target, retry the connection once and record a connection blocker with the visible error if it persists.
+6. If the [Expo launcher](https://docs.expo.dev/develop/development-builds/use-development-builds/#the-launcher-screen) appears, select the development server matching this Metro session using the bound command. If discovery misses it, open the exact development build URL from step 3 with that command’s deep-link action. Accept the app-open prompt if shown. Even if the launcher is skipped, require a fresh bundle request from this target in the current checkout’s Metro output after opening the app. If absent, use the development build URL above to reconnect. Record the checkout SHA, port and matching platform bundle log line. Without that evidence, mark the journey blocked even if the home looks correct. If the client cannot connect, verify the host and port are reachable from the target, retry the connection once and record a connection blocker with the visible error if it persists.
 7. If a device tool or its returned command fails: quote the error verbatim, follow its advice once, stop if still failing. Never retry via any shell route.
 
 Never: scan a QR code with Expo Go, run `expo run:ios`, run `expo run:android`, or retry via `xcrun simctl` / `adb` after a device tool failure.
