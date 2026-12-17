@@ -12,3 +12,7 @@ assets/
 docs/
 DESIGN_SYSTEM.md
 GLOSSARY.md
+/.expo-shared/
+/web-build/
+/build/
+/evidence/

@@ -3,3 +3,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
+/.expo-shared/
+/web-build/
+/build/
+/evidence/
+/android/
+/ios/
