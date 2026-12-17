@@ -18,6 +18,9 @@ test.each([
   ['BLE', "import 'react-native-ble-plx'"],
   ['BLE subpaths', "import 'react-native-ble-plx/src'"],
   ['Expo BLE subpaths', "import 'expo-ble/internal'"],
+  ['relative paths escaping core', "import '../units/../../design/colors'"],
+  ['relative named re-exports escaping core', "export { default } from '../../../App'"],
+  ['relative star re-exports escaping core', "export * from '../../design/colors'"],
   ['native re-exports', "export { Platform } from 'react-native'"],
   ['inline TypeScript import types', "export type ReactNode = import('react').ReactNode"],
   ['computed require property', "module['require']('react-native')"],
@@ -34,8 +37,14 @@ test.each([
   ])
 })
 
+test('rejects direct imports of the app entry point from core', async () => {
+  expect(await lint("import '../../App'", 'src/core/example.ts')).toEqual([
+    expect.objectContaining({ severity: 2, message: expect.stringContaining('src/core') }),
+  ])
+})
+
 test('allows static imports from core modules and pure packages', async () => {
-  expect(await lint("import './units'; import 'decimal.js'")).toEqual([])
+  expect(await lint("import './units'; import '../shared'; import 'decimal.js'")).toEqual([])
 })
 
 test('allows native dependencies outside core', async () => {

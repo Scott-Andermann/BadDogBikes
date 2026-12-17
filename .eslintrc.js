@@ -19,8 +19,10 @@ module.exports = {
     },
     {
       files: ['src/core/**/*.{js,jsx,ts,tsx}'],
+      plugins: ['core-boundary'],
       parserOptions: { ecmaFeatures: { jsx: true } },
       rules: {
+        'core-boundary/no-external-relative-imports': 'error',
         'no-restricted-syntax': [
           'error',
           {
