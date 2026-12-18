@@ -36,7 +36,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 
 ### During the Ride
 
-15. As a rider, I want the trainer to hold my target watts in ERG for all structured work, so that I just pedal and the Plan is enforced.
+15. As a rider, I want to set my own power during a Challenge, with the Plan as the floor, so that I can always ride harder to catch my Rival. ERG is used outside Challenges ([ADR 0004](adr/0004-challenges-do-not-use-erg.md)).
 16. As a rider, I want a warm-up before the first Challenge, so that I'm ready for hard efforts.
 17. As a rider, I want the Map preview shown during the warm-up, so that I can plan my route without wasting Recovery time.
 18. As a rider, I want each Challenge shown as a neon race between my Dog and a Rival, so that a hard interval feels like a contest instead of a countdown.
@@ -160,9 +160,10 @@ Core logic modules are pure TypeScript with no React, Skia or BLE dependencies, 
 
 ### Interactions and rules
 
-- ERG is used for all structured work.
+- ERG is used outside Challenges. In a Challenge the rider sets the power ([ADR 0004](adr/0004-challenges-do-not-use-erg.md)).
 - The Plan is the floor ([ADR 0001](adr/0001-game-never-compromises-the-workout.md)): the game may raise targets (Shortcuts, risk Upgrades) but never lowers them or loosens Compliance.
-- Choices happen only in Recovery; Challenges allow at most the Shortcut tap.
+- Choices happen only in Recovery; Challenges allow at most the Shortcut and Autopilot taps.
+- Each Recovery offers three Upgrades to pick one from, free ([ADR 0005](adr/0005-upgrades-and-autopilot.md)).
 - Losing a Challenge never ends the Run; quitting the Ride is the only way a Run ends early (Forfeit).
 - Bones are spent within a Run (Shops) and discarded at Ride end. Rep is the lifetime measure: it is never spent, and Club Ranks grant Offers of new items. See [Rigs, stats, Rep and Club Ranks](superpowers/specs/2026-12-18-rig-rep-progression-design.md).
 
@@ -197,7 +198,6 @@ A good test catches a plausible bug by asserting observable behavior at a module
 - Heart-rate-driven game effects (HR is display-only).
 - Resistance/sim mode for Endurance.
 - Level Types beyond Endurance, Threshold, VO2 Max and the Ramp Test.
-- True 3D graphics.
 
 ## Further Notes
 

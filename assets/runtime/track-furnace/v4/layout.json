@@ -1,0 +1,101 @@
+{
+  "lapMeters": 8003.44,
+  "shortcuts": [
+    {
+      "id": "slag-bridge-1",
+      "entryMeters": 300.0,
+      "exitMeters": 612.54,
+      "lengthMeters": 266.24
+    },
+    {
+      "id": "pipe-climb-2",
+      "entryMeters": 748.92,
+      "exitMeters": 1064.12,
+      "lengthMeters": 261.01
+    },
+    {
+      "id": "foundry-ramp-3",
+      "entryMeters": 1159.08,
+      "exitMeters": 1488.81,
+      "lengthMeters": 280.06
+    },
+    {
+      "id": "slag-bridge-4",
+      "entryMeters": 1639.69,
+      "exitMeters": 1936.73,
+      "lengthMeters": 257.93
+    },
+    {
+      "id": "pipe-climb-5",
+      "entryMeters": 2110.78,
+      "exitMeters": 2417.54,
+      "lengthMeters": 261.9
+    },
+    {
+      "id": "foundry-ramp-6",
+      "entryMeters": 2587.11,
+      "exitMeters": 2887.63,
+      "lengthMeters": 257.53
+    },
+    {
+      "id": "slag-bridge-7",
+      "entryMeters": 2964.05,
+      "exitMeters": 3288.63,
+      "lengthMeters": 282.04
+    },
+    {
+      "id": "pipe-climb-8",
+      "entryMeters": 3332.63,
+      "exitMeters": 3655.06,
+      "lengthMeters": 268.45
+    },
+    {
+      "id": "foundry-ramp-9",
+      "entryMeters": 3810.68,
+      "exitMeters": 4139.68,
+      "lengthMeters": 274.26
+    },
+    {
+      "id": "slag-bridge-10",
+      "entryMeters": 4211.96,
+      "exitMeters": 4544.52,
+      "lengthMeters": 285.28
+    },
+    {
+      "id": "pipe-climb-11",
+      "entryMeters": 4635.15,
+      "exitMeters": 4966.99,
+      "lengthMeters": 279.64
+    },
+    {
+      "id": "foundry-ramp-12",
+      "entryMeters": 5075.57,
+      "exitMeters": 5396.24,
+      "lengthMeters": 272.51
+    },
+    {
+      "id": "slag-bridge-13",
+      "entryMeters": 5535.06,
+      "exitMeters": 5848.28,
+      "lengthMeters": 262.0
+    },
+    {
+      "id": "pipe-climb-14",
+      "entryMeters": 5939.74,
+      "exitMeters": 6266.73,
+      "lengthMeters": 285.64
+    },
+    {
+      "id": "foundry-ramp-15",
+      "entryMeters": 6398.14,
+      "exitMeters": 6723.88,
+      "lengthMeters": 272.49
+    },
+    {
+      "id": "slag-bridge-16",
+      "entryMeters": 6855.16,
+      "exitMeters": 7176.95,
+      "lengthMeters": 273.75
+    }
+  ]
+}

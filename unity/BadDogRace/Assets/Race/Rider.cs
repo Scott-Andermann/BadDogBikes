@@ -79,7 +79,7 @@ public class Rider : MonoBehaviour
     void AddTrail(Transform socket, Color color)
     {
         trail = socket.gameObject.AddComponent<TrailRenderer>();
-        trail.time = 0.5f;
+        trail.time = 0.22f;
         trail.widthCurve = new AnimationCurve(new Keyframe(0, 0.14f), new Keyframe(1, 0f));
         trail.material = RaceLook.Make(emission: 1f, outline: 0f);
         trail.material.SetColor("_Tint", color);

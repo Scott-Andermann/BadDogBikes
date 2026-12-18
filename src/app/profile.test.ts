@@ -3,7 +3,7 @@ import type { ChallengeResult } from '../game/ledger'
 import { applyRide, equip, newProfile, pickOffer } from './profile'
 
 const rec = (over: Partial<ChallengeResult>): ChallengeResult => ({
-  grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, ...over,
+  grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, bonusRep: 0, repMultiplier: 1, ...over,
 })
 const bossWin = rec({ grade: 'Gold', streak: 3, raceWon: true, isBoss: true })
 

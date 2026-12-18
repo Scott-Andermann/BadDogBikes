@@ -21,7 +21,7 @@ export function RaceView({ style, strip, children }: { style?: ViewStyle; strip:
     <View
       ref={box}
       onLayout={(e) => { setWidth(e.nativeEvent.layout.width); report() }}
-      style={[{ borderRadius: 16, overflow: 'hidden', backgroundColor: host.renderer === 'unity' ? 'transparent' : '#120A1C' }, style]}
+      style={[{ overflow: 'hidden', backgroundColor: host.renderer === 'unity' ? 'transparent' : '#120A1C' }, style]}
     >
       {host.renderer !== 'unity' && <RaceStrip2D width={width} {...strip} />}
       {children}

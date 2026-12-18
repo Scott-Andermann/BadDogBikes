@@ -6,7 +6,7 @@ using UnityEngine;
 /// For visual checks: run a player with `-raceShots <dir>` to save screenshots during the attract loop, then quit.
 public class ShotTaker : MonoBehaviour
 {
-    static readonly float[] Times = { 2.5f, 7.5f, 13f, 19f, 26f };
+    static readonly float[] Times = { 2f, 6f, 8f, 14f, 24.5f, 26f, 40f };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -22,19 +22,22 @@ public class ShotTaker : MonoBehaviour
     IEnumerator Take(string dir)
     {
         Directory.CreateDirectory(dir);
+        // Fixed steps, as fast as they render: a sleeping display would otherwise stall the run.
+        QualitySettings.vSyncCount = 0;
+        Time.captureFramerate = 60;
         var start = Time.time;
         for (var n = 0; n < Times.Length; n++)
         {
             while (Time.time - start < Times[n]) yield return null;
             // Render the main camera into a texture: works even when the window is hidden or occluded.
             var cam = Camera.main;
-            var rt = RenderTexture.GetTemporary(1280, 800, 24);
+            var rt = RenderTexture.GetTemporary(645, 1350, 24);
             cam.targetTexture = rt;
             cam.Render();
             cam.targetTexture = null;
             RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 800, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 800), 0, 0);
+            var tex = new Texture2D(645, 1350, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 645, 1350), 0, 0);
             RenderTexture.active = null;
             RenderTexture.ReleaseTemporary(rt);
             File.WriteAllBytes(Path.Combine(dir, $"shot-{n}.png"), tex.EncodeToPNG());

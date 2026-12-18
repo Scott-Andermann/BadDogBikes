@@ -17,7 +17,7 @@ cd unity/BadDogRace
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |
 | iOS export | `-executeMethod RaceBuild.ExportIOS` | `unity/builds/ios-export` |
 
-Art revisions are pinned in `ArtSync` (`RiderRevision`, `TrackRevision`). When the track changes, also update `src/race/furnaceLayout.ts`; `src/race/furnaceLayout.test.ts` fails if they drift.
+Art revisions are pinned in `ArtSync` (`RiderRevision`, `TrackRevision`). The track's `build.py` also writes `layout.json`, which `src/race/furnaceLayout.ts` imports; `src/race/furnaceLayout.test.ts` fails if the app and Unity use different revisions.
 
 ## Web
 

@@ -6,14 +6,14 @@ using UnityEngine.Rendering.Universal;
 /// With no frames arriving (editor, standalone preview) it runs a short attract loop.
 public class RaceDirector : MonoBehaviour
 {
-    const float DogLane = 1.4f, RivalLane = -2.2f, RiderScale = 1.4f;
+    const float RivalLane = -2.2f, RiderScale = 1.4f;
 
     RaceTrack track;
     ShortcutGate[] gates;
     Rider dog, rival;
     ChaseCamera cam;
-    readonly FrameBuffer frames = new(delay: 0.1f);
-    float lastFrameAt = -99f, attractMeters = 40f, attractLane = -1f, rivalFade, lastDogMain;
+    readonly FrameBuffer frames = new(delay: 0.15f);
+    float lastFrameAt = -99f, attractMeters = 230f, rivalFade, lastDogMain;
     Vector3 lastDogPos;
     Pose lastRivalPose;
     bool snapCamera = true;
@@ -49,13 +49,13 @@ public class RaceDirector : MonoBehaviour
         var gateGlow = RaceLook.Make(emission: 3f, outline: 0f);
         gateGlow.SetColor("_Tint", new Color(1f, 0.64f, 0.37f)); gateGlow.SetFloat("_TintAmount", 1f);
         gates = new ShortcutGate[track.Shortcuts.Length];
-        for (var i = 0; i < gates.Length; i++) gates[i] = ShortcutGate.Build(track.Shortcuts[i].PoseAt(2f), solid, gateGlow);
+        for (var i = 0; i < gates.Length; i++) gates[i] = ShortcutGate.Build(track.Shortcuts[i].PoseAt(track.ShortcutGate[i]), solid, gateGlow);
 
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.05f, 0.035f, 0.12f);
-        RenderSettings.fogStartDistance = 60f;
-        RenderSettings.fogEndDistance = 260f;
+        RenderSettings.fogColor = new Color(0.1f, 0.07f, 0.22f);
+        RenderSettings.fogStartDistance = 90f;
+        RenderSettings.fogEndDistance = 340f;
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.35f, 0.3f, 0.5f);
 
@@ -67,8 +67,9 @@ public class RaceDirector : MonoBehaviour
 
         var camera = Camera.main ?? new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color(0.12f, 0.09f, 0.25f);
-        camera.farClipPlane = 400f;
+        camera.backgroundColor = RenderSettings.fogColor;
+        camera.nearClipPlane = 0.3f;
+        camera.farClipPlane = 360f;
         camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         cam = camera.GetComponent<ChaseCamera>() ?? camera.gameObject.AddComponent<ChaseCamera>();
 
@@ -106,22 +107,10 @@ public class RaceDirector : MonoBehaviour
     {
         if (Time.time - lastFrameAt < 2f && frames.HasFrame) return frames.Sample(Time.time);
         // Attract loop: ride at a steady pace with a rival nearby, taking the first Shortcut each lap.
+        attractMeters += 15f * Time.deltaTime;
         var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1, hasRival = true };
-        var entry = track.ShortcutEntry[0];
-        var lapStart = Mathf.Floor(attractMeters / track.Main.Length) * track.Main.Length;
-        if (attractLane >= 0f)
-        {
-            attractLane += 5f * Time.deltaTime;
-            f.shortcut = "riding"; f.shortcutIndex = 0; f.shortcutMeters = attractLane;
-            if (attractLane > track.Shortcuts[0].Length) { attractMeters = lapStart + track.ShortcutExit[0]; attractLane = -1f; }
-        }
-        else
-        {
-            var before = attractMeters - lapStart;
-            attractMeters += 9f * Time.deltaTime;
-            if (before < entry && attractMeters - lapStart >= entry) { attractLane = 0f; attractMeters = lapStart + entry; }
-            else if (before > entry - 30f && before < entry) { f.shortcut = "open"; f.shortcutIndex = 0; }
-        }
+        var here = Mathf.Repeat(attractMeters, track.Main.Length);
+        if (here > track.ShortcutEntry[0] - 60f && here < track.ShortcutExit[0]) { f.shortcut = "riding"; f.shortcutIndex = 0; }
         f.dogMeters = attractMeters;
         f.rivalMeters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f);
         return f;
@@ -131,24 +120,9 @@ public class RaceDirector : MonoBehaviour
     {
         if (!dog) return;
         var f = Current();
-        var onCut = f.shortcutIndex >= 0 && f.shortcutIndex < track.Shortcuts.Length && f.shortcutMeters >= 0f && f.shortcut == "riding";
-
-        Pose pose, ahead;
-        float dogMain;
-        if (onCut)
-        {
-            var path = track.Shortcuts[f.shortcutIndex];
-            pose = path.PoseAt(f.shortcutMeters);
-            ahead = path.PoseAt(f.shortcutMeters + 8f);
-            var k = f.shortcutMeters / Mathf.Max(1f, path.Length);
-            dogMain = track.ShortcutEntry[f.shortcutIndex] + (track.ShortcutExit[f.shortcutIndex] - track.ShortcutEntry[f.shortcutIndex]) * k;
-        }
-        else
-        {
-            pose = Offset(track.Main.PoseAt(f.dogMeters), DogLane);
-            ahead = Offset(track.Main.PoseAt(f.dogMeters + 8f), DogLane);
-            dogMain = f.dogMeters;
-        }
+        var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
+        var pose = track.DogPose(f);
+        var ahead = track.DogPose(f, 10f);
 
         var speed = Time.deltaTime > 0 ? Vector3.Distance(pose.position, lastDogPos) / Time.deltaTime : 0f;
         if (speed > 60f) speed = 0f; // a teleport, e.g. the first frame
@@ -164,24 +138,23 @@ public class RaceDirector : MonoBehaviour
             if (f.hasRival)
             {
                 rivalFade = Mathf.MoveTowards(rivalFade, 1f, Time.deltaTime);
-                var main = RivalPlacement.Drawn(f, dogMain);
-                lastRivalPose = Offset(track.Main.PoseAt(main), RivalLane);
+                var main = RivalPlacement.Clamp(f.dogMeters, f.rivalMeters);
+                lastRivalPose = RaceTrack.Offset(track.Main.PoseAt(main), RivalLane);
                 rival.Animate(88f, speed, f.reducedMotion);
             }
             else
             {
                 rivalFade = Mathf.MoveTowards(rivalFade, 0f, Time.deltaTime);
-                lastRivalPose = Offset(lastRivalPose, -3f * Time.deltaTime);
+                lastRivalPose = RaceTrack.Offset(lastRivalPose, -3f * Time.deltaTime);
             }
             rival.gameObject.SetActive(rivalFade > 0.01f);
             rival.transform.SetPositionAndRotation(lastRivalPose.position, lastRivalPose.rotation);
             rival.transform.localScale = Vector3.one * RiderScale * rivalFade;
         }
 
-        cam.Follow(pose, ahead.position, onCut, f.reducedMotion, snapCamera);
-        snapCamera = Mathf.Abs(dogMain - lastDogMain) > 30f;
-        lastDogMain = dogMain;
+        if (Mathf.Abs(f.dogMeters - lastDogMain) > 30f) snapCamera = true;
+        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snapCamera);
+        snapCamera = false;
+        lastDogMain = f.dogMeters;
     }
-
-    static Pose Offset(Pose p, float right) => new Pose(p.position + p.rotation * Vector3.right * right, p.rotation);
 }

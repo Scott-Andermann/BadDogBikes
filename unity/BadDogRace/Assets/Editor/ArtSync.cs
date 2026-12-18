@@ -8,7 +8,7 @@ public class ArtSync : AssetPostprocessor
 {
     static readonly string Repo = Path.GetFullPath("../..");
     public const string RiderRevision = "v1";
-    public const string TrackRevision = "v3";
+    public const string TrackRevision = "v4";
     static readonly string[] Riders =
     {
         "dog-terrier", "dog-greyhound", "bike-coral-bmx", "bike-alley-cruiser", "bike-paper-fixie",

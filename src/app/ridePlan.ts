@@ -4,11 +4,12 @@ export type RideLength = 'short' | 'standard' | 'long'
 
 export const demo = {
   challengeSeconds: 60,
-  recoverySeconds: 6,
+  /** Long enough to read three Upgrades. */
+  recoverySeconds: 15,
   warmupSeconds: 4,
   cooldownSeconds: 3,
-  /** On-screen speed limit for the Dog outside Challenges, in meters per real second. */
-  maxCruiseMetersPerSecond: 12,
+  /** The Dog's speed outside Challenges, where 1 is riding the Plan. */
+  cruiseSpeed: 0.75,
   minutes: { warmup: 10, challenge: 8, recovery: 4, cooldown: 5 },
 } as const
 

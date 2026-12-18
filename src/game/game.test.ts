@@ -130,6 +130,28 @@ describe('challenge sim', () => {
     expect(compliance(state)).toBeGreaterThan(0.99)
   })
 
+  describe('without ERG, the rider sets the power', () => {
+    const push = (state: S, seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 10); i++) state = stepChallenge(state, 0.1, { pedaling: true, push: true })
+      return state
+    }
+    // Behind a slightly faster Rival with 20 s left and no Shortcut.
+    const behind = ride(createChallenge({ ...base, shortcuts: [], rivalPace: 1.04 }), 40, true)
+
+    it('a late push catches a Rival that steady riding loses to, and still passes', () => {
+      expect(finishChallenge(ride(behind, 20, true))).toMatchObject({ passed: true, raceWon: false })
+      expect(finishChallenge(push(behind, 20))).toMatchObject({ passed: true, raceWon: true, tookShortcut: false })
+    })
+
+    it('a push tires the simulated rider, so it cannot last the whole Challenge', () => {
+      const fresh = push(createChallenge(base), 10)
+      const spent = push(createChallenge(base), 50)
+      expect(fresh.power).toBeGreaterThan(330)
+      expect(spent.power).toBeLessThan(325)
+      expect(spent.power).toBeGreaterThan(290)
+    })
+  })
+
   it('being ahead of the Rival without a Pass is not a race win', () => {
     const slowRival = createChallenge({ ...base, rivalPace: 0.1 })
     const result = finishChallenge(ride(slowRival, 60, (t) => t % 2 < 1))

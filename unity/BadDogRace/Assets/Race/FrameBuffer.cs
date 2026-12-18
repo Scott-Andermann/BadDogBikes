@@ -1,37 +1,35 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-/// Smooths 10 Hz frames into per-render-frame state by sampling slightly in the past.
+/// Smooths 10 Hz frames into per-render-frame state by sampling slightly in the past. The delay is longer
+/// than one frame gap, so a late message doesn't stall the Dog.
 public class FrameBuffer
 {
     readonly float delay;
-    RaceFrame a, b;
-    float ta = float.NegativeInfinity, tb = float.NegativeInfinity;
-    int count;
+    readonly List<(float at, RaceFrame frame)> frames = new();
 
     public FrameBuffer(float delay) { this.delay = delay; }
 
-    public bool HasFrame => count > 0;
-    public RaceFrame Latest => b;
+    public bool HasFrame => frames.Count > 0;
 
     public void Push(RaceFrame frame, float receivedAt)
     {
-        a = count == 0 ? frame : b;
-        ta = count == 0 ? receivedAt : tb;
-        b = frame;
-        tb = receivedAt;
-        count++;
+        frames.Add((receivedAt, frame));
+        if (frames.Count > 16) frames.RemoveAt(0);
     }
 
     public RaceFrame Sample(float now)
     {
-        if (count < 2) return b;
         var t = now - delay;
-        var span = tb - ta;
-        var k = span > 0f ? Mathf.Clamp01((t - ta) / span) : 1f;
+        var next = frames.FindIndex(x => x.at > t);
+        if (next < 0) return frames[frames.Count - 1].frame;
+        if (next == 0) return frames[0].frame;
+        var (ta, a) = frames[next - 1];
+        var (tb, b) = frames[next];
+        var k = Mathf.Clamp01((t - ta) / (tb - ta));
         var f = b;
         f.dogMeters = Mathf.Lerp(a.dogMeters, b.dogMeters, k);
         f.rivalMeters = a.hasRival && b.hasRival ? Mathf.Lerp(a.rivalMeters, b.rivalMeters, k) : b.rivalMeters;
-        f.shortcutMeters = a.shortcutIndex == b.shortcutIndex ? Mathf.Lerp(a.shortcutMeters, b.shortcutMeters, k) : b.shortcutMeters;
         f.cadence = Mathf.Lerp(a.cadence, b.cadence, k);
         f.effort = Mathf.Lerp(a.effort, b.effort, k);
         return f;

@@ -5,6 +5,7 @@ public class SplinePath
 {
     readonly Vector3[] points;
     readonly float[] cumulative; // distance to each point; for closed paths includes the closing segment
+    readonly Vector3[] facing; // direction at each point, blended between so turns don't step
     readonly bool closed;
 
     public float Length { get; }
@@ -18,6 +19,14 @@ public class SplinePath
         for (var i = 0; i < segments; i++)
             cumulative[i + 1] = cumulative[i] + Vector3.Distance(points[i], points[(i + 1) % points.Length]);
         Length = cumulative[segments];
+        facing = new Vector3[points.Length];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var n = points.Length;
+            var before = closed ? points[(i + n - 1) % n] : points[Mathf.Max(0, i - 1)];
+            var after = closed ? points[(i + 1) % n] : points[Mathf.Min(n - 1, i + 1)];
+            facing[i] = (points[i] - before).normalized + (after - points[i]).normalized;
+        }
     }
 
     public Pose PoseAt(float meters)
@@ -28,7 +37,7 @@ public class SplinePath
         var b = points[(i + 1) % points.Length];
         var span = cumulative[i + 1] - cumulative[i];
         var t = span > 0f ? (m - cumulative[i]) / span : 0f;
-        var forward = b - a;
+        var forward = Vector3.Lerp(facing[i].normalized, facing[(i + 1) % points.Length].normalized, t);
         if (forward.sqrMagnitude < 1e-8f) forward = Vector3.forward;
         return new Pose(Vector3.Lerp(a, b, t), Quaternion.LookRotation(forward.normalized, Vector3.up));
     }

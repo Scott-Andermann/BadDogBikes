@@ -26,7 +26,7 @@ A special Ride that measures FTP.
 _Avoid_: FTP test, assessment
 
 **ERG**:
-Trainer control mode where the app sets a target wattage and the trainer holds it regardless of cadence. Used for all structured work.
+Trainer control mode where the app sets a target wattage and the trainer holds it regardless of cadence. Used outside Challenges; in a Challenge the rider sets the power ([ADR 0004](docs/adr/0004-challenges-do-not-use-erg.md)).
 
 ### Game
 
@@ -43,11 +43,11 @@ The easy period between Challenges; the only phase where the rider makes game ch
 _Avoid_: Rest, break
 
 **Compliance**:
-How closely the rider's actual power tracked the Plan during a Challenge, with cadence staying above a collapse floor. Decides Pass or loss.
+How much of a Challenge the rider's actual power stayed at or above the Plan, with cadence staying above a collapse floor. Decides Pass or loss.
 _Avoid_: Accuracy, score
 
 **Shortcut**:
-An opt-in route that opens at a random moment during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
+An opt-in route that forks off the side of the track and cuts a corner during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
 _Avoid_: Surge, boost, sprint, attack
 
 **Drill**:
@@ -129,7 +129,7 @@ A Run ended early because the rider quit the Ride. Earned Rewards are kept; no D
 _Avoid_: Abandon, death, fail
 
 **Upgrade**:
-A Run-scoped game modifier earned during a Ride. Affects race and Reward mechanics only; never lowers the Plan or loosens Compliance.
+A Run-scoped game modifier: the rider picks one of three in each Recovery. Adds Rep or helps win the race; only Autopilot eases the workout, for 10 seconds ([ADR 0005](docs/adr/0005-upgrades-and-autopilot.md)).
 _Avoid_: Power-up, perk, buff
 
 **Pass**:

@@ -1,31 +1,31 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
-import { color, grades, regions, space } from '../design/theme'
-import { compliance, createChallenge, finishChallenge, onShortcut, openShortcut, sim, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
-import { newLedger, resolveChallenge, type Ledger } from '../game/ledger'
+import { color, regions, space } from '../design/theme'
+import { compliance, createChallenge, finishChallenge, onAutopilot, onShortcut, openShortcut, sim, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
+import { newLedger, pickUpgrade, resolveChallenge, type Ledger } from '../game/ledger'
+import { offerUpgrades, raceBoosts, upgrade, type UpgradeId } from '../game/upgrades'
 import { item } from '../progression/catalog'
-import { streakMultiplier } from '../progression/rep'
+import { challengeRep, streakMultiplier } from '../progression/rep'
 import { rigEffects, rigStats } from '../progression/rig'
 import type { Profile, RideResult } from './profile'
 import { demo, planChallenges, type RideLength } from './ridePlan'
-import { Bar, Button, GradeBadge, H, P, Panel } from './ui'
+import { Bar, Button, GradeBadge, P } from './ui'
 import { furnaceLayout } from '../race/furnaceLayout'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, type FrameMsg, type RacePhase } from '../race/protocol'
 import {
-  advanceTrack, challengeSpeed, lapOf, lapsExpected, leaveLane, metersPerMinute, offerShortcut, rivalMeters,
-  shortcutView, startTrack, syncLane, type TrackState,
+  advanceTrack, challengeSpeed, lapOf, offerShortcut, rivalMeters, shortcutView, startTrack, takeLane, type TrackState,
 } from '../race/trackProgress'
-import { rideLengths } from './ridePlan'
 
 type Phase =
   | { kind: 'warmup'; t: number }
   | { kind: 'challenge'; index: number; sim: ChallengeState }
-  | { kind: 'recovery'; index: number; t: number }
+  | { kind: 'recovery'; index: number; t: number; offer: UpgradeId[]; choice: UpgradeId | null }
   | { kind: 'cooldown'; t: number }
 
 const tick = 0.1
+const glass = '#180F24D9' // panels over the scene
 
 export function RideScreen({ profile, length, onFinish }: { profile: Profile; length: RideLength; onFinish: (r: RideResult) => void }) {
   const [plan] = useState(() => planChallenges(length, profile.depth, profile.rideCount))
@@ -39,8 +39,8 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   }
   const phase = phaseRef.current
   const ledger = useRef<Ledger>(newLedger({ shields: effects.shields + (perk === 'extraShield' ? 1 : 0), firstPassBump: perk === 'firstPassBump' }))
-  const pedaling = useRef(false)
-  const [pedalShown, setPedalShown] = useState(false)
+  // Which demo pads or keys are held down. On a real trainer the rider's legs replace these.
+  const held = useRef({ pedal: false, push: false })
   const minutes = useRef(0)
   const runShortcutTaken = useRef(false)
   const done = useRef(false)
@@ -52,11 +52,12 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
 
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
-  const setPedal = (on: boolean) => { pedaling.current = on; setPedalShown(on) }
+  const hold = (input: 'pedal' | 'push', on: boolean) => { held.current = { ...held.current, [input]: on }; render((n) => n + 1) }
 
   const startChallenge = (index: number): Phase => {
     const c = plan[index]!
-    budget.current = effects.shortcutsPerChallenge + (c.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
+    const boosts = raceBoosts(ledger.current.upgrades)
+    budget.current = effects.shortcutsPerChallenge + boosts.extraShortcuts + (c.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
     host.send(rigMessage(profile.rig, c))
     return {
       kind: 'challenge',
@@ -67,12 +68,20 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
         durationS: demo.challengeSeconds,
         // Shortcuts open as the Dog nears a Shortcut corner on the track (offerShortcut), up to this budget.
         shortcuts: [],
-        burstMultiplier: effects.burstMultiplier,
+        burstMultiplier: effects.burstMultiplier * boosts.burst,
         firstShortcutDouble: perk === 'firstShortcutDouble' && !runShortcutTaken.current,
         rivalPace: c.rivalPace,
         rivalQuirk: c.quirk,
+        boosts,
       }),
     }
+  }
+
+  /** Leaves Recovery with the chosen Upgrade, or the first one if the rider didn't choose. */
+  const endRecovery = (p: Extract<Phase, { kind: 'recovery' }>): Phase => {
+    const pick = p.choice ?? p.offer[0]
+    if (pick) ledger.current = pickUpgrade(ledger.current, pick)
+    return startChallenge(p.index + 1)
   }
 
   const finish = (forfeited: boolean) => {
@@ -84,10 +93,15 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   const doShortcut = () => setPhase((p) => {
     if (p.kind !== 'challenge') return p
     const next = takeShortcut(p.sim)
-    if (next !== p.sim) runShortcutTaken.current = true
-    trackRef.current = syncLane(trackRef.current, next)
+    if (next === p.sim) return p
+    runShortcutTaken.current = true
+    trackRef.current = takeLane(trackRef.current)
     return { ...p, sim: next }
   })
+
+  const choose = (i: number) => setPhase((p) => (p.kind === 'recovery' && p.offer[i] ? { ...p, choice: p.offer[i]! } : p))
+
+  const doAutopilot = () => setPhase((p) => (p.kind === 'challenge' ? { ...p, sim: startAutopilot(p.sim) } : p))
 
   const frameFor = (p: Phase): FrameMsg => {
     const track = trackRef.current
@@ -97,23 +111,14 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
       v: 1, type: 'frame', phase: p.kind as RacePhase,
       dogMeters: track.dogMeters,
       rivalMeters: s ? rivalMeters(track, s) : null,
-      cadence: s ? s.cadence : pedaling.current ? 90 : 80,
+      cadence: s ? s.cadence : 80,
       effort: s ? s.power / s.planWatts : 0.7,
       shortcut: view.shortcut, shortcutIndex: view.index,
-      shortcutMeters: track.lane?.meters ?? 0, shortcutRemainingS: view.remainingS,
       reducedMotion: reducedMotion.current,
     }
   }
 
-  /**
-   * Moves the Dog along the track outside Challenges. The demo squeezes minutes into seconds, so the
-   * Dog is capped at a believable on-screen speed; at real Ride timings the cap never applies.
-   */
-  const cruise = (deltaMinutes: number) => {
-    const meters = metersPerMinute(layout) * deltaMinutes
-    const factor = meters > 0 ? Math.min(1, (demo.maxCruiseMetersPerSecond * tick) / meters) : 1
-    trackRef.current = advanceTrack(trackRef.current, layout, deltaMinutes, factor)
-  }
+  const cruise = () => { trackRef.current = advanceTrack(trackRef.current, tick, demo.cruiseSpeed) }
 
   useEffect(() => { host.send(rigMessage(profile.rig, null)) }, [])
 
@@ -124,36 +129,34 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
           case 'warmup': {
             const d = (tick / demo.warmupSeconds) * demo.minutes.warmup
             minutes.current += d
-            cruise(d)
+            cruise()
             return p.t + tick >= demo.warmupSeconds ? startChallenge(0) : { ...p, t: p.t + tick }
           }
           case 'challenge': {
-            const d = (tick / demo.challengeSeconds) * demo.minutes.challenge
-            minutes.current += d
-            let s = stepChallenge(p.sim, tick, { pedaling: pedaling.current })
-            const speed = challengeSpeed(p.sim, s)
-            let track = advanceTrack(trackRef.current, layout, d, speed)
-            const metersPerSecond = metersPerMinute(layout) * (demo.minutes.challenge / demo.challengeSeconds) * Math.max(speed, 0.5)
-            ;({ s, state: track } = offerShortcut(s, track, layout, budget.current, metersPerSecond, Math.random))
-            trackRef.current = syncLane(track, s)
+            minutes.current += (tick / demo.challengeSeconds) * demo.minutes.challenge
+            let s = stepChallenge(p.sim, tick, { pedaling: held.current.pedal, push: held.current.push })
+            let track = advanceTrack(trackRef.current, tick, challengeSpeed(p.sim, s))
+            ;({ s, state: track } = offerShortcut(s, track, layout, budget.current))
+            trackRef.current = track
             if (s.t < s.durationS) return { ...p, sim: s }
-            trackRef.current = { ...leaveLane(trackRef.current), offered: null }
+            // A Shortcut still being ridden carries on into Recovery; the Dog leaves it at its exit.
+            trackRef.current = { ...track, offered: null }
             host.send(rigMessage(profile.rig, null))
             const result = finishChallenge(s)
             const c = plan[p.index]!
             ledger.current = resolveChallenge(ledger.current, { ...result, isBoss: c.isBoss }, { roll: Math.random(), chance: effects.noseChance })
-            return p.index === plan.length - 1 ? { kind: 'cooldown', t: 0 } : { kind: 'recovery', index: p.index, t: 0 }
+            return p.index === plan.length - 1 ? { kind: 'cooldown', t: 0 } : { kind: 'recovery', index: p.index, t: 0, offer: offerUpgrades(ledger.current.upgrades, Math.random), choice: null }
           }
           case 'recovery': {
             const d = (tick / demo.recoverySeconds) * demo.minutes.recovery
             minutes.current += d
-            cruise(d)
-            return p.t + tick >= demo.recoverySeconds ? startChallenge(p.index + 1) : { ...p, t: p.t + tick }
+            cruise()
+            return p.t + tick >= demo.recoverySeconds ? endRecovery(p) : { ...p, t: p.t + tick }
           }
           case 'cooldown': {
             const d = (tick / demo.cooldownSeconds) * demo.minutes.cooldown
             minutes.current += d
-            cruise(d)
+            cruise()
             if (p.t + tick >= demo.cooldownSeconds) { setTimeout(() => finish(false), 0); return p }
             return { ...p, t: p.t + tick }
           }
@@ -164,211 +167,160 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     return () => clearInterval(id)
   }, [])
 
-  // Keyboard on web: hold Space to pedal, S or Enter to take a Shortcut.
+  // Keyboard on web: hold Space to pedal, hold P to push, S or Enter for a Shortcut, A for Autopilot, 1–3 to pick an Upgrade.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return
     const down = (e: KeyboardEvent) => {
-      if (e.code === 'Space') { e.preventDefault(); if (!pedaling.current) setPedal(true) }
+      if (e.code === 'Space') { e.preventDefault(); if (!held.current.pedal) hold('pedal', true) }
+      if (e.code === 'KeyP' && !held.current.push) hold('push', true)
+      if (e.code === 'KeyA') doAutopilot()
+      const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code)
+      if (digit >= 0) choose(digit)
       if (e.code === 'KeyS' || e.code === 'Enter') doShortcut()
     }
-    const up = (e: KeyboardEvent) => { if (e.code === 'Space') setPedal(false) }
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') hold('pedal', false)
+      if (e.code === 'KeyP') hold('push', false)
+    }
     document.addEventListener('keydown', down)
     document.addEventListener('keyup', up)
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
   }, [])
 
-  const laps = lapsExpected(rideLengths[length].minutes)
-  const lapLabel = (
-    <View style={{ position: 'absolute', left: 12, top: 10, backgroundColor: '#180F24CC', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
-      <Text style={{ color: color.text, fontWeight: '800' }}>Lap {Math.min(laps, lapOf(trackRef.current.dogMeters, layout))} / ~{laps}</Text>
-    </View>
-  )
-  const soloRace = <RaceView style={{ height: 200 }} strip={{ dog: 0, rival: null, rivalTint: '#AC8AFF', boosted: false }}>{lapLabel}</RaceView>
-
-  const records = ledger.current.records
+  const { streak, shieldsLeft, records, upgrades: owned } = ledger.current
   const last = records[records.length - 1]
-  const streak = ledger.current.streak
+  const s = phase.kind === 'challenge' ? phase.sim : null
+  const c = phase.kind === 'challenge' ? plan[phase.index]! : null
+  const gap = s ? s.dogDist - s.rivalDist : 0
+  const target = s ? Math.round(targetWatts(s)) : 0
+  const dogMeters = trackRef.current.dogMeters
 
-  const header = (label: string, remaining: number, accent?: string) => (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      <View>
-        <Text style={{ color: accent ?? color.secondary, fontWeight: '700', fontSize: 14 }}>{regions.Threshold.name} · Depth {profile.depth}</Text>
-        <H>{label}</H>
-      </View>
-      <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ color: color.text, fontSize: 28, fontWeight: '800' }}>{Math.ceil(remaining)}s</Text>
-        <Text style={{ color: color.secondary, fontSize: 13 }}>{Math.round(minutes.current)} min ridden</Text>
-      </View>
-    </View>
-  )
-
-  const streakChip = (
-    <View style={{ flexDirection: 'row', gap: space.md, flexWrap: 'wrap' }}>
-      <Text style={{ color: color.text, fontWeight: '800', fontSize: 16 }}>🔥 Streak {streak} · ×{streakMultiplier(streak).toFixed(1)} Rep</Text>
-      <Text style={{ color: color.secondary, fontWeight: '600', fontSize: 16 }}>🛡 {ledger.current.shieldsLeft} Shield{ledger.current.shieldsLeft === 1 ? '' : 's'}</Text>
-    </View>
-  )
-
-  if (phase.kind === 'warmup' || phase.kind === 'cooldown') {
-    const warm = phase.kind === 'warmup'
-    return (
-      <View style={{ flex: 1 }}>
-        {/* The race view stays outside the ScrollView: scrolling would move it off the Unity layer behind. */}
-        <View style={{ padding: space.lg, paddingBottom: 0, gap: space.lg }}>
-          {header(warm ? 'Warm-up' : 'Cool-down', (warm ? demo.warmupSeconds : demo.cooldownSeconds) - phase.t)}
-          {soloRace}
-        </View>
-        <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-        <Panel>
-          <H size="sub">{warm ? 'Tonight’s Map' : 'Ride complete'}</H>
-          {plan.map((c, i) => (
-            <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <P style={{ color: c.isBoss ? color.warning : color.text, fontWeight: c.isBoss ? '800' : '500' }}>{i + 1}. {c.isBoss ? '👑 ' : ''}{c.name} · {Math.round(c.pctFtp * 100)}% FTP</P>
-              {records[i] ? <GradeBadge grade={records[i]!.grade} /> : <P dim style={{ fontSize: 13 }}>{c.quirkText}</P>}
-            </View>
-          ))}
-        </Panel>
-        {warm && <P dim>Hold PEDAL (or Space) to stay on target. When a Shortcut appears, tap it (or press S): climb it for 20–30 s at +10% watts to gain ground.</P>}
-        </ScrollView>
-      </View>
-    )
-  }
-
-  if (phase.kind === 'recovery') {
-    const next = plan[phase.index + 1]!
-    return (
-      <View style={{ flex: 1 }}>
-        <View style={{ padding: space.lg, paddingBottom: 0, gap: space.lg }}>
-          {header('Recovery', demo.recoverySeconds - phase.t)}
-          {soloRace}
-        </View>
-        <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-        {last && (
-          <Panel style={{ borderWidth: 2, borderColor: grades[last.grade] }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <H size="sub">{last.passed ? 'Pass' : 'Missed the target'}{last.raceWon ? ' · race won' : ''}</H>
-              <GradeBadge grade={last.grade} />
-            </View>
-            {last.shieldUsed && <P>🛡 Shield used: your Streak survives.</P>}
-            {last.bumped && <P>👃 Lucky find: Reward raised a Grade.</P>}
-            {!last.passed && !last.shieldUsed && <P dim>Streak reset. The Run keeps going.</P>}
-          </Panel>
-        )}
-        {streakChip}
-        <Panel>
-          <P dim>Up next</P>
-          <H size="sub">{next.isBoss ? '👑 Boss: ' : ''}{next.name}</H>
-          <P dim>{next.quirkText} · {Math.round(next.pctFtp * 100)}% FTP</P>
-        </Panel>
-        <Button label="Ready" onPress={() => setPhase(startChallenge(phase.index + 1))} />
-        </ScrollView>
-      </View>
-    )
-  }
-
-  const s = phase.sim
-  const c = plan[phase.index]!
-  const target = Math.round(targetWatts(s))
-  const comp = compliance(s)
-  const riding = onShortcut(s)
-  const openIndex = openShortcut(s)
-  const open = openIndex === null ? null : s.shortcuts[openIndex]!
-  const holding = riding && s.power >= target * sim.shortcutHold
-  const ahead = Math.max(0, budget.current - s.shortcuts.length)
-  const gap = s.dogDist - s.rivalDist
+  // The only data row. Everything else on the screen is the race.
+  const cells = s && c ? [
+    { label: `${c.isBoss ? '👑 ' : ''}vs ${c.name}`, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning },
+    { label: `Power / ${target} W`, value: `${Math.round(s.power)}`, tint: s.power >= target * (1 - sim.tolerance) ? color.connected : color.warning },
+    { label: 'Cadence', value: `${Math.round(s.cadence)}`, tint: s.cadence >= sim.cadenceFloor || onAutopilot(s) ? color.text : color.error },
+    { label: `${Math.round(minutes.current)} min ridden`, value: `${Math.ceil(s.durationS - s.t)}s`, tint: color.text },
+  ] : [
+    { label: regions.Threshold.name, value: phase.kind === 'warmup' ? 'Warm-up' : phase.kind === 'recovery' ? 'Recovery' : 'Cool-down', tint: color.text },
+    { label: `${Math.round(minutes.current)} min ridden`, value: `${Math.ceil((phase.kind === 'warmup' ? demo.warmupSeconds : phase.kind === 'recovery' ? demo.recoverySeconds : demo.cooldownSeconds) - (phase as { t: number }).t)}s`, tint: color.text },
+  ]
+  const comp = s ? compliance(s) : 1
+  const openIndex = s ? openShortcut(s) : null
+  const open = s && openIndex !== null ? s.shortcuts[openIndex]! : null
+  const holding = !!s && onShortcut(s) && s.power >= target * sim.shortcutHold
 
   return (
-    <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
-      {header(`${c.isBoss ? '👑 ' : ''}vs ${c.name}`, s.durationS - s.t, c.isBoss ? color.warning : undefined)}
+    <View style={{ flex: 1 }}>
+      <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rival: s ? s.rivalDist : null, rivalTint: c?.isBoss ? '#FFA45E' : '#AC8AFF', boosted: holding }} />
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Readout label="Target" value={`${target}`} unit="W" tint={riding ? color.primary : color.text} />
-        <Readout label="Power" value={`${Math.round(s.power)}`} unit="W" tint={Math.abs(s.power - target) <= target * sim.tolerance ? color.connected : color.warning} />
-        <Readout label="Cadence" value={`${Math.round(s.cadence)}`} unit="rpm" tint={s.cadence >= sim.cadenceFloor ? color.text : color.error} />
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
+          {cells.map((cell, i) => (
+            <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+              <Text numberOfLines={1} style={{ color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
+              <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
+            </View>
+          ))}
+          <Pressable accessibilityRole="button" accessibilityLabel="Quit Ride (Forfeit)" onPress={() => finish(true)} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
+          </Pressable>
+        </View>
+        {/* Share of the Challenge on target: green once it is enough for a Pass. */}
+        {s && <Bar value={comp} max={1} height={4} tint={comp >= sim.passCompliance ? color.connected : color.warning} />}
       </View>
 
-      <Pressable accessibilityLabel={open ? 'Take the Shortcut' : 'Race'} onPress={doShortcut} style={{ height: 220 }}>
-        <RaceView style={{ flex: 1, borderWidth: open ? 2 : 0, borderColor: color.primary }} strip={{ dog: s.dogDist, rival: s.rivalDist, rivalTint: c.isBoss ? '#FFA45E' : '#AC8AFF', boosted: holding }}>
-          {lapLabel}
-          {open && (
-            <View style={{ position: 'absolute', right: 12, bottom: 10, backgroundColor: color.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <Text style={{ color: color.onPrimary, fontWeight: '900' }}>⤴ SHORTCUT</Text>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 68, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km</Chip>
+        <Chip>🔥 {streak} ×{streakMultiplier(streak).toFixed(1)}{shieldsLeft > 0 ? `  🛡 ${shieldsLeft}` : ''}{owned.length > 0 ? `  ${owned.map((id) => upgrade(id).icon).join('')}` : ''}</Chip>
+      </View>
+
+      {s ? (
+        <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
+          {open ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Take the Shortcut" onPress={doShortcut} style={{ backgroundColor: color.primary, borderRadius: 16, minHeight: 76, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: color.onPrimary, fontSize: 24, fontWeight: '900' }}>⤴ TAKE SHORTCUT</Text>
+              <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>+10% watts for {Math.round(open.duration)} s · {Math.ceil(open.closesAt - s.t)} s to decide</Text>
+            </Pressable>
+          ) : onShortcut(s) ? (
+            <Banner tint={holding ? color.connected : color.warning}>{holding ? `Shortcut: holding ${target} W, gaining` : `Shortcut: hold ${target} W to gain`} · {Math.ceil(s.active!.until - s.t)}s</Banner>
+          ) : onAutopilot(s) ? (
+            <Banner tint={color.connected}>🤖 Autopilot: spin easy · {Math.ceil(s.autopilot!.until - s.t)}s</Banner>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Pad label="PEDAL" hint="ride the target · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
+            <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
+            {s.boosts.autopilots > 0 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Autopilot" disabled={s.autopilotsLeft === 0 || onShortcut(s)} onPress={doAutopilot}
+                style={{ width: 76, borderRadius: 16, backgroundColor: glass, borderWidth: 2, borderColor: color.warning, alignItems: 'center', justifyContent: 'center', opacity: s.autopilotsLeft === 0 || onShortcut(s) ? 0.35 : 1 }}>
+                <Text style={{ fontSize: 24 }}>🤖</Text>
+                <Text style={{ color: color.warning, fontSize: 12, fontWeight: '700' }}>×{s.autopilotsLeft} · A</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      ) : phase.kind === 'recovery' ? (
+        <Sheet>
+          {last && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+              <P style={{ fontWeight: '700', flex: 1 }}>
+                {last.passed ? (last.raceWon ? 'Pass · race won' : 'Pass') : last.shieldUsed ? 'Missed · Streak kept' : 'Missed · Streak reset'}{last.bumped ? ' · Grade up' : ''} · +{challengeRep(last)} Rep
+              </P>
+              <GradeBadge grade={last.grade} />
             </View>
           )}
-        </RaceView>
-      </Pressable>
-      <Text style={{ color: gap >= 0 ? color.connected : color.secondary, fontWeight: '700', textAlign: 'center' }}>
-        {gap >= 0 ? `Ahead by ${gap.toFixed(1)}` : `Behind by ${(-gap).toFixed(1)}`} · {c.quirkText}
-      </Text>
-
-      <View style={{ gap: 4 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={{ color: color.secondary, fontWeight: '600' }}>On target {Math.round(comp * 100)}%</Text>
-          <Text style={{ color: comp >= sim.passCompliance ? color.connected : color.warning, fontWeight: '700' }}>
-            {comp >= sim.passCompliance ? (gap >= 0 ? 'Pass + race win outlook' : 'Pass outlook') : `Need ${Math.round(sim.passCompliance * 100)}% for a Pass`}
-          </Text>
-        </View>
-        <Bar value={comp} max={1} tint={comp >= sim.passCompliance ? color.connected : color.warning} />
-      </View>
-      {streakChip}
-
-      <View style={{ flex: 1, flexDirection: 'row', gap: space.md, minHeight: 160 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Hold to pedal"
-          onPressIn={() => setPedal(true)}
-          onPressOut={() => setPedal(false)}
-          style={{ flex: 2, borderRadius: 20, backgroundColor: pedalShown ? color.connected : color.raised, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: color.connected }}
-        >
-          <Text style={{ color: pedalShown ? color.onPrimary : color.connected, fontSize: 28, fontWeight: '900' }}>{pedalShown ? 'PEDALING' : 'HOLD TO PEDAL'}</Text>
-          <Text style={{ color: pedalShown ? color.onPrimary : color.secondary, fontSize: 13 }}>Space on keyboard</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={open ? 'Take the Shortcut' : riding ? 'On a Shortcut' : 'No Shortcut open'}
-          onPress={doShortcut}
-          disabled={!open}
-          style={{
-            flex: 1, borderRadius: 20, padding: space.sm, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: open ? color.primary : riding ? color.panel : color.raised,
-            borderWidth: riding ? 2 : 0, borderColor: holding ? color.primary : color.outline,
-          }}
-        >
-          {open ? (
-            <>
-              <Text style={{ color: color.onPrimary, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>TAKE{'\n'}SHORTCUT</Text>
-              <Text style={{ color: color.onPrimary, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>+10% for {Math.round(open.duration)} s</Text>
-              <Text style={{ color: color.onPrimary, fontSize: 13, textAlign: 'center' }}>closes in {Math.ceil(open.closesAt - s.t)} s · S</Text>
-            </>
-          ) : riding && s.active ? (
-            <>
-              <Text style={{ color: color.primary, fontSize: 18, fontWeight: '900', textAlign: 'center' }}>ON SHORTCUT</Text>
-              <Text style={{ color: color.text, fontSize: 28, fontWeight: '800' }}>{Math.ceil(s.active.until - s.t)}s</Text>
-              <Text style={{ color: holding ? color.connected : color.warning, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
-                {holding ? `Holding ${target} W ✓` : `Hold ${target} W to gain`}
-              </Text>
-              <Text style={{ color: color.secondary, fontSize: 13 }}>+{s.shortcutGain.toFixed(1)} ground</Text>
-            </>
-          ) : (
-            <>
-              <Text style={{ color: color.secondary, fontSize: 16, fontWeight: '800', textAlign: 'center' }}>Watch for a Shortcut</Text>
-              <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>
-                {s.shortcutGain > 0 ? `Gained +${s.shortcutGain.toFixed(1)}` : ahead > 0 ? `${ahead} left · at the hazard corners` : 'None left this Challenge'}
-              </Text>
-            </>
-          )}
-        </Pressable>
-      </View>
-      <Button kind="secondary" label="Quit Ride (Forfeit)" onPress={() => finish(true)} />
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            {phase.offer.map((id, i) => {
+              const option = upgrade(id)
+              const chosen = phase.choice === id
+              return (
+                <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`${option.name}: ${option.text}`} onPress={() => choose(i)}
+                  style={{ flex: 1, minHeight: 148, borderRadius: 14, padding: space.sm, gap: 4, alignItems: 'center', backgroundColor: chosen ? color.raised : color.panel, borderWidth: 2, borderColor: chosen ? color.primary : color.raised }}>
+                  <Text style={{ fontSize: 28 }}>{option.icon}</Text>
+                  <Text style={{ color: color.text, fontWeight: '800', fontSize: 15, textAlign: 'center' }}>{option.name}</Text>
+                  <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>{option.text}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+          <Button label={`${phase.choice ? 'Ready' : 'Pick an Upgrade'} · next: ${plan[phase.index + 1]!.name}`} disabled={!phase.choice} onPress={() => setPhase(endRecovery(phase))} />
+        </Sheet>
+      ) : phase.kind === 'warmup' ? (
+        <Sheet>
+          {plan.map((entry, i) => (
+            <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P style={{ color: entry.isBoss ? color.warning : color.text, fontWeight: '700' }}>{i + 1}. {entry.isBoss ? '👑 ' : ''}{entry.name}</P>
+              <P dim>{Math.round(entry.pctFtp * 100)}% FTP</P>
+            </View>
+          ))}
+          <P dim style={{ fontSize: 14 }}>Hold PEDAL for a Pass. PUSH harder to catch your Rival.</P>
+        </Sheet>
+      ) : null}
     </View>
   )
 }
 
-function Readout({ label, value, unit, tint }: { label: string; value: string; unit: string; tint: string }) {
+const Chip = ({ children }: { children: ReactNode }) => (
+  <Text style={{ color: color.text, fontWeight: '800', fontSize: 13, backgroundColor: glass, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3 }}>{children}</Text>
+)
+
+const Banner = ({ tint, children }: { tint: string; children: ReactNode }) => (
+  <Text style={{ color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center', backgroundColor: glass, borderRadius: 12, overflow: 'hidden', padding: space.sm }}>{children}</Text>
+)
+
+/** A panel over the bottom of the scene that never hides more than half of it. */
+const Sheet = ({ children }: { children: ReactNode }) => (
+  <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
+    {children}
+  </ScrollView>
+)
+
+function Pad({ label, hint, on, tint, onHold }: { label: string; hint: string; on: boolean; tint: string; onHold: (on: boolean) => void }) {
   return (
-    <View style={{ alignItems: 'center', flex: 1 }}>
-      <Text style={{ color: color.secondary, fontSize: 13, fontWeight: '600' }}>{label}</Text>
-      <Text style={{ color: tint, fontSize: 36, fontWeight: '800', letterSpacing: -1 }}>{value}<Text style={{ fontSize: 14, color: color.secondary }}> {unit}</Text></Text>
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Hold to ${label.toLowerCase()}`} onPressIn={() => onHold(true)} onPressOut={() => onHold(false)}
+      style={{ flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: on ? tint : glass, borderWidth: 2, borderColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: on ? color.onPrimary : tint, fontSize: 22, fontWeight: '900' }}>{label}</Text>
+      <Text style={{ color: on ? color.onPrimary : color.secondary, fontSize: 12, fontWeight: '600' }}>{hint}</Text>
+    </Pressable>
   )
 }

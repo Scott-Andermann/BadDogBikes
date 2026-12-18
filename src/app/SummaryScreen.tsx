@@ -53,6 +53,7 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
       <Panel>
         <H size="sub">Rep earned</H>
         {row('Challenges', report.rep.challengeRep, 'Grade × Streak')}
+        {report.rep.upgradeRep > 0 && row('Upgrades', report.rep.upgradeRep)}
         {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
         {report.rep.bossRep > 0 && row('Boss', report.rep.bossRep, `Depth ${report.depthBefore}`)}
         {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `day ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}

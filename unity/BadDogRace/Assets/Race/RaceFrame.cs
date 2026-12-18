@@ -12,7 +12,5 @@ public struct RaceFrame
     public float effort;
     public string shortcut;
     public int shortcutIndex;
-    public float shortcutMeters;
-    public float shortcutRemainingS;
     public bool reducedMotion;
 }

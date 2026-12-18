@@ -21,7 +21,7 @@ export type FrameMsg = {
   v: 1
   type: 'frame'
   phase: RacePhase
-  /** Main-road distance since the Ride began. */
+  /** Main-road distance since the Ride began; Unity works out where that falls on a Shortcut being ridden. */
   dogMeters: number
   rivalMeters: number | null
   cadence: number
@@ -30,9 +30,6 @@ export type FrameMsg = {
   shortcut: 'none' | 'open' | 'riding'
   /** Shortcut corner index in the track layout, or -1. */
   shortcutIndex: number
-  /** Distance along the Shortcut while riding it; negative while still approaching its entry. */
-  shortcutMeters: number
-  shortcutRemainingS: number
   reducedMotion: boolean
 }
 

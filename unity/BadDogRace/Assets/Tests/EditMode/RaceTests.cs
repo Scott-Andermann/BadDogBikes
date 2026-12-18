@@ -40,13 +40,27 @@ public class RaceTests
         Assert.AreEqual(110f, RivalPlacement.Clamp(100f, 110f), 1e-4f);
     }
 
+    /// Rides every Shortcut on the real track. The Dog once swept back along the whole skipped corner at the exit.
     [Test]
-    public void Drawn_FarRivalInAFrame_StaysNearTheDog()
+    public void DogPose_NeverJumpsWhenTakingOrLeavingAShortcut()
     {
-        // Idle Dog at 300 m, rival 130 m ahead: drawn at the edge of view, not out of sight.
-        Assert.AreEqual(340f, RivalPlacement.Drawn(new RaceFrame { dogMeters = 300f, rivalMeters = 430f, hasRival = true }, 300f), 1e-4f);
-        // On a Shortcut the Dog's main-road position (150 m) rules, not the frame's dogMeters.
-        Assert.AreEqual(190f, RivalPlacement.Drawn(new RaceFrame { dogMeters = 120f, rivalMeters = 260f, hasRival = true }, 150f), 1e-4f);
+        var track = new RaceTrack(Resources.Load<TextAsset>("Track/racing-line").text);
+        for (var i = 0; i < track.Shortcuts.Length; i++)
+        {
+            var last = track.DogPose(new RaceFrame { dogMeters = track.ShortcutEntry[i] - 20f, shortcut = "none", shortcutIndex = -1 });
+            var climbed = 0f;
+            for (var m = track.ShortcutEntry[i] - 20f; m < track.ShortcutExit[i] + 20f; m += 0.25f)
+            {
+                // React Native drops the Shortcut a frame or so around the exit, not exactly on it.
+                var riding = m < track.ShortcutExit[i] - 1.5f;
+                var pose = track.DogPose(new RaceFrame { dogMeters = m, shortcut = riding ? "riding" : "none", shortcutIndex = riding ? i : -1 });
+                Assert.That(Vector3.Distance(pose.position, last.position), Is.LessThan(0.5f), $"Shortcut {i} at {m} m");
+                Assert.That(Quaternion.Angle(pose.rotation, last.rotation), Is.LessThan(4f), $"Shortcut {i} at {m} m");
+                climbed = Mathf.Max(climbed, pose.position.y);
+                last = pose;
+            }
+            Assert.That(climbed, Is.GreaterThan(4f), $"Shortcut {i} was never ridden");
+        }
     }
 
     [Test]
