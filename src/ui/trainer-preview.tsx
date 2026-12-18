@@ -16,7 +16,7 @@ const profileLabels = {
 } satisfies Record<SimulatedTrainerProfile, string>
 
 const clock: TrainerClock = {
-  nowMs: Date.now,
+  nowMs: () => performance.now(),
   every(intervalMs, callback) {
     const timer = setInterval(callback, intervalMs)
     return () => clearInterval(timer)
