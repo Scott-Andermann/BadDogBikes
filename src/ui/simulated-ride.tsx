@@ -4,7 +4,7 @@ import { buildPlan, type LevelType, type PlanInput } from '../core/plan'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { startSimulatedRide } from '../core/simulated-ride'
 import { simulatedTrainerProfiles, type SimulatedTrainerProfile } from '../core/trainer-simulator'
-import { color, grades, radius, regions, space, touch, type } from '../design/theme'
+import { color, grades, radius, regions, space, type } from '../design/theme'
 import { driveRideClock } from './ride-clock'
 import { profileLabels, TrainerButton } from './trainer-preview'
 
@@ -166,11 +166,8 @@ function RideSession({
   const [controller, setController] = useState<Controller>()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failed, setFailed] = useState(false)
-  const [dashboardHeight, setDashboardHeight] = useState(0)
-  const [viewportHeight, setViewportHeight] = useState(0)
-  const { width, height } = useWindowDimensions()
-  const landscape = width > height && width >= 640
-  const pinDashboard = dashboardHeight > 0 && dashboardHeight + touch.minimum <= viewportHeight
+  const { width, height, fontScale } = useWindowDimensions()
+  const compact = width > height || height < 650 || width < 360 || fontScale >= 1.3
 
   useEffect(() => {
     let cancelled = false
@@ -296,11 +293,34 @@ function RideSession({
     </View>
   )
 
-  const dashboard = (
-    <View
-      style={styles.dashboard}
-      onLayout={({ nativeEvent }) => setDashboardHeight(nativeEvent.layout.height)}
-    >
+  const instruments = [
+    { label: 'Elapsed', shortLabel: 'Elapsed', value: time(snapshot.riddenMs) },
+    {
+      label: 'Phase remaining',
+      shortLabel: 'Left',
+      value: snapshot.phaseRemainingMs === null ? '—' : time(snapshot.phaseRemainingMs, true),
+    },
+    {
+      label: 'Target watts',
+      shortLabel: 'Target W',
+      value: snapshot.targetWatts === null ? '—' : String(snapshot.targetWatts),
+    },
+    {
+      label: 'Actual watts',
+      shortLabel: 'Actual W',
+      value: telemetry ? String(telemetry.powerWatts) : '—',
+    },
+    {
+      label: 'Cadence (RPM)',
+      shortLabel: 'RPM',
+      value: telemetry ? String(telemetry.cadenceRpm) : '—',
+    },
+  ]
+  const instrument = ({ label, shortLabel, value }: (typeof instruments)[number]) => (
+    <Metric key={label} label={label} value={value} shortLabel={compact ? shortLabel : undefined} />
+  )
+  const statusDetails = (
+    <View style={styles.statusDetails}>
       <Text
         style={[styles.caption, { color: connected ? color.connected : color.warning }]}
         accessibilityLiveRegion="polite"
@@ -308,67 +328,68 @@ function RideSession({
         {connectionLabel}
         {rate > 1 ? ' · 30× time' : ''}
       </Text>
-      <View style={styles.panel}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {phase ? phaseLabels[phase] : 'Ride'}
+      <Text accessibilityRole="header" style={styles.heading}>
+        {phase ? phaseLabels[phase] : 'Ride'}
+      </Text>
+      {!telemetry && (
+        <Text style={styles.caption}>
+          {connected ? 'Waiting for telemetry…' : 'Telemetry unavailable'}
         </Text>
-        <View style={styles.row}>
-          <Metric label="Elapsed" value={time(snapshot.riddenMs)} />
-          <Metric
-            label="Phase remaining"
-            value={snapshot.phaseRemainingMs === null ? '—' : time(snapshot.phaseRemainingMs, true)}
-          />
-        </View>
-        <View style={styles.row}>
-          <Metric
-            label="Target watts"
-            value={snapshot.targetWatts === null ? '—' : String(snapshot.targetWatts)}
-          />
-          <Metric label="Actual watts" value={telemetry ? String(telemetry.powerWatts) : '—'} />
-          <Metric label="Cadence (RPM)" value={telemetry ? String(telemetry.cadenceRpm) : '—'} />
-        </View>
-        {!telemetry && (
-          <Text style={styles.caption}>
-            {connected ? 'Waiting for telemetry…' : 'Telemetry unavailable'}
-          </Text>
-        )}
-      </View>
+      )}
     </View>
   )
 
   return (
-    <View style={styles.livePage}>
-      {controls}
-      {landscape ? (
-        <View style={styles.landscape}>
-          <ScrollView style={styles.rideScroll}>{dashboard}</ScrollView>
-          <ScrollView style={styles.rideScroll} contentContainerStyle={styles.resultsContent}>
-            {results}
-          </ScrollView>
-        </View>
-      ) : (
-        <ScrollView
-          style={styles.rideScroll}
-          onLayout={({ nativeEvent }) => setViewportHeight(nativeEvent.layout.height)}
-          stickyHeaderIndices={pinDashboard ? [0] : undefined}
-        >
-          {dashboard}
-          <View style={styles.resultsContent}>{results}</View>
-        </ScrollView>
-      )}
+    <View style={[styles.livePage, compact && styles.compactPage]}>
+      {!compact && controls}
+      <View style={[styles.panel, compact && styles.instrumentStrip]}>
+        {!compact && statusDetails}
+        {compact ? (
+          instruments.map(instrument)
+        ) : (
+          <>
+            <View style={styles.row}>{instruments.slice(0, 2).map(instrument)}</View>
+            <View style={styles.row}>{instruments.slice(2).map(instrument)}</View>
+          </>
+        )}
+      </View>
+      <ScrollView style={styles.rideScroll} contentContainerStyle={styles.resultsContent}>
+        {compact && controls}
+        {compact && statusDetails}
+        {results}
+      </ScrollView>
     </View>
   )
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({
+  label,
+  value,
+  shortLabel,
+}: {
+  label: string
+  value: string
+  shortLabel?: string
+}) {
+  const maxFontSizeMultiplier = shortLabel === undefined ? undefined : 1.2
   return (
     <View
-      style={styles.metric}
+      style={shortLabel === undefined ? styles.metric : styles.compactMetric}
       accessible
       accessibilityLabel={`${label}, ${value === '—' ? 'unavailable' : value}`}
     >
-      <Text style={styles.caption}>{label}</Text>
-      <Text style={styles.number}>{value}</Text>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.caption, shortLabel !== undefined && styles.compactLabel]}
+      >
+        {shortLabel ?? label}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.number, shortLabel !== undefined && styles.compactNumber]}
+      >
+        {value}
+      </Text>
     </View>
   )
 }
@@ -388,8 +409,12 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
   },
-  landscape: { flex: 1, flexDirection: 'row', gap: space.md },
-  dashboard: { backgroundColor: color.background, gap: space.sm, paddingBottom: space.md },
+  compactPage: { padding: space.sm, gap: space.sm },
+  instrumentStrip: { flexDirection: 'row', padding: space.xs, gap: space.xs },
+  compactMetric: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
+  compactLabel: { fontSize: 11, textAlign: 'center' },
+  compactNumber: { fontSize: 16 },
+  statusDetails: { gap: space.xs },
   rideScroll: { flex: 1 },
   resultsContent: { gap: space.md, paddingBottom: space.lg },
   title: { ...type.title, color: color.text },
