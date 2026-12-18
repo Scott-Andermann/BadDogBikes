@@ -1,0 +1,19 @@
+{
+  "id": "neck-red-bandana",
+  "revision": "v1",
+  "role": "neck",
+  "bounds": [
+    0.426,
+    0.3897,
+    0.8278
+  ],
+  "triangles": 396,
+  "sockets": [],
+  "actions": [],
+  "paletteRoles": {
+    "red": "#FF5A6E",
+    "coral": "#FF786A"
+  },
+  "fitConvention": "Meters, Blender XYZ, +Y travel, Z up. Identity assembly. seat_anchor=saddle (0,-.24,.79), bars (0,.39,1.08), grips X \u00b1.225, crank (0,-.06,.35), pedals X \u00b1.195 radius .15, positive X starts high. Frames 1\u201325 including duplicate endpoint at 24 fps. Gear origin at corresponding socket.",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

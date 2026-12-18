@@ -1,0 +1,31 @@
+{
+  "id": "dog-terrier",
+  "revision": "v1",
+  "role": "dog",
+  "bounds": [
+    0.8159,
+    1.8394,
+    1.372
+  ],
+  "triangles": 3620,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {
+    "plum": "#180F24",
+    "aubergine": "#392747",
+    "lilac": "#B9ACC9",
+    "lavender": "#F5F0FA",
+    "coral": "#FF786A",
+    "cream": "#FFE3BB"
+  },
+  "fitConvention": "Meters, Blender XYZ, +Y travel, Z up. Identity assembly. seat_anchor=saddle (0,-.24,.79), bars (0,.39,1.08), grips X \u00b1.225, crank (0,-.06,.35), pedals X \u00b1.195 radius .15, positive X starts high. Frames 1\u201325 including duplicate endpoint at 24 fps. Gear origin at corresponding socket.",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

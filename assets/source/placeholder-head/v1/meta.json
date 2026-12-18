@@ -1,0 +1,18 @@
+{
+  "id": "placeholder-head",
+  "revision": "v1",
+  "role": "head",
+  "bounds": [
+    0.4729,
+    0.224,
+    0.6116
+  ],
+  "triangles": 436,
+  "sockets": [],
+  "actions": [],
+  "paletteRoles": {
+    "neutral": "#D6D6D6"
+  },
+  "fitConvention": "Meters, Blender XYZ, +Y travel, Z up. Identity assembly. seat_anchor=saddle (0,-.24,.79), bars (0,.39,1.08), grips X \u00b1.225, crank (0,-.06,.35), pedals X \u00b1.195 radius .15, positive X starts high. Frames 1\u201325 including duplicate endpoint at 24 fps. Gear origin at corresponding socket.",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
