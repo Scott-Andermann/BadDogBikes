@@ -8,11 +8,11 @@ Track iOS and Android independently as **planned**, **passed** with local eviden
 |---|---|---|---|---|
 | [Launch — placeholder home](launch.md) | #2 | planned | planned | None |
 | **Onboarding — FTP entry and estimated FTP** | #14 | planned | planned | #5, #12 |
-| **Trainer connection — scan, pair, reconnect** | #8 | planned | planned | #4, #7, #16 |
+| **Trainer connection — scan, pair, reconnect** | #8 | separate | separate | Physical FTMS trainer and phone, #4, #7, #16 |
 | **Ride setup — Level Type, duration, Depth** | #7 | planned | planned | #3, #4, #5, #6 |
 | **Dog selection** | #13 | planned | planned | #10, #12 |
 | **Invalid input recovery — bad FTP** | #14 | planned | planned | #5, #12 |
-| **Invalid input recovery — no trainer** | #8 | planned | planned | #4, #7, #16 |
+| **No trainer — retry pairing after restoring availability** | #8 | separate | separate | Physical phone and trainer, #4, #7, #16 |
 | **Endurance Level Type** | #7 | planned | planned | #3, #4, #5, #6 |
 | **Threshold Level Type** | #7 | planned | planned | #3, #4, #5, #6 |
 | **VO2 Max Level Type** | #7 | planned | planned | #3, #4, #5, #6 |
@@ -26,11 +26,12 @@ Track iOS and Android independently as **planned**, **passed** with local eviden
 | **Boss encounter and Depth advance** | #10, #12 | planned | planned | #3, #6, #7 (Boss); #12 (Depth) |
 | **Pause — freeze Challenge clock** | #5 | planned | planned | #3, #4 |
 | **Disconnect — auto-pause and resume** | #5 | planned | planned | #3, #4 |
-| **Forfeit — Rewards kept, no Depth** | #5 | planned | planned | #3, #4 |
+| **Forfeit — quit and retain ridden samples** | #7 | planned | planned | #3, #4, #5, #6 |
+| **Forfeit — Rewards kept, no Depth after restart** | #12 | planned | planned | #5, #6, #7 |
 | **Persistence — FTP, Depth, Bones survive restart** | #12 | planned | planned | #6, #7 |
 | **Rotation — portrait ↔ landscape during Ride** | #11 | planned | planned | #7 |
 | **Reduced motion** | #11 | planned | planned | #7 |
 | **FIT export — cancel and retry** | #15 | planned | planned | #5, #7 |
-| **Physical FTMS trainer acceptance** | hardware | separate | separate | Physical hardware; keep independent work moving |
+| **Physical FTMS probe and ERG acceptance** | #16, #8 | separate | separate | Physical hardware; keep independent work moving |
 | **Frame rate — 60 fps during Race scene** | #11 | separate | separate | Physical device; Skia profiling in #11 |
 | **Manual Strava import acceptance** | manual | separate | separate | #15 passing |
