@@ -73,6 +73,15 @@ describe('Shortcut corners', () => {
     expect(nextLap.s.shortcuts).toHaveLength(1)
   })
 
+  it('skips a corner too close to react to, such as one starting just after a Shortcut exit', () => {
+    const tight: TrackLayout = { lapMeters: 500, shortcuts: [
+      { id: 'a', entryMeters: 100, exitMeters: 160, lengthMeters: 40 },
+      { id: 'b', entryMeters: 163, exitMeters: 230, lengthMeters: 50 },
+    ] }
+    const justOut = offerShortcut(challenge(), { ...startTrack(), dogMeters: 160 }, tight, 2, mps, () => 0)
+    expect(justOut.s.shortcuts).toHaveLength(0)
+  })
+
   it('rides the Shortcut to its exit and rejoins the main road ahead, never behind', () => {
     const offered = offerShortcut(challenge(), { ...startTrack(), dogMeters: 80 }, layout, 1, mps, () => 0)
     let s = takeShortcut(offered.s)

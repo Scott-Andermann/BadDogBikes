@@ -5,7 +5,7 @@ import { onShortcut, openShortcut, sim, type ChallengeState } from '../game/chal
 export type ShortcutCorner = { id: string; entryMeters: number; exitMeters: number; lengthMeters: number }
 export type TrackLayout = { lapMeters: number; shortcuts: ShortcutCorner[] }
 
-export const track = { minutesPerLap: 10, gapScale: 8 } as const
+export const track = { minutesPerLap: 10, gapScale: 8, /** Least warning before a Shortcut entry, in seconds. */ reactSeconds: 2 } as const
 
 /** A Shortcut being ridden. `meters` is negative while still riding the main road up to its entry. */
 export type Lane = {
@@ -88,6 +88,7 @@ export function offerShortcut(
   if (state.offered && state.offered.entryAbs === corner.entryAbs) return { s, state }
   const distance = corner.entryAbs - state.dogMeters
   if (distance > metersPerSecond * sim.shortcutWindow) return { s, state }
+  if (distance < metersPerSecond * track.reactSeconds) return { s, state }
   const spot = {
     opensAt: s.t,
     closesAt: s.t + Math.min(sim.shortcutWindow, distance / metersPerSecond),
