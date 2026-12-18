@@ -52,8 +52,18 @@ test('rejects direct imports of the app entry point from core', async () => {
   ])
 })
 
+test('rejects imports that can resolve to a sibling of the core directory', async () => {
+  expect(await lint("import '../core'", 'src/core/example.ts')).toEqual([
+    expect.objectContaining({ severity: 2, message: expect.stringContaining('src/core') }),
+  ])
+})
+
 test('allows static imports from core modules and pure packages', async () => {
   expect(await lint("import './units'; import '../shared'; import 'decimal.js'")).toEqual([])
+})
+
+test('allows explicit imports of the core index', async () => {
+  expect(await lint("import '../core/index'", 'src/core/example.ts')).toEqual([])
 })
 
 test('allows native dependencies outside core', async () => {

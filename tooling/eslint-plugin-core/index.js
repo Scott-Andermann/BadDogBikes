@@ -15,7 +15,10 @@ module.exports = {
           const destination = path.resolve(sourceDirectory, specifier)
           const fromCore = path.relative(coreDirectory, destination)
           return (
-            fromCore !== '..' && !fromCore.startsWith('..' + path.sep) && !path.isAbsolute(fromCore)
+            fromCore !== '' &&
+            fromCore !== '..' &&
+            !fromCore.startsWith('..' + path.sep) &&
+            !path.isAbsolute(fromCore)
           )
         }
 
