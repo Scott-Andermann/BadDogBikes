@@ -60,7 +60,11 @@ export type DrillMarker = {
   durationMs: number
 }
 
-export type Plan = { phases: readonly PlanPhase[]; drills: readonly DrillMarker[] }
+export type Plan = {
+  phases: readonly PlanPhase[]
+  drills: readonly DrillMarker[]
+  ftpWatts?: number
+}
 
 export function buildPlan({ levelType, durationMinutes, depth, ftpWatts }: PlanInput): Plan {
   const tuning = PLAN_TUNING[levelType]
@@ -142,5 +146,5 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts }: PlanI
     durationMs: coolDownMs,
     targetWatts: coolDownWatts,
   })
-  return { phases, drills }
+  return { phases, drills, ftpWatts }
 }
