@@ -23,6 +23,7 @@ test('awards the highest grade for each Pass and resets the streak on loss', () 
     'magenta',
     'gold',
   ])
+  expect(score(state).challenges[5]?.reward?.grade).toBe('gold')
   state = score(state, {
     isBoss: true,
     surge: 'completed-with-effort',
@@ -133,4 +134,9 @@ test('Shop spending requires an explicit current offer, sufficient Bones and an 
   const funded = score(score(bought))
   const reopened = reduceRunLedger(funded, { ...open, recoveryId: 'next-shop' })
   expect(reduceRunLedger(reopened, { ...buy, recoveryId: 'next-shop' })).toBe(reopened)
+})
+
+test('a Boss Pass earns Gold without a Surge or prior Streak', () => {
+  const state = score(createRunLedger(), { isBoss: true })
+  expect(state.challenges[0]).toMatchObject({ surgeWin: false, reward: { grade: 'gold' } })
 })
