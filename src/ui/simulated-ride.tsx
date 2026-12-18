@@ -410,6 +410,38 @@ function RideSession({
     </View>
   )
 
+  const surgeActive = snapshot.surgeRemainingMs > 0
+  const surgeCharges = snapshot.surgeChargesRemaining
+  const surgeDisabled =
+    phase !== 'challenge' || paused || !connected || surgeCharges === 0 || surgeActive
+  const surgeLabel = surgeActive
+    ? `Surging · ${time(snapshot.surgeRemainingMs, true)}`
+    : `Surge · ${surgeCharges} left`
+  const surgeButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        surgeActive
+          ? `Surge active, ${time(snapshot.surgeRemainingMs, true)} remaining, ${surgeCharges} charges left`
+          : `Surge, ${surgeCharges} charges left`
+      }
+      accessibilityState={{ disabled: surgeDisabled, selected: surgeActive }}
+      disabled={surgeDisabled}
+      onPress={() => act(() => void controller.ride.surge())}
+      style={({ pressed }) => [
+        styles.surgeButton,
+        compact && styles.compactSurgeButton,
+        surgeActive && styles.activeSurgeButton,
+        pressed && styles.pressedIconButton,
+        surgeDisabled && !surgeActive && styles.disabledIconButton,
+      ]}
+    >
+      <Text allowFontScaling={false} style={[styles.heading, styles.primaryIcon]}>
+        {surgeLabel}
+      </Text>
+    </Pressable>
+  )
+
   const instruments = [
     { label: 'Elapsed', shortLabel: 'Elapsed', value: time(snapshot.riddenMs) },
     {
@@ -470,6 +502,7 @@ function RideSession({
           </>
         )}
       </View>
+      {surgeButton}
       <ScrollView style={styles.rideScroll} contentContainerStyle={styles.resultsContent}>
         {compact && statusDetails}
         {results}
@@ -568,6 +601,17 @@ const styles = StyleSheet.create({
     borderColor: color.outline,
   },
   primaryIconButton: { backgroundColor: color.primary, borderColor: color.primary },
+  surgeButton: {
+    minHeight: touch.recovery,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.control,
+    backgroundColor: grades.Magenta,
+    borderWidth: 1,
+    borderColor: grades.Magenta,
+  },
+  compactSurgeButton: { minHeight: touch.minimum },
+  activeSurgeButton: { backgroundColor: color.primary, borderColor: color.focus, borderWidth: 2 },
   primaryIcon: { color: color.onPrimary },
   pressedIconButton: { borderColor: color.focus },
   disabledIconButton: { opacity: 0.5 },

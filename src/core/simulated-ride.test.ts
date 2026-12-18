@@ -150,8 +150,8 @@ it('awards a Surge win after a full boosted effort and returns to the Plan', asy
   clock.advanceBy(20_000)
   expect(ride.getSnapshot()).toMatchObject({ surgeRemainingMs: 0, targetWatts: 190 })
   clock.advanceBy(478_000)
-  expect(ride.surge()).toBe(false)
-  expect(ride.getSnapshot().surgeChargesRemaining).toBe(1)
+  expect(ride.surge()).toBe(true)
+  expect(ride.getSnapshot()).toMatchObject({ surgeChargesRemaining: 0, surgeRemainingMs: 1_000 })
   clock.advanceBy(1_000)
   expect(ride.getSnapshot().challenges).toMatchObject([
     { surgeWin: true, reward: { grade: 'magenta' } },
