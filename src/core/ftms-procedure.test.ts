@@ -44,7 +44,7 @@ test('arms the timeout before writing and completes only on a matching indicatio
   expect(control.cancelTimeout).toHaveBeenCalledTimes(1)
 })
 
-test('times out a stalled write and drains its late indication before reusing the opcode', async () => {
+test('times out a stalled write and drains its late indication before accepting any command', async () => {
   const control = setup()
   let rejectWrite: (error: Error) => void = () => {}
   control.write.mockImplementationOnce(
@@ -62,6 +62,11 @@ test('times out a stalled write and drains its late indication before reusing th
   })
   expect(control.write).toHaveBeenCalledTimes(1)
 
+  control.indicate(0x80, 0x01, 0x01)
+  const blocked = control.run({ type: 'reset' }).catch((error: unknown) => error)
+  expect(control.write).toHaveBeenCalledTimes(1)
+  await expect(blocked).resolves.toMatchObject({ reason: 'awaitingLateIndication' })
+
   control.indicate(0x80, 0x05, 0x01)
   const next = control.run({ type: 'setTargetPower', watts: 200 })
   rejectWrite(new Error('Old write failed'))
@@ -70,17 +75,36 @@ test('times out a stalled write and drains its late indication before reusing th
   await expect(next).resolves.toMatchObject({ success: true })
 })
 
-test('rejects a write failure and releases the gate for a different opcode', async () => {
+test('a rejected write promise blocks further commands until its matching indication', async () => {
   const control = setup()
   const failure = new Error('Write failed')
   control.write.mockRejectedValueOnce(failure)
   await expect(control.run({ type: 'requestControl' })).rejects.toBe(failure)
   expect(control.cancelTimeout).toHaveBeenCalledTimes(1)
 
-  const next = control.run({ type: 'reset' })
+  const blocked = control.run({ type: 'reset' }).catch((error: unknown) => error)
+  expect(control.write).toHaveBeenCalledTimes(1)
+  await expect(blocked).resolves.toMatchObject({ reason: 'awaitingLateIndication' })
+
   control.indicate(0x80, 0x00, 0x01)
+  const next = control.run({ type: 'reset' })
   control.indicate(0x80, 0x01, 0x01)
   await expect(next).resolves.toMatchObject({ requestOpCode: 1, success: true })
+})
+
+test('a synchronous pre-dispatch throw allows immediate retry of the same command', async () => {
+  const control = setup()
+  const failure = new Error('Write could not start')
+  control.write.mockImplementationOnce(() => {
+    throw failure
+  })
+  await expect(control.run({ type: 'requestControl' })).rejects.toBe(failure)
+  expect(control.cancelTimeout).toHaveBeenCalledTimes(1)
+
+  const retry = control.run({ type: 'requestControl' })
+  control.indicate(0x80, 0x00, 0x01)
+  await expect(retry).resolves.toMatchObject({ requestOpCode: 0, success: true })
+  expect(control.write).toHaveBeenCalledTimes(2)
 })
 
 test('disconnect rejects pending and future work and removes the subscription once', async () => {

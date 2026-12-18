@@ -4,6 +4,7 @@ import type { ControlPointCommand, ControlPointIndication } from './ftms'
 export interface ControlPointTransport {
   // Return only once indications are enabled for this connection.
   subscribe(listener: (bytes: Uint8Array) => void): () => void
+  // Throw synchronously only if the write definitely did not dispatch.
   write(bytes: Uint8Array): Promise<void>
   // Schedule a callback and return a cancellation function.
   armTimeout(callback: () => void, delayMs: number): () => void
@@ -25,10 +26,16 @@ interface PendingProcedure {
   cancelTimeout?: () => void
 }
 
+/**
+ * Create one procedure gate per connection. A timeout or rejected write promise
+ * rejects the active call and blocks every new command with awaitingLateIndication.
+ * Once the matching indication arrives, the caller can retry. If it never arrives,
+ * disconnect this gate and create a fresh one after reconnecting.
+ */
 export function createControlPointProcedure(transport: ControlPointTransport) {
   let disconnected = false
   let pending: PendingProcedure | undefined
-  const uncertainOpCodes = new Set<number>()
+  let awaitingIndicationFor: number | undefined
 
   function clear(procedure: PendingProcedure) {
     pending = undefined
@@ -38,7 +45,11 @@ export function createControlPointProcedure(transport: ControlPointTransport) {
   const unsubscribe = transport.subscribe((bytes) => {
     if (disconnected) return
     const indication = parseControlPointIndication(bytes)
-    if (!indication || uncertainOpCodes.delete(indication.requestOpCode)) return
+    if (!indication) return
+    if (awaitingIndicationFor === indication.requestOpCode) {
+      awaitingIndicationFor = undefined
+      return
+    }
     if (pending?.opCode !== indication.requestOpCode) return
     const procedure = pending
     clear(procedure)
@@ -50,13 +61,13 @@ export function createControlPointProcedure(transport: ControlPointTransport) {
       if (disconnected) throw new ControlPointProcedureError('disconnected')
       if (pending) throw new ControlPointProcedureError('busy')
 
+      if (awaitingIndicationFor !== undefined) {
+        throw new ControlPointProcedureError('awaitingLateIndication')
+      }
+
       const bytes = encodeControlPointCommand(command)
       const opCode = bytes[0]
       if (opCode === undefined) throw new Error('Control Point command has no opcode')
-      // FTMS echoes only the opcode. Drain a possible late result before reusing it.
-      if (uncertainOpCodes.has(opCode)) {
-        throw new ControlPointProcedureError('awaitingLateIndication')
-      }
 
       return new Promise((resolve, reject) => {
         const procedure: PendingProcedure = { opCode, resolve, reject }
@@ -64,7 +75,7 @@ export function createControlPointProcedure(transport: ControlPointTransport) {
 
         function fail(reason: unknown, mayHaveWritten: boolean) {
           if (pending !== procedure) return
-          if (mayHaveWritten) uncertainOpCodes.add(procedure.opCode)
+          if (mayHaveWritten) awaitingIndicationFor = procedure.opCode
           clear(procedure)
           reject(reason)
         }
@@ -82,7 +93,7 @@ export function createControlPointProcedure(transport: ControlPointTransport) {
         try {
           void transport.write(bytes).catch((error: unknown) => fail(error, true))
         } catch (error) {
-          fail(error, true)
+          fail(error, false)
         }
       })
     },
