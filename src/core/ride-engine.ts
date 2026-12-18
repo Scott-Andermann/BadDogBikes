@@ -150,15 +150,15 @@ export function startRide(
     }
   }
 
+  const unsubscribeConnection = trainer.subscribeConnectionState((state) => {
+    if (state !== 'connected') pause()
+  })
   dispatchTarget()
-  if (trainer.getConnectionState() === 'connected') {
+  if (status === 'riding' && trainer.getConnectionState() === 'connected') {
     startSegment(lastMs)
     schedule()
   } else status = 'paused'
 
-  const unsubscribeConnection = trainer.subscribeConnectionState((state) => {
-    if (state !== 'connected') pause()
-  })
   const unsubscribeTelemetry = trainer.subscribeTelemetry(
     ({ timestampMs, powerWatts, cadenceRpm }) => {
       if (status === 'completed' || status === 'forfeit') return
