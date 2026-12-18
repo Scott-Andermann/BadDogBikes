@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "badDogBikes",
+    "slug": "bad-dog-bikes",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#180F24",
+    "scheme": "baddogbikes",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.baddogbikes.app"
+    },
+    "android": {
+      "package": "com.baddogbikes.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#180F24"
+      }
+    }
+  }
+}
