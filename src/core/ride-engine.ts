@@ -8,6 +8,7 @@ type ChallengeSample = Pick<TrainerTelemetry, 'timestampMs' | 'powerWatts' | 'ca
 interface ChallengeSegment {
   startMs: number
   endMs: number
+  includesEnd: boolean
   riddenStartMs: number
   targetWatts: number
   samples: ChallengeSample[]
@@ -55,6 +56,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
     activeSegment = {
       startMs: nowMs,
       endMs: nowMs + phaseStartMs + phase.durationMs - riddenMs,
+      includesEnd: false,
       riddenStartMs: riddenMs,
       targetWatts: phase.targetWatts,
       samples,
@@ -62,8 +64,9 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
     challengeSegments.push(activeSegment)
   }
 
-  function endSegment(nowMs: number) {
+  function endSegment(nowMs: number, includesEnd = false) {
     if (!activeSegment) return
+    activeSegment.includesEnd = includesEnd && nowMs < activeSegment.endMs
     activeSegment.endMs = Math.min(activeSegment.endMs, nowMs)
     activeSegment = undefined
   }
@@ -121,7 +124,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
   function pause() {
     sync()
     if (status !== 'riding') return
-    endSegment(lastMs)
+    endSegment(lastMs, true)
     status = 'paused'
     cancelTimer?.()
   }
@@ -140,9 +143,11 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
       sync()
       if (timestampMs > clock.nowMs()) return
 
-      // A sample at the starting instant may have been captured before the target was sent.
+      // Starts (including resume) and phase ends are exclusive. A pause or disconnect
+      // includes its endpoint so captures there count regardless of delivery order.
       const segment = challengeSegments.find(
-        ({ startMs, endMs }) => startMs < timestampMs && timestampMs < endMs,
+        ({ startMs, endMs, includesEnd }) =>
+          startMs < timestampMs && (timestampMs < endMs || (includesEnd && timestampMs === endMs)),
       )
       if (!segment) return
       segment.samples.push({

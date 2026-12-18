@@ -188,3 +188,32 @@ test('uses capture time for delayed Challenge samples across disconnect and phas
   ])
   expect(closed.challenges[0]?.samples.some(({ powerWatts }) => powerWatts < 180)).toBe(false)
 })
+
+test.each(['pause', 'disconnect'])(
+  'keeps captures at the %s instant in either delivery order',
+  async (stop) => {
+    const { advance, deliver, ride, trainer } = await setup()
+    advance(362_000)
+    deliver({ timestampMs: 372_000, powerWatts: 171, cadenceRpm: 81 })
+    if (stop === 'pause') ride.pause()
+    else await trainer.disconnect()
+
+    advance(5000)
+    const [device] = await trainer.scan()
+    if (!device) throw new Error('Simulated Trainer missing')
+    if (stop === 'disconnect') await trainer.connect(device.id)
+    ride.resume()
+    advance(1000)
+    deliver({ timestampMs: 372_000, powerWatts: 172, cadenceRpm: 82 })
+    deliver({ timestampMs: 374_000, powerWatts: 173, cadenceRpm: 83 })
+    deliver({ timestampMs: 377_000, powerWatts: 174, cadenceRpm: 84 })
+    ride.forfeit()
+
+    expect(
+      ride.getSnapshot().challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180),
+    ).toEqual([
+      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81, targetWatts: 190 },
+      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82, targetWatts: 190 },
+    ])
+  },
+)
