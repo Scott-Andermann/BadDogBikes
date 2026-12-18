@@ -29,7 +29,7 @@ export type TrackState = {
 
 export const startTrack = (): TrackState => ({ dogMeters: 0, lane: null, offered: null })
 
-const metersPerMinute = (layout: TrackLayout) => layout.lapMeters / track.minutesPerLap
+export const metersPerMinute = (layout: TrackLayout) => layout.lapMeters / track.minutesPerLap
 
 /** Advances the Dog along the main road. Frozen while on a Shortcut, which `syncLane` moves instead. */
 export function advanceTrack(prev: TrackState, layout: TrackLayout, deltaMinutes: number, speedFactor: number): TrackState {

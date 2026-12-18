@@ -3,3 +3,14 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
+
+# Native and Unity builds
+ios/
+android/
+unity/builds/
+unity/BadDogRace/Library/
+unity/BadDogRace/Temp/
+unity/BadDogRace/Logs/
+unity/BadDogRace/obj/
+unity/BadDogRace/UserSettings/
+unity/BadDogRace/Build*/

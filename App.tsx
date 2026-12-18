@@ -10,6 +10,7 @@ import { SummaryScreen } from './src/app/SummaryScreen'
 import { applyRide, grantRep, newProfile, type Profile, type RideReport, type RideResult } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
 import type { RideLength } from './src/app/ridePlan'
+import { RaceHostProvider } from './src/race/RaceHost'
 
 type Screen =
   | { name: 'home' }
@@ -68,7 +69,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <SafeAreaView style={{ flex: 1, backgroundColor: color.background }}>{body}</SafeAreaView>
+      {/* The race's Unity layer sits behind the screens; the race view leaves a transparent window onto it. */}
+      <View style={{ flex: 1, backgroundColor: color.background }}>
+        <RaceHostProvider>
+          <SafeAreaView style={{ flex: 1 }}>{body}</SafeAreaView>
+        </RaceHostProvider>
+      </View>
     </SafeAreaProvider>
   )
 }

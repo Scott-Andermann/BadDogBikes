@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native'
-import { art } from '../design/art'
+import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, grades, regions, space } from '../design/theme'
-import { compliance, createChallenge, finishChallenge, onShortcut, openShortcut, scheduleShortcuts, sim, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
+import { compliance, createChallenge, finishChallenge, onShortcut, openShortcut, sim, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
 import { newLedger, resolveChallenge, type Ledger } from '../game/ledger'
 import { item } from '../progression/catalog'
 import { streakMultiplier } from '../progression/rep'
@@ -10,6 +9,15 @@ import { rigEffects, rigStats } from '../progression/rig'
 import type { Profile, RideResult } from './profile'
 import { demo, planChallenges, type RideLength } from './ridePlan'
 import { Bar, Button, GradeBadge, H, P, Panel } from './ui'
+import { furnaceLayout } from '../race/furnaceLayout'
+import { useRaceHost } from '../race/RaceHost'
+import { RaceView } from '../race/RaceView'
+import { rigMessage, type FrameMsg, type RacePhase } from '../race/protocol'
+import {
+  advanceTrack, challengeSpeed, lapOf, lapsExpected, leaveLane, metersPerMinute, offerShortcut, rivalMeters,
+  shortcutView, startTrack, syncLane, type TrackState,
+} from '../race/trackProgress'
+import { rideLengths } from './ridePlan'
 
 type Phase =
   | { kind: 'warmup'; t: number }
@@ -36,12 +44,20 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   const minutes = useRef(0)
   const runShortcutTaken = useRef(false)
   const done = useRef(false)
-  const [trackWidth, setTrackWidth] = useState(300)
+  const host = useRaceHost()
+  const trackRef = useRef<TrackState>(startTrack())
+  const budget = useRef(0)
+  const reducedMotion = useRef(false)
+  const layout = furnaceLayout
+
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
   const setPedal = (on: boolean) => { pedaling.current = on; setPedalShown(on) }
 
   const startChallenge = (index: number): Phase => {
     const c = plan[index]!
+    budget.current = effects.shortcutsPerChallenge + (c.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
+    host.send(rigMessage(profile.rig, c))
     return {
       kind: 'challenge',
       index,
@@ -49,11 +65,8 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
         planWatts: Math.round(profile.ftp * c.pctFtp),
         ftp: profile.ftp,
         durationS: demo.challengeSeconds,
-        shortcuts: scheduleShortcuts(
-          effects.shortcutsPerChallenge + (c.isBoss && perk === 'bossExtraShortcut' ? 1 : 0),
-          demo.challengeSeconds,
-          Math.random,
-        ),
+        // Shortcuts open as the Dog nears a Shortcut corner on the track (offerShortcut), up to this budget.
+        shortcuts: [],
         burstMultiplier: effects.burstMultiplier,
         firstShortcutDouble: perk === 'firstShortcutDouble' && !runShortcutTaken.current,
         rivalPace: c.rivalPace,
@@ -72,37 +85,74 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     if (p.kind !== 'challenge') return p
     const next = takeShortcut(p.sim)
     if (next !== p.sim) runShortcutTaken.current = true
+    trackRef.current = syncLane(trackRef.current, next)
     return { ...p, sim: next }
   })
+
+  const frameFor = (p: Phase): FrameMsg => {
+    const track = trackRef.current
+    const s = p.kind === 'challenge' ? p.sim : null
+    const view = shortcutView(s, track)
+    return {
+      v: 1, type: 'frame', phase: p.kind as RacePhase,
+      dogMeters: track.dogMeters,
+      rivalMeters: s ? rivalMeters(track, s) : null,
+      cadence: s ? s.cadence : pedaling.current ? 90 : 80,
+      effort: s ? s.power / s.planWatts : 0.7,
+      shortcut: view.shortcut, shortcutIndex: view.index,
+      shortcutMeters: track.lane?.meters ?? 0, shortcutRemainingS: view.remainingS,
+      reducedMotion: reducedMotion.current,
+    }
+  }
+
+  /** Moves the Dog along the track outside Challenges, at an easy ride. */
+  const cruise = (deltaMinutes: number) => { trackRef.current = advanceTrack(trackRef.current, layout, deltaMinutes, 1) }
+
+  useEffect(() => { host.send(rigMessage(profile.rig, null)) }, [])
 
   useEffect(() => {
     const id = setInterval(() => {
       setPhase((p) => {
         switch (p.kind) {
           case 'warmup': {
-            minutes.current += (tick / demo.warmupSeconds) * demo.minutes.warmup
+            const d = (tick / demo.warmupSeconds) * demo.minutes.warmup
+            minutes.current += d
+            cruise(d)
             return p.t + tick >= demo.warmupSeconds ? startChallenge(0) : { ...p, t: p.t + tick }
           }
           case 'challenge': {
-            minutes.current += (tick / demo.challengeSeconds) * demo.minutes.challenge
-            const s = stepChallenge(p.sim, tick, { pedaling: pedaling.current })
+            const d = (tick / demo.challengeSeconds) * demo.minutes.challenge
+            minutes.current += d
+            let s = stepChallenge(p.sim, tick, { pedaling: pedaling.current })
+            const speed = challengeSpeed(p.sim, s)
+            let track = advanceTrack(trackRef.current, layout, d, speed)
+            const metersPerSecond = metersPerMinute(layout) * (demo.minutes.challenge / demo.challengeSeconds) * Math.max(speed, 0.5)
+            ;({ s, state: track } = offerShortcut(s, track, layout, budget.current, metersPerSecond, Math.random))
+            trackRef.current = syncLane(track, s)
             if (s.t < s.durationS) return { ...p, sim: s }
+            trackRef.current = { ...leaveLane(trackRef.current), offered: null }
+            host.send(rigMessage(profile.rig, null))
             const result = finishChallenge(s)
             const c = plan[p.index]!
             ledger.current = resolveChallenge(ledger.current, { ...result, isBoss: c.isBoss }, { roll: Math.random(), chance: effects.noseChance })
             return p.index === plan.length - 1 ? { kind: 'cooldown', t: 0 } : { kind: 'recovery', index: p.index, t: 0 }
           }
           case 'recovery': {
-            minutes.current += (tick / demo.recoverySeconds) * demo.minutes.recovery
+            const d = (tick / demo.recoverySeconds) * demo.minutes.recovery
+            minutes.current += d
+            cruise(d)
             return p.t + tick >= demo.recoverySeconds ? startChallenge(p.index + 1) : { ...p, t: p.t + tick }
           }
           case 'cooldown': {
-            minutes.current += (tick / demo.cooldownSeconds) * demo.minutes.cooldown
+            const d = (tick / demo.cooldownSeconds) * demo.minutes.cooldown
+            minutes.current += d
+            cruise(d)
             if (p.t + tick >= demo.cooldownSeconds) { setTimeout(() => finish(false), 0); return p }
             return { ...p, t: p.t + tick }
           }
         }
       })
+      host.send(frameFor(phaseRef.current))
     }, tick * 1000)
     return () => clearInterval(id)
   }, [])
@@ -119,6 +169,14 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     document.addEventListener('keyup', up)
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
   }, [])
+
+  const laps = lapsExpected(rideLengths[length].minutes)
+  const lapLabel = (
+    <View style={{ position: 'absolute', left: 12, top: 10, backgroundColor: '#180F24CC', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+      <Text style={{ color: color.text, fontWeight: '800' }}>Lap {Math.min(laps, lapOf(trackRef.current.dogMeters, layout))} / ~{laps}</Text>
+    </View>
+  )
+  const soloRace = <RaceView style={{ height: 200 }} strip={{ dog: 0, rival: null, rivalTint: '#AC8AFF', boosted: false }}>{lapLabel}</RaceView>
 
   const records = ledger.current.records
   const last = records[records.length - 1]
@@ -149,6 +207,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     return (
       <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
         {header(warm ? 'Warm-up' : 'Cool-down', (warm ? demo.warmupSeconds : demo.cooldownSeconds) - phase.t)}
+        {soloRace}
         <Panel>
           <H size="sub">{warm ? 'Tonight’s Map' : 'Ride complete'}</H>
           {plan.map((c, i) => (
@@ -158,7 +217,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
             </View>
           ))}
         </Panel>
-        {warm && <P dim>Hold PEDAL (or Space) to stay on target. When a Shortcut appears, tap it (or press S): ride +10% watts for 20–30 s to gain ground.</P>}
+        {warm && <P dim>Hold PEDAL (or Space) to stay on target. When a Shortcut appears, tap it (or press S): climb it for 20–30 s at +10% watts to gain ground.</P>}
       </ScrollView>
     )
   }
@@ -168,6 +227,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     return (
       <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
         {header('Recovery', demo.recoverySeconds - phase.t)}
+        {soloRace}
         {last && (
           <Panel style={{ borderWidth: 2, borderColor: grades[last.grade] }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -198,8 +258,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   const openIndex = openShortcut(s)
   const open = openIndex === null ? null : s.shortcuts[openIndex]!
   const holding = riding && s.power >= target * sim.shortcutHold
-  const ahead = s.shortcuts.filter((spot, i) => !s.taken.includes(i) && spot.opensAt > s.t).length
-  const scale = (d: number) => Math.min(trackWidth - 70, (d / (s.durationS * 1.25)) * (trackWidth - 70))
+  const ahead = Math.max(0, budget.current - s.shortcuts.length)
   const gap = s.dogDist - s.rivalDist
 
   return (
@@ -212,18 +271,15 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
         <Readout label="Cadence" value={`${Math.round(s.cadence)}`} unit="rpm" tint={s.cadence >= sim.cadenceFloor ? color.text : color.error} />
       </View>
 
-      <Pressable accessibilityLabel="Race lane" onPress={doShortcut} onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)} style={{ height: 150, backgroundColor: '#120A1C', borderRadius: 16, overflow: 'hidden', justifyContent: 'center', borderWidth: open ? 2 : 0, borderColor: color.primary }}>
-        <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.5 }} resizeMode="cover" />
-        <View style={{ position: 'absolute', right: 8, top: 0, bottom: 0, width: 3, backgroundColor: color.warning, opacity: 0.7 }} />
-        <Image source={art.rider} style={{ position: 'absolute', left: scale(s.rivalDist), top: 8, width: 62, height: 62, tintColor: c.isBoss ? '#FFA45E' : '#AC8AFF', opacity: 0.85 }} />
-        <Image source={art.rider} style={{ position: 'absolute', left: scale(s.dogDist), top: 74, width: 66, height: 66 }} />
-        {riding && <View style={{ position: 'absolute', left: 0, right: 0, top: 138, height: 3, backgroundColor: holding ? color.primary : color.outline, opacity: 0.9 }} />}
-        {riding && holding && <Text style={{ position: 'absolute', left: Math.max(0, scale(s.dogDist) - 26), top: 92, color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}
-        {open && (
-          <View style={{ position: 'absolute', right: 16, bottom: 10, backgroundColor: color.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: color.onPrimary, fontWeight: '900' }}>⤴ SHORTCUT</Text>
-          </View>
-        )}
+      <Pressable accessibilityLabel={open ? 'Take the Shortcut' : 'Race'} onPress={doShortcut} style={{ height: 220 }}>
+        <RaceView style={{ flex: 1, borderWidth: open ? 2 : 0, borderColor: color.primary }} strip={{ dog: s.dogDist, rival: s.rivalDist, rivalTint: c.isBoss ? '#FFA45E' : '#AC8AFF', boosted: holding }}>
+          {lapLabel}
+          {open && (
+            <View style={{ position: 'absolute', right: 12, bottom: 10, backgroundColor: color.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Text style={{ color: color.onPrimary, fontWeight: '900' }}>⤴ SHORTCUT</Text>
+            </View>
+          )}
+        </RaceView>
       </Pressable>
       <Text style={{ color: gap >= 0 ? color.connected : color.secondary, fontWeight: '700', textAlign: 'center' }}>
         {gap >= 0 ? `Ahead by ${gap.toFixed(1)}` : `Behind by ${(-gap).toFixed(1)}`} · {c.quirkText}
@@ -281,7 +337,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
             <>
               <Text style={{ color: color.secondary, fontSize: 16, fontWeight: '800', textAlign: 'center' }}>Watch for a Shortcut</Text>
               <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>
-                {s.shortcutGain > 0 ? `Gained +${s.shortcutGain.toFixed(1)}` : ahead > 0 ? `${ahead} more coming` : 'None left this Challenge'}
+                {s.shortcutGain > 0 ? `Gained +${s.shortcutGain.toFixed(1)}` : ahead > 0 ? `${ahead} left · at the hazard corners` : 'None left this Challenge'}
               </Text>
             </>
           )}
