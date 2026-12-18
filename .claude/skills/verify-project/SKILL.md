@@ -1,11 +1,11 @@
 ---
 name: verify-project
-description: "Repeatable iOS and Android journey verification for badDogBikes: confirms prerequisites, runs doctor check, and tracks feature journey status."
+description: "Repeatable iOS journey verification for badDogBikes: confirms prerequisites, runs doctor check, and tracks feature journey status."
 ---
 
 # verify-project
 
-**Trigger:** `/verify-project` or any task requiring iOS or Android device journeys for badDogBikes.
+**Trigger:** `/verify-project` or any task requiring iOS device journeys for badDogBikes.
 
 Load before simulator or emulator work. Use T3 device tools and an installed development build. Do not use Expo Go or `expo run:*`.
 
@@ -15,7 +15,7 @@ Before writing, changing, or reviewing verification tests, read `~/.agents/skill
 
 ## 1. Prerequisites
 
-Select the journey and target platform before checking prerequisites. For a run covering both platforms, apply shared blockers to both targeted runs. A platform-specific blocker affects only that platform.
+Verify only on iOS. Android is outside the current scope. Leave its matrix entries unverified and do not start an Android build or emulator.
 
 **Before any early exit**, including setup, doctor, Metro, device, connection, and journey failures, finalize the affected run:
 
@@ -83,7 +83,7 @@ The launch journey needs no trainer or pairing. For trainer-dependent simulator 
 
 See [features/launch.md](features/launch.md) for the full launch journey (verifies #2).
 
-Run it on both iOS and Android **separately** before merging #2. Each platform requires its own evidence file. A passing run requires its own screenshot.
+Run the launch journey on the iOS Simulator before merging #2. Record local evidence and a screenshot of the placeholder home.
 
 ---
 

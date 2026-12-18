@@ -2,11 +2,11 @@
 
 Use the [verification skill](../SKILL.md) for shared setup and device steps. The issue column identifies the feature under verification. The prerequisite column lists its direct issue dependencies. Run each journey on a checkout that includes the feature under verification and its prerequisites.
 
-Track iOS and Android independently as **planned**, **passed** with local evidence, or **blocked** with the reason and prerequisite issue when applicable. Before stopping an attempted run, update the affected platform’s cell and record the blocker in local evidence. Keep evidence paths and logs in the ignored local evidence directory. Rows marked **separate** are independent acceptance checks and do not gate simulator journeys.
+Verify iOS only. Android entries are outside the current scope. Track iOS as **planned**, **passed** with local evidence, or **blocked** with the reason and prerequisite issue when applicable. Before stopping an attempted run, update the affected platform’s cell and record the blocker in local evidence. Keep evidence paths and logs in the ignored local evidence directory. Rows marked **separate** are independent acceptance checks and do not gate simulator journeys.
 
 | Journey | Issue | iOS status | Android status | Prerequisite |
 |---|---|---|---|---|
-| [Launch — placeholder home](launch.md) | #2 | planned | planned | None |
+| [Launch — placeholder home](launch.md) | #2 | passed (b79b94f) | unverified | None |
 | **Onboarding — FTP entry and estimated FTP** | #14 | planned | planned | #5, #12 |
 | **Trainer connection — scan, pair, reconnect** | #8 | separate | separate | Physical FTMS trainer and phone, #4, #7, #16 |
 | **Ride setup — Level Type, duration, Depth** | #7 | planned | planned | #3, #4, #5, #6 |
