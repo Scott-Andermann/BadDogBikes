@@ -126,3 +126,16 @@ test('Drills mark short segments inside Endurance Challenges at steady zone 2 po
     }
   }
 })
+
+test('every Endurance Challenge stays in zone 2, including those without Drills', () => {
+  for (const durationMinutes of [45, 60, 90, 120]) {
+    for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 100]) {
+      const plan = buildPlan({ levelType: 'endurance', durationMinutes, depth, ftpWatts: 240 })
+      for (const phase of plan.phases) {
+        if (phase.kind !== 'challenge') continue
+        expect(phase.targetWatts).toBeGreaterThanOrEqual(135)
+        expect(phase.targetWatts).toBeLessThanOrEqual(180)
+      }
+    }
+  }
+})
