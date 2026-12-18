@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { buildPlan, type LevelType, type PlanInput } from '../core/plan'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { startSimulatedRide } from '../core/simulated-ride'
 import { simulatedTrainerProfiles, type SimulatedTrainerProfile } from '../core/trainer-simulator'
-import { color, grades, radius, regions, space, type } from '../design/theme'
+import { color, grades, radius, regions, space, touch, type } from '../design/theme'
 import { driveRideClock } from './ride-clock'
 import { profileLabels, TrainerButton } from './trainer-preview'
 
@@ -167,7 +175,8 @@ function RideSession({
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failed, setFailed] = useState(false)
   const { width, height, fontScale } = useWindowDimensions()
-  const compact = width > height || height < 650 || width < 360 || fontScale >= 1.3
+  const landscape = width > height
+  const compact = landscape || height <= 667 || width < 360 || fontScale >= 1.3
 
   useEffect(() => {
     let cancelled = false
@@ -273,23 +282,33 @@ function RideSession({
     )
   }
 
+  const pauseLabel = paused ? 'Resume Ride' : 'Pause Ride'
+  const togglePause = () => act(paused ? controller.resume : controller.pause)
+  const confirmForfeit = () =>
+    Alert.alert('Forfeit this Ride?', 'This ends the Ride and shows your results so far.', [
+      { text: 'Keep Ride', style: 'cancel' },
+      { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.forfeit) },
+    ])
+
   const controls = (
     <View style={styles.row}>
-      <TrainerButton
-        primary
-        disabled={!connected}
-        label={paused ? 'Resume Ride' : 'Pause Ride'}
-        onPress={() => act(paused ? controller.resume : controller.pause)}
-      />
-      <TrainerButton
-        label="Forfeit"
-        onPress={() =>
-          Alert.alert('Forfeit this Ride?', 'This ends the Ride and shows your results so far.', [
-            { text: 'Keep Ride', style: 'cancel' },
-            { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.forfeit) },
-          ])
-        }
-      />
+      {compact ? (
+        <>
+          <RideIconButton
+            primary
+            disabled={!connected}
+            label={pauseLabel}
+            icon={paused ? '▶' : 'Ⅱ'}
+            onPress={togglePause}
+          />
+          <RideIconButton label="Forfeit" icon="■" onPress={confirmForfeit} />
+        </>
+      ) : (
+        <>
+          <TrainerButton primary disabled={!connected} label={pauseLabel} onPress={togglePause} />
+          <TrainerButton label="Forfeit" onPress={confirmForfeit} />
+        </>
+      )}
     </View>
   )
 
@@ -317,7 +336,7 @@ function RideSession({
     },
   ]
   const instrument = ({ label, shortLabel, value }: (typeof instruments)[number]) => (
-    <Metric key={label} label={label} value={value} shortLabel={compact ? shortLabel : undefined} />
+    <Metric key={label} label={label} value={value} shortLabel={landscape ? shortLabel : label} />
   )
   const statusDetails = (
     <View style={styles.statusDetails}>
@@ -341,20 +360,19 @@ function RideSession({
 
   return (
     <View style={[styles.livePage, compact && styles.compactPage]}>
-      {!compact && controls}
-      <View style={[styles.panel, compact && styles.instrumentStrip]}>
+      {controls}
+      <View style={[styles.panel, compact && styles.compactPanel]}>
         {!compact && statusDetails}
-        {compact ? (
-          instruments.map(instrument)
+        {landscape ? (
+          <View style={styles.metricRow}>{instruments.map(instrument)}</View>
         ) : (
           <>
-            <View style={styles.row}>{instruments.slice(0, 2).map(instrument)}</View>
-            <View style={styles.row}>{instruments.slice(2).map(instrument)}</View>
+            <View style={styles.metricRow}>{instruments.slice(0, 2).map(instrument)}</View>
+            <View style={styles.metricRow}>{instruments.slice(2).map(instrument)}</View>
           </>
         )}
       </View>
       <ScrollView style={styles.rideScroll} contentContainerStyle={styles.resultsContent}>
-        {compact && controls}
         {compact && statusDetails}
         {results}
       </ScrollView>
@@ -371,26 +389,54 @@ function Metric({
   value: string
   shortLabel?: string
 }) {
-  const maxFontSizeMultiplier = shortLabel === undefined ? undefined : 1.2
+  const live = shortLabel !== undefined
   return (
     <View
-      style={shortLabel === undefined ? styles.metric : styles.compactMetric}
+      style={live ? styles.liveMetric : styles.metric}
       accessible
       accessibilityLabel={`${label}, ${value === '—' ? 'unavailable' : value}`}
     >
-      <Text
-        maxFontSizeMultiplier={maxFontSizeMultiplier}
-        style={[styles.caption, shortLabel !== undefined && styles.compactLabel]}
-      >
+      <Text adjustsFontSizeToFit={live} numberOfLines={live ? 1 : undefined} style={styles.caption}>
         {shortLabel ?? label}
       </Text>
-      <Text
-        maxFontSizeMultiplier={maxFontSizeMultiplier}
-        style={[styles.number, shortLabel !== undefined && styles.compactNumber]}
-      >
+      <Text adjustsFontSizeToFit={live} numberOfLines={live ? 1 : undefined} style={styles.number}>
         {value}
       </Text>
     </View>
+  )
+}
+
+function RideIconButton({
+  label,
+  icon,
+  primary,
+  disabled,
+  onPress,
+}: {
+  label: string
+  icon: string
+  primary?: boolean
+  disabled?: boolean
+  onPress: () => void
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.iconButton,
+        primary && styles.primaryIconButton,
+        pressed && styles.pressedIconButton,
+        disabled && styles.disabledIconButton,
+      ]}
+    >
+      <Text allowFontScaling={false} style={[styles.heading, primary && styles.primaryIcon]}>
+        {icon}
+      </Text>
+    </Pressable>
   )
 }
 
@@ -410,10 +456,23 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   compactPage: { padding: space.sm, gap: space.sm },
-  instrumentStrip: { flexDirection: 'row', padding: space.xs, gap: space.xs },
-  compactMetric: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
-  compactLabel: { fontSize: 11, textAlign: 'center' },
-  compactNumber: { fontSize: 16 },
+  compactPanel: { padding: space.sm, gap: space.xs },
+  metricRow: { flexDirection: 'row', gap: space.sm },
+  liveMetric: { flex: 1, minWidth: 0 },
+  iconButton: {
+    width: touch.minimum,
+    height: touch.minimum,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.control,
+    backgroundColor: color.raised,
+    borderWidth: 1,
+    borderColor: color.outline,
+  },
+  primaryIconButton: { backgroundColor: color.primary, borderColor: color.primary },
+  primaryIcon: { color: color.onPrimary },
+  pressedIconButton: { borderColor: color.focus },
+  disabledIconButton: { opacity: 0.5 },
   statusDetails: { gap: space.xs },
   rideScroll: { flex: 1 },
   resultsContent: { gap: space.md, paddingBottom: space.lg },
