@@ -3,7 +3,11 @@ import { startRide } from './ride-engine'
 import type { TrainerClock, TrainerTelemetry } from './trainer-link'
 import { createSimulatedTrainer, type SimulatedTrainerProfile } from './trainer-simulator'
 
-async function setup(profile: SimulatedTrainerProfile = 'perfect', onFinish?: () => void) {
+async function setup(
+  profile: SimulatedTrainerProfile = 'perfect',
+  onFinish?: () => void,
+  interruptStart = false,
+) {
   let nowMs = 10_000
   const timers = new Set<{ next: number; interval: number; callback: () => void }>()
   const clock: TrainerClock = {
@@ -51,6 +55,12 @@ async function setup(profile: SimulatedTrainerProfile = 'perfect', onFinish?: ()
     return unsubscribeTelemetry
   })
   const plan = buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 })
+  if (interruptStart) {
+    setTarget.mockImplementationOnce(() => {
+      void trainer.disconnect()
+      void trainer.connect(device.id)
+    })
+  }
   const ride = startRide(plan, trainer, clock, onFinish)
   return {
     advance,
@@ -305,4 +315,13 @@ test('a disconnect during target dispatch leaves the new Challenge paused', asyn
   expect(timers.size).toBe(0)
   ride.forfeit()
   expect(ride.getSnapshot().challenges).toMatchObject([{ riddenMs: 0, samples: [] }])
+})
+
+test('requires resume after a brief outage during initial dispatch', async () => {
+  const { advance, ride } = await setup('perfect', undefined, true)
+  advance(1_000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', connected: true, riddenMs: 0 })
+  ride.resume()
+  advance(1_000)
+  expect(ride.getSnapshot().riddenMs).toBe(1_000)
 })
