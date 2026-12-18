@@ -457,3 +457,62 @@ test('sustained above-Plan effort earns Surge credit despite a short telemetry g
   )
   expect(challenge.surgeCompletedWithEffort).toBe(true)
 })
+
+async function startLateSurgeRide() {
+  const clock = createSimulatedClock()
+  const trainer = createSimulatedTrainer(clock, 'perfect')
+  const [device] = await trainer.scan()
+  if (!device) throw new Error('Simulated Trainer missing')
+  await trainer.connect(device.id)
+  const setTarget = jest.spyOn(trainer, 'setTargetWatts')
+  let deliver: (sample: TrainerTelemetry) => void = () => {}
+  jest.spyOn(trainer, 'subscribeTelemetry').mockImplementation((listener) => {
+    deliver = listener
+    return () => {}
+  })
+  const ride = startRide(
+    {
+      ftpWatts: 200,
+      drills: [],
+      phases: [
+        { kind: 'challenge', durationMs: 60_000, targetWatts: 190 },
+        { kind: 'recovery', durationMs: 10_000, targetWatts: 100 },
+      ],
+    },
+    trainer,
+    clock,
+  )
+  clock.advanceBy(50_000)
+  return { clock, deliver, ride, setTarget }
+}
+
+test('a Surge tapped 10 s before the Challenge ends is shortened, spends a charge and ends with the Challenge', async () => {
+  const { clock, ride, setTarget } = await startLateSurgeRide()
+  expect(ride.surge()).toBe(true)
+  expect(setTarget).toHaveBeenLastCalledWith(209)
+  expect(ride.getSnapshot()).toMatchObject({
+    targetWatts: 209,
+    surgeChargesRemaining: 1,
+    surgeRemainingMs: 10_000,
+  })
+  clock.advanceBy(10_000)
+  expect(ride.getSnapshot()).toMatchObject({
+    phaseIndex: 1,
+    targetWatts: 100,
+    surgeRemainingMs: 0,
+    surgeChargesRemaining: 0,
+  })
+  expect(setTarget).toHaveBeenLastCalledWith(100)
+})
+
+test('sustained above-Plan effort through a shortened Surge earns Surge credit', async () => {
+  const { clock, deliver, ride } = await startLateSurgeRide()
+  expect(ride.surge()).toBe(true)
+  for (let atMs = 51_000; atMs < 60_000; atMs += 1_000) {
+    clock.advanceBy(atMs - clock.nowMs())
+    deliver({ timestampMs: atMs, powerWatts: 209, cadenceRpm: 90 })
+  }
+  clock.advanceBy(10_000)
+  const [challenge] = ride.getSnapshot().challenges
+  expect(challenge?.surgeCompletedWithEffort).toBe(true)
+})

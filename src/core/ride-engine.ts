@@ -267,7 +267,7 @@ export function startRide(
     surge() {
       sync()
       const { ftpWatts } = plan
-      const endMs = riddenMs + surgeBalance.durationMs
+      const endMs = Math.min(riddenMs + surgeBalance.durationMs, phaseStartMs + phase.durationMs)
       if (
         dispatching ||
         status !== 'riding' ||
@@ -275,7 +275,6 @@ export function startRide(
         phase.kind !== 'challenge' ||
         activeSurge ||
         surges.length >= surgeBalance.chargesPerChallenge ||
-        endMs > phaseStartMs + phase.durationMs ||
         ftpWatts === undefined ||
         !Number.isFinite(ftpWatts)
       ) {
