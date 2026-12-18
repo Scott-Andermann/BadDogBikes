@@ -91,3 +91,25 @@ test('manual disconnect during an outage cancels automatic reconnect', async () 
   await link.disconnect()
   expect(jest.getTimerCount()).toBe(0)
 })
+
+test('disconnecting from a connection listener supersedes the connected notification', async () => {
+  const link = createSimulatedTrainer(clock, 'disconnect-reconnect')
+  const states: string[] = []
+  const samples: TrainerTelemetry[] = []
+  await connect(link)
+  jest.advanceTimersByTime(10_000)
+
+  link.subscribeConnectionState((state) => {
+    if (state === 'connected') void link.disconnect()
+  })
+  link.subscribeConnectionState((state) => {
+    states.push(state)
+    expect(link.getConnectionState()).toBe(state)
+  })
+  link.subscribeTelemetry((sample) => samples.push(sample))
+
+  jest.advanceTimersByTime(10_000)
+
+  expect(states).toEqual(['disconnected'])
+  expect(samples).toEqual([])
+})

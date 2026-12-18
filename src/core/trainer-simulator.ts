@@ -29,13 +29,18 @@ export function createSimulatedTrainer(
   const stateListeners = new Set<(state: TrainerConnectionState) => void>()
   const telemetryListeners = new Set<(sample: TrainerTelemetry) => void>()
   let state: TrainerConnectionState = 'disconnected'
+  let stateVersion = 0
   let targetWatts = 0
   let stop: (() => void) | undefined
 
   function changeState(next: TrainerConnectionState) {
     if (state === next) return
     state = next
-    for (const listener of stateListeners) listener(next)
+    const version = ++stateVersion
+    for (const listener of stateListeners) {
+      if (stateVersion !== version) break
+      listener(next)
+    }
   }
 
   return {
