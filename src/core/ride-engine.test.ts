@@ -292,3 +292,16 @@ test('keeps the telemetry delivery that discovers natural completion', async () 
     targetWatts: 190,
   })
 })
+
+test('a disconnect during target dispatch leaves the new Challenge paused', async () => {
+  const { advance, ride, setTarget, trainer, deliver, timers } = await setup()
+  setTarget.mockImplementationOnce(() => {
+    void trainer.disconnect()
+  })
+  advance(361_000)
+  deliver({ timestampMs: 371_000, powerWatts: 190, cadenceRpm: 90 })
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', phaseRiddenMs: 0 })
+  expect(timers.size).toBe(0)
+  ride.forfeit()
+  expect(ride.getSnapshot().challenges).toMatchObject([{ riddenMs: 0, samples: [] }])
+})
