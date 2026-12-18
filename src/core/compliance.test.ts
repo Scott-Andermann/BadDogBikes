@@ -57,3 +57,17 @@ test.each([
     compliance: null,
   })
 })
+
+test.each([
+  [239.39999999999998, 'loss', 0],
+  [239.4, 'pass', 1],
+  [264.6, 'pass', 1],
+  [264.6000000000001, 'loss', 0],
+])('judges %d W against a 252 W target', (powerWatts, outcome, compliance) => {
+  const samples = [{ timestampMs: 2000, powerWatts, cadenceRpm: 80, targetWatts: 252 }]
+
+  expect(judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [] })).toEqual({
+    outcome,
+    compliance,
+  })
+})

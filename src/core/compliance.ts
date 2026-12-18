@@ -43,11 +43,9 @@ export function judgeCompliance({
 
     eligible++
     cadenceCollapsed ||= cadenceRpm < thresholds.cadenceFloorRpm
-    const scaledPower = powerWatts * 100
-    if (
-      scaledPower >= targetWatts * (100 - thresholds.powerTolerancePercent) &&
-      scaledPower <= targetWatts * (100 + thresholds.powerTolerancePercent)
-    ) {
+    const lowerWatts = (targetWatts * (100 - thresholds.powerTolerancePercent)) / 100
+    const upperWatts = (targetWatts * (100 + thresholds.powerTolerancePercent)) / 100
+    if (powerWatts >= lowerWatts && powerWatts <= upperWatts) {
       inBand++
     }
   }
