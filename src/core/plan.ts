@@ -86,24 +86,35 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts }: PlanI
   const ftpPerPercent = ftpWatts / 100
   const watts = (percent: number) => Math.round(ftpPerPercent * percent)
   const { start, cap } = tuning.challengePercent
+  const warmUpWatts = watts(SUPPORT_TARGET_PERCENT.warmUp)
   const coolDownWatts = watts(SUPPORT_TARGET_PERCENT.coolDown)
   if (coolDownWatts < 1 || !Number.isSafeInteger(watts(cap))) {
     throw new RangeError('FTP must produce positive, safe whole-watt targets')
   }
 
-  let challengeWatts = watts(Math.min(start + (depth - 1) * DEPTH_STEP_PERCENT, cap))
+  let minChallengeWatts = watts(start)
+  let maxChallengeWatts = watts(cap)
   if (levelType === 'endurance') {
     const minWatts = Math.ceil(ftpPerPercent * ENDURANCE_ZONE_PERCENT.min)
     const maxWatts = Math.floor(ftpPerPercent * ENDURANCE_ZONE_PERCENT.max)
     if (minWatts > maxWatts) {
       throw new RangeError('FTP must allow a whole-watt Endurance target in zone 2')
     }
-    challengeWatts = Math.max(minWatts, Math.min(challengeWatts, maxWatts))
+    minChallengeWatts = Math.max(minWatts, Math.min(minChallengeWatts, maxWatts))
+    maxChallengeWatts = Math.min(maxChallengeWatts, maxWatts)
   }
+  // Depth 1 has the easiest Challenge, and warm-up has the highest support target.
+  if (minChallengeWatts <= warmUpWatts) {
+    throw new RangeError(
+      'FTP must produce a higher whole-watt Challenge target than support targets',
+    )
+  }
+  const challengeWatts = Math.max(
+    minChallengeWatts,
+    Math.min(watts(Math.min(start + (depth - 1) * DEPTH_STEP_PERCENT, cap)), maxChallengeWatts),
+  )
   const drills: DrillMarker[] = []
-  const phases: PlanPhase[] = [
-    { kind: 'warmUp', durationMs: warmUpMs, targetWatts: watts(SUPPORT_TARGET_PERCENT.warmUp) },
-  ]
+  const phases: PlanPhase[] = [{ kind: 'warmUp', durationMs: warmUpMs, targetWatts: warmUpWatts }]
   for (let index = 0; index < challengeCount; index += 1) {
     if (index > 0) {
       phases.push({

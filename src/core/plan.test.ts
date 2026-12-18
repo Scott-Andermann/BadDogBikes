@@ -80,9 +80,18 @@ test.each([1, 100])('rejects unrepresentable Endurance FTP at Depth %i', (depth)
   ).toThrow(RangeError)
 })
 
+test.each([1, 100])(
+  'rejects FTP that makes Endurance support equal to Challenges at Depth %i',
+  (depth) => {
+    expect(() =>
+      buildPlan({ levelType: 'endurance', durationMinutes: 45, depth, ftpWatts: 5 }),
+    ).toThrow(RangeError)
+  },
+)
+
 test.each([1, 100])('keeps representable low FTP in zone 2 at Depth %i', (depth) => {
-  const { phases } = buildPlan({ levelType: 'endurance', durationMinutes: 45, depth, ftpWatts: 5 })
-  expect(phases.map(({ targetWatts }) => targetWatts)).toEqual([3, 3, 3, 3, 3, 3, 2])
+  const { phases } = buildPlan({ levelType: 'endurance', durationMinutes: 45, depth, ftpWatts: 6 })
+  expect(phases.map(({ targetWatts }) => targetWatts)).toEqual([3, 4, 3, 4, 3, 4, 3])
 })
 
 test.each([1, Number.MAX_VALUE])('rejects FTP %s with invalid whole-watt targets', (ftpWatts) => {
