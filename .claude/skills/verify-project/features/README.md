@@ -1,0 +1,37 @@
+# Journey matrix
+
+Use the [verification skill](../SKILL.md) for shared setup and device steps. The issue column identifies the feature under verification. The prerequisite column lists its direct issue dependencies. Run each journey on a checkout that includes the feature under verification and its prerequisites.
+
+Verify iOS only. Android entries are outside the current scope. Track iOS as **planned**, **passed** with local evidence, or **blocked** with the reason and prerequisite issue when applicable. Before stopping an attempted run, update the affected platform’s cell and record the blocker in local evidence. Keep evidence paths and logs in the ignored local evidence directory. Rows marked **separate** are independent acceptance checks and do not gate simulator journeys.
+
+| Journey                                                     | Issue    | iOS status       | Android status | Prerequisite                                    |
+| ----------------------------------------------------------- | -------- | ---------------- | -------------- | ----------------------------------------------- |
+| [Launch — placeholder home](launch.md)                      | #2       | passed (b79b94f) | unverified     | None                                            |
+| **Onboarding — FTP entry and estimated FTP**                | #14      | planned          | planned        | #5, #12                                         |
+| **Trainer connection — scan, pair, reconnect**              | #8       | separate         | separate       | Physical FTMS trainer and phone, #4, #7, #16    |
+| **Ride setup — Level Type, duration, Depth**                | #7       | planned          | planned        | #3, #4, #5, #6                                  |
+| **Dog selection**                                           | #13      | planned          | planned        | #10, #12                                        |
+| **Invalid input recovery — bad FTP**                        | #14      | planned          | planned        | #5, #12                                         |
+| **No trainer — retry pairing after restoring availability** | #8       | separate         | separate       | Physical phone and trainer, #4, #7, #16         |
+| **Endurance Level Type**                                    | #7       | planned          | planned        | #3, #4, #5, #6                                  |
+| **Threshold Level Type**                                    | #7       | planned          | planned        | #3, #4, #5, #6                                  |
+| **VO2 Max Level Type**                                      | #7       | planned          | planned        | #3, #4, #5, #6                                  |
+| **Ramp Test**                                               | #14      | planned          | planned        | #5, #12                                         |
+| **Surge — tap, limit, cap enforcement**                     | #9       | planned          | planned        | #5, #7                                          |
+| **Challenge compliance and grading**                        | #7       | planned          | planned        | #3, #4, #5, #6                                  |
+| **Recovery choices and countdown**                          | #10      | planned          | planned        | #3, #6, #7                                      |
+| **Recovery timeout auto-pick**                              | #10      | planned          | planned        | #3, #6, #7                                      |
+| **Map branching — route selection**                         | #10      | planned          | planned        | #3, #6, #7                                      |
+| **Shop nodes — Bones spend**                                | #13      | planned          | planned        | #10, #12                                        |
+| **Boss encounter and Depth advance**                        | #10, #12 | planned          | planned        | #3, #6, #7 (Boss); #12 (Depth)                  |
+| **Pause — freeze Challenge clock**                          | #5       | planned          | planned        | #3, #4                                          |
+| **Disconnect — auto-pause and resume**                      | #5       | planned          | planned        | #3, #4                                          |
+| **Forfeit — quit and retain ridden samples**                | #7       | planned          | planned        | #3, #4, #5, #6                                  |
+| **Forfeit — Rewards kept, no Depth after restart**          | #12      | planned          | planned        | #5, #6, #7                                      |
+| **Persistence — FTP, Depth, Bones survive restart**         | #12      | planned          | planned        | #6, #7                                          |
+| **Rotation — portrait ↔ landscape during Ride**             | #11      | planned          | planned        | #7                                              |
+| **Reduced motion**                                          | #11      | planned          | planned        | #7                                              |
+| **FIT export — cancel and retry**                           | #15      | planned          | planned        | #5, #7                                          |
+| **Physical FTMS probe and ERG acceptance**                  | #16, #8  | separate         | separate       | Physical hardware; keep independent work moving |
+| **Frame rate — 60 fps during Race scene**                   | #11      | separate         | separate       | Physical device; Skia profiling in #11          |
+| **Manual Strava import acceptance**                         | manual   | separate         | separate       | #15 passing                                     |
