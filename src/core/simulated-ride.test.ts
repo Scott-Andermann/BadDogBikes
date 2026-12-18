@@ -103,3 +103,24 @@ it('holds ridden time through an outage and a manual pause, then forfeits only u
   clock.advanceBy(1_800_000)
   expect(ride.getSnapshot()).toEqual(forfeited)
 })
+
+it('stops all scheduled work at completion even when the screen stops polling', async () => {
+  const clock = createSimulatedClock()
+  let ticks = 0
+  await startSimulatedRide(
+    { levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 },
+    {
+      nowMs: clock.nowMs,
+      every: (interval, callback) =>
+        clock.every(interval, () => {
+          ticks++
+          callback()
+        }),
+    },
+  )
+  clock.advanceBy(1_800_000)
+  const atFinish = ticks
+  expect(atFinish).toBeGreaterThan(0)
+  clock.advanceBy(5_000)
+  expect(ticks).toBe(atFinish)
+})

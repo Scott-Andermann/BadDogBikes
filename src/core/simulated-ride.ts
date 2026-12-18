@@ -19,11 +19,9 @@ export async function startSimulatedRide(
   if (!device) throw new Error('Simulated Trainer is unavailable')
   await trainer.connect(device.id)
 
-  const ride = startRide(plan, trainer, clock)
   const bossPhaseIndex = plan.phases.map(({ kind }) => kind).lastIndexOf('challenge')
   let ledger = createRunLedger()
   let telemetry: TrainerTelemetry | null = null
-  let cleanedUp = false
 
   const unsubscribeTelemetry = trainer.subscribeTelemetry((sample) => {
     telemetry = sample
@@ -33,13 +31,13 @@ export async function startSimulatedRide(
   })
 
   function cleanup() {
-    if (cleanedUp) return
-    cleanedUp = true
     unsubscribeTelemetry()
     unsubscribeConnection()
     telemetry = null
     void trainer.disconnect()
   }
+
+  const ride = startRide(plan, trainer, clock, cleanup)
 
   function getSnapshot() {
     const { challenges, ...state } = ride.getSnapshot()
@@ -54,7 +52,6 @@ export async function startSimulatedRide(
     }
 
     const terminal = state.status === 'completed' || state.status === 'forfeit'
-    if (terminal) cleanup()
     const phase = state.phaseIndex === null ? undefined : plan.phases[state.phaseIndex]
     return {
       ...state,
@@ -77,16 +74,11 @@ export async function startSimulatedRide(
     }
   }
 
-  function forfeit() {
-    ride.forfeit()
-    cleanup()
-  }
-
   return {
     getSnapshot,
     pause: ride.pause,
     resume: ride.resume,
-    forfeit,
-    dispose: forfeit,
+    forfeit: ride.forfeit,
+    dispose: ride.forfeit,
   }
 }
