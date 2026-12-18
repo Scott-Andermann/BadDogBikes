@@ -332,11 +332,18 @@ function RideSession({
 
   const pauseLabel = paused ? 'Resume Ride' : 'Pause Ride'
   const togglePause = () => act(paused ? controller.ride.resume : controller.ride.pause)
-  const confirmForfeit = () =>
-    Alert.alert('Forfeit this Ride?', 'This ends the Ride and shows your results so far.', [
-      { text: 'Keep Ride', style: 'cancel' },
-      { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.ride.forfeit) },
-    ])
+  const confirmForfeit = () => {
+    act(controller.ride.pause)
+    if (controller.ride.getSnapshot().summary) return
+    Alert.alert(
+      'Forfeit this Ride?',
+      'Your Ride is paused. Forfeit to end it and see your results.',
+      [
+        { text: 'Keep Ride', style: 'cancel' },
+        { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.ride.forfeit) },
+      ],
+    )
+  }
 
   const controls = (
     <View style={styles.row}>
