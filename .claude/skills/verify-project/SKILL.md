@@ -1,6 +1,6 @@
 ---
 name: verify-project
-description: "Repeatable iOS journey verification for badDogBikes: confirms prerequisites, runs doctor check, and tracks feature journey status."
+description: 'Repeatable iOS journey verification for badDogBikes: confirms prerequisites, runs doctor check, and tracks feature journey status.'
 ---
 
 # verify-project
@@ -25,12 +25,12 @@ Verify only on iOS. Android is outside the current scope. Leave its matrix entri
 
 All journeys require the following before starting. See the journey matrix in [features/README.md](features/README.md) for per-journey prerequisites.
 
-| # | Prerequisite | How to verify |
-|---|---|---|
-| 1 | Expo project manifest present | `ls package.json app.json` in project root |
-| 2 | Dependencies installed | `ls node_modules/.bin/expo` |
-| 3 | Development build installed on target device | Verify the build and install evidence below before opening the app. |
-| 4 | T3 `device_list` returns the target device | `device_list` lists the simulator or emulator row |
+| #   | Prerequisite                                 | How to verify                                                       |
+| --- | -------------------------------------------- | ------------------------------------------------------------------- |
+| 1   | Expo project manifest present                | `ls package.json app.json` in project root                          |
+| 2   | Dependencies installed                       | `ls node_modules/.bin/expo`                                         |
+| 3   | Development build installed on target device | Verify the build and install evidence below before opening the app. |
+| 4   | T3 `device_list` returns the target device   | `device_list` lists the simulator or emulator row                   |
 
 Read the selected platform’s app ID from the checkout’s `app.json`: `expo.ios.bundleIdentifier` for iOS or `expo.android.package` for Android. Record it and use that value in every device command that takes an app ID. A missing ID blocks the affected platform.
 
@@ -50,11 +50,11 @@ Run once per session before the first journey. Save results to `evidence/YYYY-MM
 
 Read `package.json` first. Only run scripts listed there. No fallback commands.
 
-| Script key | Command |
-|---|---|
-| `lint` | `npm run lint` |
-| `typecheck` | `npm run typecheck` |
-| `test` | `npm run test` |
+| Script key     | Command                |
+| -------------- | ---------------------- |
+| `lint`         | `npm run lint`         |
+| `typecheck`    | `npm run typecheck`    |
+| `test`         | `npm run test`         |
 | `format:check` | `npm run format:check` |
 
 Record each command’s output and exit status. If a key is absent, record `<key> not in manifest; skipped`. For the scaffold and subsequent branches, any missing or failing check, including `format:check`, blocks verification and push. Finalize each affected run as blocked before stopping. Resolve the cause and rerun all four checks before attempting launch.
@@ -140,6 +140,7 @@ Issues #4 and #5 provide clock injection seams. A later slice of [#17](https://g
 ## 9. Updating this skill
 
 When a journey status changes:
+
 1. Update the status cell in [features/README.md](features/README.md).
 2. Keep run-specific paths and details in the ignored local evidence directory.
 3. When a new feature issue ships, add its journey row before closing that issue's PR.
