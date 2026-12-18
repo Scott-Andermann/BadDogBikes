@@ -22,15 +22,20 @@ public class RaceBridge : MonoBehaviour
     void Awake()
     {
         Screen.fullScreen = false;
-        if (!FindAnyObjectByType<RaceDirector>()) new GameObject("RaceDirector").AddComponent<RaceDirector>();
         // Any uncaught exception hands the Ride to the 2D strip for the rest of the session.
+        // Subscribed first, so a failure while the director builds the world is reported too.
         Application.logMessageReceived += (message, stack, type) =>
         {
-            if (type == LogType.Exception) Send(JsonUtility.ToJson(new Error { message = message }));
+            if (type != LogType.Exception) return;
+            failed = true;
+            Send(JsonUtility.ToJson(new Error { message = message }));
         };
+        if (!FindAnyObjectByType<RaceDirector>()) new GameObject("RaceDirector").AddComponent<RaceDirector>();
     }
 
-    void Start() => Send("{\"v\":1,\"type\":\"ready\"}");
+    bool failed;
+
+    void Start() { if (!failed) Send("{\"v\":1,\"type\":\"ready\"}"); }
 
     public void OnMessage(string json) => RaceMessages.Receive(json);
 

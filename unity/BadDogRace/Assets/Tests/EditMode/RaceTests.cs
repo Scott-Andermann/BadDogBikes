@@ -41,6 +41,15 @@ public class RaceTests
     }
 
     [Test]
+    public void Drawn_FarRivalInAFrame_StaysNearTheDog()
+    {
+        // Idle Dog at 300 m, rival 130 m ahead: drawn at the edge of view, not out of sight.
+        Assert.AreEqual(340f, RivalPlacement.Drawn(new RaceFrame { dogMeters = 300f, rivalMeters = 430f, hasRival = true }, 300f), 1e-4f);
+        // On a Shortcut the Dog's main-road position (150 m) rules, not the frame's dogMeters.
+        Assert.AreEqual(190f, RivalPlacement.Drawn(new RaceFrame { dogMeters = 120f, rivalMeters = 260f, hasRival = true }, 150f), 1e-4f);
+    }
+
+    [Test]
     public void Sample_InterpolatesBetweenFrames()
     {
         var buffer = new FrameBuffer(delay: 0.1f);

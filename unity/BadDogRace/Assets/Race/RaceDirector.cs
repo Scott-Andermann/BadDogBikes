@@ -164,7 +164,7 @@ public class RaceDirector : MonoBehaviour
             if (f.hasRival)
             {
                 rivalFade = Mathf.MoveTowards(rivalFade, 1f, Time.deltaTime);
-                var main = RivalPlacement.Clamp(dogMain + (f.rivalMeters - f.dogMeters), f.rivalMeters);
+                var main = RivalPlacement.Drawn(f, dogMain);
                 lastRivalPose = Offset(track.Main.PoseAt(main), RivalLane);
                 rival.Animate(88f, speed, f.reducedMotion);
             }

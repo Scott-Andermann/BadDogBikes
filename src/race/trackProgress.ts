@@ -82,6 +82,12 @@ function nextCorner(layout: TrackLayout, dogMeters: number): Corner | null {
 export function offerShortcut(
   s: ChallengeState, state: TrackState, layout: TrackLayout, budget: number, metersPerSecond: number, random: () => number,
 ): { s: ChallengeState; state: TrackState } {
+  const open = openShortcut(s)
+  if (open !== null && state.offered && !state.lane && state.dogMeters >= state.offered.entryAbs) {
+    // The Dog rode past the entry before the window ran out: the corner is gone, so is the Shortcut.
+    const shortcuts = s.shortcuts.map((spot, i) => (i === open ? { ...spot, closesAt: s.t } : spot))
+    return { s: { ...s, shortcuts }, state }
+  }
   if (s.shortcuts.length >= budget || state.lane || onShortcut(s) || openShortcut(s) !== null) return { s, state }
   const corner = nextCorner(layout, state.dogMeters)
   if (!corner || metersPerSecond <= 0) return { s, state }

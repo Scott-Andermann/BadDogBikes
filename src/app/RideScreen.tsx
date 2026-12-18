@@ -212,9 +212,13 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   if (phase.kind === 'warmup' || phase.kind === 'cooldown') {
     const warm = phase.kind === 'warmup'
     return (
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-        {header(warm ? 'Warm-up' : 'Cool-down', (warm ? demo.warmupSeconds : demo.cooldownSeconds) - phase.t)}
-        {soloRace}
+      <View style={{ flex: 1 }}>
+        {/* The race view stays outside the ScrollView: scrolling would move it off the Unity layer behind. */}
+        <View style={{ padding: space.lg, paddingBottom: 0, gap: space.lg }}>
+          {header(warm ? 'Warm-up' : 'Cool-down', (warm ? demo.warmupSeconds : demo.cooldownSeconds) - phase.t)}
+          {soloRace}
+        </View>
+        <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
         <Panel>
           <H size="sub">{warm ? 'Tonight’s Map' : 'Ride complete'}</H>
           {plan.map((c, i) => (
@@ -225,16 +229,20 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
           ))}
         </Panel>
         {warm && <P dim>Hold PEDAL (or Space) to stay on target. When a Shortcut appears, tap it (or press S): climb it for 20–30 s at +10% watts to gain ground.</P>}
-      </ScrollView>
+        </ScrollView>
+      </View>
     )
   }
 
   if (phase.kind === 'recovery') {
     const next = plan[phase.index + 1]!
     return (
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
-        {header('Recovery', demo.recoverySeconds - phase.t)}
-        {soloRace}
+      <View style={{ flex: 1 }}>
+        <View style={{ padding: space.lg, paddingBottom: 0, gap: space.lg }}>
+          {header('Recovery', demo.recoverySeconds - phase.t)}
+          {soloRace}
+        </View>
+        <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
         {last && (
           <Panel style={{ borderWidth: 2, borderColor: grades[last.grade] }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -253,7 +261,8 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
           <P dim>{next.quirkText} · {Math.round(next.pctFtp * 100)}% FTP</P>
         </Panel>
         <Button label="Ready" onPress={() => setPhase(startChallenge(phase.index + 1))} />
-      </ScrollView>
+        </ScrollView>
+      </View>
     )
   }
 

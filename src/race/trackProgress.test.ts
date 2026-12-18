@@ -73,6 +73,14 @@ describe('Shortcut corners', () => {
     expect(nextLap.s.shortcuts).toHaveLength(1)
   })
 
+  it('closes an open Shortcut once the Dog rides past its entry, so it cannot be taken from behind', () => {
+    const offered = offerShortcut(challenge({ t: 5 }), { ...startTrack(), dogMeters: 80 }, layout, 2, mps, () => 0)
+    // The Dog sprinted: 1 s into a 5 s window it is already 20 m past the entry.
+    const passed = offerShortcut({ ...offered.s, t: 6 }, { ...offered.state, dogMeters: 120 }, layout, 2, mps, () => 0)
+    expect(shortcutView(passed.s, passed.state).shortcut).toBe('none')
+    expect(takeShortcut(passed.s).active).toBeNull()
+  })
+
   it('skips a corner too close to react to, such as one starting just after a Shortcut exit', () => {
     const tight: TrackLayout = { lapMeters: 500, shortcuts: [
       { id: 'a', entryMeters: 100, exitMeters: 160, lengthMeters: 40 },
