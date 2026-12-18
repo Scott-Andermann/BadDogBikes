@@ -5,6 +5,14 @@ type ChallengeSample = Pick<TrainerTelemetry, 'timestampMs' | 'powerWatts' | 'ca
   readonly targetWatts: number
 }
 
+interface ChallengeSegment {
+  startMs: number
+  endMs: number
+  riddenStartMs: number
+  targetWatts: number
+  samples: ChallengeSample[]
+}
+
 export interface ChallengeWindow {
   readonly phaseIndex: number
   readonly challengeStartMs: number
@@ -39,6 +47,27 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
   const challenges: ChallengeWindow[] = []
   let cancelTimer: (() => void) | undefined
 
+  const challengeSegments: ChallengeSegment[] = []
+  let activeSegment: ChallengeSegment | undefined
+
+  function startSegment(nowMs: number) {
+    if (phase.kind !== 'challenge') return
+    activeSegment = {
+      startMs: nowMs,
+      endMs: nowMs + phaseStartMs + phase.durationMs - riddenMs,
+      riddenStartMs: riddenMs,
+      targetWatts: phase.targetWatts,
+      samples,
+    }
+    challengeSegments.push(activeSegment)
+  }
+
+  function endSegment(nowMs: number) {
+    if (!activeSegment) return
+    activeSegment.endMs = Math.min(activeSegment.endMs, nowMs)
+    activeSegment = undefined
+  }
+
   function closeChallenge(completed: boolean) {
     if (phase.kind !== 'challenge') return
     challenges.push({
@@ -53,6 +82,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
   }
 
   function finish(outcome: 'completed' | 'forfeit') {
+    endSegment(lastMs)
     status = outcome
     cancelTimer?.()
     unsubscribeTelemetry()
@@ -68,52 +98,61 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
   function sync() {
     if (status !== 'riding') return
     const nowMs = clock.nowMs()
-    const nextRiddenMs = riddenMs + nowMs - lastMs
+    const phaseEndMs = phaseStartMs + phase.durationMs
+    riddenMs = Math.min(phaseEndMs, riddenMs + nowMs - lastMs)
     lastMs = nowMs
-    let phaseEndMs = phaseStartMs + phase.durationMs
-    let changed = false
-    while (nextRiddenMs >= phaseEndMs) {
-      riddenMs = phaseEndMs
-      closeChallenge(true)
-      phaseIndex++
-      phaseStartMs = phaseEndMs
-      const nextPhase = phases[phaseIndex]
-      if (!nextPhase) {
-        finish('completed')
-        return
-      }
-      phase = nextPhase
-      changed = true
-      trainer.setTargetWatts(phase.targetWatts)
-      phaseEndMs += phase.durationMs
+    if (riddenMs < phaseEndMs) return
+
+    endSegment(nowMs)
+    closeChallenge(true)
+    const nextPhase = phases[phaseIndex + 1]
+    if (!nextPhase) {
+      finish('completed')
+      return
     }
-    riddenMs = nextRiddenMs
-    if (changed) schedule()
+    phaseIndex++
+    phaseStartMs = phaseEndMs
+    phase = nextPhase
+    trainer.setTargetWatts(phase.targetWatts)
+    startSegment(nowMs)
+    schedule()
   }
 
   function pause() {
     sync()
     if (status !== 'riding') return
+    endSegment(lastMs)
     status = 'paused'
     cancelTimer?.()
   }
 
   trainer.setTargetWatts(phase.targetWatts)
-  if (trainer.getConnectionState() === 'connected') schedule()
-  else status = 'paused'
+  if (trainer.getConnectionState() === 'connected') {
+    startSegment(lastMs)
+    schedule()
+  } else status = 'paused'
 
   const unsubscribeConnection = trainer.subscribeConnectionState((state) => {
     if (state !== 'connected') pause()
   })
-  const unsubscribeTelemetry = trainer.subscribeTelemetry(({ powerWatts, cadenceRpm }) => {
-    const previousPhaseIndex = phaseIndex
-    sync()
-    // Telemetry delivered at a phase transition may still reflect the previous target.
-    if (status !== 'riding' || phaseIndex !== previousPhaseIndex) return
-    if (phase.kind !== 'challenge') return
-    // Use Ride time so pauses do not count toward Judge settle windows.
-    samples.push({ timestampMs: riddenMs, powerWatts, cadenceRpm, targetWatts: phase.targetWatts })
-  })
+  const unsubscribeTelemetry = trainer.subscribeTelemetry(
+    ({ timestampMs, powerWatts, cadenceRpm }) => {
+      sync()
+      if (timestampMs > clock.nowMs()) return
+
+      // A sample at the starting instant may have been captured before the target was sent.
+      const segment = challengeSegments.find(
+        ({ startMs, endMs }) => startMs < timestampMs && timestampMs < endMs,
+      )
+      if (!segment) return
+      segment.samples.push({
+        timestampMs: segment.riddenStartMs + timestampMs - segment.startMs,
+        powerWatts,
+        cadenceRpm,
+        targetWatts: segment.targetWatts,
+      })
+    },
+  )
 
   return {
     getSnapshot(): RideSnapshot {
@@ -126,7 +165,10 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
         phaseIndex: active ? phaseIndex : null,
         phaseRiddenMs: riddenMs - phaseStartMs,
         targetWatts: active ? phase.targetWatts : null,
-        challenges: challenges.slice(),
+        challenges: challenges.map((challenge) => ({
+          ...challenge,
+          samples: [...challenge.samples].sort((a, b) => a.timestampMs - b.timestampMs),
+        })),
       }
     },
     pause,
@@ -134,6 +176,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
       if (status !== 'paused' || trainer.getConnectionState() !== 'connected') return
       lastMs = clock.nowMs()
       status = 'riding'
+      startSegment(lastMs)
       schedule()
     },
     forfeit() {

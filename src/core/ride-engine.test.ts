@@ -1,6 +1,6 @@
 import { buildPlan } from './plan'
 import { startRide } from './ride-engine'
-import type { TrainerClock } from './trainer-link'
+import type { TrainerClock, TrainerTelemetry } from './trainer-link'
 import { createSimulatedTrainer, type SimulatedTrainerProfile } from './trainer-simulator'
 
 async function setup(profile: SimulatedTrainerProfile = 'perfect') {
@@ -36,9 +36,25 @@ async function setup(profile: SimulatedTrainerProfile = 'perfect') {
   if (!device) throw new Error('Simulated Trainer missing')
   await trainer.connect(device.id)
   const setTarget = jest.spyOn(trainer, 'setTargetWatts')
+  let deliver: (sample: TrainerTelemetry) => void = () => {}
+  const subscribeTelemetry = trainer.subscribeTelemetry
+  jest.spyOn(trainer, 'subscribeTelemetry').mockImplementation((listener) => {
+    deliver = listener
+    return subscribeTelemetry(listener)
+  })
   const plan = buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 })
   const ride = startRide(plan, trainer, clock)
-  return { advance, ride, setTarget, timers, trainer }
+  return {
+    advance,
+    deliver,
+    delay: (ms: number) => {
+      nowMs += ms
+    },
+    ride,
+    setTarget,
+    timers,
+    trainer,
+  }
 }
 
 test('runs the Plan to completion and exposes Challenge windows on the ridden timeline', async () => {
@@ -126,4 +142,49 @@ test('keeps completed and partial Challenge samples on Forfeit across a manual p
   advance(1_000_000)
   expect(ride.getSnapshot()).toEqual(result)
   expect(setTarget.mock.calls).toEqual([[110], [190], [100], [190]])
+})
+
+test('a delayed phase timer starts the next target without crediting time at the previous target', async () => {
+  const { delay, ride, setTarget, timers } = await setup()
+  const phaseTimer = [...timers].find(({ interval }) => interval === 360_000)
+  if (!phaseTimer) throw new Error('Phase timer missing')
+  delay(900_000)
+  phaseTimer.callback()
+  expect(ride.getSnapshot()).toMatchObject({
+    phaseIndex: 1,
+    riddenMs: 360_000,
+    phaseRiddenMs: 0,
+    challenges: [],
+  })
+  expect(setTarget.mock.calls).toEqual([[110], [190]])
+})
+
+test('uses capture time for delayed Challenge samples across disconnect and phase changes', async () => {
+  const { advance, deliver, ride, trainer } = await setup()
+  advance(362_000)
+  await trainer.disconnect()
+  advance(5000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', phaseIndex: 1, phaseRiddenMs: 2000 })
+  const [device] = await trainer.scan()
+  if (!device) throw new Error('Simulated Trainer missing')
+  await trainer.connect(device.id)
+  expect(ride.getSnapshot().status).toBe('paused')
+  ride.resume()
+  advance(508_500)
+
+  const closed = ride.getSnapshot()
+  expect(closed).toMatchObject({ phaseIndex: 2, phaseRiddenMs: 500 })
+  deliver({ timestampMs: 884_900, powerWatts: 171, cadenceRpm: 81 })
+  deliver({ timestampMs: 371_500, powerWatts: 172, cadenceRpm: 82 })
+  deliver({ timestampMs: 374_000, powerWatts: 173, cadenceRpm: 83 })
+  deliver({ timestampMs: 885_100, powerWatts: 174, cadenceRpm: 84 })
+
+  const delayed = ride
+    .getSnapshot()
+    .challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180)
+  expect(delayed).toEqual([
+    { timestampMs: 361_500, powerWatts: 172, cadenceRpm: 82, targetWatts: 190 },
+    { timestampMs: 869_900, powerWatts: 171, cadenceRpm: 81, targetWatts: 190 },
+  ])
+  expect(closed.challenges[0]?.samples.some(({ powerWatts }) => powerWatts < 180)).toBe(false)
 })
