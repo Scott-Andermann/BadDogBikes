@@ -1,0 +1,395 @@
+import { useEffect, useState } from 'react'
+import { Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { buildPlan, type LevelType, type PlanInput } from '../core/plan'
+import { createSimulatedClock } from '../core/simulated-clock'
+import { startSimulatedRide } from '../core/simulated-ride'
+import { simulatedTrainerProfiles, type SimulatedTrainerProfile } from '../core/trainer-simulator'
+import { color, grades, radius, regions, space, type } from '../design/theme'
+import { driveRideClock } from './ride-clock'
+import { profileLabels, TrainerButton } from './trainer-preview'
+
+const levels = {
+  endurance: { label: 'Endurance', minutes: [45, 60, 90, 120] },
+  threshold: { label: 'Threshold', minutes: [30, 45, 60, 75] },
+  vo2Max: { label: 'VO2 Max', minutes: [30, 45, 60, 75] },
+} as const
+const levelOptions: LevelType[] = ['endurance', 'threshold', 'vo2Max']
+const phaseLabels = {
+  warmUp: 'Warm-up',
+  challenge: 'Challenge',
+  recovery: 'Recovery',
+  coolDown: 'Cool-down',
+}
+const outcomes = { pass: 'Pass', loss: 'Loss', unscored: 'Unscored' }
+const badges = {
+  grey: { label: '○ Grey', color: grades.Grey },
+  cyan: { label: '◇ Cyan', color: grades.Cyan },
+  magenta: { label: '▲ Magenta', color: grades.Magenta },
+  gold: { label: '★ Gold', color: grades.Gold },
+}
+const provisionalFtp = 200
+
+type Controller = Awaited<ReturnType<typeof startSimulatedRide>>
+type Snapshot = ReturnType<Controller['getSnapshot']>
+
+export function SimulatedRide({ onBack }: { onBack: () => void }) {
+  const [input, setInput] = useState<PlanInput>({
+    levelType: 'endurance',
+    durationMinutes: 45,
+    depth: 1,
+    ftpWatts: provisionalFtp,
+  })
+  const [profile, setProfile] = useState<SimulatedTrainerProfile>('perfect')
+  const [accelerated, setAccelerated] = useState(false)
+  const [session, setSession] = useState<{
+    input: PlanInput
+    profile: SimulatedTrainerProfile
+    rate: number
+  }>()
+  const level = levels[input.levelType]
+  const region = regions[level.label]
+  const plan = buildPlan(input)
+  const challenges = plan.phases.filter(({ kind }) => kind === 'challenge')
+
+  if (session) {
+    return <RideSession {...session} onBack={() => setSession(undefined)} />
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <TrainerButton label="Back to home" onPress={onBack} />
+      <View>
+        <Text style={[styles.caption, { color: region.accent }]}>{region.name}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          Simulated Ride
+        </Text>
+      </View>
+      <Text style={styles.heading}>Level Type</Text>
+      <View style={styles.row}>
+        {levelOptions.map((option) => (
+          <TrainerButton
+            key={option}
+            label={levels[option].label}
+            selected={input.levelType === option}
+            onPress={() =>
+              setInput({ ...input, levelType: option, durationMinutes: levels[option].minutes[0] })
+            }
+          />
+        ))}
+      </View>
+      <Text style={styles.heading}>Duration</Text>
+      <View style={styles.row}>
+        {level.minutes.map((minutes) => (
+          <TrainerButton
+            key={minutes}
+            label={`${minutes} min`}
+            selected={input.durationMinutes === minutes}
+            onPress={() => setInput({ ...input, durationMinutes: minutes })}
+          />
+        ))}
+      </View>
+      <Text style={styles.heading}>Depth {input.depth}</Text>
+      <View style={styles.row}>
+        <TrainerButton
+          label="Decrease Depth"
+          disabled={input.depth === 1}
+          onPress={() =>
+            setInput((previous) => ({ ...previous, depth: Math.max(1, previous.depth - 1) }))
+          }
+        />
+        <TrainerButton
+          label="Increase Depth"
+          disabled={input.depth === 8}
+          onPress={() =>
+            setInput((previous) => ({ ...previous, depth: Math.min(8, previous.depth + 1) }))
+          }
+        />
+      </View>
+      <Text style={styles.heading}>Rider profile</Text>
+      <View style={styles.row}>
+        {simulatedTrainerProfiles.map((option) => (
+          <TrainerButton
+            key={option}
+            label={profileLabels[option]}
+            selected={profile === option}
+            onPress={() => setProfile(option)}
+          />
+        ))}
+      </View>
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Plan summary
+        </Text>
+        <Text style={styles.body}>
+          {level.label} · {input.durationMinutes} min · Depth {input.depth}
+        </Text>
+        <Text style={styles.caption}>Provisional FTP {provisionalFtp} W</Text>
+        <Text style={styles.body}>
+          {challenges.length} Challenges at {challenges[0]?.targetWatts} W
+        </Text>
+        <Text style={styles.caption}>
+          {plan.phases
+            .map(
+              (phase, index) =>
+                `${index ? ' · ' : ''}${phaseLabels[phase.kind]} ${time(phase.durationMs)}`,
+            )
+            .join('')}
+        </Text>
+      </View>
+      {__DEV__ && (
+        <TrainerButton
+          label="Developer: 30× simulated time"
+          selected={accelerated}
+          onPress={() => setAccelerated((value) => !value)}
+        />
+      )}
+      <TrainerButton
+        primary
+        label="Start Ride"
+        onPress={() => setSession({ input, profile, rate: __DEV__ && accelerated ? 30 : 1 })}
+      />
+    </ScrollView>
+  )
+}
+
+function RideSession({
+  input,
+  profile,
+  rate,
+  onBack,
+}: {
+  input: PlanInput
+  profile: SimulatedTrainerProfile
+  rate: number
+  onBack: () => void
+}) {
+  const [controller, setController] = useState<Controller>()
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [failed, setFailed] = useState(false)
+  const { width, height, fontScale } = useWindowDimensions()
+  const landscape = width > height && width >= 640 && fontScale <= 1.3
+
+  useEffect(() => {
+    let cancelled = false
+    let dispose: (() => void) | undefined
+    const clock = createSimulatedClock()
+    void startSimulatedRide(input, clock, profile)
+      .then((ride) => {
+        if (cancelled) {
+          ride.dispose()
+          return
+        }
+        const refresh = () => {
+          const next = ride.getSnapshot()
+          setSnapshot(next)
+          if (next.summary) stop()
+        }
+        const stop = driveRideClock(clock, rate, refresh)
+        dispose = () => {
+          stop()
+          ride.dispose()
+        }
+        setController(ride)
+        refresh()
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
+    return () => {
+      cancelled = true
+      dispose?.()
+    }
+  }, [input, profile, rate])
+
+  if (!controller || !snapshot) {
+    return (
+      <View style={styles.page}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {failed ? 'Could not start the Ride' : 'Connecting Simulated Trainer…'}
+        </Text>
+        <TrainerButton label="Back to Plan" onPress={onBack} />
+      </View>
+    )
+  }
+
+  function act(action: () => void) {
+    action()
+    if (controller) setSnapshot(controller.getSnapshot())
+  }
+
+  const { summary, challenges, phase, status, connected, telemetry } = snapshot
+  const paused = status === 'paused'
+  const connectionLabel = !connected
+    ? '⚠ Trainer disconnected. Ride paused.'
+    : paused
+      ? 'Trainer connected. Ride paused until you resume.'
+      : 'Simulated Trainer connected'
+  const results = (
+    <>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Challenge results
+      </Text>
+      {challenges.length === 0 && (
+        <Text style={styles.caption}>Results appear after each Challenge.</Text>
+      )}
+      {challenges.map(({ challengeId, compliance, reward }, index) => (
+        <View key={challengeId} style={[styles.panel, styles.result]}>
+          <Text style={styles.body}>
+            Challenge {index + 1} · {outcomes[compliance.outcome]}
+          </Text>
+          <Text style={[styles.caption, reward && { color: badges[reward.grade].color }]}>
+            {reward ? badges[reward.grade].label : 'No Grade'}
+          </Text>
+        </View>
+      ))}
+    </>
+  )
+
+  if (summary) {
+    return (
+      <ScrollView contentContainerStyle={styles.page}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {status === 'forfeit' ? 'Ride forfeited' : 'Ride complete'}
+        </Text>
+        <Text style={styles.caption}>
+          {levels[input.levelType].label} · Depth {input.depth} · {time(snapshot.riddenMs)} ridden
+        </Text>
+        <View style={styles.panel}>
+          <View style={styles.row}>
+            <Metric label="Passes" value={String(summary.passes)} />
+            <Metric label="Streak" value={String(summary.streak)} />
+            <Metric label="Bones" value={String(summary.bones)} />
+          </View>
+          <Text style={styles.body}>Grades</Text>
+          <Text style={styles.caption}>
+            {summary.grades
+              .map((grade) => (grade ? badges[grade].label : 'Unscored'))
+              .join(' · ') || 'No Grades earned'}
+          </Text>
+        </View>
+        {results}
+        <TrainerButton primary label="Back to Plan" onPress={onBack} />
+      </ScrollView>
+    )
+  }
+
+  const controls = (
+    <View style={styles.row}>
+      <TrainerButton
+        primary
+        disabled={!connected}
+        label={paused ? 'Resume Ride' : 'Pause Ride'}
+        onPress={() => act(paused ? controller.resume : controller.pause)}
+      />
+      <TrainerButton
+        label="Forfeit"
+        onPress={() =>
+          Alert.alert('Forfeit this Ride?', 'This ends the Ride and shows your results so far.', [
+            { text: 'Keep Ride', style: 'cancel' },
+            { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.forfeit) },
+          ])
+        }
+      />
+    </View>
+  )
+
+  return (
+    <View style={[styles.livePage, landscape && styles.landscape]}>
+      <View style={[styles.dashboard, landscape && styles.landscapeDashboard]}>
+        <Text
+          style={[styles.caption, { color: connected ? color.connected : color.warning }]}
+          accessibilityLiveRegion="polite"
+        >
+          {connectionLabel}
+          {rate > 1 ? ' · 30× time' : ''}
+        </Text>
+        <View style={styles.panel}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            {phase ? phaseLabels[phase] : 'Ride'}
+          </Text>
+          <View style={styles.row}>
+            <Metric label="Elapsed" value={time(snapshot.riddenMs)} />
+            <Metric
+              label="Phase remaining"
+              value={
+                snapshot.phaseRemainingMs === null ? '—' : time(snapshot.phaseRemainingMs, true)
+              }
+            />
+          </View>
+          <View style={styles.row}>
+            <Metric
+              label="Target watts"
+              value={snapshot.targetWatts === null ? '—' : String(snapshot.targetWatts)}
+            />
+            <Metric label="Actual watts" value={telemetry ? String(telemetry.powerWatts) : '—'} />
+            <Metric label="Cadence (RPM)" value={telemetry ? String(telemetry.cadenceRpm) : '—'} />
+          </View>
+          {!telemetry && (
+            <Text style={styles.caption}>
+              {connected ? 'Waiting for telemetry…' : 'Telemetry unavailable'}
+            </Text>
+          )}
+        </View>
+        {landscape && controls}
+      </View>
+      <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent}>
+        {!landscape && controls}
+        {results}
+      </ScrollView>
+    </View>
+  )
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <View
+      style={styles.metric}
+      accessible
+      accessibilityLabel={`${label}, ${value === '—' ? 'unavailable' : value}`}
+    >
+      <Text style={styles.caption}>{label}</Text>
+      <Text style={styles.number}>{value}</Text>
+    </View>
+  )
+}
+
+function time(ms: number, roundUp = false) {
+  const seconds = roundUp ? Math.ceil(ms / 1000) : Math.floor(ms / 1000)
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+const styles = StyleSheet.create({
+  page: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: space.lg, gap: space.md },
+  livePage: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+    padding: space.lg,
+    gap: space.md,
+  },
+  landscape: { flexDirection: 'row' },
+  dashboard: { gap: space.sm },
+  landscapeDashboard: { flex: 1 },
+  resultsScroll: { flex: 1 },
+  resultsContent: { gap: space.md, paddingBottom: space.lg },
+  title: { ...type.title, color: color.text },
+  heading: { ...type.heading, color: color.text },
+  body: { ...type.body, color: color.text },
+  caption: { ...type.caption, color: color.secondary },
+  number: { ...type.heading, fontVariant: ['tabular-nums'], color: color.text },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  panel: {
+    backgroundColor: color.panel,
+    borderRadius: radius.panel,
+    padding: space.md,
+    gap: space.sm,
+  },
+  metric: { flexGrow: 1, flexShrink: 1, paddingRight: space.xs },
+  result: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+  },
+})

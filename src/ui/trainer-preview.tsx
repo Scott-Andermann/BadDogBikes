@@ -8,7 +8,7 @@ import {
 } from '../core/trainer-simulator'
 import { color, radius, space, touch, type } from '../design/theme'
 
-const profileLabels = {
+export const profileLabels = {
   perfect: 'Perfect',
   fading: 'Fading',
   'cadence-collapse': 'Cadence collapse',
@@ -28,22 +28,26 @@ export function TrainerButton({
   onPress,
   primary = false,
   selected,
+  disabled = false,
 }: {
   label: string
   onPress: () => void
   primary?: boolean
   selected?: boolean
+  disabled?: boolean
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         primary && styles.primary,
         selected && styles.selected,
+        disabled && { opacity: 0.6 },
         pressed && (primary ? styles.primaryPressed : styles.pressed),
       ]}
     >

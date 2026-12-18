@@ -1,35 +1,48 @@
 import { useState } from 'react'
-import { Image, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
+import { Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
 import { art } from './src/design/art'
 import { color, radius, space, type } from './src/design/theme'
+import { SimulatedRide } from './src/ui/simulated-ride'
 import { TrainerButton, TrainerPreview } from './src/ui/trainer-preview'
 
 export default function App() {
+  const [ride, setRide] = useState(false)
   const [preview, setPreview] = useState(false)
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-      key={preview ? 'trainer' : 'home'}
-    >
+    <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
-      {preview ? (
-        <TrainerPreview onBack={() => setPreview(false)} />
+      {ride ? (
+        <SimulatedRide onBack={() => setRide(false)} />
       ) : (
-        <>
-          <Image source={art.blueHour} style={styles.scene} accessible={false} />
-          <View style={styles.intro}>
-            <Text style={styles.brand}>Neon Alley</Text>
-            <Text accessibilityRole="header" style={styles.title}>
-              badDogBikes
-            </Text>
-          </View>
-          <TrainerButton primary label="Simulated Trainer" onPress={() => setPreview(true)} />
-        </>
+        <ScrollView
+          style={styles.screen}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.content}
+          key={preview ? 'trainer' : 'home'}
+        >
+          {preview ? (
+            <TrainerPreview onBack={() => setPreview(false)} />
+          ) : (
+            <>
+              <Image source={art.blueHour} style={styles.scene} accessible={false} />
+              <View style={styles.intro}>
+                <Text style={styles.brand}>Neon Alley</Text>
+                <Text accessibilityRole="header" style={styles.title}>
+                  badDogBikes
+                </Text>
+              </View>
+              <TrainerButton
+                primary
+                label="Set up a simulated Ride"
+                onPress={() => setRide(true)}
+              />
+              <TrainerButton label="Simulated Trainer" onPress={() => setPreview(true)} />
+            </>
+          )}
+        </ScrollView>
       )}
-    </ScrollView>
+    </SafeAreaView>
   )
 }
 
