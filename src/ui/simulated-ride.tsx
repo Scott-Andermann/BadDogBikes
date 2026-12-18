@@ -14,6 +14,7 @@ import { createSimulatedClock } from '../core/simulated-clock'
 import { startSimulatedRide } from '../core/simulated-ride'
 import { simulatedTrainerProfiles, type SimulatedTrainerProfile } from '../core/trainer-simulator'
 import { color, grades, radius, regions, space, touch, type } from '../design/theme'
+import { exportRideFit } from './export-ride-fit'
 import { driveRideClock } from './ride-clock'
 import { profileLabels, TrainerButton } from './trainer-preview'
 
@@ -40,6 +41,32 @@ const provisionalFtp = 200
 
 type Controller = Awaited<ReturnType<typeof startSimulatedRide>>
 type Snapshot = ReturnType<Controller['getSnapshot']>
+
+function ExportFit({ snapshot }: { snapshot: Snapshot }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string>()
+  const press = async () => {
+    setBusy(true)
+    setMessage(undefined)
+    const result = await exportRideFit(snapshot)
+    setBusy(false)
+    if (result !== 'shared') setMessage(result)
+  }
+  return (
+    <>
+      <TrainerButton
+        label={busy ? 'Exporting…' : 'Export FIT'}
+        disabled={busy}
+        onPress={() => void press()}
+      />
+      {message && (
+        <Text accessibilityRole="alert" style={styles.exportError}>
+          {message}
+        </Text>
+      )}
+    </>
+  )
+}
 
 export function SimulatedRide({
   onBack,
@@ -325,6 +352,7 @@ function RideSession({
           </Text>
         </View>
         {results}
+        <ExportFit snapshot={snapshot} />
         <TrainerButton primary label="Back to Plan" onPress={onBack} />
       </ScrollView>
     )
@@ -549,6 +577,7 @@ const styles = StyleSheet.create({
   title: { ...type.title, color: color.text },
   heading: { ...type.heading, color: color.text },
   body: { ...type.body, color: color.text },
+  exportError: { ...type.caption, color: color.error },
   caption: { ...type.caption, color: color.secondary },
   number: { ...type.heading, fontVariant: ['tabular-nums'], color: color.text },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

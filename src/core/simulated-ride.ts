@@ -23,9 +23,12 @@ export async function startSimulatedRide(
   const startingLedger = createRunLedger()
   let ledger = startingLedger
   let telemetry: TrainerTelemetry | null = null
+  const samples: TrainerTelemetry[] = []
+  const startedAtMs = Date.now()
 
   const unsubscribeTelemetry = trainer.subscribeTelemetry((sample) => {
     telemetry = sample
+    samples.push(sample)
   })
   const unsubscribeConnection = trainer.subscribeConnectionState((state) => {
     if (state !== 'connected') telemetry = null
@@ -62,6 +65,8 @@ export async function startSimulatedRide(
       phase: phase?.kind ?? null,
       phaseRemainingMs: phase ? phase.durationMs - state.phaseRiddenMs : null,
       telemetry,
+      startedAtMs,
+      samples: terminal ? [...samples] : [],
       challenges: ledger.challenges,
       outcome: terminal
         ? {
