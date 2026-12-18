@@ -25,7 +25,9 @@ export default function App() {
             <TrainerPreview onBack={() => setPreview(false)} />
           ) : (
             <>
-              <Image source={art.blueHour} style={styles.scene} accessible={false} />
+              <View style={styles.scene}>
+                <Image source={art.blueHour} style={styles.artwork} accessible={false} />
+              </View>
               <View style={styles.intro}>
                 <Text style={styles.brand}>Neon Alley</Text>
                 <Text accessibilityRole="header" style={styles.title}>
@@ -49,7 +51,8 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.background },
   content: { padding: space.lg, gap: space.lg, width: '100%', maxWidth: 540, alignSelf: 'center' },
-  scene: { width: '100%', aspectRatio: 1.65, borderRadius: radius.panel },
+  scene: { width: '100%', aspectRatio: 1.65, borderRadius: radius.panel, overflow: 'hidden' },
+  artwork: { width: '100%', height: '100%' },
   intro: { gap: space.xs },
   brand: { ...type.body, color: color.primary },
   title: { ...type.title, color: color.text },

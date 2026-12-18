@@ -302,6 +302,21 @@ function RideSession({
             onPress={togglePause}
           />
           <RideIconButton label="Forfeit" icon="■" onPress={confirmForfeit} />
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.caption,
+              { flex: 1, alignSelf: 'center', color: connected ? color.text : color.warning },
+            ]}
+          >
+            {!connected
+              ? 'Disconnected'
+              : paused
+                ? 'Paused · Resume ▶'
+                : phase
+                  ? phaseLabels[phase]
+                  : 'Ride'}
+          </Text>
         </>
       ) : (
         <>
@@ -336,7 +351,7 @@ function RideSession({
     },
   ]
   const instrument = ({ label, shortLabel, value }: (typeof instruments)[number]) => (
-    <Metric key={label} label={label} value={value} shortLabel={landscape ? shortLabel : label} />
+    <Metric key={label} label={label} value={value} shortLabel={compact ? shortLabel : label} />
   )
   const statusDetails = (
     <View style={styles.statusDetails}>
@@ -396,7 +411,7 @@ function Metric({
       accessible
       accessibilityLabel={`${label}, ${value === '—' ? 'unavailable' : value}`}
     >
-      <Text adjustsFontSizeToFit={live} numberOfLines={live ? 1 : undefined} style={styles.caption}>
+      <Text adjustsFontSizeToFit={live} numberOfLines={live ? 2 : undefined} style={styles.caption}>
         {shortLabel ?? label}
       </Text>
       <Text adjustsFontSizeToFit={live} numberOfLines={live ? 1 : undefined} style={styles.number}>
