@@ -49,6 +49,7 @@ export function startRide(
   let phaseStartMs = 0
   let riddenMs = 0
   let lastMs = clock.nowMs()
+  let dispatching = false
   let samples: ChallengeSample[] = []
   const challenges: ChallengeWindow[] = []
   let terminalConnected: boolean | undefined
@@ -108,7 +109,7 @@ export function startRide(
   }
 
   function sync() {
-    if (status !== 'riding') return
+    if (dispatching || status !== 'riding') return
     const nowMs = clock.nowMs()
     const phaseEndMs = phaseStartMs + phase.durationMs
     riddenMs = Math.min(phaseEndMs, riddenMs + nowMs - lastMs)
@@ -125,9 +126,9 @@ export function startRide(
     phaseIndex++
     phaseStartMs = phaseEndMs
     phase = nextPhase
-    trainer.setTargetWatts(phase.targetWatts)
+    dispatchTarget()
     if (status !== 'riding') return
-    startSegment(nowMs)
+    startSegment(lastMs)
     schedule()
   }
 
@@ -139,7 +140,17 @@ export function startRide(
     cancelTimer?.()
   }
 
-  trainer.setTargetWatts(phase.targetWatts)
+  function dispatchTarget() {
+    dispatching = true
+    try {
+      trainer.setTargetWatts(phase.targetWatts)
+    } finally {
+      lastMs = clock.nowMs()
+      dispatching = false
+    }
+  }
+
+  dispatchTarget()
   if (trainer.getConnectionState() === 'connected') {
     startSegment(lastMs)
     schedule()

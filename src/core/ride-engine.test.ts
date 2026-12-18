@@ -294,8 +294,9 @@ test('keeps the telemetry delivery that discovers natural completion', async () 
 })
 
 test('a disconnect during target dispatch leaves the new Challenge paused', async () => {
-  const { advance, ride, setTarget, trainer, deliver, timers } = await setup()
+  const { advance, ride, setTarget, trainer, deliver, timers, delay } = await setup()
   setTarget.mockImplementationOnce(() => {
+    delay(40)
     void trainer.disconnect()
   })
   advance(361_000)
