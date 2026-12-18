@@ -1,0 +1,3 @@
+# Unity renders the race scene inside the Expo app
+
+Expo keeps the app, menus and trainer Bluetooth; Unity, embedded with `@azesmway/react-native-unity` (and as a WebGL iframe on web), renders only the 3D race: a chase camera on a looped Furnace District track. We chose a game engine over three.js because the race is meant to grow into a real game, and Unity gives the performance, lighting and tooling for that. The TypeScript sim stays the single source of truth and sends frames to Unity, which decides nothing (ADR 0001); if Unity fails, the Ride continues on the 2D strip. Costs we accepted: dev builds only (no Expo Go), a second build pipeline, one Unity instance per app session that is never quit, and a bridge library with a single maintainer.
