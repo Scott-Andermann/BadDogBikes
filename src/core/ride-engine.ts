@@ -33,7 +33,12 @@ export interface RideSnapshot {
   readonly challenges: readonly ChallengeWindow[]
 }
 
-export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock) {
+export function startRide(
+  plan: Plan,
+  trainer: TrainerLink,
+  clock: TrainerClock,
+  onFinish?: () => void,
+) {
   const phases = plan.phases
   const firstPhase = phases[0]
   if (!firstPhase) throw new RangeError('A Ride requires a Plan with phases')
@@ -46,6 +51,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
   let lastMs = clock.nowMs()
   let samples: ChallengeSample[] = []
   const challenges: ChallengeWindow[] = []
+  let terminalConnected: boolean | undefined
   let cancelTimer: (() => void) | undefined
 
   const challengeSegments: ChallengeSegment[] = []
@@ -86,10 +92,13 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
 
   function finish(outcome: 'completed' | 'forfeit') {
     endSegment(lastMs)
+    // Setting the outcome closes delivery before any cleanup can invoke a queued listener.
     status = outcome
+    terminalConnected = trainer.getConnectionState() === 'connected'
     cancelTimer?.()
     unsubscribeTelemetry()
     unsubscribeConnection()
+    onFinish?.()
   }
 
   function schedule() {
@@ -140,8 +149,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
   })
   const unsubscribeTelemetry = trainer.subscribeTelemetry(
     ({ timestampMs, powerWatts, cadenceRpm }) => {
-      sync()
-      if (timestampMs > clock.nowMs()) return
+      if (status === 'completed' || status === 'forfeit') return
 
       // Starts (including resume) and phase ends are exclusive. A pause or disconnect
       // includes its endpoint so captures there count regardless of delivery order.
@@ -149,13 +157,16 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
         ({ startMs, endMs, includesEnd }) =>
           startMs < timestampMs && (timestampMs < endMs || (includesEnd && timestampMs === endMs)),
       )
-      if (!segment) return
-      segment.samples.push({
-        timestampMs: segment.riddenStartMs + timestampMs - segment.startMs,
-        powerWatts,
-        cadenceRpm,
-        targetWatts: segment.targetWatts,
-      })
+      // Admit the current delivery before syncing, since sync can complete the Ride.
+      if (segment && timestampMs <= clock.nowMs()) {
+        segment.samples.push({
+          timestampMs: segment.riddenStartMs + timestampMs - segment.startMs,
+          powerWatts,
+          cadenceRpm,
+          targetWatts: segment.targetWatts,
+        })
+      }
+      sync()
     },
   )
 
@@ -165,7 +176,7 @@ export function startRide(plan: Plan, trainer: TrainerLink, clock: TrainerClock)
       const active = status === 'riding' || status === 'paused'
       return {
         status,
-        connected: trainer.getConnectionState() === 'connected',
+        connected: terminalConnected ?? trainer.getConnectionState() === 'connected',
         riddenMs,
         phaseIndex: active ? phaseIndex : null,
         phaseRiddenMs: riddenMs - phaseStartMs,
