@@ -29,12 +29,14 @@ All journeys require the following before starting. See the journey matrix in [f
 |---|---|---|
 | 1 | Expo project manifest present | `ls package.json app.json` in project root |
 | 2 | Dependencies installed | `ls node_modules/.bin/expo` |
-| 3 | Development build installed on target device | Confirm the dev build was installed during setup. The device launch step confirms it opens. |
+| 3 | Development build installed on target device | Verify the build and install evidence below before opening the app. |
 | 4 | T3 `device_list` returns the target device | `device_list` lists the simulator or emulator row |
 
-Confirm the app ID in the branch under verification using `expo.ios.bundleIdentifier` and `expo.android.package` in `app.json`. Both are `com.baddogbikes.app` in the #2 scaffold.
+Read the selected platform’s app ID from the checkout’s `app.json`: `expo.ios.bundleIdentifier` for iOS or `expo.android.package` for Android. Record it and use that value in every device command that takes an app ID. A missing ID blocks the affected platform.
 
-**Development build must already be installed** before any journey begins. `npm start` starts Metro; it does not build or install the app. Building the dev build is a one-time setup step done outside this skill by a developer.
+Before launch, prove that the selected target has a development build from the revision under verification. During setup, build from the verified checkout and install that artifact in place on the selected target. Record the full commit SHA, platform, app ID, target `hostId` and `deviceId`, artifact path or build ID, and successful install log tying that artifact to the target. Reuse setup evidence only if it establishes that the same artifact is still installed. Otherwise, build and install again. A matching app ID or fresh Metro bundle alone cannot establish native build provenance.
+
+Preserve app data during installation. If provenance cannot be established or an in-place install fails, finalize the affected run as blocked. Never uninstall the app, clear its data, or reset the target to complete setup.
 
 If the manifests are missing, record that the checkout lacks the #2 scaffold. If dependencies, the installed build, or the target device are missing, record the specific missing prerequisite. Finalize the affected run as blocked before stopping. A branch containing #2 can be verified before merge.
 
@@ -59,12 +61,12 @@ Record each command’s output and exit status. If a key is absent, record `<key
 
 ## 3. Device workflow
 
-**T3 device tools only.** Never use `xcrun simctl`, `adb`, `idb`, or shell scripts for device discovery or control.
+**Use T3 device tools for discovery and interaction.** Native build and installation commands are allowed during setup. Never use `xcrun simctl`, `adb`, `idb`, or shell scripts to discover, launch, or interact with the device.
 
 1. `device_list` — confirm target row; note `hostId` and `deviceId`.
 2. `device_open(hostId, deviceId)` — returns an `agent-device` command. Save it; losing it means calling `device_open` again.
 3. `npm start` in the project root to start Metro. Wait for readiness and note the development build URL and port printed for this checkout.
-4. `agent-device open com.baddogbikes.app` — launches the installed dev build.
+4. Once the native build and install evidence is recorded for this target, run the bound command with `open <app-id>`, substituting the selected platform’s verified manifest value.
 5. Use the returned command for every relaunch and device interaction, including taps, text entry and settings. Use `device_screenshot` to inspect the screen and capture evidence.
 6. If the [Expo launcher](https://docs.expo.dev/develop/development-builds/use-development-builds/#the-launcher-screen) appears, select the development server matching this Metro session using the bound command. If discovery misses it, open the exact development build URL from step 3 with that command’s deep-link action. Accept the app-open prompt if shown. Even if the launcher is skipped, require a fresh bundle request from this target in the current checkout’s Metro output after opening the app. If absent, use the development build URL above to reconnect. Record the checkout SHA, port and matching platform bundle log line. Without that evidence, mark the journey blocked even if the home looks correct. If the client cannot connect, verify the host and port are reachable from the target, retry the connection once and record a connection blocker with the visible error if it persists.
 7. If a device tool or its returned command fails: quote the error verbatim, follow its advice once, if still failing, finalize the affected run as blocked before stopping. Never retry via any shell route.
@@ -115,7 +117,7 @@ blocker (if blocked): <unmet prerequisite or observed failure, with issue if app
 seed (if applicable): <integer or n/a>
 ```
 
-Followed by the numbered steps executed, the commands run, and any error output.
+Followed by the numbered steps executed, the commands run, the native build and install evidence, the Metro bundle evidence, and any error output.
 
 ---
 
