@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
+import { createProgression, reduceProgression, type RunOutcome } from './src/core/progression'
 import { art } from './src/design/art'
 import { color, radius, space, type } from './src/design/theme'
 import { SimulatedRide } from './src/ui/simulated-ride'
@@ -9,11 +10,20 @@ export default function App() {
   const [ride, setRide] = useState(false)
   const [preview, setPreview] = useState(false)
 
+  const [progression, setProgression] = useState(createProgression)
+  const recordRide = useCallback((outcome: RunOutcome) => {
+    setProgression((previous) => reduceProgression(previous, outcome))
+  }, [])
+
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="light-content" />
       {ride ? (
-        <SimulatedRide onBack={() => setRide(false)} />
+        <SimulatedRide
+          progression={progression}
+          onOutcome={recordRide}
+          onBack={() => setRide(false)}
+        />
       ) : (
         <ScrollView
           style={styles.screen}
