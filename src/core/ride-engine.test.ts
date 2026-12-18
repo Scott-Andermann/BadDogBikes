@@ -397,3 +397,63 @@ test('a passing Challenge earns no Surge credit when telemetry stays at Plan wat
     cadenceRpm: 90,
   })
 })
+
+async function finishCappedSurge(readings: readonly { atMs: number; watts: number }[]) {
+  const clock = createSimulatedClock()
+  const trainer = createSimulatedTrainer(clock, 'perfect')
+  const [device] = await trainer.scan()
+  if (!device) throw new Error('Simulated Trainer missing')
+  await trainer.connect(device.id)
+  let deliver: (sample: TrainerTelemetry) => void = () => {}
+  jest.spyOn(trainer, 'subscribeTelemetry').mockImplementation((listener) => {
+    deliver = listener
+    return () => {}
+  })
+  const ride = startRide(
+    {
+      ftpWatts: 200,
+      drills: [],
+      phases: [{ kind: 'challenge', durationMs: 30_000, targetWatts: 296 }],
+    },
+    trainer,
+    clock,
+  )
+  expect(ride.surge()).toBe(true)
+  expect(ride.getSnapshot().targetWatts).toBe(300)
+  for (const { atMs, watts } of readings) {
+    clock.advanceBy(atMs - clock.nowMs())
+    deliver({ timestampMs: atMs, powerWatts: watts, cadenceRpm: 90 })
+  }
+  clock.advanceBy(30_000 - clock.nowMs())
+  const [challenge] = ride.getSnapshot().challenges
+  if (!challenge) throw new Error('Challenge missing')
+  return challenge
+}
+
+test('holding Plan watts earns no effort credit during a capped Surge', async () => {
+  const challenge = await finishCappedSurge(
+    Array.from({ length: 28 }, (_, index) => ({ atMs: (index + 2) * 1000, watts: 296 })),
+  )
+  expect(judgeCompliance(challenge).outcome).toBe('pass')
+  expect(challenge.surgeCompletedWithEffort).toBeUndefined()
+})
+
+test.each([
+  ['a lone late reading', [{ atMs: 29_000, watts: 300 }]],
+  [
+    'a burst of fast readings followed by a gap',
+    Array.from({ length: 280 }, (_, index) => ({ atMs: 2000 + index * 10, watts: 300 })),
+  ],
+])('%s earns no Surge effort credit', async (_, readings) => {
+  const challenge = await finishCappedSurge(readings)
+  expect(challenge.surgeCompletedWithEffort).toBeUndefined()
+})
+
+test('sustained above-Plan effort earns Surge credit despite a short telemetry gap', async () => {
+  const challenge = await finishCappedSurge(
+    Array.from({ length: 28 }, (_, index) => ({ atMs: (index + 2) * 1000, watts: 300 })).filter(
+      ({ atMs }) => atMs !== 14_000 && atMs !== 15_000,
+    ),
+  )
+  expect(challenge.surgeCompletedWithEffort).toBe(true)
+})

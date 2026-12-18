@@ -23,35 +23,45 @@ export type ComplianceResult =
   | { readonly outcome: 'pass' | 'loss'; readonly compliance: number }
   | { readonly outcome: 'unscored'; readonly compliance: null }
 
-export function judgeCompliance({
-  samples,
-  challengeStartMs,
-  targetChangeTimesMs,
-}: ComplianceInput): ComplianceResult {
-  let eligible = 0
+interface SurgeEffortWindow {
+  readonly endMs: number
+  readonly planWatts: number
+  readonly maxSampleCoverageMs: number
+}
+
+export function judgeCompliance(
+  { samples, challengeStartMs, targetChangeTimesMs }: ComplianceInput,
+  surge?: SurgeEffortWindow,
+): ComplianceResult {
+  const eligibleStartMs = challengeStartMs + thresholds.settleWindowMs
+  const eligibleSamples = samples.filter(
+    ({ timestampMs }) =>
+      timestampMs >= eligibleStartMs &&
+      !targetChangeTimesMs.some(
+        (changeMs) => timestampMs >= changeMs && timestampMs < changeMs + thresholds.settleWindowMs,
+      ),
+  )
+  if (eligibleSamples.length === 0) {
+    return { outcome: 'unscored', compliance: null }
+  }
+
+  if (surge) eligibleSamples.sort((a, b) => a.timestampMs - b.timestampMs)
+  const eligible = surge ? surge.endMs - eligibleStartMs : eligibleSamples.length
   let inBand = 0
   let cadenceCollapsed = false
-  for (const { timestampMs, powerWatts, targetWatts, cadenceRpm } of samples) {
-    if (
-      timestampMs < challengeStartMs + thresholds.settleWindowMs ||
-      targetChangeTimesMs.some(
-        (changeMs) => timestampMs >= changeMs && timestampMs < changeMs + thresholds.settleWindowMs,
-      )
-    ) {
-      continue
-    }
-
-    eligible++
+  for (const [index, sample] of eligibleSamples.entries()) {
+    const { timestampMs, powerWatts, targetWatts, cadenceRpm } = sample
     cadenceCollapsed ||= cadenceRpm < thresholds.cadenceFloorRpm
     const lowerWatts = (targetWatts * (100 - thresholds.powerTolerancePercent)) / 100
     const upperWatts = (targetWatts * (100 + thresholds.powerTolerancePercent)) / 100
     if (powerWatts >= lowerWatts && powerWatts <= upperWatts) {
-      inBand++
+      if (!surge) {
+        inBand++
+      } else if (powerWatts > surge.planWatts) {
+        const nextMs = eligibleSamples[index + 1]?.timestampMs ?? surge.endMs
+        inBand += Math.min(nextMs - timestampMs, surge.maxSampleCoverageMs)
+      }
     }
-  }
-
-  if (eligible === 0) {
-    return { outcome: 'unscored', compliance: null }
   }
 
   return {

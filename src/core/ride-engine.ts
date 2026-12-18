@@ -7,11 +7,13 @@ export const surgeBalance = {
   boostPercent: 10,
   durationMs: 30_000,
   ftpCapPercent: 150,
+  maxSampleCoverageMs: 1000,
 } as const
 
 interface SurgeWindow {
   readonly startMs: number
   readonly endMs: number
+  readonly planWatts: number
 }
 
 type ChallengeSample = Pick<TrainerTelemetry, 'timestampMs' | 'powerWatts' | 'cadenceRpm'> & {
@@ -242,15 +244,18 @@ export function startRide(
         surgeRemainingMs: active && activeSurge ? activeSurge.endMs - riddenMs : 0,
         challenges: challenges.map(({ surges, ...challenge }) => ({
           ...(surges.some(
-            ({ startMs, endMs }) =>
+            ({ startMs, endMs, planWatts }) =>
               endMs <= challenge.challengeStartMs + challenge.riddenMs &&
-              judgeCompliance({
-                challengeStartMs: startMs,
-                samples: challenge.samples.filter(
-                  ({ timestampMs }) => timestampMs >= startMs && timestampMs < endMs,
-                ),
-                targetChangeTimesMs: challenge.targetChangeTimesMs,
-              }).outcome === 'pass',
+              judgeCompliance(
+                {
+                  challengeStartMs: startMs,
+                  samples: challenge.samples.filter(
+                    ({ timestampMs }) => timestampMs >= startMs && timestampMs < endMs,
+                  ),
+                  targetChangeTimesMs: challenge.targetChangeTimesMs,
+                },
+                { endMs, planWatts, maxSampleCoverageMs: surgeBalance.maxSampleCoverageMs },
+              ).outcome === 'pass',
           )
             ? { surgeCompletedWithEffort: true }
             : {}),
@@ -282,7 +287,7 @@ export function startRide(
       )
       if (!(boostedWatts > phase.targetWatts)) return false
 
-      activeSurge = { startMs: riddenMs, endMs }
+      activeSurge = { startMs: riddenMs, endMs, planWatts: phase.targetWatts }
       surges.push(activeSurge)
       changeChallengeTarget(boostedWatts)
       return true
