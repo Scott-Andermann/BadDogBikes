@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import type { TrainerClock, TrainerConnectionState, TrainerTelemetry } from '../core/trainer-link'
+import { createSimulatedClock } from '../core/simulated-clock'
+import type { TrainerConnectionState, TrainerTelemetry } from '../core/trainer-link'
 import {
   createSimulatedTrainer,
   simulatedTrainerProfiles,
   type SimulatedTrainerProfile,
 } from '../core/trainer-simulator'
 import { color, radius, space, touch, type } from '../design/theme'
+import { driveRideClock } from './ride-clock'
 
 export const profileLabels = {
   perfect: 'Perfect',
@@ -14,14 +16,6 @@ export const profileLabels = {
   'cadence-collapse': 'Cadence collapse',
   'disconnect-reconnect': 'Disconnect / reconnect',
 } satisfies Record<SimulatedTrainerProfile, string>
-
-const clock: TrainerClock = {
-  nowMs: () => performance.now(),
-  every(intervalMs, callback) {
-    const timer = setInterval(callback, intervalMs)
-    return () => clearInterval(timer)
-  },
-}
 
 export function TrainerButton({
   label,
@@ -93,6 +87,7 @@ export function TrainerPreview({ onBack }: { onBack: () => void }) {
 }
 
 function TrainerSession({ profile }: { profile: SimulatedTrainerProfile }) {
+  const [clock] = useState(createSimulatedClock)
   const [link] = useState(() => createSimulatedTrainer(clock, profile))
   const [active, setActive] = useState(false)
   const [started, setStarted] = useState(false)
@@ -129,14 +124,16 @@ function TrainerSession({ profile }: { profile: SimulatedTrainerProfile }) {
       }
     }
 
+    const stopClock = driveRideClock(clock, 1, () => undefined)
     void connect()
     return () => {
       cancelled = true
+      stopClock()
       unsubscribeState()
       unsubscribeTelemetry()
       void link.disconnect()
     }
-  }, [active, link])
+  }, [active, clock, link])
 
   function toggleConnection() {
     setFailed(false)
