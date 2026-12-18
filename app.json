@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "badDogBikes",
+    "slug": "bad-dog-bikes",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#180F24",
+    "plugins": [
+      "expo-status-bar"
+    ]
+  }
+}
