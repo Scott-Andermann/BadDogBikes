@@ -80,19 +80,24 @@ function settle(
 }
 
 /**
- * Supply chronological writes and observations on the same millisecond clock.
+ * Supply writes and observations on the same millisecond clock (sorted by time internally).
  * The first confirmed target establishes the baseline. Latency ends at the
  * observation that completes the sustained band, measured from the write.
  */
 export function analyzeErgTrace(
-  writes: readonly ErgTargetWrite[],
-  observations: readonly ErgPowerObservation[],
+  unsortedWrites: readonly ErgTargetWrite[],
+  unsortedObservations: readonly ErgPowerObservation[],
   criteria: ErgSettlingCriteria,
 ) {
+  const writes = [...unsortedWrites].sort((a, b) => a.atMs - b.atMs)
+  const observations = [...unsortedObservations].sort((a, b) => a.atMs - b.atMs)
   const transitions: Transition[] = []
   let confirmedWatts: number | undefined
   for (const [index, write] of writes.entries()) {
     const endMs = writes[index + 1]?.atMs ?? Infinity
+    // A repeat write of the same target does not end the settling window.
+    const windowEndMs =
+      writes.slice(index + 1).find((next) => next.watts !== write.watts)?.atMs ?? Infinity
     const indication = write.indication
     const confirmed =
       indication?.success && indication.atMs >= write.atMs && indication.atMs < endMs
@@ -100,7 +105,7 @@ export function analyzeErgTrace(
     if (confirmedWatts !== undefined && write.watts !== confirmedWatts) {
       const direction = write.watts > confirmedWatts ? 'rise' : 'fall'
       const outcome: Outcome = confirmed
-        ? settle(write, indication.atMs, endMs, observations, criteria)
+        ? settle(write, indication.atMs, windowEndMs, observations, criteria)
         : { status: 'unconfirmed' }
       transitions.push({ direction, write, fromWatts: confirmedWatts, ...outcome })
     }

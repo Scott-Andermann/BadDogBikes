@@ -85,3 +85,39 @@ test('keeps missing, rejected, and late confirmations out of the latency summary
   ])
   expect(result.rise.n).toBe(0)
 })
+
+const riseStatus = (
+  observations: ReturnType<typeof power>[],
+  writes = [write(0, 150), write(1000, 200)],
+) => analyzeErgTrace(writes, observations, criteria).transitions[0]?.status
+
+test('a repeat write of the same target does not truncate the settling window', () => {
+  const observations = [power(1200, 200), power(1700, 200), power(2200, 200), power(2700, 200)]
+  const repeated = [write(0, 150), write(1000, 200), write(1800, 200)]
+  expect(riseStatus(observations, repeated)).toBe('settled')
+  expect(riseStatus(observations)).toBe('settled')
+})
+
+test('unsorted writes and observations give the same result as sorted ones', () => {
+  const writes = [write(0, 150), write(1000, 200), write(1800, 200)]
+  const observations = [power(1200, 200), power(1700, 200), power(2200, 200), power(2700, 200)]
+  expect(analyzeErgTrace([...writes].reverse(), [...observations].reverse(), criteria)).toEqual(
+    analyzeErgTrace(writes, observations, criteria),
+  )
+})
+
+test('tolerance band edge is inclusive', () => {
+  const at = (watts: number) => [power(1100, watts), power(1600, watts), power(2100, watts)]
+  expect(riseStatus(at(205))).toBe('settled')
+  expect(riseStatus(at(205.01))).toBe('never-settled')
+})
+
+test('minimum duration is inclusive', () => {
+  expect(riseStatus([power(1100, 200), power(1600, 200), power(2100, 200)])).toBe('settled')
+  expect(riseStatus([power(1100, 200), power(1600, 200), power(2099, 200)])).toBe('never-settled')
+})
+
+test('maximum gap is inclusive', () => {
+  expect(riseStatus([power(1100, 200), power(1700, 200), power(2100, 200)])).toBe('settled')
+  expect(riseStatus([power(1100, 200), power(1701, 200), power(2101, 200)])).toBe('never-settled')
+})
