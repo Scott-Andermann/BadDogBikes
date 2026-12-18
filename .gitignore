@@ -14,3 +14,9 @@ unity/BadDogRace/Logs/
 unity/BadDogRace/obj/
 unity/BadDogRace/UserSettings/
 unity/BadDogRace/Build*/
+public/unity/
+unity/BadDogRace/.vscode/
+unity/BadDogRace/*.csproj
+unity/BadDogRace/*.slnx
+unity/BadDogRace/*.sln
+unity/BadDogRace/Data/
