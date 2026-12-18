@@ -23,6 +23,7 @@ module.exports = {
     },
     {
       files: ['src/core/**/*.{js,jsx,ts,tsx}'],
+      noInlineConfig: true,
       plugins: ['core-boundary'],
       parserOptions: { sourceType: 'module', ecmaFeatures: { jsx: true } },
       rules: {
@@ -43,6 +44,15 @@ module.exports = {
             ].join(', '),
             message: 'Use static ES module imports in src/core.',
           },
+        ],
+      },
+    },
+    {
+      files: ['src/core/**/*.{ts,tsx}'],
+      rules: {
+        '@typescript-eslint/triple-slash-reference': [
+          'error',
+          { lib: 'never', path: 'never', types: 'never' },
         ],
       },
     },

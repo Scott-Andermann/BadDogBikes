@@ -46,6 +46,18 @@ test.each([
   ])
 })
 
+test('rejects native imports even when a core file disables the import rule', async () => {
+  const source = "/* eslint-disable core-boundary/core-imports */\nimport 'react-native'"
+  expect(await lint(source)).toContainEqual(
+    expect.objectContaining({ severity: 2, ruleId: 'core-boundary/core-imports' }),
+  )
+})
+
+test('rejects types loaded through a triple-slash reference in core', async () => {
+  const source = "/// <reference types='react' />\nexport type Node = React.ReactNode"
+  expect(await lint(source)).toContainEqual(expect.objectContaining({ severity: 2 }))
+})
+
 test('rejects direct imports of the app entry point from core', async () => {
   expect(await lint("import '../../App'", 'src/core/example.ts')).toEqual([
     expect.objectContaining({ severity: 2, message: expect.stringContaining('src/core') }),
