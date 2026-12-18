@@ -71,3 +71,15 @@ test.each([
     compliance,
   })
 })
+
+test('judges each ridden sample against the target active at that time', () => {
+  const samples = [
+    { timestampMs: 2000, powerWatts: 200, cadenceRpm: 80, targetWatts: 200 },
+    { timestampMs: 12000, powerWatts: 250, cadenceRpm: 80, targetWatts: 250 },
+    { timestampMs: 22000, powerWatts: 200, cadenceRpm: 80, targetWatts: 200 },
+  ]
+
+  expect(
+    judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [10000, 20000] }),
+  ).toEqual({ outcome: 'pass', compliance: 1 })
+})
