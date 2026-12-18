@@ -46,9 +46,9 @@ _Avoid_: Rest, break
 How closely the rider's actual power tracked the Plan during a Challenge, with cadence staying above a collapse floor. Decides Pass or loss.
 _Avoid_: Accuracy, score
 
-**Surge**:
-An opt-in, short above-target burst the rider triggers during a Challenge to gain on the NPC, raising Reward grade at a cost later.
-_Avoid_: Boost, sprint, attack
+**Shortcut**:
+An opt-in route that opens at a random moment during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
+_Avoid_: Surge, boost, sprint, attack
 
 **Drill**:
 A short in-zone variation (e.g. cadence change) inserted into an Endurance Challenge to keep it interactive without leaving the zone.
@@ -83,7 +83,7 @@ A Rig item for the Head, Neck or Trail slot, with smaller Stats.
 _Avoid_: Cosmetic, gear (alone)
 
 **Stat**:
-One of Burst, Lungs, Grit, Nose and Hustle; changes race, Surge, Streak, Reward luck or Rep, never the Plan or Compliance.
+One of Burst, Lungs, Grit, Nose and Hustle; changes race, Shortcut, Streak, Reward luck or Rep, never the Plan or Compliance.
 
 **Rep**:
 Lifetime points earned by riding; never spent or lost.

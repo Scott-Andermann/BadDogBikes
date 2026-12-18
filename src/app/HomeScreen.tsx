@@ -80,7 +80,7 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
 
       <Panel>
         <H size="sub">Start a Threshold Ride</H>
-        <P dim>Hold PEDAL to ride on target. Tap SURGE to gain on the Rival. Each demo Challenge lasts 15 s and stands in for 8 minutes.</P>
+        <P dim>Hold PEDAL to ride on target. Tap a Shortcut when one appears to gain on the Rival. Each demo Challenge lasts 60 s and stands in for 8 minutes.</P>
         {(Object.keys(rideLengths) as RideLength[]).map((length) => (
           <Button
             key={length}

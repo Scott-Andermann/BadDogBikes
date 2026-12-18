@@ -2,8 +2,8 @@
 export const tuning = {
   statMax: 10,
   burstPerPoint: 0.05,
-  baseSurgeCharges: 2,
-  lungsPerExtraCharge: 4,
+  baseShortcuts: 1,
+  lungsPerExtraShortcut: 4,
   gritPerShield: 5,
   noseChancePerPoint: 0.03,
   hustlePerPoint: 0.02,

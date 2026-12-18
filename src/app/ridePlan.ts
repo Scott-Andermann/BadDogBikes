@@ -3,7 +3,7 @@ import type { RivalQuirk } from '../game/challengeSim'
 export type RideLength = 'short' | 'standard' | 'long'
 
 export const demo = {
-  challengeSeconds: 15,
+  challengeSeconds: 60,
   recoverySeconds: 6,
   warmupSeconds: 4,
   cooldownSeconds: 3,
@@ -46,7 +46,7 @@ export function planChallenges(length: RideLength, depth: number, seed: number):
     list.push({
       ...rival,
       pctFtp: Math.min(1.1, 0.95 + 0.02 * (depth - 1) + 0.03 * (i % 3)),
-      rivalPace: 1.05 + 0.015 * depth,
+      rivalPace: 1.02 + 0.01 * depth,
       isBoss: false,
     })
   }
@@ -55,7 +55,7 @@ export function planChallenges(length: RideLength, depth: number, seed: number):
     quirk: 'closer',
     quirkText: 'Furnace District Boss: a brutal last third',
     pctFtp: Math.min(1.15, 1.02 + 0.02 * (depth - 1)),
-    rivalPace: 1.14 + 0.03 * depth,
+    rivalPace: 1.06 + 0.02 * depth,
     isBoss: true,
   })
   return list

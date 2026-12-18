@@ -3,7 +3,7 @@ import type { Grade } from '../design/theme'
 const gradeOrder: Grade[] = ['Grey', 'Cyan', 'Magenta', 'Gold']
 const raise = (grade: Grade): Grade => gradeOrder[Math.min(3, gradeOrder.indexOf(grade) + 1)]!
 
-export type Outcome = { passed: boolean; raceWon: boolean; surged: boolean; isBoss: boolean }
+export type Outcome = { passed: boolean; raceWon: boolean; tookShortcut: boolean; isBoss: boolean }
 
 export type ChallengeResult = {
   grade: Grade
@@ -40,7 +40,7 @@ export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll:
   const streak = ledger.streak + 1
   let grade: Grade =
     (outcome.isBoss && raceWon) || streak >= 5 ? 'Gold'
-    : streak >= 3 || (outcome.surged && raceWon) ? 'Magenta'
+    : streak >= 3 || (outcome.tookShortcut && raceWon) ? 'Magenta'
     : 'Cyan'
   const usePerk = ledger.firstPassBump
   const bumped = grade !== 'Gold' && (usePerk || luck.roll < luck.chance)

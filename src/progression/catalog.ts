@@ -7,12 +7,12 @@ export const gearSlots = ['bike', 'head', 'neck', 'trail'] as const
 export type GearSlot = (typeof gearSlots)[number]
 
 export type Perk =
-  | 'firstSurgeDouble'
+  | 'firstShortcutDouble'
   | 'extraShield'
   | 'firstPassBump'
   | 'bossRepBonus'
   | 'chainRepDouble'
-  | 'bossExtraCharge'
+  | 'bossExtraShortcut'
 
 export type Item = {
   id: string
@@ -42,12 +42,12 @@ const gear = (id: string, name: string, slot: GearSlot, tier: number, stats: Sta
 
 export const catalog: readonly Item[] = [
   // Dogs
-  dog('terrier', 'Terrier', 0, { burst: 2 }, '#FF786A', 'firstSurgeDouble', 'First Surge of each Run gains double distance'),
+  dog('terrier', 'Terrier', 0, { burst: 2 }, '#FF786A', 'firstShortcutDouble', 'First Shortcut of each Run gains double ground'),
   dog('greyhound', 'Greyhound', 0, { lungs: 2 }, '#72B8FF', 'extraShield', '+1 Streak Shield each Run'),
   dog('corgi', 'Corgi', 5, { nose: 2 }, '#FFA45E', 'firstPassBump', 'First Pass of each Run is raised one Grade'),
   dog('husky', 'Husky', 10, { grit: 2 }, '#B9ACC9', 'bossRepBonus', 'Boss Rep ×1.5'),
   dog('dalmatian', 'Dalmatian', 15, { hustle: 2 }, '#F5F0FA', 'chainRepDouble', 'Chain Rep doubled'),
-  dog('whippet', 'Whippet', 20, { lungs: 2 }, '#AC8AFF', 'bossExtraCharge', '+1 Surge charge against the Boss'),
+  dog('whippet', 'Whippet', 20, { lungs: 2 }, '#AC8AFF', 'bossExtraShortcut', '+1 Shortcut against the Boss'),
 
   // Starter gear
   gear('coral-bmx', 'Coral BMX', 'bike', 0, { burst: 3, grit: 1 }, '#FF786A'),

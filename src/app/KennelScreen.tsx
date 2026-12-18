@@ -45,7 +45,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
             </Text>
           ))}
         </View>
-        <P dim style={{ fontSize: 13 }}>Stats change the race, Surges, Streaks and Rep. They never change your watts or what counts as a Pass.</P>
+        <P dim style={{ fontSize: 13 }}>Stats change the race, Shortcuts, Streaks and Rep. They never change your watts or what counts as a Pass.</P>
       </Panel>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

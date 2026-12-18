@@ -6,7 +6,7 @@ export type Stats = Record<Stat, number>
 
 export type Effects = {
   burstMultiplier: number
-  surgeCharges: number
+  shortcutsPerChallenge: number
   shields: number
   noseChance: number
   hustleMultiplier: number
@@ -27,7 +27,7 @@ export function rigStats(rig: Rig): Stats {
 export function rigEffects(stats: Stats): Effects {
   return {
     burstMultiplier: 1 + tuning.burstPerPoint * stats.burst,
-    surgeCharges: tuning.baseSurgeCharges + Math.floor(stats.lungs / tuning.lungsPerExtraCharge),
+    shortcutsPerChallenge: tuning.baseShortcuts + Math.floor(stats.lungs / tuning.lungsPerExtraShortcut),
     shields: Math.floor(stats.grit / tuning.gritPerShield),
     noseChance: tuning.noseChancePerPoint * stats.nose,
     hustleMultiplier: 1 + tuning.hustlePerPoint * stats.hustle,
@@ -37,8 +37,8 @@ export function rigEffects(stats: Stats): Effects {
 export function describeEffect(stat: Stat, stats: Stats): string {
   const e = rigEffects(stats)
   switch (stat) {
-    case 'burst': return `Surges gain ${Math.round((e.burstMultiplier - 1) * 100)}% more ground`
-    case 'lungs': return `${e.surgeCharges} Surge charges per Challenge`
+    case 'burst': return `Shortcuts gain ${Math.round((e.burstMultiplier - 1) * 100)}% more ground`
+    case 'lungs': return `${e.shortcutsPerChallenge} Shortcut${e.shortcutsPerChallenge === 1 ? '' : 's'} per Challenge`
     case 'grit': return `${e.shields} Streak Shield${e.shields === 1 ? '' : 's'} per Run`
     case 'nose': return `${Math.round(e.noseChance * 100)}% chance to raise a Pass one Grade`
     case 'hustle': return `+${Math.round((e.hustleMultiplier - 1) * 100)}% Rep`

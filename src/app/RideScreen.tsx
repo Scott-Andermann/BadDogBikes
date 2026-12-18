@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, grades, regions, space } from '../design/theme'
-import { compliance, createChallenge, finishChallenge, isSurging, sim, stepChallenge, surge, targetWatts, type ChallengeState } from '../game/challengeSim'
+import { compliance, createChallenge, finishChallenge, onShortcut, openShortcut, scheduleShortcuts, sim, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
 import { newLedger, resolveChallenge, type Ledger } from '../game/ledger'
 import { item } from '../progression/catalog'
 import { streakMultiplier } from '../progression/rep'
@@ -34,7 +34,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   const pedaling = useRef(false)
   const [pedalShown, setPedalShown] = useState(false)
   const minutes = useRef(0)
-  const runSurged = useRef(false)
+  const runShortcutTaken = useRef(false)
   const done = useRef(false)
   const [trackWidth, setTrackWidth] = useState(300)
 
@@ -49,9 +49,13 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
         planWatts: Math.round(profile.ftp * c.pctFtp),
         ftp: profile.ftp,
         durationS: demo.challengeSeconds,
-        charges: effects.surgeCharges + (c.isBoss && perk === 'bossExtraCharge' ? 1 : 0),
+        shortcuts: scheduleShortcuts(
+          effects.shortcutsPerChallenge + (c.isBoss && perk === 'bossExtraShortcut' ? 1 : 0),
+          demo.challengeSeconds,
+          Math.random,
+        ),
         burstMultiplier: effects.burstMultiplier,
-        firstSurgeDouble: perk === 'firstSurgeDouble' && !runSurged.current,
+        firstShortcutDouble: perk === 'firstShortcutDouble' && !runShortcutTaken.current,
         rivalPace: c.rivalPace,
         rivalQuirk: c.quirk,
       }),
@@ -64,10 +68,10 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     onFinish({ records: ledger.current.records, minutesRidden: Math.round(minutes.current), forfeited })
   }
 
-  const doSurge = () => setPhase((p) => {
+  const doShortcut = () => setPhase((p) => {
     if (p.kind !== 'challenge') return p
-    const next = surge(p.sim)
-    if (next !== p.sim) runSurged.current = true
+    const next = takeShortcut(p.sim)
+    if (next !== p.sim) runShortcutTaken.current = true
     return { ...p, sim: next }
   })
 
@@ -103,12 +107,12 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     return () => clearInterval(id)
   }, [])
 
-  // Keyboard on web: hold Space to pedal, S to Surge.
+  // Keyboard on web: hold Space to pedal, S or Enter to take a Shortcut.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space') { e.preventDefault(); if (!pedaling.current) setPedal(true) }
-      if (e.code === 'KeyS') doSurge()
+      if (e.code === 'KeyS' || e.code === 'Enter') doShortcut()
     }
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') setPedal(false) }
     document.addEventListener('keydown', down)
@@ -154,7 +158,7 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
             </View>
           ))}
         </Panel>
-        {warm && <P dim>Hold PEDAL (or Space) to stay on target. Tap SURGE (or S) for +10% watts and a burst of speed.</P>}
+        {warm && <P dim>Hold PEDAL (or Space) to stay on target. When a Shortcut appears, tap it (or press S): ride +10% watts for 20–30 s to gain ground.</P>}
       </ScrollView>
     )
   }
@@ -190,28 +194,37 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
   const c = plan[phase.index]!
   const target = Math.round(targetWatts(s))
   const comp = compliance(s)
-  const surging = isSurging(s)
+  const riding = onShortcut(s)
+  const openIndex = openShortcut(s)
+  const open = openIndex === null ? null : s.shortcuts[openIndex]!
+  const holding = riding && s.power >= target * sim.shortcutHold
+  const ahead = s.shortcuts.filter((spot, i) => !s.taken.includes(i) && spot.opensAt > s.t).length
   const scale = (d: number) => Math.min(trackWidth - 70, (d / (s.durationS * 1.25)) * (trackWidth - 70))
   const gap = s.dogDist - s.rivalDist
-  const chargesLeft = s.charges - s.surgesUsed
 
   return (
     <View style={{ flex: 1, padding: space.lg, gap: space.md }}>
       {header(`${c.isBoss ? '👑 ' : ''}vs ${c.name}`, s.durationS - s.t, c.isBoss ? color.warning : undefined)}
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Readout label="Target" value={`${target}`} unit="W" tint={surging ? color.primary : color.text} />
+        <Readout label="Target" value={`${target}`} unit="W" tint={riding ? color.primary : color.text} />
         <Readout label="Power" value={`${Math.round(s.power)}`} unit="W" tint={Math.abs(s.power - target) <= target * sim.tolerance ? color.connected : color.warning} />
         <Readout label="Cadence" value={`${Math.round(s.cadence)}`} unit="rpm" tint={s.cadence >= sim.cadenceFloor ? color.text : color.error} />
       </View>
 
-      <View onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)} style={{ height: 150, backgroundColor: '#120A1C', borderRadius: 16, overflow: 'hidden', justifyContent: 'center' }}>
+      <Pressable accessibilityLabel="Race lane" onPress={doShortcut} onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)} style={{ height: 150, backgroundColor: '#120A1C', borderRadius: 16, overflow: 'hidden', justifyContent: 'center', borderWidth: open ? 2 : 0, borderColor: color.primary }}>
         <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.5 }} resizeMode="cover" />
         <View style={{ position: 'absolute', right: 8, top: 0, bottom: 0, width: 3, backgroundColor: color.warning, opacity: 0.7 }} />
         <Image source={art.rider} style={{ position: 'absolute', left: scale(s.rivalDist), top: 8, width: 62, height: 62, tintColor: c.isBoss ? '#FFA45E' : '#AC8AFF', opacity: 0.85 }} />
         <Image source={art.rider} style={{ position: 'absolute', left: scale(s.dogDist), top: 74, width: 66, height: 66 }} />
-        {surging && <Text style={{ position: 'absolute', left: Math.max(0, scale(s.dogDist) - 26), top: 92, color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}
-      </View>
+        {riding && <View style={{ position: 'absolute', left: 0, right: 0, top: 138, height: 3, backgroundColor: holding ? color.primary : color.outline, opacity: 0.9 }} />}
+        {riding && holding && <Text style={{ position: 'absolute', left: Math.max(0, scale(s.dogDist) - 26), top: 92, color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}
+        {open && (
+          <View style={{ position: 'absolute', right: 16, bottom: 10, backgroundColor: color.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ color: color.onPrimary, fontWeight: '900' }}>⤴ SHORTCUT</Text>
+          </View>
+        )}
+      </Pressable>
       <Text style={{ color: gap >= 0 ? color.connected : color.secondary, fontWeight: '700', textAlign: 'center' }}>
         {gap >= 0 ? `Ahead by ${gap.toFixed(1)}` : `Behind by ${(-gap).toFixed(1)}`} · {c.quirkText}
       </Text>
@@ -240,13 +253,38 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Surge"
-          onPress={doSurge}
-          disabled={chargesLeft <= 0 || surging}
-          style={{ flex: 1, borderRadius: 20, backgroundColor: surging ? color.pressed : color.primary, opacity: chargesLeft <= 0 && !surging ? 0.35 : 1, alignItems: 'center', justifyContent: 'center' }}
+          accessibilityLabel={open ? 'Take the Shortcut' : riding ? 'On a Shortcut' : 'No Shortcut open'}
+          onPress={doShortcut}
+          disabled={!open}
+          style={{
+            flex: 1, borderRadius: 20, padding: space.sm, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: open ? color.primary : riding ? color.panel : color.raised,
+            borderWidth: riding ? 2 : 0, borderColor: holding ? color.primary : color.outline,
+          }}
         >
-          <Text style={{ color: color.onPrimary, fontSize: 24, fontWeight: '900' }}>SURGE</Text>
-          <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>{surging ? '+10% now' : `${chargesLeft} left · S`}</Text>
+          {open ? (
+            <>
+              <Text style={{ color: color.onPrimary, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>TAKE{'\n'}SHORTCUT</Text>
+              <Text style={{ color: color.onPrimary, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>+10% for {Math.round(open.duration)} s</Text>
+              <Text style={{ color: color.onPrimary, fontSize: 13, textAlign: 'center' }}>closes in {Math.ceil(open.closesAt - s.t)} s · S</Text>
+            </>
+          ) : riding && s.active ? (
+            <>
+              <Text style={{ color: color.primary, fontSize: 18, fontWeight: '900', textAlign: 'center' }}>ON SHORTCUT</Text>
+              <Text style={{ color: color.text, fontSize: 28, fontWeight: '800' }}>{Math.ceil(s.active.until - s.t)}s</Text>
+              <Text style={{ color: holding ? color.connected : color.warning, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
+                {holding ? `Holding ${target} W ✓` : `Hold ${target} W to gain`}
+              </Text>
+              <Text style={{ color: color.secondary, fontSize: 13 }}>+{s.shortcutGain.toFixed(1)} ground</Text>
+            </>
+          ) : (
+            <>
+              <Text style={{ color: color.secondary, fontSize: 16, fontWeight: '800', textAlign: 'center' }}>Watch for a Shortcut</Text>
+              <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>
+                {s.shortcutGain > 0 ? `Gained +${s.shortcutGain.toFixed(1)}` : ahead > 0 ? `${ahead} more coming` : 'None left this Challenge'}
+              </Text>
+            </>
+          )}
         </Pressable>
       </View>
       <Button kind="secondary" label="Quit Ride (Forfeit)" onPress={() => finish(true)} />

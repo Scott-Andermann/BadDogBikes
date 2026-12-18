@@ -35,7 +35,7 @@ Why: the PRD's long-term loop (spending Bones on Dogs and cosmetics) is thin. Pl
 - **A (chosen): Rep is the only lifetime number, and Bones stay inside a Run.** Each Club Rank lets the rider pick 1 of 3 new items. This is the simplest model and the closest to how the user described it. Trade-off: the rider can't save up for one specific item. Offers soften this by always including at least one new item for the slot the rider has the fewest choices in.
 - B: Rep milestones open a tier and Bones buy items from it. Gives more control but requires two lifetime numbers. Not chosen.
 
-**What stats can affect: game layer only.** Stats that raise or lower Plan targets were rejected by ADR 0001. Purely cosmetic items were rejected because the user wants stats. Stats change the race, Surges, Streak protection, Reward luck and the Rep multiplier.
+**What stats can affect: game layer only.** Stats that raise or lower Plan targets were rejected by ADR 0001. Purely cosmetic items were rejected because the user wants stats. Stats change the race, Shortcuts, Streak protection, Reward luck and the Rep multiplier.
 
 ## Terms (new)
 
@@ -58,15 +58,15 @@ Each stat on a Rig is the sum of its items, clamped to **0–10**. Every value b
 
 | Stat | Effect | Formula | At 10 |
 | --- | --- | --- | --- |
-| **Burst** | Race distance gained per Surge | gain × (1 + 0.05 × Burst) | +50% |
-| **Lungs** | Surge charges per Challenge | 2 + ⌊Lungs / 4⌋ | 4 charges (at 8+) |
+| **Burst** | Ground gained on a Shortcut | gain × (1 + 0.05 × Burst) | +50% |
+| **Lungs** | Shortcuts that open per Challenge | 1 + ⌊Lungs / 4⌋ | 3 (at 8+) |
 | **Grit** | Streak Shields per Run. A Shield keeps the Streak alive through one lost Challenge. | ⌊Grit / 5⌋ | 2 Shields |
 | **Nose** | Chance to raise a Pass's Reward one Grade. Also improves Shop and Event options. | 3% × Nose | 30% |
 | **Hustle** | Multiplier on Rep earned in the Ride | × (1 + 0.02 × Hustle) | +20% |
 
 Rules that hold no matter what the stats are:
-- Surge charges from Lungs still use the PRD's Surge: +10% target for about 30 s, capped at about 150% FTP. More charges add opt-in work and never remove it.
-- **A race can only be won with a Pass.** A Surge win or a Boss win requires the Challenge to be a Pass first. Burst only decides the race margin between Passes. Gear never wins a race the rider didn't earn, and Depth (harder Plans) still requires real work.
+- Every Shortcut raises the target +10% for 20–30 s, capped at about 150% FTP. More Shortcuts add opt-in work and never remove it. Ground accrues only while the rider holds the raised target; riding the Plan instead still complies.
+- **A race can only be won with a Pass.** A Shortcut win or a Boss win requires the Challenge to be a Pass first. Burst only decides the race margin between Passes. Gear never wins a race the rider didn't earn, and Depth (harder Plans) still requires real work.
 - A Shield still gives a Grey Reward and does not raise the Streak multiplier. It only stops the Streak resetting.
 - Nose never upgrades a loss and never upgrades past Gold.
 - Upgrades bought in a Run can stack on Rig stats, but the 0–10 clamp still applies.
@@ -96,7 +96,7 @@ Each Dog gives **+2 to one stat** and a **starting perk** (the PRD's Dog perks: 
 
 | Item | Slot | Stats |
 | --- | --- | --- |
-| Terrier | Dog | Burst +2. Perk: first Surge of each Run gives double race gain. |
+| Terrier | Dog | Burst +2. Perk: first Shortcut of each Run gains double ground. |
 | Greyhound | Dog | Lungs +2. Perk: +1 Streak Shield each Run. |
 | Coral BMX | Bike | Burst +3, Grit +1 |
 | Alley Cruiser | Bike | Grit +3, Nose +1 |
@@ -108,7 +108,7 @@ Each Dog gives **+2 to one stat** and a **starting perk** (the PRD's Dog perks: 
 | Cyan Streak | Trail | Lungs +1 |
 | Spark Trail | Trail | Burst +1 |
 
-Unlockable Dogs: Corgi (Nose; first Pass of a Run raised one Grade), Husky (Grit; Boss Rep ×1.5), Dalmatian (Hustle; Chain Rep ×2), Whippet (Lungs; +1 Surge charge against the Boss). Names, perks and art are proposals. The art follows the Neon Alley rig layering (separate head, ears, body, accessory, frame, wheels).
+Unlockable Dogs: Corgi (Nose; first Pass of a Run raised one Grade), Husky (Grit; Boss Rep ×1.5), Dalmatian (Hustle; Chain Rep ×2), Whippet (Lungs; +1 Shortcut against the Boss). Names, perks and art are proposals. The art follows the Neon Alley rig layering (separate head, ears, body, accessory, frame, wheels).
 
 ### Catalog size for v1
 
@@ -178,7 +178,7 @@ Bones are now **Run-scoped**. They start at 0 each Run (or more, through a Dog p
 
 ## Screens
 
-- **Kennel / Rig builder:** Dog, Bike and three Accessory slots. Each slot opens a list of owned items with a stat diff against what is equipped. A stat panel shows the five stats as 0–10 bars with each effect in plain words (for example "Lungs 8 · 4 Surge charges"). Pending Offers appear here.
+- **Kennel / Rig builder:** Dog, Bike and three Accessory slots. Each slot opens a list of owned items with a stat diff against what is equipped. A stat panel shows the five stats as 0–10 bars with each effect in plain words (for example "Lungs 8 · 3 Shortcuts per Challenge"). Pending Offers appear here.
 - **Ride setup:** shows the equipped Rig with a "change" link. This replaces PRD story 14's Dog-only pick.
 - **End-of-Ride summary:** Rep breakdown (Challenges × multiplier, minutes, Boss, Chain, Hustle), lifetime Rep bar to the next Rank, Chain status, then any Offer.
 - **Home:** Rank, Rep progress, Chain with break date.
@@ -188,11 +188,11 @@ Bones are now **Run-scoped**. They start at 0 each Run (or more, through a Dog p
 These follow the PRD's pattern: pure TypeScript with no React, Skia or BLE dependencies.
 
 1. **Catalog** (data). Every Dog, Bike and Accessory: id, slot, tier, stats, perk, art reference. Validated against the tier budgets at load or in a test.
-2. **Rig Stats** (pure). Rig + Catalog → clamped stats → derived effects (Surge charges, Burst multiplier, Shields, Nose chance, Hustle multiplier).
+2. **Rig Stats** (pure). Rig + Catalog → clamped stats → derived effects (Shortcuts per Challenge, Burst multiplier, Shields, Nose chance, Hustle multiplier).
 3. **Rep Calculator** (pure). Ride result (Challenge Grades in order, Streak and Shield events, minutes ridden, Boss win and Depth, qualifying flag), current Chain and Hustle → Rep breakdown.
 4. **Chain Tracker** (pure). Previous Chain state + Ride date + qualifying flag → new Chain state. Separate query: "breaks on" date.
 5. **Club Progress** (pure). Lifetime Rep before and after → Ranks crossed → Offers (seeded, using inventory and Catalog).
-6. **Existing modules gain inputs:** Ride Engine takes Surge charges and Burst from Rig Stats. Run Ledger takes Shields and Nose, and Bones become Run-scoped. Run Generator uses Nose for Shop and Event option quality. Progression Store stores Rep, Rank, Chain, owned items, equipped Rig and pending Offers, and applies Rep, Chain and Offers atomically at Ride end.
+6. **Existing modules gain inputs:** Ride Engine takes Shortcuts per Challenge and Burst from Rig Stats. Run Ledger takes Shields and Nose, and Bones become Run-scoped. Run Generator uses Nose for Shop and Event option quality. Progression Store stores Rep, Rank, Chain, owned items, equipped Rig and pending Offers, and applies Rep, Chain and Offers atomically at Ride end.
 
 ## Testing
 
@@ -211,7 +211,7 @@ Following the PRD testing policy and the `write-good-tests` skill: test the logi
 - Story 14: pick a Rig, not just a Dog.
 - Story 39: Rewards include Upgrades, Bones (Run-scoped) and Rep. "Dog unlock progress" becomes Club Ranks.
 - Story 55: Dogs and Accessories come from Club Rank Offers, not Bones.
-- Story 57: replaced. "Rig stats change only race, Surge, Streak, Reward-luck and Rep mechanics. They never change the Plan or Compliance."
+- Story 57: replaced. "Rig stats change only race, Shortcut, Streak, Reward-luck and Rep mechanics. They never change the Plan or Compliance."
 - New user stories for the Rig builder, Rep, Chain and Offers.
 - "One currency, Bones" becomes "Bones are spent within a Run; Rep is the lifetime measure."
 - Glossary: add Rig, Bike, Accessory, Stat, Rep, Chain, Club Rank, Offer. Redefine Bones. The Dog entry notes stats and a perk.
@@ -238,7 +238,7 @@ What is playable now (`npx expo start --web`, or the static build in `dist/`):
 
 - **Home:** Rank, Rep bar, Chain with its "ride by" date, Depth, Rig preview, and demo controls (next day, skip 2 days, +5,000 Rep, reset).
 - **Kennel:** owned items per slot, a stat preview with diffs before equipping (tap once to preview, again to equip), pending Offers.
-- **Ride:** a Threshold Run of 3, 5 or 7 Challenges, with the Boss last. Hold PEDAL (or Space) to track the ERG target; SURGE (or S). Each Challenge runs 15 s and stands in for 8 minutes. Recovery shows the Grade, Streak and Shields.
+- **Ride:** a Threshold Run of 3, 5 or 7 Challenges, with the Boss last. Hold PEDAL (or Space) to track the ERG target. When a Shortcut sign appears, tap it (or press S / Enter) to ride +10% for 20–30 s. Each Challenge runs 60 s and stands in for 8 minutes, so at most two Shortcuts fit; Lungs above 4 matters only in real-length Challenges. Recovery shows the Grade, Streak and Shields.
 - **Summary:** per-Challenge Grades, a Rep breakdown, Rank-ups and Offers.
 
 Stand-ins, not the real thing: `src/game/challengeSim.ts` replaces the Ride Engine, Simulated Trainer and Compliance Judge. There is no Map branching, Shops, Upgrades or Events yet, so Bones do not appear. Only the Terrier has real art; other items show placeholder swatches.

@@ -88,11 +88,11 @@ Build a small shared set: buttons, selectable options, panels, telemetry readout
 
 Portrait composition: telemetry above a reframed race scene, with remaining phase information grouped consistently. Landscape composition: compact telemetry along an edge with a wide race viewport. In both cases, elapsed time, phase time remaining, target watts, actual watts, and cadence remain visible; HR is optional when paired. Keep the rider and Rival visible together where possible.
 
-During Challenges, the large race interaction area triggers Surge. Explicit pause controls take precedence over that hit area; tapping pause must never trigger Surge. Show charges and availability without asking for decisions. Preserve manual pause and quit behavior from the PRD.
+During Challenges, while a Shortcut is open, the large race interaction area takes it. Explicit pause controls take precedence over that hit area; tapping pause must never take a Shortcut. Show when a Shortcut is open, how long it stays open and the time left on it, without asking for other decisions. Preserve manual pause and quit behavior from the PRD.
 
 Recovery presents at most three large options, with countdown and a visibly identified default choice. Selection closes 30 seconds before the next Challenge per the PRD. Recovery art must not obscure telemetry. Warm-up provides the Map preview.
 
-Use motion to convey pedaling, effort, Surge, and results. Avoid continuous flashing and decorative movement behind numbers. Reduced motion keeps essential race feedback while removing camera shake and reducing particles, parallax, and pulsing glow. Native controls provide accessible labels; meaningful Skia state must also be exposed through an accessible UI layer.
+Use motion to convey pedaling, effort, Shortcuts, and results. Avoid continuous flashing and decorative movement behind numbers. Reduced motion keeps essential race feedback while removing camera shake and reducing particles, parallax, and pulsing glow. Native controls provide accessible labels; meaningful Skia state must also be exposed through an accessible UI layer.
 
 ## Asset production workflow
 

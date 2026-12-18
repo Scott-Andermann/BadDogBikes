@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { newLedger, resolveChallenge, type Outcome } from './ledger'
-import { createChallenge, finishChallenge, stepChallenge, surge, targetWatts } from './challengeSim'
+import { compliance, createChallenge, finishChallenge, openShortcut, scheduleShortcuts, stepChallenge, takeShortcut, targetWatts, type ShortcutSpot } from './challengeSim'
 
-const pass: Outcome = { passed: true, raceWon: false, surged: false, isBoss: false }
-const loss: Outcome = { passed: false, raceWon: false, surged: false, isBoss: false }
+const pass: Outcome = { passed: true, raceWon: false, tookShortcut: false, isBoss: false }
+const loss: Outcome = { passed: false, raceWon: false, tookShortcut: false, isBoss: false }
 const noLuck = { roll: 0.99, chance: 0 }
 
 describe('run ledger', () => {
@@ -23,15 +23,15 @@ describe('run ledger', () => {
     expect(ledger.records[3]).toMatchObject({ grade: 'Grey', streak: 0, shieldUsed: false })
   })
 
-  it('a race won with a Surge gives Magenta; a Boss race win gives Gold', () => {
+  it('a race won after taking a Shortcut gives Magenta; a Boss race win gives Gold', () => {
     let ledger = newLedger({ shields: 0 })
-    ledger = resolveChallenge(ledger, { ...pass, raceWon: true, surged: true }, noLuck)
+    ledger = resolveChallenge(ledger, { ...pass, raceWon: true, tookShortcut: true }, noLuck)
     ledger = resolveChallenge(ledger, { ...pass, raceWon: true, isBoss: true }, noLuck)
     expect(ledger.records.map((r) => r.grade)).toEqual(['Magenta', 'Gold'])
   })
 
   it('a race win never counts without a Pass', () => {
-    const ledger = resolveChallenge(newLedger({ shields: 0 }), { ...loss, raceWon: true, surged: true, isBoss: true }, noLuck)
+    const ledger = resolveChallenge(newLedger({ shields: 0 }), { ...loss, raceWon: true, tookShortcut: true, isBoss: true }, noLuck)
     expect(ledger.records[0]).toMatchObject({ grade: 'Grey', raceWon: false })
   })
 
@@ -44,62 +44,96 @@ describe('run ledger', () => {
   })
 })
 
+describe('shortcut schedule', () => {
+  it('places Shortcuts that never overlap, last 20–30 s, and can be taken before the Challenge ends', () => {
+    let seed = 1
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    for (let run = 0; run < 50; run++) {
+      const spots = scheduleShortcuts(3, 120, random)
+      expect(spots.length).toBeGreaterThan(0)
+      spots.forEach((spot, i) => {
+        expect(spot.duration).toBeGreaterThanOrEqual(20)
+        expect(spot.duration).toBeLessThanOrEqual(30)
+        expect(spot.closesAt).toBeLessThan(120)
+        const prev = spots[i - 1]
+        if (prev) expect(spot.opensAt).toBeGreaterThan(prev.closesAt + prev.duration)
+      })
+    }
+  })
+
+  it('never places more than asked, and drops ones that would open too late', () => {
+    const random = () => 0.5
+    expect(scheduleShortcuts(1, 120, random)).toHaveLength(1)
+    expect(scheduleShortcuts(5, 60, random)).toHaveLength(2)
+    expect(scheduleShortcuts(2, 15, random)).toHaveLength(0)
+  })
+})
+
 describe('challenge sim', () => {
+  const spot: ShortcutSpot = { opensAt: 2, closesAt: 10, duration: 20 }
   const base = {
-    planWatts: 300, ftp: 250, durationS: 10, charges: 2, burstMultiplier: 1,
-    firstSurgeDouble: false, rivalPace: 1, rivalQuirk: 'steady' as const,
+    planWatts: 300, ftp: 250, durationS: 60, shortcuts: [spot], burstMultiplier: 1,
+    firstShortcutDouble: false, rivalPace: 1, rivalQuirk: 'steady' as const,
   }
-  const ride = (state: ReturnType<typeof createChallenge>, seconds: number, pedaling: boolean | ((t: number) => boolean)) => {
-    for (let i = 0; i < seconds * 10; i++) {
+  type S = ReturnType<typeof createChallenge>
+  const ride = (state: S, seconds: number, pedaling: boolean | ((t: number) => boolean)) => {
+    for (let i = 0; i < Math.round(seconds * 10); i++) {
       state = stepChallenge(state, 0.1, { pedaling: typeof pedaling === 'function' ? pedaling(state.t) : pedaling })
     }
     return state
   }
+  const takeAt = (config: typeof base, at: number) => takeShortcut(ride(createChallenge(config), at, true))
 
-  it('a Surge raises the target 10% but never above 150% FTP, and never below the Plan', () => {
-    const normal = surge(createChallenge(base))
-    expect(targetWatts(normal)).toBeCloseTo(330)
-    const capped = surge(createChallenge({ ...base, planWatts: 360 })) // 396 > 375 cap
-    expect(targetWatts(capped)).toBe(375)
-    const aboveCap = surge(createChallenge({ ...base, planWatts: 400 })) // Plan already above cap
-    expect(targetWatts(aboveCap)).toBe(400)
+  it('a Shortcut can only be taken while its sign is open, and only once', () => {
+    expect(openShortcut(ride(createChallenge(base), 1, true))).toBeNull()
+    expect(takeShortcut(ride(createChallenge(base), 1, true)).active).toBeNull()
+    const taken = takeAt(base, 3)
+    expect(taken.active?.until).toBeCloseTo(23)
+    const afterwards = ride(taken, 21, true)
+    expect(afterwards.active).toBeNull()
+    expect(takeShortcut(afterwards).active).toBeNull()
+    expect(takeAt(base, 11).active).toBeNull()
   })
 
-  it('Surge charges run out', () => {
-    let state = createChallenge(base)
-    state = ride(surge(state), 4, true)
-    state = ride(surge(state), 4, true)
-    const third = surge(state)
-    expect(third.surgesUsed).toBe(2)
-    expect(targetWatts(third)).toBe(300)
+  it('raises the target 10% for the Shortcut, capped at 150% FTP and never below the Plan', () => {
+    const taken = takeAt(base, 3)
+    expect(targetWatts(taken)).toBeCloseTo(330)
+    expect(targetWatts(ride(taken, 21, true))).toBe(300)
+    expect(targetWatts(takeAt({ ...base, planWatts: 360 }, 3))).toBe(375)
+    expect(targetWatts(takeAt({ ...base, planWatts: 400 }, 3))).toBe(400)
   })
 
-  it('steady pedaling passes; stopping half the time loses', () => {
-    expect(finishChallenge(ride(createChallenge(base), 10, true)).passed).toBe(true)
-    expect(finishChallenge(ride(createChallenge(base), 10, (t) => t % 2 < 1)).passed).toBe(false)
+  it('gains ground only while holding the raised target, and keeps what was gained', () => {
+    const held = ride(takeAt(base, 3), 20, true)
+    const quit = ride(ride(takeAt(base, 3), 10, true), 10, false)
+    expect(held.shortcutGain).toBeGreaterThan(2)
+    expect(quit.shortcutGain).toBeGreaterThan(0.5)
+    expect(quit.shortcutGain).toBeLessThan(held.shortcutGain * 0.7)
   })
 
-  it('using every Surge charge while pedaling steadily still passes', () => {
-    let state = createChallenge({ ...base, charges: 4, durationS: 15 })
-    for (const at of [1, 4.5, 8, 11.5]) {
-      state = ride(state, at - state.t, true)
-      state = surge(state)
-    }
-    state = ride(state, 15 - state.t, true)
-    expect(state.surgesUsed).toBe(4)
-    expect(finishChallenge(state).passed).toBe(true)
+  it('Burst and the first-Shortcut perk both add ground', () => {
+    const plain = ride(takeAt(base, 3), 20, true).shortcutGain
+    expect(ride(takeAt({ ...base, burstMultiplier: 1.5 }, 3), 20, true).shortcutGain).toBeCloseTo(plain * 1.5, 1)
+    expect(ride(takeAt({ ...base, firstShortcutDouble: true }, 3), 20, true).shortcutGain).toBeCloseTo(plain * 2, 1)
+  })
+
+  it('steady pedaling through a Shortcut passes; stopping half the time loses', () => {
+    expect(finishChallenge(ride(takeAt(base, 3), 57, true)).passed).toBe(true)
+    expect(finishChallenge(ride(createChallenge(base), 60, (t) => t % 2 < 1)).passed).toBe(false)
+  })
+
+  it('riding the Plan instead of the raised target gains no ground but still passes', () => {
+    let state = takeAt(base, 3)
+    for (let i = 0; i < 190; i++) state = stepChallenge(state, 0.1, { pedaling: true, atPlan: true })
+    expect(state.active).not.toBeNull()
+    expect(state.shortcutGain).toBe(0)
+    expect(compliance(state)).toBeGreaterThan(0.99)
   })
 
   it('being ahead of the Rival without a Pass is not a race win', () => {
     const slowRival = createChallenge({ ...base, rivalPace: 0.1 })
-    const result = finishChallenge(ride(slowRival, 10, (t) => t % 2 < 1))
+    const result = finishChallenge(ride(slowRival, 60, (t) => t % 2 < 1))
     expect(result.dogAhead).toBe(true)
     expect(result.raceWon).toBe(false)
-  })
-
-  it('Burst makes a Surge gain more ground', () => {
-    const plain = ride(surge(createChallenge(base)), 10, true)
-    const bursty = ride(surge(createChallenge({ ...base, burstMultiplier: 1.5 })), 10, true)
-    expect(bursty.dogDist).toBeGreaterThan(plain.dogDist)
   })
 })

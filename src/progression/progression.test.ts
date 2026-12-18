@@ -34,8 +34,9 @@ describe('rig stats', () => {
 
   it('turns stat points into effects at the documented thresholds', () => {
     const base = { burst: 0, lungs: 0, grit: 0, nose: 0, hustle: 0 }
-    expect(rigEffects({ ...base, lungs: 7 }).surgeCharges).toBe(3)
-    expect(rigEffects({ ...base, lungs: 8 }).surgeCharges).toBe(4)
+    expect(rigEffects({ ...base, lungs: 3 }).shortcutsPerChallenge).toBe(1)
+    expect(rigEffects({ ...base, lungs: 4 }).shortcutsPerChallenge).toBe(2)
+    expect(rigEffects({ ...base, lungs: 8 }).shortcutsPerChallenge).toBe(3)
     expect(rigEffects({ ...base, grit: 4 }).shields).toBe(0)
     expect(rigEffects({ ...base, grit: 5 }).shields).toBe(1)
     expect(rigEffects({ ...base, burst: 10 }).burstMultiplier).toBeCloseTo(1.5)
