@@ -7,6 +7,8 @@ export const demo = {
   recoverySeconds: 6,
   warmupSeconds: 4,
   cooldownSeconds: 3,
+  /** On-screen speed limit for the Dog outside Challenges, in meters per real second. */
+  maxCruiseMetersPerSecond: 12,
   minutes: { warmup: 10, challenge: 8, recovery: 4, cooldown: 5 },
 } as const
 

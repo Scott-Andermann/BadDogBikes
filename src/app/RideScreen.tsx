@@ -105,8 +105,15 @@ export function RideScreen({ profile, length, onFinish }: { profile: Profile; le
     }
   }
 
-  /** Moves the Dog along the track outside Challenges, at an easy ride. */
-  const cruise = (deltaMinutes: number) => { trackRef.current = advanceTrack(trackRef.current, layout, deltaMinutes, 1) }
+  /**
+   * Moves the Dog along the track outside Challenges. The demo squeezes minutes into seconds, so the
+   * Dog is capped at a believable on-screen speed; at real Ride timings the cap never applies.
+   */
+  const cruise = (deltaMinutes: number) => {
+    const meters = metersPerMinute(layout) * deltaMinutes
+    const factor = meters > 0 ? Math.min(1, (demo.maxCruiseMetersPerSecond * tick) / meters) : 1
+    trackRef.current = advanceTrack(trackRef.current, layout, deltaMinutes, factor)
+  }
 
   useEffect(() => { host.send(rigMessage(profile.rig, null)) }, [])
 
