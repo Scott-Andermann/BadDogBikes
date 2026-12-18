@@ -1,0 +1,28 @@
+{
+  "id": "neck-spiked-collar",
+  "revision": "v1",
+  "changes": [
+    "tapered punk spikes"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.5744,
+    0.112,
+    0.5362
+  ],
+  "triangles": 744,
+  "sockets": [],
+  "nodes": [
+    "neck-spiked-collar"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#442640",
+    "#A55362",
+    "#B9ACC9",
+    "#F2CB68"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

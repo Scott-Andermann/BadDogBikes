@@ -1,0 +1,50 @@
+{
+  "id": "bike-night-market-cargo",
+  "revision": "v1",
+  "changes": [
+    "Striped canopy and lanterns",
+    "Crates and steaming pot"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.636,
+    1.37,
+    2.58
+  ],
+  "triangles": 4044,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-night-market-cargo",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#304978",
+    "#392747",
+    "#54DDF0",
+    "#A64B36",
+    "#BFCFEB",
+    "#D47639",
+    "#F2CB68",
+    "#FF786A",
+    "#FFA45E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -149,7 +149,7 @@ def single(file, build, changes, paletteRoles=None):
         (src / 'meta.json').write_text(json.dumps(meta, indent=2) + '\n')
         b.ops.export_scene.fbx(filepath=str(out / (asset_id + '.fbx')), axis_forward='-Z', axis_up='Y', apply_unit_scale=True,
                                apply_scale_options='FBX_SCALE_UNITS', bake_anim=anim, bake_anim_use_all_actions=False,
-                               bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0, colors_type='SRGB')
+                               bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.01 if role == 'dog' else 0, colors_type='SRGB')
     print('BUILT', asset_id, revision, triangles, 'triangles', flush=True)
     thumb(asset_id, objs)
 

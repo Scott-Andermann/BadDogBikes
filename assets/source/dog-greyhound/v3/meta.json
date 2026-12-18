@@ -1,0 +1,53 @@
+{
+  "id": "dog-greyhound",
+  "revision": "v3",
+  "changes": [
+    "articulated riding pose",
+    "swept ears and narrow eyes"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.6555,
+    1.6175,
+    1.5846
+  ],
+  "triangles": 3452,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail",
+    "dog-greyhound"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#59668E",
+    "#72B8FF",
+    "#B9ACC9",
+    "#DCE6FF",
+    "#F5F0FA",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

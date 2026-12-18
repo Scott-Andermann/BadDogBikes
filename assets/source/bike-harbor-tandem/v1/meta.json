@@ -1,0 +1,48 @@
+{
+  "id": "bike-harbor-tandem",
+  "revision": "v1",
+  "changes": [
+    "Twin saddles and cranks",
+    "Rope and life rings",
+    "Striped pennant"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.636,
+    1.2531,
+    2.61
+  ],
+  "triangles": 4280,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-harbor-tandem",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#304978",
+    "#392747",
+    "#75E6BF",
+    "#BFCFEB",
+    "#F2CB68",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

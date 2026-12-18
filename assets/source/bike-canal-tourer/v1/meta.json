@@ -1,0 +1,47 @@
+{
+  "id": "bike-canal-tourer",
+  "revision": "v1",
+  "changes": [
+    "panniers and bedroll",
+    "fenders and headlamp"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.64,
+    1.12,
+    1.9316
+  ],
+  "triangles": 3668,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-canal-tourer",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#36568B",
+    "#392747",
+    "#495D80",
+    "#72B8FF",
+    "#B35738",
+    "#FFA35E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

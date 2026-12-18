@@ -1,0 +1,53 @@
+{
+  "id": "dog-terrier",
+  "revision": "v3",
+  "changes": [
+    "articulated riding pose",
+    "split ear silhouette and scar"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.7699,
+    1.8345,
+    1.3757
+  ],
+  "triangles": 3832,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail",
+    "dog-terrier"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#483253",
+    "#B9ACC9",
+    "#F07561",
+    "#F5F0FA",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

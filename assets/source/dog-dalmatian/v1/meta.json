@@ -1,0 +1,51 @@
+{
+  "id": "dog-dalmatian",
+  "revision": "v1",
+  "changes": [
+    "articulated riding pose",
+    "spotted coat and drop ears"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.8014,
+    1.6575,
+    1.3848
+  ],
+  "triangles": 4108,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail",
+    "dog-dalmatian"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#FF786A",
+    "#FFF9F3"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

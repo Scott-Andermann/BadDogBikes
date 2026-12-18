@@ -1,0 +1,29 @@
+{
+  "id": "neck-chain-collar",
+  "revision": "v1",
+  "changes": [
+    "alternating links and brass lock"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.468,
+    0.194,
+    0.4715
+  ],
+  "triangles": 1024,
+  "sockets": [],
+  "nodes": [
+    "neck-chain-collar"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#827A9E",
+    "#B9ACC9",
+    "#F2CB68",
+    "#F5F0FA"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
