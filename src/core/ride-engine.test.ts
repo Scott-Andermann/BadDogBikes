@@ -3,7 +3,7 @@ import { startRide } from './ride-engine'
 import type { TrainerClock, TrainerTelemetry } from './trainer-link'
 import { createSimulatedTrainer, type SimulatedTrainerProfile } from './trainer-simulator'
 
-async function setup(profile: SimulatedTrainerProfile = 'perfect') {
+async function setup(profile: SimulatedTrainerProfile = 'perfect', onFinish?: () => void) {
   let nowMs = 10_000
   const timers = new Set<{ next: number; interval: number; callback: () => void }>()
   const clock: TrainerClock = {
@@ -37,13 +37,21 @@ async function setup(profile: SimulatedTrainerProfile = 'perfect') {
   await trainer.connect(device.id)
   const setTarget = jest.spyOn(trainer, 'setTargetWatts')
   let deliver: (sample: TrainerTelemetry) => void = () => {}
+  const unsubscribeConnection = jest.fn()
+  const subscribeConnection = trainer.subscribeConnectionState
+  jest.spyOn(trainer, 'subscribeConnectionState').mockImplementation((listener) => {
+    unsubscribeConnection.mockImplementation(subscribeConnection(listener))
+    return unsubscribeConnection
+  })
+  const unsubscribeTelemetry = jest.fn()
   const subscribeTelemetry = trainer.subscribeTelemetry
   jest.spyOn(trainer, 'subscribeTelemetry').mockImplementation((listener) => {
     deliver = listener
-    return subscribeTelemetry(listener)
+    unsubscribeTelemetry.mockImplementation(subscribeTelemetry(listener))
+    return unsubscribeTelemetry
   })
   const plan = buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 })
-  const ride = startRide(plan, trainer, clock)
+  const ride = startRide(plan, trainer, clock, onFinish)
   return {
     advance,
     deliver,
@@ -54,6 +62,8 @@ async function setup(profile: SimulatedTrainerProfile = 'perfect') {
     setTarget,
     timers,
     trainer,
+    unsubscribeConnection,
+    unsubscribeTelemetry,
   }
 }
 
@@ -217,3 +227,68 @@ test.each(['pause', 'disconnect'])(
     ])
   },
 )
+
+test.each(['completed', 'forfeit'] as const)(
+  'freezes received samples at the %s delivery cutoff',
+  async (outcome) => {
+    const { advance, deliver, delay, ride } = await setup()
+    advance(362_000)
+    deliver({ timestampMs: 372_000, powerWatts: 171, cadenceRpm: 81 })
+    deliver({ timestampMs: 372_000, powerWatts: 172, cadenceRpm: 82 })
+    if (outcome === 'completed') advance(1_438_000)
+    else ride.forfeit()
+
+    const result = ride.getSnapshot()
+    expect(result.status).toBe(outcome)
+    expect(result.challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180)).toEqual([
+      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81, targetWatts: 190 },
+      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82, targetWatts: 190 },
+    ])
+    deliver({ timestampMs: 372_000, powerWatts: 173, cadenceRpm: 83 })
+    delay(1)
+    deliver({ timestampMs: 371_999, powerWatts: 174, cadenceRpm: 84 })
+    expect(ride.getSnapshot()).toEqual(result)
+  },
+)
+
+test.each(['completed', 'forfeit'] as const)(
+  'notifies once after releasing both subscriptions on %s without snapshot polling',
+  async (outcome) => {
+    const releasesAtFinish: number[][] = []
+    const onFinish = jest.fn(() => {
+      releasesAtFinish.push([
+        unsubscribeConnection.mock.calls.length,
+        unsubscribeTelemetry.mock.calls.length,
+        timers.size,
+      ])
+    })
+    const { advance, ride, timers, unsubscribeConnection, unsubscribeTelemetry } = await setup(
+      'perfect',
+      onFinish,
+    )
+    expect(onFinish).not.toHaveBeenCalled()
+    if (outcome === 'completed') advance(1_800_000)
+    else ride.forfeit()
+
+    expect(releasesAtFinish).toEqual([[1, 1, 1]])
+    ride.forfeit()
+    advance(1000)
+    expect(ride.getSnapshot().status).toBe(outcome)
+    expect(onFinish).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('keeps the telemetry delivery that discovers natural completion', async () => {
+  const { advance, delay, deliver, ride } = await setup()
+  advance(1_560_000)
+  delay(240_000)
+  deliver({ timestampMs: 1_569_999, powerWatts: 171, cadenceRpm: 81 })
+  const result = ride.getSnapshot()
+  expect(result.status).toBe('completed')
+  expect(result.challenges[1]?.samples).toContainEqual({
+    timestampMs: 1_559_999,
+    powerWatts: 171,
+    cadenceRpm: 81,
+    targetWatts: 190,
+  })
+})
