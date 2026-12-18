@@ -4,7 +4,7 @@ import { buildPlan, type LevelType, type PlanInput } from '../core/plan'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { startSimulatedRide } from '../core/simulated-ride'
 import { simulatedTrainerProfiles, type SimulatedTrainerProfile } from '../core/trainer-simulator'
-import { color, grades, radius, regions, space, type } from '../design/theme'
+import { color, grades, radius, regions, space, touch, type } from '../design/theme'
 import { driveRideClock } from './ride-clock'
 import { profileLabels, TrainerButton } from './trainer-preview'
 
@@ -166,8 +166,11 @@ function RideSession({
   const [controller, setController] = useState<Controller>()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failed, setFailed] = useState(false)
-  const { width, height, fontScale } = useWindowDimensions()
-  const landscape = width > height && width >= 640 && fontScale <= 1.3
+  const [dashboardHeight, setDashboardHeight] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(0)
+  const { width, height } = useWindowDimensions()
+  const landscape = width > height && width >= 640
+  const pinDashboard = dashboardHeight > 0 && dashboardHeight + touch.minimum <= viewportHeight
 
   useEffect(() => {
     let cancelled = false
@@ -293,49 +296,66 @@ function RideSession({
     </View>
   )
 
-  return (
-    <View style={[styles.livePage, landscape && styles.landscape]}>
-      <View style={[styles.dashboard, landscape && styles.landscapeDashboard]}>
-        <Text
-          style={[styles.caption, { color: connected ? color.connected : color.warning }]}
-          accessibilityLiveRegion="polite"
-        >
-          {connectionLabel}
-          {rate > 1 ? ' · 30× time' : ''}
+  const dashboard = (
+    <View
+      style={styles.dashboard}
+      onLayout={({ nativeEvent }) => setDashboardHeight(nativeEvent.layout.height)}
+    >
+      <Text
+        style={[styles.caption, { color: connected ? color.connected : color.warning }]}
+        accessibilityLiveRegion="polite"
+      >
+        {connectionLabel}
+        {rate > 1 ? ' · 30× time' : ''}
+      </Text>
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {phase ? phaseLabels[phase] : 'Ride'}
         </Text>
-        <View style={styles.panel}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {phase ? phaseLabels[phase] : 'Ride'}
-          </Text>
-          <View style={styles.row}>
-            <Metric label="Elapsed" value={time(snapshot.riddenMs)} />
-            <Metric
-              label="Phase remaining"
-              value={
-                snapshot.phaseRemainingMs === null ? '—' : time(snapshot.phaseRemainingMs, true)
-              }
-            />
-          </View>
-          <View style={styles.row}>
-            <Metric
-              label="Target watts"
-              value={snapshot.targetWatts === null ? '—' : String(snapshot.targetWatts)}
-            />
-            <Metric label="Actual watts" value={telemetry ? String(telemetry.powerWatts) : '—'} />
-            <Metric label="Cadence (RPM)" value={telemetry ? String(telemetry.cadenceRpm) : '—'} />
-          </View>
-          {!telemetry && (
-            <Text style={styles.caption}>
-              {connected ? 'Waiting for telemetry…' : 'Telemetry unavailable'}
-            </Text>
-          )}
+        <View style={styles.row}>
+          <Metric label="Elapsed" value={time(snapshot.riddenMs)} />
+          <Metric
+            label="Phase remaining"
+            value={snapshot.phaseRemainingMs === null ? '—' : time(snapshot.phaseRemainingMs, true)}
+          />
         </View>
-        {landscape && controls}
+        <View style={styles.row}>
+          <Metric
+            label="Target watts"
+            value={snapshot.targetWatts === null ? '—' : String(snapshot.targetWatts)}
+          />
+          <Metric label="Actual watts" value={telemetry ? String(telemetry.powerWatts) : '—'} />
+          <Metric label="Cadence (RPM)" value={telemetry ? String(telemetry.cadenceRpm) : '—'} />
+        </View>
+        {!telemetry && (
+          <Text style={styles.caption}>
+            {connected ? 'Waiting for telemetry…' : 'Telemetry unavailable'}
+          </Text>
+        )}
       </View>
-      <ScrollView style={styles.resultsScroll} contentContainerStyle={styles.resultsContent}>
-        {!landscape && controls}
-        {results}
-      </ScrollView>
+    </View>
+  )
+
+  return (
+    <View style={styles.livePage}>
+      {controls}
+      {landscape ? (
+        <View style={styles.landscape}>
+          <ScrollView style={styles.rideScroll}>{dashboard}</ScrollView>
+          <ScrollView style={styles.rideScroll} contentContainerStyle={styles.resultsContent}>
+            {results}
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView
+          style={styles.rideScroll}
+          onLayout={({ nativeEvent }) => setViewportHeight(nativeEvent.layout.height)}
+          stickyHeaderIndices={pinDashboard ? [0] : undefined}
+        >
+          {dashboard}
+          <View style={styles.resultsContent}>{results}</View>
+        </ScrollView>
+      )}
     </View>
   )
 }
@@ -368,10 +388,9 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
   },
-  landscape: { flexDirection: 'row' },
-  dashboard: { gap: space.sm },
-  landscapeDashboard: { flex: 1 },
-  resultsScroll: { flex: 1 },
+  landscape: { flex: 1, flexDirection: 'row', gap: space.md },
+  dashboard: { backgroundColor: color.background, gap: space.sm, paddingBottom: space.md },
+  rideScroll: { flex: 1 },
   resultsContent: { gap: space.md, paddingBottom: space.lg },
   title: { ...type.title, color: color.text },
   heading: { ...type.heading, color: color.text },
