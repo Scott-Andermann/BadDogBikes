@@ -38,17 +38,19 @@ test('streams timestamped telemetry that follows changes to the desired ERG targ
 })
 
 test.each([
-  ['fading', 120, 90],
-  ['cadence-collapse', 200, 45],
+  ['fading', 168, 120, 90],
+  ['cadence-collapse', 200, 200, 45],
 ] as const)(
   '%s produces a distinct rider failure after 30 seconds',
-  async (profile, powerWatts, cadenceRpm) => {
+  async (profile, midwayWatts, powerWatts, cadenceRpm) => {
     const link = createSimulatedTrainer(clock, profile)
     const samples: TrainerTelemetry[] = []
     link.subscribeTelemetry((sample) => samples.push(sample))
     await connect(link)
     link.setTargetWatts(200)
-    jest.advanceTimersByTime(30_000)
+    jest.advanceTimersByTime(15_000)
+    expect(samples.at(-1)?.powerWatts).toBe(midwayWatts)
+    jest.advanceTimersByTime(15_000)
     expect(samples[0]).toMatchObject({ powerWatts: 200, cadenceRpm: 90 })
     expect(samples.at(-1)).toMatchObject({ powerWatts, cadenceRpm })
     await link.disconnect()
