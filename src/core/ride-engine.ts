@@ -126,6 +126,7 @@ export function startRide(
     phaseStartMs = phaseEndMs
     phase = nextPhase
     trainer.setTargetWatts(phase.targetWatts)
+    if (status !== 'riding') return
     startSegment(nowMs)
     schedule()
   }
