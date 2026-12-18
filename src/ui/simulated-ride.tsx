@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native'
 import { buildPlan, type LevelType, type PlanInput } from '../core/plan'
+import { availableDepths, type Progression, type RunOutcome } from '../core/progression'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { startSimulatedRide } from '../core/simulated-ride'
 import { simulatedTrainerProfiles, type SimulatedTrainerProfile } from '../core/trainer-simulator'
@@ -40,7 +41,15 @@ const provisionalFtp = 200
 type Controller = Awaited<ReturnType<typeof startSimulatedRide>>
 type Snapshot = ReturnType<Controller['getSnapshot']>
 
-export function SimulatedRide({ onBack }: { onBack: () => void }) {
+export function SimulatedRide({
+  onBack,
+  onOutcome,
+  progression,
+}: {
+  onBack: () => void
+  onOutcome: (outcome: RunOutcome) => void
+  progression: Progression
+}) {
   const [input, setInput] = useState<PlanInput>({
     levelType: 'endurance',
     durationMinutes: 45,
@@ -53,14 +62,25 @@ export function SimulatedRide({ onBack }: { onBack: () => void }) {
     input: PlanInput
     profile: SimulatedTrainerProfile
     rate: number
+    rideId: string
   }>()
   const level = levels[input.levelType]
   const region = regions[level.label]
+  const depths = availableDepths(progression, input.levelType)
+  const deepest = depths[depths.length - 1] ?? 1
   const plan = buildPlan(input)
   const challenges = plan.phases.filter(({ kind }) => kind === 'challenge')
 
   if (session) {
-    return <RideSession {...session} onBack={() => setSession(undefined)} />
+    const recorded = progression.rideHistory.find(({ rideId }) => rideId === session.rideId)
+    return (
+      <RideSession
+        {...session}
+        onOutcome={onOutcome}
+        unlockedDepth={recorded?.unlockedDepth}
+        onBack={() => setSession(undefined)}
+      />
+    )
   }
 
   return (
@@ -80,7 +100,12 @@ export function SimulatedRide({ onBack }: { onBack: () => void }) {
             label={levels[option].label}
             selected={input.levelType === option}
             onPress={() =>
-              setInput({ ...input, levelType: option, durationMinutes: levels[option].minutes[0] })
+              setInput({
+                ...input,
+                levelType: option,
+                durationMinutes: levels[option].minutes[0],
+                depth: option === input.levelType ? input.depth : 1,
+              })
             }
           />
         ))}
@@ -107,9 +132,9 @@ export function SimulatedRide({ onBack }: { onBack: () => void }) {
         />
         <TrainerButton
           label="Increase Depth"
-          disabled={input.depth === 8}
+          disabled={input.depth === deepest}
           onPress={() =>
-            setInput((previous) => ({ ...previous, depth: Math.min(8, previous.depth + 1) }))
+            setInput((previous) => ({ ...previous, depth: Math.min(deepest, previous.depth + 1) }))
           }
         />
       </View>
@@ -154,7 +179,14 @@ export function SimulatedRide({ onBack }: { onBack: () => void }) {
       <TrainerButton
         primary
         label="Start Ride"
-        onPress={() => setSession({ input, profile, rate: __DEV__ && accelerated ? 30 : 1 })}
+        onPress={() =>
+          setSession({
+            input,
+            profile,
+            rate: __DEV__ && accelerated ? 30 : 1,
+            rideId: String(progression.rideHistory.length + 1),
+          })
+        }
       />
     </ScrollView>
   )
@@ -164,14 +196,20 @@ function RideSession({
   input,
   profile,
   rate,
+  rideId,
+  unlockedDepth,
+  onOutcome,
   onBack,
 }: {
   input: PlanInput
   profile: SimulatedTrainerProfile
   rate: number
+  rideId: string
+  unlockedDepth: number | null | undefined
+  onOutcome: (outcome: RunOutcome) => void
   onBack: () => void
 }) {
-  const [controller, setController] = useState<Controller>()
+  const [controller, setController] = useState<{ ride: Controller; refresh: () => void }>()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [failed, setFailed] = useState(false)
   const { width, height, fontScale } = useWindowDimensions()
@@ -188,17 +226,22 @@ function RideSession({
           ride.dispose()
           return
         }
+        let recorded = false
         const refresh = () => {
           const next = ride.getSnapshot()
           setSnapshot(next)
-          if (next.summary) stop()
+          if (next.outcome && !recorded) {
+            recorded = true
+            stop()
+            onOutcome({ ...next.outcome, rideId, regionId: input.levelType })
+          }
         }
         const stop = driveRideClock(clock, rate, refresh)
         dispose = () => {
           stop()
           ride.dispose()
         }
-        setController(ride)
+        setController({ ride, refresh })
         refresh()
       })
       .catch(() => {
@@ -208,7 +251,7 @@ function RideSession({
       cancelled = true
       dispose?.()
     }
-  }, [input, profile, rate])
+  }, [input, onOutcome, profile, rate, rideId])
 
   if (!controller || !snapshot) {
     return (
@@ -223,7 +266,7 @@ function RideSession({
 
   function act(action: () => void) {
     action()
-    if (controller) setSnapshot(controller.getSnapshot())
+    controller?.refresh()
   }
 
   const { summary, challenges, phase, status, connected, telemetry } = snapshot
@@ -269,6 +312,11 @@ function RideSession({
             <Metric label="Streak" value={String(summary.streak)} />
             <Metric label="Bones" value={String(summary.bones)} />
           </View>
+          {unlockedDepth !== undefined && (
+            <Text style={styles.body}>
+              {unlockedDepth === null ? 'Depth unchanged' : `Depth ${unlockedDepth} unlocked`}
+            </Text>
+          )}
           <Text style={styles.body}>Grades</Text>
           <Text style={styles.caption}>
             {summary.grades
@@ -283,18 +331,16 @@ function RideSession({
   }
 
   const pauseLabel = paused ? 'Resume Ride' : 'Pause Ride'
-  const togglePause = () => act(paused ? controller.resume : controller.pause)
+  const togglePause = () => act(paused ? controller.ride.resume : controller.ride.pause)
   const confirmForfeit = () => {
-    controller.pause()
-    const current = controller.getSnapshot()
-    setSnapshot(current)
-    if (current.summary) return
+    act(controller.ride.pause)
+    if (controller.ride.getSnapshot().summary) return
     Alert.alert(
       'Forfeit this Ride?',
       'Your Ride is paused. Forfeit to end it and see your results.',
       [
         { text: 'Keep Ride', style: 'cancel' },
-        { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.forfeit) },
+        { text: 'Forfeit', style: 'destructive', onPress: () => act(controller.ride.forfeit) },
       ],
     )
   }

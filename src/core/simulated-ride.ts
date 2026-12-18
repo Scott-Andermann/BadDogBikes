@@ -20,7 +20,8 @@ export async function startSimulatedRide(
   await trainer.connect(device.id)
 
   const bossPhaseIndex = plan.phases.map(({ kind }) => kind).lastIndexOf('challenge')
-  let ledger = createRunLedger()
+  const startingLedger = createRunLedger()
+  let ledger = startingLedger
   let telemetry: TrainerTelemetry | null = null
 
   const unsubscribeTelemetry = trainer.subscribeTelemetry((sample) => {
@@ -51,7 +52,8 @@ export async function startSimulatedRide(
       })
     }
 
-    const terminal = state.status === 'completed' || state.status === 'forfeit'
+    const ending = state.status
+    const terminal = ending === 'completed' || ending === 'forfeit'
     const phase = state.phaseIndex === null ? undefined : plan.phases[state.phaseIndex]
     return {
       ...state,
@@ -60,6 +62,15 @@ export async function startSimulatedRide(
       phaseRemainingMs: phase ? phase.durationMs - state.phaseRiddenMs : null,
       telemetry,
       challenges: ledger.challenges,
+      outcome: terminal
+        ? {
+            ending,
+            depth: input.depth,
+            bossChallengeId: String(bossPhaseIndex),
+            startingBones: startingLedger.bones,
+            ledger,
+          }
+        : null,
       summary: terminal
         ? {
             passes: ledger.challenges.filter(({ compliance }) => compliance.outcome === 'pass')
