@@ -8,7 +8,8 @@ public class ArtSync : AssetPostprocessor
 {
     static readonly string Repo = Path.GetFullPath("../..");
     public const string RiderRevision = "v1";
-    public const string TrackRevision = "v4";
+    /// Track name in the app (src/race/layouts.ts) → its folder under assets/runtime.
+    static readonly (string name, string folder)[] Tracks = { ("furnace", "track-furnace/v4"), ("blue-hour", "track-blue-hour/v1") };
     static readonly string[] Riders =
     {
         "dog-terrier", "dog-greyhound", "bike-coral-bmx", "bike-alley-cruiser", "bike-paper-fixie",
@@ -20,12 +21,14 @@ public class ArtSync : AssetPostprocessor
     public static void Sync()
     {
         Directory.CreateDirectory("Assets/Resources/Riders");
-        Directory.CreateDirectory("Assets/Resources/Track");
         foreach (var id in Riders)
             File.Copy(Path.Combine(Repo, $"assets/runtime/{id}/{RiderRevision}/{id}.fbx"), $"Assets/Resources/Riders/{id}.fbx", true);
-        var track = Path.Combine(Repo, $"assets/runtime/track-furnace/{TrackRevision}");
-        File.Copy(Path.Combine(track, "track.fbx"), "Assets/Resources/Track/track.fbx", true);
-        File.Copy(Path.Combine(track, "racing-line.json"), "Assets/Resources/Track/racing-line.json", true);
+        foreach (var (name, folder) in Tracks)
+        {
+            Directory.CreateDirectory($"Assets/Resources/Tracks/{name}");
+            foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json" })
+                File.Copy(Path.Combine(Repo, "assets/runtime", folder, file), $"Assets/Resources/Tracks/{name}/{file}", true);
+        }
         AssetDatabase.Refresh();
     }
 
@@ -40,13 +43,13 @@ public class ArtSync : AssetPostprocessor
             importer.animationType = ModelImporterAnimationType.Legacy;
             importer.importAnimation = true;
         }
-        if (assetPath.Contains("/Resources/Track/")) importer.importAnimation = false;
+        if (assetPath.Contains("/Resources/Tracks/")) importer.importAnimation = false;
     }
 
     /// Logs what the imported models contain, to check coordinates and names.
     public static void Inspect()
     {
-        var track = Resources.Load<GameObject>("Track/track");
+        var track = Resources.Load<GameObject>("Tracks/furnace/track");
         foreach (var t in track.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("rl_check")))
             Debug.Log($"[Inspect] {t.name} {t.position.x:F3} {t.position.y:F3} {t.position.z:F3}");
         foreach (var r in track.GetComponentsInChildren<Renderer>().Take(5))

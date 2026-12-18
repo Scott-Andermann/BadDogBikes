@@ -2,6 +2,7 @@
 import type { PlannedChallenge } from '../app/ridePlan'
 import { item } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
+import type { TrackId } from './layouts'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown'
 export type RigPart = { id: string; color: string } | null
@@ -9,6 +10,7 @@ export type RigPart = { id: string; color: string } | null
 export type RigMsg = {
   v: 1
   type: 'rig'
+  track: TrackId
   dog: RigPart
   bike: RigPart
   head: RigPart
@@ -39,15 +41,16 @@ const part = (id: string | null): RigPart => (id === null ? null : { id, color: 
 
 export function rivalRig(c: PlannedChallenge): { dog: string; bike: string; tint: string } {
   return c.isBoss
-    ? { dog: 'husky', bike: 'furnace-track', tint: '#FFA45E' }
-    : { dog: 'greyhound', bike: 'alley-cruiser', tint: '#AC8AFF' }
+    ? { dog: 'husky', bike: 'furnace-track', tint: c.tint }
+    : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
 }
 
-export function rigMessage(rig: Rig, rival: PlannedChallenge | null): RigMsg {
+export function rigMessage(track: TrackId, rig: Rig, rival: PlannedChallenge | null): RigMsg {
   const r = rival && rivalRig(rival)
   return {
     v: 1,
     type: 'rig',
+    track,
     dog: part(rig.dog),
     bike: part(rig.bike),
     head: part(rig.head),

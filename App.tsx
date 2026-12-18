@@ -9,13 +9,13 @@ import { RideScreen } from './src/app/RideScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
 import { applyRide, grantRep, newProfile, type Profile, type RideReport, type RideResult } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
-import type { RideLength } from './src/app/ridePlan'
+import type { RideLength, RideType } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
 
 type Screen =
   | { name: 'home' }
   | { name: 'kennel' }
-  | { name: 'ride'; length: RideLength; key: number }
+  | { name: 'ride'; type: RideType; length: RideLength; key: number }
   | { name: 'summary'; ride: RideResult; report: RideReport }
 
 export default function App() {
@@ -36,7 +36,7 @@ export default function App() {
         return (
           <HomeScreen
             profile={profile}
-            onStart={(length) => setScreen({ name: 'ride', length, key: Date.now() })}
+            onStart={(type, length) => setScreen({ name: 'ride', type, length, key: Date.now() })}
             onKennel={() => setScreen({ name: 'kennel' })}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
@@ -53,6 +53,7 @@ export default function App() {
           <RideScreen
             key={screen.key}
             profile={profile}
+            type={screen.type}
             length={screen.length}
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))

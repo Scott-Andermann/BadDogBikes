@@ -9,6 +9,11 @@ public class RaceDirector : MonoBehaviour
     const float RivalLane = -2.2f, RiderScale = 1.4f;
 
     RaceTrack track;
+    string trackName;
+    GameObject world; // everything that belongs to the current track
+    Transform sky;
+    Bloom bloom;
+    Light sun;
     ShortcutGate[] gates;
     Rider dog, rival;
     ChaseCamera cam;
@@ -22,11 +27,12 @@ public class RaceDirector : MonoBehaviour
     void Awake()
     {
         Application.targetFrameRate = 60;
-        BuildWorld();
+        BuildStage();
         RaceMessages.RigReceived += OnRig;
         RaceMessages.FrameReceived += f => { frames.Push(f, Time.time); lastFrameAt = Time.time; };
         OnRig(new RaceMessages.Rig
         {
+            track = StartTrack(),
             dog = new RaceMessages.Part { id = "terrier", color = "#FF786A" },
             bike = new RaceMessages.Part { id = "coral-bmx", color = "#FF786A" },
             neck = new RaceMessages.Part { id = "red-bandana", color = "#FF5A6E" },
@@ -37,46 +43,36 @@ public class RaceDirector : MonoBehaviour
 
     void OnDestroy() => RaceMessages.RigReceived -= OnRig;
 
-    void BuildWorld()
+    /// `-raceTrack <name>` picks the preview's track; React Native picks it otherwise.
+    static string StartTrack()
     {
-        var solid = RaceLook.Make(outline: 0f); // the road's normals face down in places, so an outline hull shows through
-        solid.SetColor("_RimColor", Color.black); // rim light is for riders; on flat road it bands at grazing angles
-        var glow = RaceLook.Make(emission: 2.5f, outline: 0f);
-        var model = Instantiate(Resources.Load<GameObject>("Track/track"));
-        RaceLook.Apply(model, solid, glow);
-        track = new RaceTrack(Resources.Load<TextAsset>("Track/racing-line").text);
+        var args = System.Environment.GetCommandLineArgs();
+        var i = System.Array.IndexOf(args, "-raceTrack");
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : RaceTheme.Default;
+    }
 
-        var gateGlow = RaceLook.Make(emission: 3f, outline: 0f);
-        gateGlow.SetColor("_Tint", new Color(1f, 0.64f, 0.37f)); gateGlow.SetFloat("_TintAmount", 1f);
-        gates = new ShortcutGate[track.Shortcuts.Length];
-        for (var i = 0; i < gates.Length; i++) gates[i] = ShortcutGate.Build(track.Shortcuts[i].PoseAt(track.ShortcutGate[i]), solid, gateGlow);
-
+    /// Camera, light and effects, shared by every track.
+    void BuildStage()
+    {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.1f, 0.07f, 0.22f);
-        RenderSettings.fogStartDistance = 90f;
-        RenderSettings.fogEndDistance = 340f;
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.35f, 0.3f, 0.5f);
 
-        var sun = FindAnyObjectByType<Light>() ?? new GameObject("Light").AddComponent<Light>();
+        sun = FindAnyObjectByType<Light>() ?? new GameObject("Light").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.78f, 0.62f);
         sun.intensity = 1.1f;
         sun.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
 
         var camera = Camera.main ?? new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = RenderSettings.fogColor;
         camera.nearClipPlane = 0.3f;
-        camera.farClipPlane = 360f;
+        camera.farClipPlane = 400f;
         camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
         cam = camera.GetComponent<ChaseCamera>() ?? camera.gameObject.AddComponent<ChaseCamera>();
 
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        var bloom = profile.Add<Bloom>(true);
+        bloom = profile.Add<Bloom>(true);
         bloom.threshold.Override(0.95f);
-        bloom.intensity.Override(1.4f);
         bloom.scatter.Override(0.6f);
         var vignette = profile.Add<Vignette>(true);
         vignette.intensity.Override(0.28f);
@@ -86,11 +82,55 @@ public class RaceDirector : MonoBehaviour
         volume.sharedProfile = profile;
     }
 
+    /// Swaps the world for another track. Does nothing if it is already showing.
+    void LoadTrack(string name)
+    {
+        if (string.IsNullOrEmpty(name) || !Resources.Load<TextAsset>($"Tracks/{name}/racing-line")) name = RaceTheme.Default;
+        if (name == trackName) return;
+        trackName = name;
+        if (world) { world.SetActive(false); Destroy(world); }
+        world = new GameObject("World " + name);
+        var theme = RaceTheme.For(name);
+
+        var solid = RaceLook.Make(outline: 0f);
+        solid.SetColor("_RimColor", Color.black); // rim light is for riders; on flat road it bands at grazing angles
+        var glow = RaceLook.Make(emission: 2.5f, outline: 0f);
+        var model = Instantiate(Resources.Load<GameObject>($"Tracks/{name}/track"), world.transform);
+        RaceLook.Apply(model, solid, glow);
+        track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text);
+
+        var backdrop = RaceLook.Make(emission: 1f, outline: 0f);
+        backdrop.SetFloat("_FogAmount", 0f);
+        var skyModel = Instantiate(Resources.Load<GameObject>($"Tracks/{name}/sky"), world.transform);
+        RaceLook.Apply(skyModel, backdrop, backdrop);
+        sky = skyModel.transform;
+
+        var gateGlow = RaceLook.Make(emission: 3f, outline: 0f);
+        gateGlow.SetColor("_Tint", theme.gate); gateGlow.SetFloat("_TintAmount", 1f);
+        gates = new ShortcutGate[track.Shortcuts.Length];
+        for (var i = 0; i < gates.Length; i++)
+        {
+            gates[i] = ShortcutGate.Build(track.Shortcuts[i].PoseAt(track.ShortcutGate[i]), solid, gateGlow);
+            gates[i].transform.SetParent(world.transform, true);
+        }
+
+        RenderSettings.fogColor = theme.fog;
+        RenderSettings.fogStartDistance = theme.fogStart;
+        RenderSettings.fogEndDistance = theme.fogEnd;
+        RenderSettings.ambientLight = theme.ambient;
+        sun.color = theme.sun;
+        cam.GetComponent<Camera>().backgroundColor = theme.fog;
+        bloom.intensity.Override(theme.bloom);
+        attractMeters = track.ShortcutEntry[0] - 70f;
+        snapCamera = true;
+    }
+
     void OnRig(RaceMessages.Rig rig)
     {
         var key = JsonUtility.ToJson(rig);
         if (key == rigKey) return;
         rigKey = key;
+        LoadTrack(rig.track);
         if (dog) Destroy(dog.gameObject);
         dog = Rider.Build("Dog", rig.dog, rig.bike, rig.head, rig.neck, rig.trail, new Color(0.33f, 0.87f, 0.94f));
         dog.transform.localScale = Vector3.one * RiderScale;
@@ -154,6 +194,7 @@ public class RaceDirector : MonoBehaviour
 
         if (Mathf.Abs(f.dogMeters - lastDogMain) > 30f) snapCamera = true;
         cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snapCamera);
+        sky.position = cam.transform.position;
         snapCamera = false;
         lastDogMain = f.dogMeters;
     }

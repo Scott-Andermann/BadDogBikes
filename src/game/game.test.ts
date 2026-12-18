@@ -152,6 +152,30 @@ describe('challenge sim', () => {
     })
   })
 
+  describe('in a spin race', () => {
+    const spinBase = { ...base, planWatts: 170, style: 'spin' as const }
+    const spinUp = (state: S, seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 10); i++) state = stepChallenge(state, 0.1, { pedaling: true, push: true })
+      return state
+    }
+
+    it('catches the Rival with cadence while the watts stay on the Plan', () => {
+      const rival = { ...spinBase, shortcuts: [], rivalPace: 1.04 }
+      const steady = ride(createChallenge(rival), 60, true)
+      const spun = spinUp(ride(createChallenge(rival), 40, true), 20)
+      expect(finishChallenge(steady).raceWon).toBe(false)
+      expect(finishChallenge(spun)).toMatchObject({ passed: true, raceWon: true })
+      expect(spun.power).toBeCloseTo(steady.power, 0)
+    })
+
+    it('a Shortcut asks for 100 rpm instead of more watts', () => {
+      const taken = takeAt(spinBase, 3)
+      expect(targetWatts(taken)).toBe(170)
+      expect(ride(taken, 10, true).shortcutGain).toBe(0)
+      expect(spinUp(taken, 10).shortcutGain).toBeGreaterThan(0.8)
+    })
+  })
+
   it('being ahead of the Rival without a Pass is not a race win', () => {
     const slowRival = createChallenge({ ...base, rivalPace: 0.1 })
     const result = finishChallenge(ride(slowRival, 60, (t) => t % 2 < 1))

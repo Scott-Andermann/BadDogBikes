@@ -9,15 +9,15 @@ cd unity/BadDogRace
 
 | Goal | Command | Output |
 | --- | --- | --- |
-| Copy art from `assets/runtime` into the project | `"$U" -batchmode -quit -projectPath . -executeMethod ArtSync.Sync` | `Assets/Resources/{Riders,Track}` |
+| Copy art from `assets/runtime` into the project | `"$U" -batchmode -quit -projectPath . -executeMethod ArtSync.Sync` | `Assets/Resources/{Riders,Tracks}` |
 | Web demo (Expo web) | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildWebGL` | `public/unity/` (git-ignored) |
 | Mac preview player | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildMac` | `unity/builds/mac/` |
-| Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..4.png` |
+| Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` for the other track |
 | Unity tests | `"$U" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults <file>` | NUnit XML |
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |
 | iOS export | `-executeMethod RaceBuild.ExportIOS` | `unity/builds/ios-export` |
 
-Art revisions are pinned in `ArtSync` (`RiderRevision`, `TrackRevision`). The track's `build.py` also writes `layout.json`, which `src/race/furnaceLayout.ts` imports; `src/race/furnaceLayout.test.ts` fails if the app and Unity use different revisions.
+Art revisions are pinned in `ArtSync` (`RiderRevision`, `Tracks`). The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
 
 ## Web
 

@@ -51,7 +51,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 27. As a rider, I want a visible countdown on Recovery choices that ends 30 seconds before the next Challenge, so that I'm settled before the effort starts.
 28. As a rider, I want the game to auto-pick the most-picked option when I don't choose, so that not choosing never costs me much.
 29. As a rider, I want a cool-down after the final Challenge, so that the Ride ends properly.
-30. As a rider, I want my Endurance Ride split into steady zone 2 Challenges with occasional in-zone Drills, so that long rides stay interactive without leaving the zone.
+30. As a rider, I want my Endurance Ride split into steady zone 2 Challenges with occasional in-zone Drills, so that long rides stay interactive without leaving the zone. Races there are won with cadence, and Shortcuts are Drills ([ADR 0006](adr/0006-endurance-races-on-cadence.md)).
 31. As a rider, I want to see elapsed time, time remaining in the current phase, target watts, actual watts and cadence at all times, so that the game never hides the training data.
 
 ### Challenges, Compliance and Rewards

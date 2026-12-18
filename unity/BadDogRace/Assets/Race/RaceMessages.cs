@@ -6,7 +6,7 @@ public static class RaceMessages
 {
     [Serializable] public class Part { public string id; public string color; }
     [Serializable] public class Rival { public Part dog; public Part bike; public string tint; }
-    [Serializable] public class Rig { public int v; public string type; public Part dog, bike, head, neck, trail; public Rival rival; }
+    [Serializable] public class Rig { public int v; public string type; public string track; public Part dog, bike, head, neck, trail; public Rival rival; }
     [Serializable] class Envelope { public int v; public string type; }
 
     public static event Action<Rig> RigReceived;

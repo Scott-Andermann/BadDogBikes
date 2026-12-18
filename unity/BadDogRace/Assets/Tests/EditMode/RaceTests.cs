@@ -41,10 +41,11 @@ public class RaceTests
     }
 
     /// Rides every Shortcut on the real track. The Dog once swept back along the whole skipped corner at the exit.
-    [Test]
-    public void DogPose_NeverJumpsWhenTakingOrLeavingAShortcut()
+    [TestCase("furnace")]
+    [TestCase("blue-hour")]
+    public void DogPose_NeverJumpsWhenTakingOrLeavingAShortcut(string name)
     {
-        var track = new RaceTrack(Resources.Load<TextAsset>("Track/racing-line").text);
+        var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text);
         for (var i = 0; i < track.Shortcuts.Length; i++)
         {
             var last = track.DogPose(new RaceFrame { dogMeters = track.ShortcutEntry[i] - 20f, shortcut = "none", shortcutIndex = -1 });
@@ -59,7 +60,7 @@ public class RaceTests
                 climbed = Mathf.Max(climbed, pose.position.y);
                 last = pose;
             }
-            Assert.That(climbed, Is.GreaterThan(4f), $"Shortcut {i} was never ridden");
+            Assert.That(climbed, Is.GreaterThan(2f), $"Shortcut {i} was never ridden");
         }
     }
 

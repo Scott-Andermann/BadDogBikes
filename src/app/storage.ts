@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { newProfile, type Profile } from './profile'
+import { newProfile, restoreProfile, type Profile } from './profile'
 
 const key = 'badDogBikes.profile.v1'
 
@@ -8,7 +8,7 @@ export async function loadProfile(): Promise<Profile> {
     const raw = await AsyncStorage.getItem(key)
     if (!raw) return newProfile()
     const parsed = JSON.parse(raw) as Profile
-    return parsed.version === 1 ? { ...newProfile(), ...parsed } : newProfile()
+    return parsed.version === 1 ? restoreProfile(parsed) : newProfile()
   } catch {
     return newProfile()
   }

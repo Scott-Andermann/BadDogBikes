@@ -5,6 +5,7 @@ import { calculateRep, type RepBreakdown } from '../progression/rep'
 import { rigEffects, rigStats, type Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
+import type { RideType } from './ridePlan'
 
 export type Offer = { rank: number; itemIds: string[] }
 
@@ -15,7 +16,8 @@ export type Profile = {
   rig: Rig
   chain: Chain
   pendingOffers: Offer[]
-  depth: number
+  /** Deepest Depth reached in each Region. */
+  depths: Record<RideType, number>
   rideCount: number
   /** Demo control: days added to the real date. */
   dayOffset: number
@@ -29,13 +31,21 @@ export const newProfile = (): Profile => ({
   rig: { dog: 'terrier', bike: 'coral-bmx', head: null, neck: 'red-bandana', trail: null },
   chain: { length: 0, lastRideDay: null },
   pendingOffers: [],
-  depth: 1,
+  depths: { Threshold: 1, Endurance: 1 },
   rideCount: 0,
   dayOffset: 0,
   ftp: 250,
 })
 
+/** Reads a saved profile. Saves from before Regions had one Depth, earned in Threshold Rides. */
+export function restoreProfile(saved: Partial<Profile> & { depth?: number }): Profile {
+  const { depth, ...rest } = saved
+  const fresh = newProfile()
+  return { ...fresh, ...rest, depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths } }
+}
+
 export type RideResult = {
+  type: RideType
   records: ChallengeResult[]
   minutesRidden: number
   forfeited: boolean
@@ -58,6 +68,7 @@ export type RideReport = {
 export function applyRide(profile: Profile, ride: RideResult, rideDay: string): { profile: Profile; report: RideReport } {
   const perk = item(profile.rig.dog).perk
   const effects = rigEffects(rigStats(profile.rig))
+  const depthBefore = profile.depths[ride.type]
   const bossWon = !ride.forfeited && ride.records.some((r) => r.isBoss && r.raceWon)
   const qualifying = ride.minutesRidden >= tuning.chainQualifyingMinutes
   const chainUpdate = updateChain(profile.chain, rideDay, qualifying)
@@ -65,7 +76,7 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
   const rep = calculateRep({
     challenges: ride.records,
     minutesRidden: ride.minutesRidden,
-    bossDepth: bossWon ? profile.depth : null,
+    bossDepth: bossWon ? depthBefore : null,
     bossMultiplier: perk === 'bossRepBonus' ? 1.5 : 1,
     chainLength: chainUpdate.chain.length,
     chainBonusEligible: chainUpdate.bonusEligible,
@@ -77,14 +88,14 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
   const rideCount = profile.rideCount + 1
   const newOffers = offersFor(profile, repAfter, rideCount)
 
-  const depthAfter = bossWon ? profile.depth + 1 : profile.depth
+  const depthAfter = bossWon ? depthBefore + 1 : depthBefore
   return {
     profile: {
       ...profile,
       rep: repAfter,
       chain: chainUpdate.chain,
       pendingOffers: [...profile.pendingOffers, ...newOffers],
-      depth: depthAfter,
+      depths: { ...profile.depths, [ride.type]: depthAfter },
       rideCount,
     },
     report: {
@@ -95,7 +106,7 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
       chainAfter: chainUpdate.chain.length,
       chainBonusEligible: chainUpdate.bonusEligible,
       qualifying,
-      depthBefore: profile.depth,
+      depthBefore,
       depthAfter,
       bossWon,
       newOffers,

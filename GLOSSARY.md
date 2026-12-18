@@ -47,7 +47,7 @@ How much of a Challenge the rider's actual power stayed at or above the Plan, wi
 _Avoid_: Accuracy, score
 
 **Shortcut**:
-An opt-in route that forks off the side of the track and cuts a corner during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
+An opt-in route that forks off the side of the track and cuts a corner during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it. In an Endurance Ride it is a Drill instead: 100 rpm at the same watts ([ADR 0006](docs/adr/0006-endurance-races-on-cadence.md)).
 _Avoid_: Surge, boost, sprint, attack
 
 **Drill**:

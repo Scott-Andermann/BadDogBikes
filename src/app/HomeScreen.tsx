@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Image, Pressable, ScrollView, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, regions, space } from '../design/theme'
@@ -8,11 +9,11 @@ import { rigStats } from '../progression/rig'
 import type { Profile } from './profile'
 import { localDay } from './storage'
 import { Bar, Button, H, ItemSwatch, P, Panel, StatBars } from './ui'
-import { rideLengths, type RideLength } from './ridePlan'
+import { rideLengths, rideMinutes, rideTypes, type RideLength, type RideType } from './ridePlan'
 
 type Props = {
   profile: Profile
-  onStart: (length: RideLength) => void
+  onStart: (type: RideType, length: RideLength) => void
   onKennel: () => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
@@ -25,7 +26,8 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
   const chain = currentChain(profile.chain, today)
   const breaks = chainBreaksAfter(profile.chain)
   const rodeToday = profile.chain.lastRideDay === today
-  const region = regions.Threshold
+  const [type, setType] = useState<RideType>('Threshold')
+  const ride = rideTypes[type]
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
@@ -55,8 +57,8 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
           </P>
         </Panel>
         <Panel style={{ flex: 1 }}>
-          <P dim>{region.name}</P>
-          <H>Depth {profile.depth}</H>
+          <P dim>{ride.region}</P>
+          <H>Depth {profile.depths[type]}</H>
           <P dim style={{ fontSize: 13 }}>Beat the Boss to go deeper</P>
         </Panel>
       </View>
@@ -79,14 +81,26 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
       </Pressable>
 
       <Panel>
-        <H size="sub">Start a Threshold Ride</H>
-        <P dim>Hold PEDAL to ride on target. Tap a Shortcut when one appears to gain on the Rival. Each demo Challenge lasts 60 s and stands in for 8 minutes.</P>
+        <H size="sub">Start a Ride</H>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: space.sm }}>
+          {(Object.keys(rideTypes) as RideType[]).map((option) => {
+            const chosen = option === type
+            return (
+              <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setType(option)}
+                style={{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 2, borderColor: chosen ? regions[option].accent : color.raised, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center', padding: space.sm }}>
+                <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 16 }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
+                <Text style={{ color: color.secondary, fontSize: 13 }}>{option}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+        <P dim>{ride.hint} Each demo Challenge lasts 60 s and stands in for {ride.challengeMinutes} minutes.</P>
         {(Object.keys(rideLengths) as RideLength[]).map((length) => (
           <Button
             key={length}
-            label={`${rideLengths[length].label} · ${rideLengths[length].challenges} Challenges · ≈${rideLengths[length].minutes} min`}
+            label={`${rideLengths[length].label} · ${rideLengths[length].challenges} Challenges · ≈${rideMinutes(type, length)} min`}
             kind={length === 'standard' ? 'primary' : 'secondary'}
-            onPress={() => onStart(length)}
+            onPress={() => onStart(type, length)}
           />
         ))}
       </Panel>

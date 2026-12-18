@@ -10,6 +10,7 @@ Shader "Race/Toon"
         _RimColor ("Rim color", Color) = (0.33,0.87,0.94,1)
         _RimPower ("Rim power", Range(0.5,8)) = 3
         _Emission ("Emission", Range(0,8)) = 0
+        _FogAmount ("Fog amount", Range(0,1)) = 1
         _OutlineColor ("Outline color", Color) = (0.094,0.059,0.141,1)
         _OutlineWidth ("Outline width", Range(0,0.2)) = 0.03
     }
@@ -22,7 +23,7 @@ Shader "Race/Toon"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            half4 _Tint; half _TintAmount; half4 _Shadow; half4 _RimColor; half _RimPower; half _Emission;
+            half4 _Tint; half _TintAmount; half4 _Shadow; half4 _RimColor; half _RimPower; half _Emission; half _FogAmount;
             half4 _OutlineColor; half _OutlineWidth;
         CBUFFER_END
         ENDHLSL
@@ -62,7 +63,7 @@ Shader "Race/Toon"
                 lit += _RimColor.rgb * step(0.45, rim) * 0.5;
                 // Glowing surfaces skip shading and push a little past 1 so bloom picks them up.
                 lit = lerp(lit, base * (1 + _Emission * 0.25), saturate(_Emission));
-                lit = MixFog(lit, i.fog);
+                lit = lerp(lit, MixFog(lit, i.fog), _FogAmount);
                 return half4(lit, 1);
             }
             ENDHLSL

@@ -20,10 +20,18 @@ export type ChallengeConfig = {
   rivalQuirk: RivalQuirk
   /** Effects of Upgrades held this Run. */
   boosts?: RaceBoosts
+  style?: RaceStyle
 }
+
+/**
+ * How the rider gains ground beyond riding the Plan. `power`: ride harder. `spin`: pedal faster at the
+ * same watts, so an Endurance Ride stays in its zone (ADR 0006).
+ */
+export type RaceStyle = 'power' | 'spin'
 
 export type ChallengeState = ChallengeConfig & {
   boosts: RaceBoosts
+  style: RaceStyle
   t: number
   /** Race speed over the last step, where 1 is riding the Plan. */
   speed: number
@@ -66,6 +74,11 @@ export const sim = {
   /** Seconds of full pushing the simulated legs last, and how long they take to come back. */
   pushSeconds: 20,
   pushRecovery: 40,
+  /** In `spin` races: power stops adding speed just above the Plan, and cadence from 90 to 100 rpm does instead. */
+  maxSpinPowerSpeed: 1.03,
+  spinSpeed: 0.15,
+  spinBaseCadence: 90,
+  spinCadence: 100,
   /** Trainer load on Autopilot, as a share of the Plan. */
   autopilotLoad: 0.5,
   /** How close behind the Rival, in race units, Slipstream works. */
@@ -90,7 +103,7 @@ export function scheduleShortcuts(count: number, durationS: number, random: () =
 }
 
 export const createChallenge = (config: ChallengeConfig): ChallengeState => ({
-  boosts: noBoosts, ...config,
+  boosts: noBoosts, style: 'power', ...config,
   planWatts: Math.max(config.planWatts, Math.min(config.planWatts * (config.boosts?.target ?? 1), config.ftp * sim.shortcutCapFtp)),
   speed: 1, legs: 1, autopilot: null, autopilotsLeft: config.boosts?.autopilots ?? 0, restTime: 0, trailedAtHalf: false,
   t: 0, power: config.planWatts, cadence: 90, active: null, taken: [], compliantTime: 0, shortcutGain: 0, dogDist: 0, rivalDist: 0,
@@ -116,8 +129,16 @@ export function startAutopilot(s: ChallengeState): ChallengeState {
 /** Current target: the Plan, raised while on a Shortcut up to the cap. Only Autopilot goes below the Plan. */
 export function targetWatts(s: ChallengeState): number {
   if (onAutopilot(s)) return s.planWatts * sim.autopilotLoad
-  if (!onShortcut(s)) return s.planWatts
+  if (!onShortcut(s) || s.style === 'spin') return s.planWatts
   return Math.max(s.planWatts, Math.min(s.planWatts * (1 + sim.shortcutRaise), s.ftp * sim.shortcutCapFtp))
+}
+
+/** True while the rider does what a Shortcut asks: hold its raised watts, or spin at 100 rpm in a `spin` race. */
+export function holdingShortcut(s: ChallengeState): boolean {
+  if (!onShortcut(s)) return false
+  return s.style === 'spin'
+    ? s.cadence >= sim.spinCadence && s.power >= s.planWatts * (1 - sim.tolerance)
+    : s.power >= targetWatts(s) * sim.shortcutHold
 }
 
 export function takeShortcut(s: ChallengeState): ChallengeState {
@@ -143,22 +164,27 @@ export function stepChallenge(s: ChallengeState, dt: number, input: { pedaling: 
   const wobble = 1 + 0.03 * Math.sin(s.t * 2.3)
   const resting = onAutopilot(s)
   const effort = input.push && !resting ? Math.min(1, s.legs * 5) : 0
-  const pushed = Math.max(target, Math.min(target * (1 + sim.pushRaise * effort), s.ftp * sim.shortcutCapFtp))
+  const spin = s.style === 'spin'
+  const pushed = spin ? target : Math.max(target, Math.min(target * (1 + sim.pushRaise * effort), s.ftp * sim.shortcutCapFtp))
   const goal = input.pedaling || input.push ? (input.atPlan ? s.planWatts : pushed) * wobble : s.planWatts * sim.idleFraction
   const legs = Math.min(1, Math.max(0, s.legs + dt * ((1 - effort) / sim.pushRecovery - effort / sim.pushSeconds)))
   const k = Math.min(1, dt / sim.responseSeconds)
   const power = s.power + (goal - s.power) * k
-  const cadence = s.cadence + ((input.push ? 98 : input.pedaling ? 90 : 45) - s.cadence) * k
+  const cadence = s.cadence + ((input.push ? (spin ? 90 + 14 * effort : 98) : input.pedaling ? 90 : 45) - s.cadence) * k
 
   // The Plan is a floor: riding harder, or missing a Shortcut's raised target, never costs the Pass.
   const compliant = power >= s.planWatts * (1 - sim.tolerance) && cadence >= sim.cadenceFloor
 
-  const holding = onShortcut(s) && power >= target * sim.shortcutHold
+  const holding = holdingShortcut({ ...s, power, cadence })
   const firstOfRun = s.firstShortcutDouble && s.taken.length === 1
   const gainSpeed = holding ? sim.shortcutSpeed * s.burstMultiplier * (firstOfRun ? 2 : 1) : 0
+  const spinning = Math.min(1, Math.max(0, (cadence - sim.spinBaseCadence) / (sim.spinCadence - sim.spinBaseCadence)))
+  const powerSpeed = spin
+    ? Math.min(power / s.planWatts, sim.maxSpinPowerSpeed) + sim.spinSpeed * spinning
+    : Math.min(power / s.planWatts, sim.maxPowerSpeed)
   const gap = s.rivalDist - s.dogDist
   const draft = gap > 0 && gap <= sim.draftRange ? s.boosts.draft : 0
-  const dogSpeed = resting ? s.autopilot!.speed : (Math.min(power / s.planWatts, sim.maxPowerSpeed) + gainSpeed + draft) * s.boosts.speed
+  const dogSpeed = resting ? s.autopilot!.speed : (powerSpeed + gainSpeed + draft) * s.boosts.speed
   const t = Math.min(s.durationS, s.t + dt)
   const half = s.durationS / 2
 

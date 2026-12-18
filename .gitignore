@@ -20,3 +20,4 @@ unity/BadDogRace/*.csproj
 unity/BadDogRace/*.slnx
 unity/BadDogRace/*.sln
 unity/BadDogRace/Data/
+__pycache__/
