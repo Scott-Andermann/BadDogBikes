@@ -64,12 +64,41 @@ How far the rider has progressed into a Region. Deeper means both tougher NPCs a
 _Avoid_: Tier, rank
 
 **Bones**:
-The single currency; spent on Upgrades within a Run and on Dogs and cosmetics across Runs.
+The Run currency; earned from Rewards and spent on Upgrades in Shops. Discarded when the Ride ends.
 _Avoid_: Coins, gold, credits
 
 **Dog**:
-A playable character; unlocked across Runs, each with different starting perks.
+A playable character and the core of a Rig; gives +2 to one Stat and a perk. Unlocked through Club Ranks.
 _Avoid_: Avatar, hero, pup
+
+**Rig**:
+The rider's build: one Dog, one Bike and up to three Accessories (Head, Neck, Trail). Locked when a Ride starts.
+_Avoid_: Avatar, loadout, build
+
+**Bike**:
+The Rig item carrying the largest Stats.
+
+**Accessory**:
+A Rig item for the Head, Neck or Trail slot, with smaller Stats.
+_Avoid_: Cosmetic, gear (alone)
+
+**Stat**:
+One of Burst, Lungs, Grit, Nose and Hustle; changes race, Surge, Streak, Reward luck or Rep, never the Plan or Compliance.
+
+**Rep**:
+Lifetime points earned by riding; never spent or lost.
+_Avoid_: XP, score, points
+
+**Chain**:
+Consecutive riding days; survives one rest day and breaks after two.
+_Avoid_: Daily streak (Streak means consecutive Passes)
+
+**Club Rank**:
+A Rep milestone; each grants an Offer.
+_Avoid_: Level
+
+**Offer**:
+A choice of one item from three, granted by a Club Rank.
 
 **Map**:
 The branching path of Nodes generated for a Run. Branches change the game (Rival, Reward type, Events), never the Plan.

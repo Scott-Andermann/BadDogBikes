@@ -32,7 +32,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 11. As a rider, I want to pick a target duration from the options for that Level Type (Endurance 45/60/90/120 min; Threshold and VO2 Max 30/45/60/75 min), so that the Ride fits my schedule.
 12. As a rider, I want to pick a Depth up to the deepest I've reached in that Region, so that I can choose an easier day when I'm tired.
 13. As a rider, I want to see a summary of the Plan (Challenge count, target zones, total time) before starting, so that I know what I'm committing to.
-14. As a rider, I want to pick which Dog I ride as, so that I can use the starting perks I prefer.
+14. As a rider, I want to pick my Rig (Dog, Bike and Accessories), so that I ride with the stats and perks I prefer.
 
 ### During the Ride
 
@@ -63,7 +63,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 36. As a rider, I want a Magenta Reward for a Pass on a 3+ Streak or a Surge win, so that consistency and risk pay off.
 37. As a rider, I want a Gold Reward for beating the Boss or a 5+ Streak, so that the best performances feel special.
 38. As a rider, I want my Streak shown prominently, so that I'm motivated to keep it alive.
-39. As a rider, I want Rewards to include Upgrades, Bones and Dog unlock progress, so that every Challenge feeds both the Run and my long-term progress.
+39. As a rider, I want Rewards to include Upgrades, Bones (Run-scoped) and Rep, so that every Challenge feeds both the Run and my long-term progress.
 
 ### Run, Map and game content
 
@@ -85,9 +85,9 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 52. As a rider, I want to go one Depth deeper in a Region when I beat its Boss, so that I have a clear goal for each Ride.
 53. As a rider, I want deeper Depths to bring longer or harder Plans, so that the game delivers real progressive overload.
 54. As a rider, I want to retry a lost Boss on my next Ride at the same Depth, so that a bad day doesn't set me back.
-55. As a rider, I want to spend Bones on new Dogs and cosmetics (neon trails, collars), so that I have long-term goals across Runs.
+55. As a rider, I want each Club Rank to offer me a choice of new Dogs, Bikes or Accessories, so that I have long-term goals across Runs.
 56. As a rider, I want new Dogs to come with different starting perks, so that unlocking them changes how I play.
-57. As a rider, I want no permanent stat boosts, so that NPC difficulty stays meaningful and progression comes from fitness and choices.
+57. As a rider, I want Rig stats to change only race, Surge, Streak, Reward-luck and Rep mechanics, never the Plan or Compliance, so that better gear never means less work.
 58. As a rider, I want a Region screen showing my Depth and the next Boss, so that I see where I'm headed.
 59. As a rider, I want a Ride history showing past Rides, Passes and Rewards, so that I can see my training consistency.
 
@@ -118,6 +118,14 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 
 74. As a developer, I want a Simulated Trainer that behaves like an FTMS trainer, so that I can build, test and demo without a bike.
 75. As a developer, I want the Simulated Trainer to support scripted riders (perfect, fading, cadence collapse, disconnect), so that I can exercise edge cases on demand.
+
+### Rig, Rep and Club Ranks
+
+76. As a rider, I want to build a Rig from a starting selection of Dogs, Bikes and Accessories, so that the character is mine from the first Ride.
+77. As a rider, I want each Bike and Accessory to carry stats with a clear strength and weakness, so that building a Rig is a real choice.
+78. As a rider, I want every Ride to earn Rep, more for Passes, Streaks and Boss wins, so that riding always moves me forward.
+79. As a rider, I want a daily Chain that survives one rest day, so that I'm rewarded for consistency without being pushed to overtrain.
+80. As a rider, I want each Club Rank to let me pick 1 of 3 new items, with unpicked items coming back later, so that I'm never punished for a choice.
 
 ## Implementation Decisions
 
@@ -156,7 +164,7 @@ Core logic modules are pure TypeScript with no React, Skia or BLE dependencies, 
 - The Plan is the floor ([ADR 0001](adr/0001-game-never-compromises-the-workout.md)): the game may raise targets (Surges, risk Upgrades) but never lowers them or loosens Compliance.
 - Choices happen only in Recovery; Challenges allow at most the Surge tap.
 - Losing a Challenge never ends the Run; quitting the Ride is the only way a Run ends early (Forfeit).
-- One currency, Bones, used within Runs (Shops) and across Runs (Dogs, cosmetics).
+- Bones are spent within a Run (Shops) and discarded at Ride end. Rep is the lifetime measure: it is never spent, and Club Ranks grant Offers of new items. See [Rigs, stats, Rep and Club Ranks](superpowers/specs/2026-12-18-rig-rep-progression-design.md).
 
 ## Testing Decisions
 

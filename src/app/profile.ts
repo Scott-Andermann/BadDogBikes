@@ -1,0 +1,141 @@
+import { item, starterIds, type Slot } from '../progression/catalog'
+import { updateChain, type Chain } from '../progression/chain'
+import { makeOffer, ranksCrossed } from '../progression/club'
+import { calculateRep, type RepBreakdown } from '../progression/rep'
+import { rigEffects, rigStats, type Rig } from '../progression/rig'
+import { tuning } from '../progression/tuning'
+import type { ChallengeResult } from '../game/ledger'
+
+export type Offer = { rank: number; itemIds: string[] }
+
+export type Profile = {
+  version: 1
+  rep: number
+  owned: string[]
+  rig: Rig
+  chain: Chain
+  pendingOffers: Offer[]
+  depth: number
+  rideCount: number
+  /** Demo control: days added to the real date. */
+  dayOffset: number
+  ftp: number
+}
+
+export const newProfile = (): Profile => ({
+  version: 1,
+  rep: 0,
+  owned: [...starterIds],
+  rig: { dog: 'terrier', bike: 'coral-bmx', head: null, neck: 'red-bandana', trail: null },
+  chain: { length: 0, lastRideDay: null },
+  pendingOffers: [],
+  depth: 1,
+  rideCount: 0,
+  dayOffset: 0,
+  ftp: 250,
+})
+
+export type RideResult = {
+  records: ChallengeResult[]
+  minutesRidden: number
+  forfeited: boolean
+}
+
+export type RideReport = {
+  rep: RepBreakdown
+  repBefore: number
+  repAfter: number
+  chainBefore: number
+  chainAfter: number
+  chainBonusEligible: boolean
+  qualifying: boolean
+  depthBefore: number
+  depthAfter: number
+  bossWon: boolean
+  newOffers: Offer[]
+}
+
+export function applyRide(profile: Profile, ride: RideResult, rideDay: string): { profile: Profile; report: RideReport } {
+  const perk = item(profile.rig.dog).perk
+  const effects = rigEffects(rigStats(profile.rig))
+  const bossWon = !ride.forfeited && ride.records.some((r) => r.isBoss && r.raceWon)
+  const qualifying = ride.minutesRidden >= tuning.chainQualifyingMinutes
+  const chainUpdate = updateChain(profile.chain, rideDay, qualifying)
+
+  const rep = calculateRep({
+    challenges: ride.records,
+    minutesRidden: ride.minutesRidden,
+    bossDepth: bossWon ? profile.depth : null,
+    bossMultiplier: perk === 'bossRepBonus' ? 1.5 : 1,
+    chainLength: chainUpdate.chain.length,
+    chainBonusEligible: chainUpdate.bonusEligible,
+    chainMultiplier: perk === 'chainRepDouble' ? 2 : 1,
+    hustleMultiplier: effects.hustleMultiplier,
+  })
+
+  const repAfter = profile.rep + rep.total
+  const rideCount = profile.rideCount + 1
+  const newOffers = offersFor(profile, repAfter, rideCount)
+
+  const depthAfter = bossWon ? profile.depth + 1 : profile.depth
+  return {
+    profile: {
+      ...profile,
+      rep: repAfter,
+      chain: chainUpdate.chain,
+      pendingOffers: [...profile.pendingOffers, ...newOffers],
+      depth: depthAfter,
+      rideCount,
+    },
+    report: {
+      rep,
+      repBefore: profile.rep,
+      repAfter,
+      chainBefore: profile.chain.length,
+      chainAfter: chainUpdate.chain.length,
+      chainBonusEligible: chainUpdate.bonusEligible,
+      qualifying,
+      depthBefore: profile.depth,
+      depthAfter,
+      bossWon,
+      newOffers,
+    },
+  }
+}
+
+function offersFor(profile: Profile, repAfter: number, seed: number): Offer[] {
+  const newOffers: Offer[] = []
+  for (const rank of ranksCrossed(profile.rep, repAfter)) {
+    // Items already offered and still pending are held out so two Offers never show the same item.
+    const reserved = [...profile.owned, ...profile.pendingOffers.flatMap((o) => o.itemIds), ...newOffers.flatMap((o) => o.itemIds)]
+    const itemIds = makeOffer(rank, reserved, seed)
+    if (itemIds.length > 0) newOffers.push({ rank, itemIds })
+  }
+  return newOffers
+}
+
+/** Demo shortcut: add Rep outside a Ride, granting Offers for any Ranks crossed. */
+export function grantRep(profile: Profile, amount: number): Profile {
+  const repAfter = profile.rep + amount
+  const seed = profile.rideCount + 1000
+  return { ...profile, rep: repAfter, pendingOffers: [...profile.pendingOffers, ...offersFor(profile, repAfter, seed)] }
+}
+
+export function pickOffer(profile: Profile, rank: number, itemId: string): Profile {
+  const offer = profile.pendingOffers.find((o) => o.rank === rank)
+  if (!offer || !offer.itemIds.includes(itemId)) return profile
+  return {
+    ...profile,
+    owned: [...profile.owned, itemId],
+    pendingOffers: profile.pendingOffers.filter((o) => o !== offer),
+  }
+}
+
+export function equip(profile: Profile, slot: Slot, itemId: string | null): Profile {
+  if (itemId === null) {
+    if (slot === 'dog' || slot === 'bike') return profile
+    return { ...profile, rig: { ...profile.rig, [slot]: null } }
+  }
+  if (!profile.owned.includes(itemId) || item(itemId).slot !== slot) return profile
+  return { ...profile, rig: { ...profile.rig, [slot]: itemId } }
+}
