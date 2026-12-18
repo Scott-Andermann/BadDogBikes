@@ -1,6 +1,7 @@
 const MINUTE_MS = 60_000
 
 const DEPTH_STEP_PERCENT = 1
+const ENDURANCE_ZONE_PERCENT = { min: 56, max: 75 }
 const ENDURANCE_DRILL = { everyChallenges: 2, durationMs: 30_000 }
 
 const SUPPORT_TARGET_PERCENT = { warmUp: 55, recovery: 50, coolDown: 45 }
@@ -82,10 +83,23 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts }: PlanI
     durationMinutes * MINUTE_MS - warmUpMs - coolDownMs - (challengeCount - 1) * recoveryMs
   const challengeMs = Math.floor(totalChallengeMs / challengeCount)
   const remainderMs = totalChallengeMs % challengeCount
-  const watts = (percent: number) => Math.round((ftpWatts / 100) * percent)
-
+  const ftpPerPercent = ftpWatts / 100
+  const watts = (percent: number) => Math.round(ftpPerPercent * percent)
   const { start, cap } = tuning.challengePercent
-  const challengeWatts = watts(Math.min(start + (depth - 1) * DEPTH_STEP_PERCENT, cap))
+  const coolDownWatts = watts(SUPPORT_TARGET_PERCENT.coolDown)
+  if (coolDownWatts < 1 || !Number.isSafeInteger(watts(cap))) {
+    throw new RangeError('FTP must produce positive, safe whole-watt targets')
+  }
+
+  let challengeWatts = watts(Math.min(start + (depth - 1) * DEPTH_STEP_PERCENT, cap))
+  if (levelType === 'endurance') {
+    const minWatts = Math.ceil(ftpPerPercent * ENDURANCE_ZONE_PERCENT.min)
+    const maxWatts = Math.floor(ftpPerPercent * ENDURANCE_ZONE_PERCENT.max)
+    if (minWatts > maxWatts) {
+      throw new RangeError('FTP must allow a whole-watt Endurance target in zone 2')
+    }
+    challengeWatts = Math.max(minWatts, Math.min(challengeWatts, maxWatts))
+  }
   const drills: DrillMarker[] = []
   const phases: PlanPhase[] = [
     { kind: 'warmUp', durationMs: warmUpMs, targetWatts: watts(SUPPORT_TARGET_PERCENT.warmUp) },
@@ -115,7 +129,7 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts }: PlanI
   phases.push({
     kind: 'coolDown',
     durationMs: coolDownMs,
-    targetWatts: watts(SUPPORT_TARGET_PERCENT.coolDown),
+    targetWatts: coolDownWatts,
   })
   return { phases, drills }
 }

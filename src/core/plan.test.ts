@@ -58,12 +58,36 @@ test.each(choices)(
   },
 )
 
-test.each(choices)('%s scales all phase targets with FTP', (levelType, [durationMinutes]) => {
-  const input = { levelType, durationMinutes: durationMinutes!, depth: 4 }
-  const lower = buildPlan({ ...input, ftpWatts: 100 }).phases
-  const higher = buildPlan({ ...input, ftpWatts: 200 }).phases
-  expect(higher.map(({ targetWatts }) => targetWatts)).toEqual(
-    lower.map(({ targetWatts }) => targetWatts * 2),
+test.each([
+  ['endurance', 45, 68, 136],
+  ['threshold', 30, 98, 196],
+  ['vo2Max', 30, 111, 222],
+] as const)('%s scales all phase targets with FTP', (levelType, durationMinutes, lower, higher) => {
+  const input = { levelType, durationMinutes, depth: 4 }
+  for (const [ftpWatts, targets] of [
+    [100, { warmUp: 55, challenge: lower, recovery: 50, coolDown: 45 }],
+    [200, { warmUp: 110, challenge: higher, recovery: 100, coolDown: 90 }],
+  ] as const) {
+    for (const { kind, targetWatts } of buildPlan({ ...input, ftpWatts }).phases) {
+      expect(targetWatts).toBe(targets[kind])
+    }
+  }
+})
+
+test.each([1, 100])('rejects unrepresentable Endurance FTP at Depth %i', (depth) => {
+  expect(() =>
+    buildPlan({ levelType: 'endurance', durationMinutes: 45, depth, ftpWatts: 2 }),
+  ).toThrow(RangeError)
+})
+
+test.each([1, 100])('keeps representable low FTP in zone 2 at Depth %i', (depth) => {
+  const { phases } = buildPlan({ levelType: 'endurance', durationMinutes: 45, depth, ftpWatts: 5 })
+  expect(phases.map(({ targetWatts }) => targetWatts)).toEqual([3, 3, 3, 3, 3, 3, 2])
+})
+
+test.each([1, Number.MAX_VALUE])('rejects FTP %s with invalid whole-watt targets', (ftpWatts) => {
+  expect(() => buildPlan({ levelType: 'vo2Max', durationMinutes: 30, depth: 1, ftpWatts })).toThrow(
+    RangeError,
   )
 })
 
