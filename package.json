@@ -27,6 +27,7 @@
     "babel-preset-expo": "^58.0.31",
     "eslint": "^8.57.0",
     "eslint-plugin-core-boundary": "file:tooling/eslint-plugin-core",
+    "fit-file-parser": "^7.0.0",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.0",
     "prettier": "^3.3.0",
