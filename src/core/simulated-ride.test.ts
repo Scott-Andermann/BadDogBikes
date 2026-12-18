@@ -124,3 +124,36 @@ it('stops all scheduled work at completion even when the screen stops polling', 
   clock.advanceBy(5_000)
   expect(ticks).toBe(atFinish)
 })
+
+it('awards a Surge win after a full boosted effort and returns to the Plan', async () => {
+  const clock = createSimulatedClock()
+  const ride = await startSimulatedRide(
+    { levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 },
+    clock,
+  )
+
+  expect(ride.surge()).toBe(false)
+  clock.advanceBy(361_000)
+  expect(ride.surge()).toBe(true)
+  expect(ride.surge()).toBe(false)
+  expect(ride.getSnapshot()).toMatchObject({
+    targetWatts: 209,
+    surgeChargesRemaining: 1,
+    surgeRemainingMs: 30_000,
+  })
+  clock.advanceBy(10_000)
+  ride.pause()
+  clock.advanceBy(60_000)
+  expect(ride.surge()).toBe(false)
+  expect(ride.getSnapshot()).toMatchObject({ surgeRemainingMs: 20_000, targetWatts: 209 })
+  ride.resume()
+  clock.advanceBy(20_000)
+  expect(ride.getSnapshot()).toMatchObject({ surgeRemainingMs: 0, targetWatts: 190 })
+  clock.advanceBy(478_000)
+  expect(ride.surge()).toBe(false)
+  expect(ride.getSnapshot().surgeChargesRemaining).toBe(1)
+  clock.advanceBy(1_000)
+  expect(ride.getSnapshot().challenges).toMatchObject([
+    { surgeWin: true, reward: { grade: 'magenta' } },
+  ])
+})

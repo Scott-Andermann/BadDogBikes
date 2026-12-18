@@ -47,6 +47,7 @@ export async function startSimulatedRide(
         type: 'challenge-result',
         challengeId: String(challenge.phaseIndex),
         compliance: judgeCompliance(challenge),
+        surge: challenge.surgeCompletedWithEffort ? 'completed-with-effort' : undefined,
         isBoss: challenge.phaseIndex === bossPhaseIndex,
       })
     }
@@ -76,6 +77,7 @@ export async function startSimulatedRide(
 
   return {
     getSnapshot,
+    surge: ride.surge,
     pause: ride.pause,
     resume: ride.resume,
     forfeit: ride.forfeit,
