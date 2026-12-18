@@ -123,3 +123,13 @@ test('disconnect rejects pending and future work and removes the subscription on
   expect(control.cancelTimeout).toHaveBeenCalledTimes(1)
   expect(control.write).toHaveBeenCalledTimes(1)
 })
+
+test('accepts a matching indication before the transport write returns', async () => {
+  const control = setup()
+  control.write.mockImplementationOnce(async () => {
+    control.indicate(0x80, 0x00, 0x01)
+  })
+  const result = control.run({ type: 'requestControl' })
+  control.expire()
+  await expect(result).resolves.toEqual({ requestOpCode: 0, resultCode: 1, success: true })
+})
