@@ -1,5 +1,5 @@
 import { regions } from '../design/theme'
-import type { RaceStyle, RivalQuirk } from '../game/challengeSim'
+import type { RivalQuirk } from '../game/challengeSim'
 import { layouts, type TrackId } from '../race/layouts'
 import type { TrackLayout } from '../race/trackProgress'
 
@@ -23,7 +23,6 @@ type RideTypeInfo = {
   region: string
   track: TrackId
   layout: TrackLayout
-  style: RaceStyle
   challengeMinutes: number
   /** Share of FTP for the first Challenge, the rise per Depth, and the limit. */
   pct: { base: number; perDepth: number; cap: number; vary: number }
@@ -34,16 +33,16 @@ type RideTypeInfo = {
 
 export const rideTypes: Record<RideType, RideTypeInfo> = {
   Threshold: {
-    region: regions.Threshold.name, track: 'furnace', layout: layouts.furnace, style: 'power', challengeMinutes: 8,
+    region: regions.Threshold.name, track: 'furnace', layout: layouts.furnace, challengeMinutes: 8,
     pct: { base: 0.95, perDepth: 0.02, cap: 1.1, vary: 0.03 },
     boss: { name: 'Big Ember', quirk: 'closer', quirkText: 'Furnace District Boss: a brutal last third', extraPct: 0.07, pace: 1.06, pacePerDepth: 0.02 },
     hint: 'Hold PEDAL for a Pass. PUSH harder to catch your Rival.',
   },
   Endurance: {
-    region: regions.Endurance.name, track: 'blue-hour', layout: layouts['blue-hour'], style: 'spin', challengeMinutes: 12,
+    region: regions.Endurance.name, track: 'blue-hour', layout: layouts['blue-hour'], challengeMinutes: 12,
     pct: { base: 0.65, perDepth: 0.01, cap: 0.74, vary: 0.01 },
     boss: { name: 'Harbor Mistress', quirk: 'steady', quirkText: 'Blue Hour Boss: never slows down', extraPct: 0.03, pace: 1.04, pacePerDepth: 0.015 },
-    hint: 'Easy watts, all race long. SPIN faster, not harder, to catch your Rival.',
+    hint: 'Easy watts, all race long. Ride a little harder to catch your Rival.',
   },
 }
 

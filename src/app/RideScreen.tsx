@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
-import { compliance, createChallenge, finishChallenge, holdingShortcut, onAutopilot, onShortcut, openShortcut, sim, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
-import { newLedger, pickUpgrade, resolveChallenge, type Ledger } from '../game/ledger'
+import { compliance, createChallenge, finishChallenge, holdingShortcut, onAutopilot, onShortcut, openShortcut, sim, slopeSpeed, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
+import { activeBonuses, newLedger, pickUpgrade, resolveChallenge, type Ledger } from '../game/ledger'
 import { offerUpgrades, raceBoosts, upgrade, type UpgradeId } from '../game/upgrades'
 import { item } from '../progression/catalog'
-import { challengeRep, streakMultiplier } from '../progression/rep'
+import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep'
 import { rigEffects, rigStats } from '../progression/rig'
 import type { Profile, RideResult } from './profile'
 import { demo, planChallenges, rideTypes, type RideLength, type RideType } from './ridePlan'
@@ -14,7 +14,7 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, type FrameMsg, type RacePhase } from '../race/protocol'
 import {
-  advanceTrack, challengeSpeed, lapOf, offerShortcut, rivalMeters, shortcutView, startTrack, takeLane, type TrackState,
+  advanceTrack, challengeSpeed, lapOf, offerShortcut, rivalMeters, shortcutView, slopeAt, startTrack, takeLane, type TrackState,
 } from '../race/trackProgress'
 
 type Phase =
@@ -47,8 +47,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   const trackRef = useRef<TrackState>(startTrack())
   const budget = useRef(0)
   const reducedMotion = useRef(false)
-  const { layout, region, style, track: trackId, challengeMinutes, hint } = rideTypes[type]
-  const spin = style === 'spin'
+  const { layout, region, track: trackId, challengeMinutes, hint } = rideTypes[type]
 
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
@@ -73,7 +72,6 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
         rivalPace: c.rivalPace,
         rivalQuirk: c.quirk,
         boosts,
-        style,
       }),
     }
   }
@@ -119,7 +117,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     }
   }
 
-  const cruise = () => { trackRef.current = advanceTrack(trackRef.current, tick, demo.cruiseSpeed) }
+  const cruise = () => { trackRef.current = advanceTrack(trackRef.current, tick, demo.cruiseSpeed * slopeSpeed(slopeAt(trackRef.current, layout))) }
 
   useEffect(() => { host.send(rigMessage(trackId, profile.rig, null)) }, [])
 
@@ -135,7 +133,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
           }
           case 'challenge': {
             minutes.current += (tick / demo.challengeSeconds) * challengeMinutes
-            let s = stepChallenge(p.sim, tick, { pedaling: held.current.pedal, push: held.current.push })
+            let s = stepChallenge(p.sim, tick, { pedaling: held.current.pedal, push: held.current.push, slope: slopeAt(trackRef.current, layout) })
             let track = advanceTrack(trackRef.current, tick, challengeSpeed(p.sim, s))
             ;({ s, state: track } = offerShortcut(s, track, layout, budget.current))
             trackRef.current = track
@@ -210,7 +208,14 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   const openIndex = s ? openShortcut(s) : null
   const open = s && openIndex !== null ? s.shortcuts[openIndex]! : null
   const holding = !!s && holdingShortcut(s)
-  const ask = spin ? `${sim.spinCadence} rpm` : `${target} W`
+  const slope = Math.round(slopeAt(trackRef.current, layout) * 100)
+  const hill = slope === 0 ? '' : ` · ${slope > 0 ? '▲' : '▼'} ${Math.abs(slope)}%`
+  // The same sums as the summary, without the Boss and Chain Rep that are only settled at the end.
+  const repSoFar = calculateRep({
+    challenges: records, minutesRidden: Math.round(minutes.current), bossDepth: null, chainLength: 0, chainBonusEligible: false,
+    hustleMultiplier: effects.hustleMultiplier,
+  }).total
+  const bonuses = activeBonuses(ledger.current)
 
   return (
     <View style={{ flex: 1 }}>
@@ -242,16 +247,16 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
           {open ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Take the Shortcut" onPress={doShortcut} style={{ backgroundColor: color.primary, borderRadius: 16, minHeight: 76, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: color.onPrimary, fontSize: 24, fontWeight: '900' }}>⤴ TAKE SHORTCUT</Text>
-              <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>{spin ? `Spin at ${sim.spinCadence} rpm` : '+10% watts'} for {Math.round(open.duration)} s · {Math.ceil(open.closesAt - s.t)} s to decide</Text>
+              <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>+10% watts for {Math.round(open.duration)} s · {Math.ceil(open.closesAt - s.t)} s to decide</Text>
             </Pressable>
           ) : onShortcut(s) ? (
-            <Banner tint={holding ? color.connected : color.warning}>{holding ? `Shortcut: holding ${ask}, gaining` : `Shortcut: hold ${ask} to gain`} · {Math.ceil(s.active!.until - s.t)}s</Banner>
+            <Banner tint={holding ? color.connected : color.warning}>{holding ? `Shortcut: holding ${target} W, gaining` : `Shortcut: hold ${target} W to gain`}{hill} · {Math.ceil(s.active!.until - s.t)}s</Banner>
           ) : onAutopilot(s) ? (
-            <Banner tint={color.connected}>🤖 Autopilot: spin easy · {Math.ceil(s.autopilot!.until - s.t)}s</Banner>
+            <Banner tint={color.connected}>🤖 Autopilot: pedal easy · {Math.ceil(s.autopilot!.until - s.t)}s</Banner>
           ) : null}
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Pad label="PEDAL" hint="ride the target · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
-            <Pad label={spin ? 'SPIN' : 'PUSH'} hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
+            <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
             {s.boosts.autopilots > 0 && (
               <Pressable accessibilityRole="button" accessibilityLabel="Autopilot" disabled={s.autopilotsLeft === 0 || onShortcut(s)} onPress={doAutopilot}
                 style={{ width: 76, borderRadius: 16, backgroundColor: glass, borderWidth: 2, borderColor: color.warning, alignItems: 'center', justifyContent: 'center', opacity: s.autopilotsLeft === 0 || onShortcut(s) ? 0.35 : 1 }}>
@@ -271,16 +276,26 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
               <GradeBadge grade={last.grade} />
             </View>
           )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <View>
+              <Text style={{ color: color.warning, fontSize: 32, fontWeight: '900', letterSpacing: -0.5 }}>{repSoFar.toLocaleString()}</Text>
+              <Text style={{ color: color.secondary, fontSize: 13, fontWeight: '700' }}>Rep this Ride</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: color.text, fontSize: 14, fontWeight: '700' }}>🔥 Streak {streak} · ×{streakMultiplier(streak).toFixed(1)} Challenge Rep</Text>
+              {bonuses.map((b) => <Text key={b.icon} style={{ color: color.text, fontSize: 14 }}>{b.icon} {b.text}</Text>)}
+            </View>
+          </View>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {phase.offer.map((id, i) => {
               const option = upgrade(id)
               const chosen = phase.choice === id
               return (
-                <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`${option.name}: ${option.text}`} onPress={() => choose(i)}
+                <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`${option.name}: ${option.text(1)}`} onPress={() => choose(i)}
                   style={{ flex: 1, minHeight: 148, borderRadius: 14, padding: space.sm, gap: 4, alignItems: 'center', backgroundColor: chosen ? color.raised : color.panel, borderWidth: 2, borderColor: chosen ? color.primary : color.raised }}>
                   <Text style={{ fontSize: 28 }}>{option.icon}</Text>
                   <Text style={{ color: color.text, fontWeight: '800', fontSize: 15, textAlign: 'center' }}>{option.name}</Text>
-                  <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>{option.text}</Text>
+                  <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>{option.text(1)}</Text>
                 </Pressable>
               )
             })}

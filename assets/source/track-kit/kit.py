@@ -11,10 +11,15 @@ from mathutils import Vector, kdtree
 ROAD = 6.0   # half width of the main road
 DECK = 3.5   # half width of a Shortcut
 DOG = 1.4    # the Dog rides this far right of the centre line (RaceTrack.DogLane)
+MAX_SLOPE = .15 # steepest hill the trainer simulates (sim.maxSlope in the app)
 TILE = 120.0 # meshes are split into square tiles so Unity can cull what is off screen
 
 def right(d): return Vector((d.y, -d.x))
 def v3(p, z): return (p.x, p.y, z)
+def slopes(points, length, steps=24):
+    """Average rise over run in equal steps along a path, for the trainer to simulate."""
+    at = lambda k: points[round(k * (len(points) - 1) / steps)][2]
+    return [round((at(k + 1) - at(k)) * steps / length, 4) for k in range(steps)]
 def rgb(c): return tuple((int(c[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)) + (1,)
 
 class Mesh:
@@ -166,7 +171,9 @@ class Track(Mesh):
                 flat.append(curve[j].lerp(curve[j + 1], (x - d[j]) / (d[j + 1] - d[j])))
             off = [i for i, p in enumerate(flat) if self.off_main(p) > ROAD + DECK + 1.5]
             lo, hi, theme = off[0], off[-1], k % len(self.themes)
-            z = [peaks[theme] * math.sin(math.pi * (i - lo) / (hi - lo)) ** 2 if lo < i < hi else 0 for i in range(len(flat))]
+            span = (hi - lo) * d[-1] / m
+            peak = min(peaks[theme], MAX_SLOPE * .98 * span / math.pi)  # this hill is steepest at pi * peak / span
+            z = [peak * math.sin(math.pi * (i - lo) / (hi - lo)) ** 2 if lo < i < hi else 0 for i in range(len(flat))]
             pts = [(round(p.x, 3), round(p.y, 3), round(h, 3)) for p, h in zip(flat, z)]
             length = sum(math.dist(q, w) for q, w in zip(pts, pts[1:]))
             P = [Vector(p[:2]) for p in pts]
@@ -209,7 +216,7 @@ class Track(Mesh):
     # ------------------------------------------------------------ output
     def save(self, sky, provenance, budget=260_000, **extra):
         keys = ('id', 'entryMeters', 'exitMeters', 'lengthMeters')
-        (self.out / 'layout.json').write_text(json.dumps(dict(lapMeters=round(self.lap, 2), shortcuts=[{k: c[k] for k in keys} for c in self.cuts]), indent=2) + '\n')
+        (self.out / 'layout.json').write_text(json.dumps(dict(lapMeters=round(self.lap, 2), shortcuts=[{**{k: c[k] for k in keys}, 'slopes': slopes(c['points'], c['lengthMeters'])} for c in self.cuts]), indent=2) + '\n')
         (self.out / 'racing-line.json').write_text(json.dumps(dict(closed=True, lengthMeters=self.lap, points=[[p.x, p.y, 0] for p in self.main],
             shortcuts=[{k: c[k] for k in (*keys, 'gateMeters', 'points')} for c in self.cuts])))
         meta = dict(id=self.src.parent.name, revision=self.src.name, role='race environment', triangles=self.triangles(), tiles=len(self.tiles),
@@ -222,6 +229,7 @@ class Track(Mesh):
         for c in self.cuts:
             assert c['entryMeters'] >= previous and c['exitMeters'] > c['entryMeters'], c['id']
             previous = c['exitMeters']
+            assert all(abs(b[2] - a[2]) <= MAX_SLOPE * math.dist(a[:2], b[:2]) for a, b in zip(c['points'], c['points'][1:])), c['id']
             assert c['lengthMeters'] < c['exitMeters'] - c['entryMeters'], c['id']
             for q, m in ((c['points'][0], c['entryMeters']), (c['points'][-1], c['exitMeters'])):
                 p, d = self.at(m)

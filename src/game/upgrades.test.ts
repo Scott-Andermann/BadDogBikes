@@ -3,7 +3,7 @@ import { challengeRep } from '../progression/rep'
 import {
   compliance, createChallenge, finishChallenge, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState,
 } from './challengeSim'
-import { newLedger, pickUpgrade, resolveChallenge, type Outcome } from './ledger'
+import { activeBonuses, newLedger, pickUpgrade, resolveChallenge, type Outcome } from './ledger'
 import { offerUpgrades, raceBoosts, upgrade, upgrades, type UpgradeId } from './upgrades'
 
 const pass: Outcome = { passed: true, raceWon: false, tookShortcut: false, isBoss: false }
@@ -62,6 +62,26 @@ describe('Upgrade points', () => {
     let ledger = holding('polish', 'polish')
     ledger = resolveChallenge(resolveChallenge(ledger, pass, noLuck), pass, noLuck)
     expect(ledger.records.map((r) => r.grade)).toEqual(['Magenta', 'Magenta'])
+  })
+})
+
+describe('active bonuses shown in Recovery', () => {
+  const texts = (ledger: ReturnType<typeof holding>) => activeBonuses(ledger).map((b) => b.text)
+
+  it('adds up copies of the same Upgrade', () => {
+    expect(texts(holding('biscuit', 'aero', 'biscuit', 'biscuit'))).toEqual(['+30 Rep every Challenge', '+4% speed'])
+  })
+
+  it('drops one-time bonuses once they are used', () => {
+    const held = holding('streak-keeper', 'polish')
+    expect(activeBonuses(held)).toHaveLength(2)
+    const passed = resolveChallenge(held, pass, noLuck) // spends Chrome Polish
+    expect(activeBonuses(passed).map((b) => b.icon)).toEqual([upgrade('streak-keeper').icon])
+    expect(activeBonuses(resolveChallenge(passed, loss, noLuck))).toEqual([]) // spends the Streak Keeper
+  })
+
+  it('shows saves that came with the Rig', () => {
+    expect(activeBonuses(newLedger({ shields: 2, firstPassBump: true }))).toHaveLength(2)
   })
 })
 

@@ -1,5 +1,5 @@
 import type { Grade } from '../design/theme'
-import { scoreBonus, type ScoreBonus, type UpgradeId } from './upgrades'
+import { scoreBonus, upgrade, type ScoreBonus, type UpgradeId } from './upgrades'
 
 const gradeOrder: Grade[] = ['Grey', 'Cyan', 'Magenta', 'Gold']
 const raise = (grade: Grade): Grade => gradeOrder[Math.min(3, gradeOrder.indexOf(grade) + 1)]!
@@ -36,6 +36,17 @@ export const pickUpgrade = (ledger: Ledger, id: UpgradeId): Ledger => ({
   shieldsLeft: ledger.shieldsLeft + (id === 'streak-keeper' ? 1 : 0),
   passBumps: ledger.passBumps + (id === 'polish' ? 1 : 0),
 })
+
+export type Bonus = { icon: string; text: string }
+
+/** Every bonus still working for the rider: copies added up, used one-time bonuses left out, the Rig's saves included. */
+export function activeBonuses(ledger: Ledger): Bonus[] {
+  const copies = new Map<UpgradeId, number>()
+  for (const id of ledger.upgrades) copies.set(id, (copies.get(id) ?? 0) + 1)
+  copies.set('streak-keeper', ledger.shieldsLeft)
+  copies.set('polish', ledger.passBumps)
+  return [...copies].filter(([, n]) => n > 0).map(([id, n]) => ({ icon: upgrade(id).icon, text: upgrade(id).text(n) }))
+}
 
 /** `luck.roll` is a uniform 0–1 draw; the Pass is raised one Grade when roll < chance. */
 export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll: number; chance: number }): Ledger {

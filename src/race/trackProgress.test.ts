@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { createChallenge, stepChallenge, takeShortcut, type ChallengeState } from '../game/challengeSim'
 import {
-  advanceTrack, challengeSpeed, offerShortcut, rivalMeters, shortcutView, startTrack, takeLane, track,
+  advanceTrack, challengeSpeed, offerShortcut, rivalMeters, shortcutView, slopeAt, startTrack, takeLane, track,
   type TrackLayout, type TrackState,
 } from './trackProgress'
 
 // Lap of 2000 m with one Shortcut replacing the 340 m of road between 400 m and 740 m.
-const layout: TrackLayout = { lapMeters: 2000, shortcuts: [{ id: 'slag-bridge', entryMeters: 400, exitMeters: 740, lengthMeters: 270 }] }
+const layout: TrackLayout = { lapMeters: 2000, shortcuts: [{ id: 'slag-bridge', entryMeters: 400, exitMeters: 740, lengthMeters: 270, slopes: [0, 0.1, -0.1, 0] }] }
 
 const challenge = (over: Partial<ChallengeState> = {}): ChallengeState => ({
   ...createChallenge({
@@ -58,7 +58,7 @@ describe('Shortcut corners', () => {
     const { duration } = offerShortcut(challenge(), at(330), layout, 2).s.shortcuts[0]!
     expect(duration).toBeGreaterThanOrEqual(20)
     expect(duration).toBeLessThanOrEqual(30)
-    const long: TrackLayout = { lapMeters: 5000, shortcuts: [{ id: 'x', entryMeters: 400, exitMeters: 2400, lengthMeters: 1500 }] }
+    const long: TrackLayout = { lapMeters: 5000, shortcuts: [{ id: 'x', entryMeters: 400, exitMeters: 2400, lengthMeters: 1500, slopes: [0] }] }
     expect(offerShortcut(challenge(), at(330), long, 2).s.shortcuts[0]!.duration).toBe(30)
   })
 
@@ -82,5 +82,12 @@ describe('Shortcut corners', () => {
 
   it('skips a fork too close to react to', () => {
     expect(offerShortcut(challenge(), at(380), layout, 2).s.shortcuts).toHaveLength(0)
+  })
+
+  it('feels the hill only while riding the Shortcut, not on the road beside it or before the fork', () => {
+    const lane = takeLane(offerShortcut(challenge(), at(330), layout, 2).state).lane
+    const riding = (dogMeters: number) => slopeAt(at(dogMeters, { lane }), layout)
+    expect([riding(390), riding(410), riding(500), riding(600), riding(739)]).toEqual([0, 0, 0.1, -0.1, 0])
+    expect(slopeAt(at(500), layout)).toBe(0)
   })
 })

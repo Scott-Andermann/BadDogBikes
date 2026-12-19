@@ -59,7 +59,7 @@ for c in t.cuts:
         plank = deck_color[c['theme']] if i % 2 else {'6A4A63': '5C3F59', '473A78': '3F336D', '54407F': '4B3873'}[deck_color[c['theme']]]
         t.ribbon(*seg, -DECK, DECK, za, zb, plank)
         clear = c['lo'] < i < c['hi']
-        if clear and i % 3 == 0:  # lit slats: a beat to spin to
+        if clear and i % 3 == 0:  # lit slats: a beat to pedal to
             n = P[i] + D[i] * .35
             t.ribbon(P[i], D[i], n, D[i], -3, 3, Z[i] + .03, Z[i] + .03, [GOLD, PINK, CYAN][c['theme']], True)
         for s in (-1, 1):

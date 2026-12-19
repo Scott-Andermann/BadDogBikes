@@ -2,7 +2,11 @@
 // Challenge sim; nothing here feeds back into the sim (ADR 0001).
 import { onShortcut, openShortcut, sim, type ChallengeState } from '../game/challengeSim'
 
-export type ShortcutCorner = { id: string; entryMeters: number; exitMeters: number; lengthMeters: number }
+export type ShortcutCorner = {
+  id: string; entryMeters: number; exitMeters: number; lengthMeters: number
+  /** Rise over run in equal steps along the Shortcut. The main roads are flat. */
+  slopes: number[]
+}
 export type TrackLayout = { lapMeters: number; shortcuts: ShortcutCorner[] }
 
 export const track = {
@@ -96,6 +100,13 @@ export function offerShortcut(
     duration: Math.min(sim.shortcutMax, Math.max(sim.shortcutMin, (corner.exitAbs - state.dogMeters) / (track.metersPerSecond * shortcutPace))),
   }
   return { s: { ...s, shortcuts: [...s.shortcuts, spot] }, state: { ...state, offered: corner } }
+}
+
+/** The slope under the Dog, for the trainer to simulate. */
+export function slopeAt({ lane, dogMeters }: TrackState, layout: TrackLayout): number {
+  if (!lane || dogMeters < lane.entryAbs) return 0
+  const { slopes } = layout.shortcuts[lane.index]!
+  return slopes[Math.floor(((dogMeters - lane.entryAbs) / (lane.exitAbs - lane.entryAbs)) * slopes.length)] ?? 0
 }
 
 /** Commits the Dog to the Shortcut on offer. It keeps to the main road until the fork. */

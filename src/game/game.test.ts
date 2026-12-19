@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newLedger, resolveChallenge, type Outcome } from './ledger'
-import { compliance, createChallenge, finishChallenge, openShortcut, scheduleShortcuts, stepChallenge, takeShortcut, targetWatts, type ShortcutSpot } from './challengeSim'
+import { compliance, createChallenge, finishChallenge, openShortcut, scheduleShortcuts, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ShortcutSpot } from './challengeSim'
+import { raceBoosts } from './upgrades'
 
 const pass: Outcome = { passed: true, raceWon: false, tookShortcut: false, isBoss: false }
 const loss: Outcome = { passed: false, raceWon: false, tookShortcut: false, isBoss: false }
@@ -152,27 +153,31 @@ describe('challenge sim', () => {
     })
   })
 
-  describe('in a spin race', () => {
-    const spinBase = { ...base, planWatts: 170, style: 'spin' as const }
-    const spinUp = (state: S, seconds: number) => {
-      for (let i = 0; i < Math.round(seconds * 10); i++) state = stepChallenge(state, 0.1, { pedaling: true, push: true })
+  describe('speed comes from watts and slope alone', () => {
+    const roll = (state: S, seconds: number, slope: number) => {
+      for (let i = 0; i < Math.round(seconds * 10); i++) state = stepChallenge(state, 0.1, { pedaling: true, slope })
       return state
     }
+    const plain = { ...base, shortcuts: [] }
 
-    it('catches the Rival with cadence while the watts stay on the Plan', () => {
-      const rival = { ...spinBase, shortcuts: [], rivalPace: 1.04 }
-      const steady = ride(createChallenge(rival), 60, true)
-      const spun = spinUp(ride(createChallenge(rival), 40, true), 20)
-      expect(finishChallenge(steady).raceWon).toBe(false)
-      expect(finishChallenge(spun)).toMatchObject({ passed: true, raceWon: true })
-      expect(spun.power).toBeCloseTo(steady.power, 0)
+    it('ignores cadence: the same watts cover the same ground at 70 or 110 rpm', () => {
+      const from = (cadence: number) => ride({ ...createChallenge(plain), cadence }, 5, true).dogDist
+      expect(from(110)).toBe(from(70))
     })
 
-    it('a Shortcut asks for 100 rpm instead of more watts', () => {
-      const taken = takeAt(spinBase, 3)
-      expect(targetWatts(taken)).toBe(170)
-      expect(ride(taken, 10, true).shortcutGain).toBe(0)
-      expect(spinUp(taken, 10).shortcutGain).toBeGreaterThan(0.8)
+    it('climbs slower and descends faster at the same watts', () => {
+      const [up, flat, down] = [0.08, 0, -0.08].map((slope) => roll(createChallenge(plain), 10, slope))
+      expect(up!.dogDist).toBeLessThan(flat!.dogDist * 0.95)
+      expect(down!.dogDist).toBeGreaterThan(flat!.dogDist * 1.05)
+      expect(up!.power).toBe(flat!.power)
+      expect(compliance(up!)).toBe(compliance(flat!))
+    })
+
+    it('Autopilot started on a descent does not keep the downhill speed on the flat', () => {
+      const boosts = raceBoosts(['autopilot'])
+      const started = startAutopilot(roll(createChallenge({ ...plain, boosts }), 10, -0.1))
+      const after = roll(started, 5, 0)
+      expect((after.dogDist - started.dogDist) / 5).toBeLessThan(1.05)
     })
   })
 
