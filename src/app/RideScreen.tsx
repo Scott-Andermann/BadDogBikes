@@ -9,6 +9,7 @@ import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep
 import { rigEffects, rigStats } from '../progression/rig'
 import type { Profile, RideResult } from './profile'
 import { demo, planChallenges, rideTypes, type RideLength, type RideType } from './ridePlan'
+import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, P } from './ui'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
@@ -20,7 +21,7 @@ import {
 type Phase =
   | { kind: 'warmup'; t: number }
   | { kind: 'challenge'; index: number; sim: ChallengeState }
-  | { kind: 'recovery'; index: number; t: number; offer: UpgradeId[]; choice: UpgradeId | null }
+  | { kind: 'recovery'; index: number; t: number; offer: UpgradeId[]; choice: UpgradeId | null; preview?: UpgradeId; confirmAt?: number }
   | { kind: 'cooldown'; t: number }
 
 const tick = 0.1
@@ -78,7 +79,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
 
   /** Leaves Recovery with the chosen Upgrade, or the first one if the rider didn't choose. */
   const endRecovery = (p: Extract<Phase, { kind: 'recovery' }>): Phase => {
-    const pick = p.choice ?? p.offer[0]
+    const pick = p.choice ?? p.preview ?? p.offer[0]
     if (pick) ledger.current = pickUpgrade(ledger.current, pick)
     return startChallenge(p.index + 1)
   }
@@ -98,7 +99,13 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     return { ...p, sim: next }
   })
 
-  const choose = (i: number) => setPhase((p) => (p.kind === 'recovery' && p.offer[i] ? { ...p, choice: p.offer[i]! } : p))
+  const choose = (i: number) => setPhase((p) => {
+    if (p.kind !== 'recovery') return p
+    const preview = p.offer[i]
+    if (!preview) return p
+    if (preview === p.preview) return { ...p, choice: preview }
+    return { ...p, preview, choice: null, confirmAt: p.t + 5 }
+  })
 
   const doAutopilot = () => setPhase((p) => (p.kind === 'challenge' ? { ...p, sim: startAutopilot(p.sim) } : p))
 
@@ -150,7 +157,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
             const d = (tick / demo.recoverySeconds) * demo.minutes.recovery
             minutes.current += d
             cruise()
-            return p.t + tick >= demo.recoverySeconds ? endRecovery(p) : { ...p, t: p.t + tick }
+            const t = p.t + tick
+            if (t >= demo.recoverySeconds) return endRecovery(p)
+            const choice = p.preview && p.confirmAt && t + 1e-6 >= p.confirmAt ? p.preview : p.choice
+            return { ...p, t, choice }
           }
           case 'cooldown': {
             const d = (tick / demo.cooldownSeconds) * demo.minutes.cooldown
@@ -276,6 +286,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
               <GradeBadge grade={last.grade} />
             </View>
           )}
+          <UpgradeHand offer={phase.offer} owned={owned} preview={phase.preview} choice={phase.choice}
+            seconds={Math.ceil(Math.min(phase.confirmAt ?? Infinity, demo.recoverySeconds) - phase.t)}
+            onPick={choose} />
+          <Button label={`${phase.choice ? 'Ready' : 'Pick an Upgrade'} · next: ${plan[phase.index + 1]!.name}`} disabled={!phase.choice} onPress={() => setPhase(endRecovery(phase))} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <View>
               <Text style={{ color: color.warning, fontSize: 32, fontWeight: '900', letterSpacing: -0.5 }}>{repSoFar.toLocaleString()}</Text>
@@ -286,21 +300,6 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
               {bonuses.map((b) => <Text key={b.icon} style={{ color: color.text, fontSize: 14 }}>{b.icon} {b.text}</Text>)}
             </View>
           </View>
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            {phase.offer.map((id, i) => {
-              const option = upgrade(id)
-              const chosen = phase.choice === id
-              return (
-                <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: chosen }} accessibilityLabel={`${option.name}: ${option.text(1)}`} onPress={() => choose(i)}
-                  style={{ flex: 1, minHeight: 148, borderRadius: 14, padding: space.sm, gap: 4, alignItems: 'center', backgroundColor: chosen ? color.raised : color.panel, borderWidth: 2, borderColor: chosen ? color.primary : color.raised }}>
-                  <Text style={{ fontSize: 28 }}>{option.icon}</Text>
-                  <Text style={{ color: color.text, fontWeight: '800', fontSize: 15, textAlign: 'center' }}>{option.name}</Text>
-                  <Text style={{ color: color.secondary, fontSize: 13, textAlign: 'center' }}>{option.text(1)}</Text>
-                </Pressable>
-              )
-            })}
-          </View>
-          <Button label={`${phase.choice ? 'Ready' : 'Pick an Upgrade'} · next: ${plan[phase.index + 1]!.name}`} disabled={!phase.choice} onPress={() => setPhase(endRecovery(phase))} />
         </Sheet>
       ) : phase.kind === 'warmup' ? (
         <Sheet>
