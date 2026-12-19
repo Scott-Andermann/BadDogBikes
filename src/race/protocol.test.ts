@@ -1,7 +1,7 @@
-import { planChallenges } from '../app/ridePlan'
+import { buildRide } from '../app/ridePlan'
 import { decode, encode, rigMessage, type FrameMsg } from './protocol'
 
-const plan = planChallenges('Threshold', 'standard', 1, 0)
+const plan = buildRide({ type: 'Threshold', minutes: 60, depth: 1, ftp: 200, seed: 0, demo: false }).rivals
 const regular = plan[0]!
 const boss = plan[plan.length - 1]!
 
