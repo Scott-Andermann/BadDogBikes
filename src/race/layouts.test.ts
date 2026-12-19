@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import unityBlueHour from '../../unity/BadDogRace/Assets/Resources/Tracks/blue-hour/racing-line.json'
 import unityFurnace from '../../unity/BadDogRace/Assets/Resources/Tracks/furnace/racing-line.json'
+import unityViolet from '../../unity/BadDogRace/Assets/Resources/Tracks/violet-heights/racing-line.json'
 import { sim } from '../game/challengeSim'
 import { layouts } from './layouts'
 import { track } from './trackProgress'
@@ -8,6 +9,7 @@ import { track } from './trackProgress'
 describe.each([
   ['furnace', layouts.furnace, unityFurnace],
   ['blue-hour', layouts['blue-hour'], unityBlueHour],
+  ['violet-heights', layouts['violet-heights'], unityViolet],
 ])('%s track', (_, layout, unityLine) => {
   // The app pins its own track revision and Unity pins another (ArtSync). If they differ, the Dog turns
   // onto a Shortcut where there is none.

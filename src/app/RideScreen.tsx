@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { icons } from '../design/art'
 import { upgradeArt } from '../design/upgradeArt'
@@ -11,6 +11,7 @@ import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep
 import { rigEffects, rigStats } from '../progression/rig'
 import type { Profile, RideResult } from './profile'
 import { demo, planChallenges, rideTypes, type RideLength, type RideType } from './ridePlan'
+import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
 import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, Icon, IconRow, P } from './ui'
 import { useRaceHost } from '../race/RaceHost'
@@ -27,7 +28,6 @@ type Phase =
   | { kind: 'cooldown'; t: number }
 
 const tick = 0.1
-const glass = '#180F24D9' // panels over the scene
 
 export function RideScreen({ profile, type, length, onFinish }: { profile: Profile; type: RideType; length: RideLength; onFinish: (r: RideResult) => void }) {
   const [plan] = useState(() => planChallenges(type, length, profile.depths[type], profile.rideCount))
@@ -50,7 +50,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   const trackRef = useRef<TrackState>(startTrack())
   const budget = useRef(0)
   const reducedMotion = useRef(false)
-  const { layout, region, track: trackId, challengeMinutes, hint } = rideTypes[type]
+  const { layout, region, track: trackId, challengeMinutes, recoveryMinutes, hint } = rideTypes[type]
 
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
@@ -156,7 +156,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
             return p.index === plan.length - 1 ? { kind: 'cooldown', t: 0 } : { kind: 'recovery', index: p.index, t: 0, offer: offerUpgrades(ledger.current.upgrades, Math.random), choice: null }
           }
           case 'recovery': {
-            const d = (tick / demo.recoverySeconds) * demo.minutes.recovery
+            const d = (tick / demo.recoverySeconds) * recoveryMinutes
             minutes.current += d
             cruise()
             const t = p.t + tick
@@ -207,7 +207,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   const dogMeters = trackRef.current.dogMeters
 
   // The only data row. Everything else on the screen is the race.
-  const cells = s && c ? [
+  const cells: Cell[] = s && c ? [
     { label: c.isBoss ? c.name : `vs ${c.name}`, icon: c.isBoss ? icons.boss : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning },
     { label: `Power / ${target} W`, value: `${Math.round(s.power)}`, tint: s.power >= target * (1 - sim.tolerance) ? color.connected : color.warning },
     { label: 'Cadence', value: `${Math.round(s.cadence)}`, tint: s.cadence >= sim.cadenceFloor || onAutopilot(s) ? color.text : color.error },
@@ -233,24 +233,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     <View style={{ flex: 1 }}>
       <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rival: s ? s.rivalDist : null, rivalTint: c?.tint ?? '#AC8AFF', boosted: holding }} />
 
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
-          {cells.map((cell, i) => (
-            <View key={i} style={{ flexGrow: 1, flexShrink: 1, alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
-                {'icon' in cell && cell.icon && <Icon source={cell.icon} size={14} />}
-                <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
-              </View>
-              <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
-            </View>
-          ))}
-          <Pressable accessibilityRole="button" accessibilityLabel="Quit Ride (Forfeit)" onPress={() => finish(true)} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
-          </Pressable>
-        </View>
+      <DataRow cells={cells} onQuit={() => finish(true)}>
         {/* Share of the Challenge on target: green once it is enough for a Pass. */}
         {s && <Bar value={comp} max={1} height={4} tint={comp >= sim.passCompliance ? color.connected : color.warning} />}
-      </View>
+      </DataRow>
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 68, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km</Chip>
@@ -332,35 +318,5 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
         </Sheet>
       ) : null}
     </View>
-  )
-}
-
-const chipText = { color: color.text, fontWeight: '800', fontSize: 13 } as const
-
-const Chip = ({ children }: { children: ReactNode }) => (
-  <Text style={{ ...chipText, backgroundColor: glass, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3 }}>{children}</Text>
-)
-
-const Banner = ({ tint, icon, children }: { tint: string; icon?: number; children: ReactNode }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: glass, borderRadius: 12, padding: space.sm }}>
-    {icon !== undefined && <Icon source={icon} size={24} />}
-    <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
-  </View>
-)
-
-/** A panel over the bottom of the scene that never hides more than half of it. */
-const Sheet = ({ children }: { children: ReactNode }) => (
-  <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
-    {children}
-  </ScrollView>
-)
-
-function Pad({ label, hint, on, tint, onHold }: { label: string; hint: string; on: boolean; tint: string; onHold: (on: boolean) => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Hold to ${label.toLowerCase()}`} onPressIn={() => onHold(true)} onPressOut={() => onHold(false)}
-      style={{ flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: on ? tint : glass, borderWidth: 2, borderColor: tint, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: on ? color.onPrimary : tint, fontSize: 22, fontWeight: '900' }}>{label}</Text>
-      <Text style={{ color: on ? color.onPrimary : color.secondary, fontSize: 12, fontWeight: '600' }}>{hint}</Text>
-    </Pressable>
   )
 }

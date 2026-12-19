@@ -43,6 +43,7 @@ public class RaceTests
     /// Rides every Shortcut on the real track. The Dog once swept back along the whole skipped corner at the exit.
     [TestCase("furnace")]
     [TestCase("blue-hour")]
+    [TestCase("violet-heights")]
     public void DogPose_NeverJumpsWhenTakingOrLeavingAShortcut(string name)
     {
         var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text);

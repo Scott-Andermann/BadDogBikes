@@ -3,11 +3,14 @@ import { ActivityIndicator, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { color } from './src/design/theme'
+import { FtpScreen } from './src/app/FtpScreen'
 import { HomeScreen } from './src/app/HomeScreen'
 import { KennelScreen } from './src/app/KennelScreen'
+import { RampSummaryScreen } from './src/app/RampSummaryScreen'
+import { RampTestScreen } from './src/app/RampTestScreen'
 import { RideScreen } from './src/app/RideScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
-import { applyRide, grantRep, newProfile, type Profile, type RideReport, type RideResult } from './src/app/profile'
+import { applyRampTest, applyRide, grantRep, newProfile, setFtp, type Earnings, type Profile, type RampRide, type RideReport, type RideResult } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
 import type { RideLength, RideType } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
@@ -16,6 +19,9 @@ type Screen =
   | { name: 'home' }
   | { name: 'kennel' }
   | { name: 'ride'; type: RideType; length: RideLength; key: number }
+  | { name: 'ftp' }
+  | { name: 'ramp'; key: number }
+  | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
 
 export default function App() {
@@ -30,7 +36,26 @@ export default function App() {
     return <View style={{ flex: 1, backgroundColor: color.background, justifyContent: 'center' }}><ActivityIndicator color={color.primary} /></View>
   }
 
+  const home = () => setScreen({ name: 'home' })
+  const rampTest = () => setScreen({ name: 'ramp', key: Date.now() })
+  const finishRamp = (ride: RampRide) => {
+    const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
+    update(next)
+    setScreen({ name: 'rampSummary', ride, earnings })
+  }
+
   const body = (() => {
+    const firstLaunch = profile.ftpSource === null
+    if (firstLaunch || screen.name === 'ftp') {
+      return (
+        <FtpScreen
+          key={firstLaunch ? 'first' : 'edit'}
+          current={firstLaunch ? null : profile.ftp}
+          onSave={(ftp, source, test) => { update(setFtp(profile, ftp, source)); if (test) rampTest(); else home() }}
+          onCancel={firstLaunch ? undefined : home}
+        />
+      )
+    }
     switch (screen.name) {
       case 'home':
         return (
@@ -38,6 +63,8 @@ export default function App() {
             profile={profile}
             onStart={(type, length) => setScreen({ name: 'ride', type, length, key: Date.now() })}
             onKennel={() => setScreen({ name: 'kennel' })}
+            onRampTest={rampTest}
+            onEditFtp={() => setScreen({ name: 'ftp' })}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
               if (action === 'skipDays') update({ ...profile, dayOffset: profile.dayOffset + 2 })
@@ -47,7 +74,7 @@ export default function App() {
           />
         )
       case 'kennel':
-        return <KennelScreen profile={profile} onChange={update} onBack={() => setScreen({ name: 'home' })} />
+        return <KennelScreen profile={profile} onChange={update} onBack={home} />
       case 'ride':
         return (
           <RideScreen
@@ -62,8 +89,15 @@ export default function App() {
             }}
           />
         )
+      case 'ramp':
+        return <RampTestScreen key={screen.key} profile={profile} onFinish={finishRamp} />
+      case 'rampSummary':
+        return (
+          <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
+            onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} />
+        )
       case 'summary':
-        return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={() => setScreen({ name: 'home' })} />
+        return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
     }
   })()
 

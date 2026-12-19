@@ -8,7 +8,7 @@ public class ArtSync : AssetPostprocessor
 {
     static readonly string Repo = Path.GetFullPath("../..");
     /// Track name in the app (src/race/layouts.ts) → its folder under assets/runtime.
-    static readonly (string name, string folder)[] Tracks = { ("furnace", "track-furnace/v4"), ("blue-hour", "track-blue-hour/v1") };
+    static readonly (string name, string folder)[] Tracks = { ("furnace", "track-furnace/v4"), ("blue-hour", "track-blue-hour/v1"), ("violet-heights", "track-violet-heights/v1") };
     /// Rider model → its revision under assets/runtime. Every revision shares the same sockets, so they mix.
     static readonly (string id, string revision)[] Riders =
     {

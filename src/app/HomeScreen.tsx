@@ -15,10 +15,12 @@ type Props = {
   profile: Profile
   onStart: (type: RideType, length: RideLength) => void
   onKennel: () => void
+  onRampTest: () => void
+  onEditFtp: () => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
 
-export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
+export function HomeScreen({ profile, onStart, onKennel, onRampTest, onEditFtp, onDemo }: Props) {
   const today = localDay(profile.dayOffset)
   const rank = rankForRep(profile.rep)
   const floor = repForRank(rank)
@@ -28,6 +30,7 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
   const rodeToday = profile.chain.lastRideDay === today
   const [type, setType] = useState<RideType>('Threshold')
   const ride = rideTypes[type]
+  const tested = profile.ftpSource === 'tested'
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
@@ -83,6 +86,18 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
         </Panel>
       </Pressable>
 
+      <Panel style={tested ? undefined : { borderWidth: 2, borderColor: color.warning }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <H>FTP {profile.ftp} W</H>
+          <P dim>{tested ? 'from your Ramp Test' : profile.ftpSource === 'estimated' ? 'estimated from weight' : 'entered by you'}</P>
+        </View>
+        <P dim>{tested ? 'Test again when your Rides start to feel easy.' : 'Race the Pacer to find your real FTP, so every Ride has the right watts.'}</P>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <Button style={{ flex: 2, paddingHorizontal: space.sm }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test · ≈20 min" onPress={onRampTest} />
+          <Button style={{ flex: 1, paddingHorizontal: space.sm }} kind="secondary" label="Change" onPress={onEditFtp} />
+        </View>
+      </Panel>
+
       <Panel>
         <H size="sub">Start a Ride</H>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: space.sm }}>
@@ -91,7 +106,7 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
             return (
               <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setType(option)}
                 style={{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 2, borderColor: chosen ? regions[option].accent : color.raised, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center', padding: space.sm }}>
-                <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 16 }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
+                <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
                 <Text style={{ color: color.secondary, fontSize: 13 }}>{option}</Text>
               </Pressable>
             )
@@ -101,7 +116,7 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
         {(Object.keys(rideLengths) as RideLength[]).map((length) => (
           <Button
             key={length}
-            label={`${rideLengths[length].label} · ${rideLengths[length].challenges} Challenges · ≈${rideMinutes(type, length)} min`}
+            label={`${rideLengths[length]} · ${ride.challenges[length]} Challenges · ≈${rideMinutes(type, length)} min`}
             kind={length === 'standard' ? 'primary' : 'secondary'}
             onPress={() => onStart(type, length)}
           />
