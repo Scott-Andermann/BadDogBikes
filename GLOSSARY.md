@@ -7,7 +7,7 @@ A mobile-first indoor cycling app that controls a smart trainer through a struct
 ### Training
 
 **Ride**:
-One real workout performed on the trainer, from start to finish.
+One riding effort from start to finish, either a structured workout or a Route Ride.
 _Avoid_: Session, workout (when meaning the performed instance)
 
 **Level Type**:
@@ -31,7 +31,7 @@ Trainer control mode where the app sets a target wattage and the trainer holds i
 ### Game
 
 **Run**:
-The roguelike playthrough generated for, and lasting exactly as long as, one Ride.
+The roguelike playthrough generated for a structured Ride in a Region. It lasts as long as the Ride.
 _Avoid_: Game, match, session
 
 **Challenge**:
@@ -50,8 +50,23 @@ _Avoid_: Accuracy, score
 An opt-in route that forks off the side of the track and cuts a corner during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
 _Avoid_: Surge, boost, sprint, attack
 
+**Route**:
+An imported GPS road with hills and a finish line. A Route can loop back to its start and still ends after one pass.
+
+**Route Ride**:
+A timed Ride on a Route. The rider sets the effort and the recorded finish time includes Time Penalties.
+
+**Speed Trap**:
+A sharp corner with a target speed. Reaching the target during its Braking Zone clears it. Arriving at the corner too fast adds a Time Penalty.
+
+**Braking Zone**:
+The road leading into a Speed Trap. Easing off the pedals activates simulated braking until the rider reaches the target speed or arrives at the corner.
+
+**Time Penalty**:
+Seconds added to a Route Ride's time when the rider enters a Speed Trap's corner too fast.
+
 **Slope**:
-The simulated steepness of the road under the Dog. With the rider's watts, it sets the Dog's speed; cadence never does ([ADR 0006](docs/adr/0006-speed-from-watts-and-slope.md)).
+The simulated steepness of the road under the Dog. Slope and power affect speed in Regions. In Route Rides, slope is part of the calculation for acceleration alongside mass and drag. [ADR 0006](docs/adr/0006-speed-from-watts-and-slope.md) and [ADR 0007](docs/adr/0007-route-rides-and-speed-traps.md).
 _Avoid_: Grade (that is a Reward's quality)
 
 **Drill**:
@@ -129,7 +144,7 @@ _Avoid_: Store, market
 The NPC Dog raced in a Ramp Test; the step where the rider can no longer hold on sets FTP.
 
 **Forfeit**:
-A Run ended early because the rider quit the Ride. Earned Rewards are kept; no Depth is gained.
+A Ride ended early because the rider quit. A structured Ride keeps earned Rewards without gaining Depth. A Route Ride keeps riding Rep without recording a finish.
 _Avoid_: Abandon, death, fail
 
 **Upgrade**:

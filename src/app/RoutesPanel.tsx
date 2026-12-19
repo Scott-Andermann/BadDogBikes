@@ -19,12 +19,10 @@ export function RoutesPanel({ routes, bests, riderKg, onWeight, onRide }: Props)
   return (
     <Panel>
       <H size="sub">Routes</H>
-      <P dim>Ride a real road against the clock. Slopes, weight and Speed Traps all count. Quitting keeps your Rep for the riding, with no finish time.</P>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <View style={{ flexShrink: 1 }}>
           <P style={{ fontWeight: '700' }}>Rider weight</P>
-          <P dim style={{ fontSize: 13 }}>Heavier climbs slower</P>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Step label="Lower weight by 1 kg" glyph="−" disabled={riderKg <= kgRange.min} onPress={() => onWeight(riderKg - 1)} />
@@ -40,6 +38,7 @@ export function RoutesPanel({ routes, bests, riderKg, onWeight, onRide }: Props)
           <View key={route.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.raised, borderRadius: radius.control, padding: space.md }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: color.text, fontSize: 17, fontWeight: '800' }}>{route.name}</Text>
+              {route.id === 'route-hairpin-hill' && <P dim style={{ fontSize: 13 }}>Synthetic demo</P>}
               <Text style={{ color: color.secondary, fontSize: 14 }}>{formatKm(route.lengthMeters)} · {Math.round(route.climbMeters)} m climb{route.traps.length > 0 ? ` · ${route.traps.length} Speed Trap${route.traps.length > 1 ? 's' : ''}` : ''}</Text>
               <Text style={{ color: best === undefined ? color.secondary : color.warning, fontSize: 14, fontWeight: '700' }}>{best === undefined ? 'No time yet' : `Best ${formatTime(best)}`}</Text>
             </View>

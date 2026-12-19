@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Image, Platform, Pressable, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
@@ -83,6 +83,11 @@ export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profil
       if (e.code === 'Space') hold('pedal', false)
       if (e.code === 'KeyP') hold('push', false)
     }
+    const release = () => {
+      held.current = { pedal: false, push: false }
+      render((n) => n + 1)
+    }
+    window.addEventListener('blur', release)
     document.addEventListener('keydown', down)
     document.addEventListener('keyup', up)
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
@@ -104,9 +109,12 @@ export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profil
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={{ dog: 0, rival: null, rivalTint: '#AC8AFF', boosted: held.current.push }}>
-        {host.renderer !== 'unity' && <RouteProgress layout={layout} meters={s.meters} />}
-      </RaceView>
+      <RaceView style={{ flex: 1 }} fallback={
+        <>
+          <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.24 }} resizeMode="cover" />
+          <RouteProgress layout={layout} meters={s.meters} />
+        </>
+      } />
 
       <HudBar cells={cells} onQuit={() => finish(true)}>
         <Bar value={s.meters} max={layout.lengthMeters} height={4} />
@@ -141,7 +149,7 @@ function RouteProgress({ layout, meters }: { layout: RouteLayout; meters: number
   const [width, setWidth] = useState(300)
   const height = 120
   const columns = Math.max(20, Math.min(160, Math.floor(width / 4)))
-  const { heights, traps } = routeProfile(layout, columns)
+  const { heights, traps } = useMemo(() => routeProfile(layout, columns), [layout, columns])
   const at = Math.min(1, meters / layout.lengthMeters)
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: space.md, right: space.md, top: 120 }}>

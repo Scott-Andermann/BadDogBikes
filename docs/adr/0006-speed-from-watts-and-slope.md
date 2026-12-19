@@ -7,3 +7,5 @@ At the same watts a climb is slower and a descent faster. Time per meter rises e
 Cadence still counts for Compliance: it has to stay above the collapse floor (ADR 0004 keeps the Plan as the floor for watts). Run Upgrades such as Aero Tuck, and Autopilot, still change virtual speed on purpose (ADR 0005).
 
 The cost: in an Endurance Ride, catching the Rival means riding above the Plan. At Depth 1 a full push stays around 75% FTP, the top of zone 2; at the deepest Plans it reaches about 85%.
+
+Start-to-finish Route Rides use their own physics and Speed Trap rules. [ADR 0007](0007-route-rides-and-speed-traps.md).
