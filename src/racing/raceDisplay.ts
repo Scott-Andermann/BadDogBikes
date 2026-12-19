@@ -5,9 +5,9 @@ import { dogOf, type Racer, type RaceState } from './raceSim'
 import type { MoveKind, Style } from './tactics'
 
 export const npcLook: Record<Style, RivalRig> = {
-  attacker: { dog: 'terrier', bike: 'paper-fixie', tint: '#FF786A' },
-  engine: { dog: 'greyhound', bike: 'alley-cruiser', tint: '#F2CB68' },
-  sitter: { dog: 'greyhound', bike: 'coral-bmx', tint: '#AC8AFF' },
+  attacker: { dog: 'terrier', bike: 'paper-fixie', head: null, tint: '#FF786A' },
+  engine: { dog: 'greyhound', bike: 'alley-cruiser', head: null, tint: '#F2CB68' },
+  sitter: { dog: 'greyhound', bike: 'coral-bmx', head: null, tint: '#AC8AFF' },
 }
 
 const doing: Record<MoveKind, string> = {

@@ -12,7 +12,7 @@ import { equip, type Profile } from './profile'
 import { RaceSetup, type RaceChoice } from './RaceSetup'
 import { RoutesPanel } from './RoutesPanel'
 import { localDay } from './storage'
-import { Bar, Button, H, Icon, IconRow, ItemPicture, P, Panel, s, slotLabel } from './ui'
+import { Bar, Button, Icon, IconRow, ItemPicture, P, s, slotLabel } from './ui'
 import { buildRide, rideDurations, rideTypes, type BuiltRide, type RideType } from './ridePlan'
 import type { Rider } from './RideScreen'
 
@@ -48,6 +48,7 @@ export function HomeScreen({ profile, onPair, onStart, onRace, onKennel, onChang
   const rideOptions = { type, minutes: rideDurations[type][length]!, depth: profile.depths[type], ftp: profile.ftp, seed: profile.rideCount }
   const ride = buildRide({ ...rideOptions, demo: demoRide })
   const tested = profile.ftpSource === 'tested'
+  const ftpNote = tested ? 'Tested' : profile.ftpSource === 'estimated' ? 'From weight' : 'Entered'
 
   const dogs = catalog.filter((i) => i.slot === 'dog' && profile.owned.includes(i.id))
   const dog = item(profile.rig.dog)
@@ -57,7 +58,7 @@ export function HomeScreen({ profile, onPair, onStart, onRace, onKennel, onChang
   }
 
   const stage = (
-    <RigStage rig={profile.rig} focus="dog" covered={wide ? { top: 24, bottom: 116 } : { top: 28, bottom: 92 }} style={wide ? { flex: 1 } : { height: Math.max(300, height * 0.45) }}>
+    <RigStage rig={profile.rig} focus="dog" covered={wide ? { top: 24, bottom: 116 } : { top: 28, bottom: 92 }} style={wide ? { flex: 1 } : { height: Math.max(300, height * 0.42) }}>
       <View pointerEvents="none" style={{ position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <RankBadge rep={profile.rep} />
         <ChainBadge profile={profile} today={today} />
@@ -102,17 +103,14 @@ export function HomeScreen({ profile, onPair, onStart, onRace, onKennel, onChang
           })}
         </View>
 
-        <Panel style={tested ? undefined : { borderWidth: 2, borderColor: color.warning }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <H>FTP {profile.ftp} W</H>
-            <P dim>{tested ? 'from your Ramp Test' : profile.ftpSource === 'estimated' ? 'estimated from weight' : 'entered by you'}</P>
-          </View>
-          <P dim>{tested ? 'Test again when your Rides start to feel easy.' : 'Race the Pacer to find your real FTP, so every Ride has the right watts.'}</P>
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Button style={{ flex: 2, paddingHorizontal: space.sm }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test · ≈20 min" onPress={onRampTest} />
-            <Button style={{ flex: 1, paddingHorizontal: space.sm }} kind="secondary" label="Change" onPress={onEditFtp} />
-          </View>
-        </Panel>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.panel, backgroundColor: color.panel, borderWidth: 2, borderColor: tested ? color.panel : color.warning }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Change FTP: ${profile.ftp} watts, ${ftpNote}`} onPress={onEditFtp}
+            style={({ pressed }) => ({ flex: 1, minHeight: touch.minimum, paddingHorizontal: space.sm, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ color: color.text, fontSize: 18, fontWeight: '800' }}>FTP {profile.ftp} W</Text>
+            <Text style={{ color: color.secondary, fontSize: 14 }}>{ftpNote} · Change</Text>
+          </Pressable>
+          <Button style={{ paddingHorizontal: space.md }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test" onPress={onRampTest} />
+        </View>
 
         <View style={{ gap: space.md }}>
           <View accessibilityRole="radiogroup" accessibilityLabel="Region" style={{ flexDirection: 'row', gap: space.sm }}>
@@ -120,7 +118,7 @@ export function HomeScreen({ profile, onPair, onStart, onRace, onKennel, onChang
               const chosen = option === type
               return (
                 <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setType(option)}
-                  style={{ flex: 1, height: 128, justifyContent: 'flex-end', borderRadius: radius.panel, borderWidth: 3, borderColor: chosen ? regions[option].accent : color.raised, overflow: 'hidden' }}>
+                  style={{ flex: 1, height: 112, justifyContent: 'flex-end', borderRadius: radius.panel, borderWidth: 3, borderColor: chosen ? regions[option].accent : color.raised, overflow: 'hidden' }}>
                   <Image source={regionArt[option]} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: chosen ? 1 : 0.5 }} />
                   <View style={{ backgroundColor: '#180F24CC', paddingHorizontal: space.sm, paddingVertical: space.sm }}>
                     <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 16 }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>

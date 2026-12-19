@@ -16,7 +16,7 @@ export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfei
         {cells.map((cell, i) => (
           <View key={i} style={{ flexGrow: 1, flexShrink: 1, alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
-              {cell.icon !== undefined && <Icon source={cell.icon} size={14} />}
+              {cell.icon !== undefined && <Icon source={cell.icon} size={24} />}
               <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
             </View>
             <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
@@ -50,9 +50,9 @@ export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; 
   </View>
 )
 
-/** A panel over the bottom of the scene that never hides more than half of it. */
-export const Sheet = ({ children }: { children: ReactNode }) => (
-  <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
+/** A panel over the bottom of the scene that hides at most half of it. `tall` is for Recovery, whose buttons must show without scrolling. */
+export const Sheet = ({ children, tall }: { children: ReactNode; tall?: boolean }) => (
+  <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: tall ? '75%' : '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
     {children}
   </ScrollView>
 )

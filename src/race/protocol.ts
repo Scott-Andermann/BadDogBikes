@@ -1,4 +1,5 @@
 // Messages between the Ride screen and the race renderer (Unity), as versioned JSON strings.
+import bosses from './bosses.json'
 import type { PlannedRival } from '../app/ridePlan'
 import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
@@ -6,7 +7,7 @@ import type { RouteState } from '../route/routeSim'
 import type { TrackId } from './layouts'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown' | 'race'
-export type RivalRig = { dog: string; bike: string; tint: string }
+export type RivalRig = { dog: string; bike: string; head: string | null; tint: string }
 export type RigPart = { id: string; color: string } | null
 
 /** A Region track, or a Route by its id. */
@@ -22,7 +23,7 @@ export type RigMsg = {
   neck: RigPart
   trail: RigPart
   /** Everyone else on the road, in the same order as each frame's rivals. */
-  rivals: { dog: RigPart; bike: RigPart; tint: string }[]
+  rivals: { dog: RigPart; bike: RigPart; head: RigPart; tint: string }[]
 }
 
 export type RivalFrame = { meters: number; cadence: number; wide: boolean }
@@ -74,14 +75,14 @@ export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
 /** Who the Dog races: a Challenge's Rival or Boss, or the Ramp Test's Pacer. */
-export type Opponent = Pick<PlannedRival, 'isBoss' | 'tint'> | 'pacer'
+export type Opponent = PlannedRival | 'pacer'
 export const pacerTint = '#F5F0FA'
 
 export function rivalRig(c: Opponent): RivalRig {
-  if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', tint: pacerTint }
+  if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', head: null, tint: pacerTint }
   return c.isBoss
-    ? { dog: 'husky', bike: 'furnace-track', tint: c.tint }
-    : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
+    ? { ...bosses[c.bossType], tint: c.tint }
+    : { dog: 'greyhound', bike: 'alley-cruiser', head: null, tint: c.tint }
 }
 
 const rigParts = (rig: Rig) => ({
@@ -97,7 +98,7 @@ export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[]): Ri
     type: 'rig',
     track,
     ...rigParts(rig),
-    rivals: rivals.map((r) => ({ dog: part(r.dog), bike: part(r.bike), tint: r.tint })),
+    rivals: rivals.map((r) => ({ dog: part(r.dog), bike: part(r.bike), head: part(r.head), tint: r.tint })),
   }
 }
 

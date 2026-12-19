@@ -21,6 +21,18 @@ describe('race protocol', () => {
     expect(rigMessage('furnace', rig, [rivalRig(regular)]).rivals[0]).toMatchObject({ dog: { id: 'greyhound' }, tint: '#AC8AFF' })
   })
 
+  it.each([
+    ['Threshold', 'husky', 'furnace-track', 'mohawk-helmet'],
+    ['Endurance', 'border-collie', 'harbor-tandem', 'neon-goggles'],
+    ['VO2 Max', 'whippet', 'violet-aero', 'crown-helmet'],
+  ] as const)('sends the %s Boss outfit to Unity', (type, dog, bike, head) => {
+    const ride = buildRide({ type, minutes: 60, depth: 1, ftp: 200, seed: 0, demo: false })
+    const rig = { dog: 'terrier', bike: 'coral-bmx', head: null, neck: null, trail: null }
+    expect(rigMessage('furnace', rig, [rivalRig(ride.rivals.at(-1)!)]).rivals[0]).toMatchObject({
+      dog: { id: dog }, bike: { id: bike }, head: { id: head },
+    })
+  })
+
   it('accepts only known, current-version messages from Unity', () => {
     expect(decode('{"v":2,"type":"ready"}')).toEqual({ type: 'ready' })
     expect(decode('{"v":2,"type":"error","message":"boom"}')).toEqual({ type: 'error', message: 'boom' })

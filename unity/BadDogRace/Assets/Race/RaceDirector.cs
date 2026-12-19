@@ -165,7 +165,7 @@ public class RaceDirector : MonoBehaviour
         foreach (var r in rig.rivals)
         {
             var rim = ColorUtility.TryParseHtmlString(r.tint, out var c) ? c : new Color(0.67f, 0.54f, 1f);
-            rivals.Add(new Rival { rider = Rider.Build("Rival" + (rivals.Count == 0 ? "" : rivals.Count + 1), r.dog, r.bike, null, null, null, rim) });
+            rivals.Add(new Rival { rider = Rider.Build("Rival" + (rivals.Count == 0 ? "" : rivals.Count + 1), r.dog, r.bike, r.head, null, null, rim) });
         }
     }
 

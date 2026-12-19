@@ -60,10 +60,9 @@ export type PlannedRival = {
   quirk: RivalQuirk
   quirkText: string
   rivalPace: number
-  isBoss: boolean
   /** The rival's rim light and trail color. */
   tint: string
-}
+} & ({ isBoss: false } | { isBoss: true; bossType: RideType })
 
 export type BuiltRide = {
   type: RideType
@@ -109,7 +108,7 @@ function planRivals(type: RideType, count: number, depth: number, seed: number):
   list.push({
     name: boss.name, quirk: boss.quirk, quirkText: boss.quirkText,
     rivalPace: boss.pace + boss.pacePerDepth * depth,
-    isBoss: true,
+    isBoss: true, bossType: type,
     tint: regions[type].accent,
   })
   return list

@@ -1,0 +1,53 @@
+{
+  "id": "bike-furnace-track",
+  "revision": "v2",
+  "changes": [
+    "Swept turbine wheels",
+    "Layered flame fairing",
+    "Finned seat tube"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.64,
+    1.12,
+    1.86
+  ],
+  "triangles": 3592,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-furnace-track",
+    "front wheel",
+    "front wheel vanes",
+    "rear wheel",
+    "rear wheel vanes"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#413C51",
+    "#752039",
+    "#93889C",
+    "#C22B44",
+    "#FF4823",
+    "#FFA45E",
+    "#FFAB38",
+    "#FFCC59",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

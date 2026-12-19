@@ -5,6 +5,7 @@ import { complianceRules } from '../core/compliance'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { createSimulatedTrainer, type SimulatedTrainerProfile } from '../core/trainer-simulator'
 import { color, space } from '../design/theme'
+import { bossPortraits } from '../design/bossPortraits'
 import { icons } from '../design/art'
 import { upgradeArt } from '../design/upgradeArt'
 import { holdingShortcut, onAutopilot, onShortcut, openShortcut } from '../game/challengeSim'
@@ -172,7 +173,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
 
   const cells: Cell[] = [
     s && c
-      ? { label: c.isBoss ? c.name : `vs ${c.name}`, icon: c.isBoss ? icons.boss : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning }
+      ? { label: c.isBoss ? c.name : `vs ${c.name}`, icon: c.isBoss ? bossPortraits[c.bossType] : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning }
       : { label: region, value: phase ? phaseNames[phase.kind] : 'Done', tint: color.text },
     { label: `Power / ${target} W`, value: telemetry ? `${Math.round(watts)}` : '—', tint: offTarget ? color.warning : color.connected },
     { label: 'Cadence', value: telemetry ? `${Math.round(cadence)}` : '—', tint: !s || cadence >= cadenceFloorRpm || onAutopilot(s) ? color.text : color.error },
@@ -249,7 +250,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           </View>
         </View>
       ) : phase?.kind === 'recovery' ? (
-        <Sheet>
+        <Sheet tall>
           {view.lastUnscored ? <P style={{ fontWeight: '700' }}>No power data · not scored</P> : last && (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               <P style={{ fontWeight: '700', flex: 1 }}>
@@ -263,7 +264,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
               <UpgradeHand offer={recovery.offer} owned={owned} preview={recovery.preview} choice={recovery.choice}
                 seconds={Math.ceil(Math.min(recovery.confirmInMs ?? Infinity, recovery.closesInMs) / 1000)}
                 onPick={(i) => act((x) => x.chooseUpgrade(i))} />
-              {redrawsLeft > 0 && <Button kind="secondary" label="Redraw these cards · once per Run" onPress={() => act((x) => x.redraw())} />}
+              {redrawsLeft > 0 && <Button kind="secondary" label="Redraw cards · once a Run" onPress={() => act((x) => x.redraw())} />}
               <Button label={recovery.choice ? `Ready · ${next!.name} in ${clockText(phase.remainingMs)}` : 'Pick this Upgrade'} disabled={!recovery.preview || recovery.choice !== null} onPress={() => act((x) => x.confirmUpgrade())} />
             </>
           ) : <P style={{ fontWeight: '700' }}>{next!.name} in {clockText(phase.remainingMs)}. Spin easy.</P>}
@@ -290,7 +291,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
             <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <P style={{ color: entry.isBoss ? color.warning : color.text, fontWeight: '700' }}>{i + 1}. {entry.name}</P>
-                {entry.isBoss && <Icon source={icons.boss} />}
+                {entry.isBoss && <Icon source={bossPortraits[entry.bossType]} size={28} />}
               </View>
               <P dim>{challengeWatts[i]} W</P>
             </View>

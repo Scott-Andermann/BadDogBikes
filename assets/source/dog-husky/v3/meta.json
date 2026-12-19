@@ -1,0 +1,57 @@
+{
+  "id": "dog-husky",
+  "revision": "v3",
+  "changes": [
+    "Split frost blaze and tufted ears",
+    "Two-tone eyes and white mask",
+    "Swept ruff",
+    "Curled plume",
+    "Articulated rider"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.7587,
+    1.8355,
+    1.344
+  ],
+  "triangles": 14590,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#54DDF0",
+    "#59668E",
+    "#7280A8",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFAE36"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
