@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { decode, encode, type ToUnity } from './protocol'
-import { nextRenderer, type Renderer } from './rendererState'
+import { nextRenderer, type FallbackCause, type Renderer } from './rendererState'
 import { UnityLayer } from './UnityLayer'
 import type { Rect } from './UnityLayer.types'
 
 type RaceHost = {
   renderer: Renderer['mode']
+  /** Why the app is in 2D; unset while Unity is running or loading. */
+  fallbackCause?: FallbackCause
   /** The race view reports where it is on screen, or null when it leaves. */
   setRect: (rect: Rect | null) => void
   send: (m: ToUnity) => void
@@ -31,7 +33,7 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
   const onMessage = useCallback((raw: string) => {
     const m = decode(raw)
     if (!m) return
-    setRenderer((r) => nextRenderer(r, m.type === 'ready' ? { type: 'ready' } : { type: 'error' }))
+    setRenderer((r) => nextRenderer(r, { type: m.type }))
     if (m.type === 'ready' && lastScene.current) post.current?.(lastScene.current)
   }, [])
   const onUnavailable = useCallback(() => setRenderer((r) => nextRenderer(r, { type: 'unavailable' })), [])
@@ -39,13 +41,14 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<RaceHost>(() => ({
     renderer: renderer.mode,
+    fallbackCause: renderer.cause,
     setRect,
     send: (m) => {
       const json = encode(m)
       if (m.type !== 'frame') lastScene.current = json
       post.current?.(json)
     },
-  }), [renderer.mode])
+  }), [renderer.mode, renderer.cause])
 
   return (
     <Context.Provider value={value}>
