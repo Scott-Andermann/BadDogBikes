@@ -250,7 +250,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           </View>
         </View>
       ) : phase?.kind === 'recovery' ? (
-        <Sheet>
+        <Sheet tall>
           {view.lastUnscored ? <P style={{ fontWeight: '700' }}>No power data · not scored</P> : last && (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               <P style={{ fontWeight: '700', flex: 1 }}>
@@ -264,7 +264,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
               <UpgradeHand offer={recovery.offer} owned={owned} preview={recovery.preview} choice={recovery.choice}
                 seconds={Math.ceil(Math.min(recovery.confirmInMs ?? Infinity, recovery.closesInMs) / 1000)}
                 onPick={(i) => act((x) => x.chooseUpgrade(i))} />
-              {redrawsLeft > 0 && <Button kind="secondary" label="Redraw these cards · once per Run" onPress={() => act((x) => x.redraw())} />}
+              {redrawsLeft > 0 && <Button kind="secondary" label="Redraw cards · once a Run" onPress={() => act((x) => x.redraw())} />}
               <Button label={recovery.choice ? `Ready · ${next!.name} in ${clockText(phase.remainingMs)}` : 'Pick this Upgrade'} disabled={!recovery.preview || recovery.choice !== null} onPress={() => act((x) => x.confirmUpgrade())} />
             </>
           ) : <P style={{ fontWeight: '700' }}>{next!.name} in {clockText(phase.remainingMs)}. Spin easy.</P>}
