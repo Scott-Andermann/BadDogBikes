@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native'
 import { color, radius, space } from '../design/theme'
 import type { RouteLayout } from '../race/routes'
 import { formatKm, formatTime } from './routeFormat'
-import { Button, H, P, Panel } from './ui'
+import { P, Panel } from './ui'
 
 const kgRange = { min: 35, max: 180 } as const
 
@@ -12,14 +12,13 @@ type Props = {
   bests: Record<string, number>
   riderKg: number
   onWeight: (kg: number) => void
-  onRide: (routeId: string) => void
+  selectedId: string | null
+  onSelect: (routeId: string) => void
 }
 
-export function RoutesPanel({ routes, bests, riderKg, onWeight, onRide }: Props) {
+export function RoutesPanel({ routes, bests, riderKg, onWeight, selectedId, onSelect }: Props) {
   return (
     <Panel>
-      <H size="sub">Routes</H>
-
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <View style={{ flexShrink: 1 }}>
           <P style={{ fontWeight: '700' }}>Rider weight</P>
@@ -32,20 +31,21 @@ export function RoutesPanel({ routes, bests, riderKg, onWeight, onRide }: Props)
       </View>
 
       {routes.length === 0 && <P dim>No Routes yet. They appear here once a GPX file is imported.</P>}
-      {routes.map((route) => {
-        const best = bests[route.id]
-        return (
-          <View key={route.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.raised, borderRadius: radius.control, padding: space.md }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: color.text, fontSize: 17, fontWeight: '800' }}>{route.name}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Routes" style={{ gap: space.sm }}>
+        {routes.map((route) => {
+          const best = bests[route.id]
+          const chosen = route.id === selectedId
+          return (
+            <Pressable key={route.id} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => onSelect(route.id)}
+              style={{ gap: space.xs, backgroundColor: color.raised, borderRadius: radius.control, padding: space.md, borderWidth: 2, borderColor: chosen ? color.primary : color.raised }}>
+              <Text style={{ color: color.text, fontSize: 17, fontWeight: '800' }}>{chosen ? '✓ ' : ''}{route.name}</Text>
               {route.id === 'route-hairpin-hill' && <P dim style={{ fontSize: 13 }}>Synthetic demo</P>}
-              <Text style={{ color: color.secondary, fontSize: 14 }}>{formatKm(route.lengthMeters)} · {Math.round(route.climbMeters)} m climb{route.traps.length > 0 ? ` · ${route.traps.length} Speed Trap${route.traps.length > 1 ? 's' : ''}` : ''}</Text>
+              <P dim>{formatKm(route.lengthMeters)} · {Math.round(route.climbMeters)} m climb{route.traps.length > 0 ? ` · ${route.traps.length} Speed Trap${route.traps.length > 1 ? 's' : ''}` : ''}</P>
               <Text style={{ color: best === undefined ? color.secondary : color.warning, fontSize: 14, fontWeight: '700' }}>{best === undefined ? 'No time yet' : `Best ${formatTime(best)}`}</Text>
-            </View>
-            <Button label="Ride" onPress={() => onRide(route.id)} style={{ paddingHorizontal: space.lg }} />
-          </View>
-        )
-      })}
+            </Pressable>
+          )
+        })}
+      </View>
     </Panel>
   )
 }
