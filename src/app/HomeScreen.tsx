@@ -10,11 +10,12 @@ import { rankForRep, rankName, repForRank } from '../progression/club'
 import { equip, type Profile } from './profile'
 import { localDay } from './storage'
 import { Bar, Button, H, Icon, IconRow, ItemPicture, P, Panel, s, slotLabel } from './ui'
-import { rideLengths, rideMinutes, rideTypes, type RideLength, type RideType } from './ridePlan'
+import { buildRide, rideDurations, rideTypes, type BuiltRide, type RideType } from './ridePlan'
+import type { Rider } from './RideScreen'
 
 type Props = {
   profile: Profile
-  onStart: (type: RideType, length: RideLength) => void
+  onStart: (ride: BuiltRide, rider: Rider) => void
   onKennel: (slot: Slot) => void
   onChange: (profile: Profile) => void
   onRampTest: () => void
@@ -23,16 +24,21 @@ type Props = {
 }
 
 const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
+const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
 const regionArt = { Threshold: art.regionThreshold, Endurance: art.regionEndurance, 'VO2 Max': art.regionVO2 }
 
 export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, onEditFtp, onDemo }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const [type, setType] = useState<RideType>('Threshold')
-  const [length, setLength] = useState<RideLength>('standard')
+  // Kept as a position, because each Region has its own lengths.
+  const [length, setLength] = useState(1)
+  const [demoRide, setDemoRide] = useState(true)
+  const [rider, setRider] = useState<Rider>('pads')
   const [demoOpen, setDemoOpen] = useState(false)
   const today = localDay(profile.dayOffset)
   const offers = profile.pendingOffers.length
+  const ride = buildRide({ type, minutes: rideDurations[type][length]!, depth: profile.depths[type], ftp: profile.ftp, seed: profile.rideCount, demo: demoRide })
   const tested = profile.ftpSource === 'tested'
 
   const dogs = catalog.filter((i) => i.slot === 'dog' && profile.owned.includes(i.id))
@@ -116,14 +122,13 @@ export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, o
               )
             })}
           </View>
-          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: color.panel, borderRadius: radius.control, padding: space.xs }}>
-            {(Object.keys(rideLengths) as RideLength[]).map((option) => {
+          <View accessibilityRole="radiogroup" accessibilityLabel="Ride length" style={{ flexDirection: 'row', backgroundColor: color.panel, borderRadius: radius.control, padding: space.xs }}>
+            {rideDurations[type].map((minutes, option) => {
               const chosen = option === length
               return (
-                <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setLength(option)}
+                <Pressable key={minutes} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setLength(option)}
                   style={{ flex: 1, minHeight: touch.minimum, borderRadius: radius.control - 2, backgroundColor: chosen ? color.raised : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: chosen ? color.text : color.secondary, fontWeight: '700', fontSize: 16 }}>{chosen ? '✓ ' : ''}{rideLengths[option]}</Text>
-                  <Text style={{ color: color.secondary, fontSize: 14 }}>{rideMinutes(type, option)} min</Text>
+                  <Text style={{ color: chosen ? color.text : color.secondary, fontWeight: '700', fontSize: 16 }}>{chosen ? '✓ ' : ''}{minutes} min</Text>
                 </Pressable>
               )
             })}
@@ -137,7 +142,14 @@ export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, o
           </Pressable>
           {demoOpen && (
             <>
-              <P dim>Today is {today}. Each demo Challenge lasts 60 s and stands in for {rideTypes[type].challengeMinutes} minutes.</P>
+              <Button kind="secondary" label={`${demoRide ? '✓ ' : ''}Short demo Ride`} onPress={() => setDemoRide(!demoRide)} />
+              <P dim>{demoRide ? 'Each Challenge lasts 60 s and earns the Rep of the full Ride.' : 'Rides run at full length, in real time.'} Today is {today}.</P>
+              <P dim>Who pedals</P>
+              <View accessibilityRole="radiogroup" accessibilityLabel="Who pedals" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {(Object.keys(riders) as Rider[]).map((option) => (
+                  <Button key={option} kind="secondary" label={`${option === rider ? '✓ ' : ''}${riders[option]}`} onPress={() => setRider(option)} />
+                ))}
+              </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
                 <Button kind="secondary" label="Next day" onPress={() => onDemo('nextDay')} />
                 <Button kind="secondary" label="Skip 2 days" onPress={() => onDemo('skipDays')} />
@@ -150,10 +162,10 @@ export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, o
       </ScrollView>
 
       <View style={{ padding: space.lg, paddingTop: space.md, backgroundColor: color.background }}>
-        <Pressable accessibilityRole="button" onPress={() => onStart(type, length)}
+        <Pressable accessibilityRole="button" onPress={() => onStart(ride, rider)}
           style={({ pressed }) => ({ minHeight: 68, borderRadius: 20, backgroundColor: pressed ? color.pressed : color.primary, alignItems: 'center', justifyContent: 'center', borderBottomWidth: pressed ? 2 : 6, borderBottomColor: '#B84A45' })}>
           <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 28 }}>Ride</Text>
-          <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>{rideTypes[type].challenges[length]} Challenges in {rideTypes[type].region}</Text>
+          <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>{ride.rivals.length} Challenges in {rideTypes[type].region}{demoRide ? ' · short demo' : ''}</Text>
         </Pressable>
       </View>
     </>

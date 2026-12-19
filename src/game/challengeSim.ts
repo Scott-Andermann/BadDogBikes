@@ -83,10 +83,10 @@ export const onShortcut = (s: ChallengeState): boolean => s.active !== null && s
 
 export const onAutopilot = (s: ChallengeState): boolean => s.autopilot !== null && s.t < s.autopilot.until
 
-/** Uses an Autopilot charge: easy pedaling for 10 s while the Dog keeps its current speed. */
+/** Uses an Autopilot charge: easy pedaling for 10 s while the Dog keeps its speed, or the Plan's if that is faster. */
 export function startAutopilot(s: ChallengeState): ChallengeState {
   if (s.autopilotsLeft <= 0 || onAutopilot(s) || onShortcut(s)) return s
-  return { ...s, autopilotsLeft: s.autopilotsLeft - 1, autopilot: { until: s.t + upgradeTuning.autopilotSeconds, speed: s.speed } }
+  return { ...s, autopilotsLeft: s.autopilotsLeft - 1, autopilot: { until: s.t + upgradeTuning.autopilotSeconds, speed: Math.max(s.speed, s.boosts.speed) } }
 }
 
 /** Current target: the Plan, raised while on a Shortcut up to the cap. Only Autopilot goes below the Plan. */

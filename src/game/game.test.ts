@@ -147,6 +147,14 @@ describe('challenge sim', () => {
       const after = roll(started, 5, 0)
       expect((after.dogDist - started.dogDist) / 5).toBeLessThan(1.05)
     })
+
+    it('Autopilot started before the legs are up to speed still rides at the Plan', () => {
+      const boosts = raceBoosts(['autopilot'])
+      const rolling = stepChallenge(createChallenge({ ...plain, boosts }), 0.1, { watts: plain.planWatts / 2, cadence: 85 })
+      const started = startAutopilot(rolling)
+      const after = roll(started, 5, 0)
+      expect((after.dogDist - started.dogDist) / 5).toBeCloseTo(1)
+    })
   })
 
   it('being ahead of the Rival without a Pass is not a race win', () => {

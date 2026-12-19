@@ -9,18 +9,18 @@ import { HomeScreen } from './src/app/HomeScreen'
 import { KennelScreen } from './src/app/KennelScreen'
 import { RampSummaryScreen } from './src/app/RampSummaryScreen'
 import { RampTestScreen } from './src/app/RampTestScreen'
-import { RideScreen } from './src/app/RideScreen'
+import { RideScreen, type Rider } from './src/app/RideScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
 import { applyRampTest, applyRide, grantRep, newProfile, setFtp, type Earnings, type Profile, type RampRide, type RideReport, type RideResult } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
-import type { RideLength, RideType } from './src/app/ridePlan'
+import type { BuiltRide } from './src/app/ridePlan'
 import type { Slot } from './src/progression/catalog'
 import { RaceHostProvider } from './src/race/RaceHost'
 
 type Screen =
   | { name: 'home' }
   | { name: 'kennel'; slot: Slot }
-  | { name: 'ride'; type: RideType; length: RideLength; key: number }
+  | { name: 'ride'; ride: BuiltRide; rider: Rider; key: number }
   | { name: 'ftp' }
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
@@ -65,7 +65,7 @@ export default function App() {
         return (
           <HomeScreen
             profile={profile}
-            onStart={(type, length) => setScreen({ name: 'ride', type, length, key: Date.now() })}
+            onStart={(ride, rider) => setScreen({ name: 'ride', ride, rider, key: Date.now() })}
             onKennel={(slot) => setScreen({ name: 'kennel', slot })}
             onChange={update}
             onRampTest={rampTest}
@@ -85,8 +85,8 @@ export default function App() {
           <RideScreen
             key={screen.key}
             profile={profile}
-            type={screen.type}
-            length={screen.length}
+            ride={screen.ride}
+            rider={screen.rider}
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
