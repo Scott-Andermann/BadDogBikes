@@ -58,6 +58,13 @@ describe('route speed', () => {
     expect(stopped.meters).toBeGreaterThan(meters)
   })
 
+  it('resumes pedaling from a stop on a 22% climb', () => {
+    const steep = startRoute(road(0.22 / Math.hypot(1, 0.22)), { ftp: 250, riderKg: 75 })
+    const s = ride(steep, 30, pedal)
+    expect(s.meters).toBeGreaterThan(20)
+    expect(kmh(s.speed)).toBeGreaterThan(2.5)
+  })
+
   it('a heavier rider is slower uphill', () => {
     const at = (riderKg: number) => ride(startRoute(road(0.08), { ftp: 250, riderKg }), 90, pedal).meters
     expect(at(120)).toBeLessThan(at(60))

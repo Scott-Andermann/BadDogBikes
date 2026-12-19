@@ -38,7 +38,7 @@ Anti-goals: shrinking a route to fit; a route that silently loses part of its ro
 | No elevation on any point, or on more than 5% of points | Stop: hills need elevation. Never look it up online, because that would send the rider's location out. Gaps under 5% are interpolated. |
 | Length over **20 km** (after `--from-km`/`--to-km`) | Stop before Blender, name the length and the limit, and show a `--from-km X --to-km Y` example. |
 | Length under 0.5 km | Stop. Limits apply to the recorded line; smoothing may shorten a 0.5 km route by up to 5% without refusing it. *(call)* |
-| A hole of more than 200 m between two recorded (`trk`) points | Keep the longest unbroken stretch and print what was dropped. *(call)* Planned routes (`rte`) may have sparse points, so holes are fine there. |
+| A gap over 60 m between recorded segments or over 200 m within a segment | Keep the longest unbroken stretch and print what was dropped. *(call)* Planned routes (`rte`) may have sparse points, so holes are fine there. |
 | Slug already exists | Stop unless `--replace`. |
 
 The whole file is never copied into the repo. Outputs hold meters from the start point only: no latitude, longitude, timestamps or source path. The README for the skill says that a route starting at home should be trimmed with `--from-km`, since its shape is still recognizable. *(call)*
@@ -74,7 +74,7 @@ A synthetic demo route, **Hairpin Hill** (about 4 km, a climb, a fast descent wi
 ## Part 2: Route Ride
 
 - Home gets a **Routes** panel: name, km, climb, best time, and a Ride button per route.
-- **Speed is physical:** power, total mass, slope, rolling and air resistance, with momentum. It is `m·dv/dt = P·η/v − m·g·sinθ − Crr·m·g·cosθ − ½·ρ·CdA·v²`. Values: η 0.97, Crr 0.005, ρ 1.225, CdA 0.32, bike 8 kg. Speed stays between 0 and 80 km/h, starts at 0, and the power term divides by at least 2 m/s so a standing start works. *(call)* The TypeScript simulation owns distance, speed and time; Unity only draws the distance it is sent. Rider weight is a profile setting, 75 kg by default, 35–180.
+- **Speed is physical:** power, total mass, slope, rolling and air resistance, with momentum. It is `m·dv/dt = P·η/v − m·g·sinθ − Crr·m·g·cosθ − ½·ρ·CdA·v²`. Values: η 0.97, Crr 0.005, ρ 1.225, CdA 0.32, bike 8 kg. Speed stays between 0 and 80 km/h, starts at 0, and the power term divides by at least 0.35 m/s and acceleration tops out at 2.5 m/s² so a standing start works on steep climbs. *(call)* The TypeScript simulation owns distance, speed and time; Unity only draws the distance it is sent. Rider weight is a profile setting, 75 kg by default, 35–180.
 - No warm-up, Plan, Challenges, Recovery, Rival, Shortcuts or Upgrades. Quitting is a Forfeit: riding and Chain Rep are kept, with no finish or best time.
 - HUD: speed, watts, slope, distance left, elapsed time including penalties.
 - Finish time = riding time + time penalties. The best finish time per route is saved.

@@ -1,0 +1,17 @@
+{
+  "id": "route-hairpin-hill",
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "blue-hour",
+  "triangles": 43921,
+  "tiles": 56,
+  "skyTriangles": 534,
+  "lengthMeters": 3994.406306985361,
+  "climbMeters": 147.67864754598077,
+  "traps": 3,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

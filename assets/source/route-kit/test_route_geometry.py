@@ -122,6 +122,13 @@ class RouteGeometry(unittest.TestCase):
         for got, want in zip(rg.slopes(line), [.6, .6, 0], strict=True): self.assertAlmostEqual(got, want)
 
     # ---------------------------------------------------------------- length and trimming
+    def test_explicit_track_segments_do_not_build_a_road_across_a_pause(self):
+        before = straight(600)
+        after = [(x + 700, y, z) for x, y, z in straight(800)]
+        line = self.line(before, after)
+        self.assertAlmostEqual(line.length, 800, delta=2)
+        self.assertIn('dropped 0.60 km', line.warnings[0])
+
     def test_too_long_names_the_limit_and_a_trim_that_works(self):
         ride = straight(20500, step=20)
         with self.assertRaisesRegex(rg.RouteError, r'20\.50 km.* 20 km.*--from-km 0 --to-km 20'): self.line(ride)

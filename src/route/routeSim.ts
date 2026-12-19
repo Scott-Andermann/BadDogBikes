@@ -38,7 +38,7 @@ export function acceleration(s: Pick<RouteState, 'speed' | 'power' | 'riderKg'>,
   const gravity = mass * t.gravity * slope
   const rolling = t.rollingResistance * mass * t.gravity * Math.sqrt(1 - slope * slope)
   const air = 0.5 * t.airDensity * t.dragArea * s.speed * s.speed
-  return (drive - gravity - rolling - air) / mass
+  return Math.min(t.maxAcceleration, (drive - gravity - rolling - air) / mass)
 }
 
 function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boolean }): RouteState {

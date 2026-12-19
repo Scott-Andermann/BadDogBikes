@@ -37,7 +37,7 @@ const brakeLevel = (s: RouteState): number =>
 export function brakeDeceleration(s: RouteState, slope: number): number {
   if (!braking(s)) return 0
   const easedOff = Math.max(0, 1 - s.power / (t.brakeFreeFtp * s.ftp))
-  return brakeLevel(s) * (t.brakeDecel + 9.81 * Math.max(0, -slope)) * easedOff
+  return brakeLevel(s) * (t.brakeDecel + t.gravity * Math.max(0, -slope)) * easedOff
 }
 
 /** After a move: clears a trap once the rider is at the target in its zone, or judges it at the corner. Each is judged once. */

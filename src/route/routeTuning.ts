@@ -9,8 +9,9 @@ export const routeTuning = {
   dragArea: 0.32,
   bikeKg: 8,
   maxKmh: 80,
-  /** The power term divides by at least this speed, in m/s, so a standing start works. */
-  minPowerSpeed: 2,
+  /** Limit the power term near zero speed and cap standing-start acceleration. */
+  minPowerSpeed: 0.35,
+  maxAcceleration: 2.5,
   /** Share of FTP the simulated rider holds while pedaling, and while pushing with fresh legs. */
   pedalFtp: 0.75,
   pushFtp: 1.15,

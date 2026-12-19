@@ -10,6 +10,7 @@ from pathlib import Path
 
 MAX_FILE = 50_000_000   # bytes
 MAX_KM, MIN_KM = 20, .5
+MAX_SEGMENT_GAP = 60.0
 MAX_HOLE = 200.0        # a longer jump between two recorded points splits the ride
 MAX_MISSING = .05       # share of points that may lack elevation
 MAX_SLOPE = .25         # steeper than this is bad data
@@ -148,6 +149,9 @@ def _split(points):
     return parts
 
 def _trim(points, from_km, to_km):
+    for flag, value in (('--from-km', from_km), ('--to-km', to_km)):
+        if value is not None and not math.isfinite(value):
+            raise RouteError(f'{flag} must be a finite number.')
     s = _along(points)
     lo, hi = (from_km or 0) * 1000, s[-1] if to_km is None else min(to_km * 1000, s[-1])
     if not 0 <= lo < s[-1]: raise RouteError(f'--from-km has to be between 0 and {s[-1] / 1000:.2f}, the length of this route.')
@@ -322,14 +326,28 @@ def clean_line(stretches, from_km=None, to_km=None):
     if not flat: raise RouteError('This route has no points in it.')
     points, warnings = _fill_heights(_project(flat)), []
     planned = isinstance(stretches[0], Planned)
-    if planned:
-        rest = iter(points)
-        parts = [_tidy([next(rest) for _ in s], True) for s in stretches]
-    else: parts = _split(_tidy(points, False))
+    rest = iter(points)
+    segments = []
+    for stretch in stretches:
+        segment = [next(rest) for _ in stretch]
+        if not segment:
+            continue
+        if not planned and segments and _flat(segments[-1][-1], segment[0]) <= MAX_SEGMENT_GAP:
+            segments[-1].extend(segment)
+        else:
+            segments.append(segment)
+    parts = [_tidy(segment, True) for segment in segments] if planned else [
+        part for segment in segments for part in _split(_tidy(segment, False))
+    ]
     if len(parts) > 1:
         sizes = [_along(p)[-1] for p in parts]
         points = parts[sizes.index(max(sizes))]
-        why = 'The file holds more than one route' if planned else f'The recording has holes of more than {MAX_HOLE:.0f} m'
+        if planned:
+            why = 'The file holds more than one route'
+        elif len(segments) > 1:
+            why = 'The recording has separate stretches'
+        else:
+            why = f'The recording has holes of more than {MAX_HOLE:.0f} m'
         warnings.append(f'{why}: kept the longest stretch ({max(sizes) / 1000:.2f} km) and dropped {(sum(sizes) - max(sizes)) / 1000:.2f} km.')
     else: points = parts[0]
 
