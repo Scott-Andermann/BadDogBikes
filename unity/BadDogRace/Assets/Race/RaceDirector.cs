@@ -147,7 +147,7 @@ public class RaceDirector : MonoBehaviour
         if (hasRival)
         {
             var rim = ColorUtility.TryParseHtmlString(rig.rival.tint, out var c) ? c : new Color(0.67f, 0.54f, 1f);
-            rival = Rider.Build("Rival", rig.rival.dog, rig.rival.bike, null, null, null, rim);
+            rival = Rider.Build("Rival", rig.rival.dog, rig.rival.bike, rig.rival.head, null, null, rim);
         }
     }
 

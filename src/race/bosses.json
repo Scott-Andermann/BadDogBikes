@@ -1,0 +1,5 @@
+{
+  "Threshold": { "dog": "husky", "bike": "furnace-track", "head": "mohawk-helmet" },
+  "Endurance": { "dog": "border-collie", "bike": "harbor-tandem", "head": "neon-goggles" },
+  "VO2 Max": { "dog": "whippet", "bike": "violet-aero", "head": "crown-helmet" }
+}
