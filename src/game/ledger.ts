@@ -1,4 +1,6 @@
 import type { Grade } from '../design/theme'
+import type { Perk } from '../progression/catalog'
+import { tuning } from '../progression/tuning'
 import { scoreBonus, upgrade, type ScoreBonus, type UpgradeId } from './upgrades'
 
 const gradeOrder: Grade[] = ['Grey', 'Cyan', 'Magenta', 'Gold']
@@ -15,6 +17,8 @@ export type ChallengeResult = {
   isBoss: boolean
   shieldUsed: boolean
   bumped: boolean
+  /** Highest Streak multiplier this Dog can reach. */
+  streakCap?: number
 } & ScoreBonus
 
 export type Ledger = {
@@ -22,12 +26,29 @@ export type Ledger = {
   shieldsLeft: number
   /** Passes still to be raised one Grade. */
   passBumps: number
+  streakCap: number
+  /** Multiplies all Rep from a lost Challenge. */
+  lossMultiplier: number
+  /** Upgrade cards shown in each Recovery. */
+  offerSize: number
+  /** Upgrade Offers that can still be swapped for new cards this Run. */
+  redrawsLeft: number
   upgrades: UpgradeId[]
   records: ChallengeResult[]
 }
 
-export const newLedger = (opts: { shields: number; firstPassBump?: boolean }): Ledger =>
-  ({ streak: 0, shieldsLeft: opts.shields, passBumps: opts.firstPassBump ? 1 : 0, upgrades: [], records: [] })
+/** A Run's starting state. `shields` come from Grit; the Dog's perk adds the rest. */
+export const newLedger = ({ shields, perk }: { shields: number; perk?: Perk }): Ledger => ({
+  streak: 0,
+  shieldsLeft: shields + (perk === 'extraShield' ? 1 : 0),
+  passBumps: perk === 'firstPassBump' ? 1 : 0,
+  streakCap: perk === 'streakCapRaised' ? tuning.streakMultiplierCapRaised : tuning.streakMultiplierCap,
+  lossMultiplier: perk === 'lossRepDouble' ? tuning.lossRepPerk : 1,
+  offerSize: perk === 'fourthUpgrade' ? 4 : 3,
+  redrawsLeft: perk === 'upgradeRedraw' ? 1 : 0,
+  upgrades: [],
+  records: [],
+})
 
 /** Adds an Upgrade for the rest of the Run. */
 export const pickUpgrade = (ledger: Ledger, id: UpgradeId): Ledger => ({
@@ -58,7 +79,11 @@ export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll:
   if (!outcome.passed) {
     const shieldUsed = ledger.shieldsLeft > 0 && ledger.streak > 0
     const streak = shieldUsed ? ledger.streak : 0
-    const record: ChallengeResult = { grade: 'Grey', streak, passed: false, raceWon, isBoss: outcome.isBoss, shieldUsed, bumped: false, ...bonus(streak) }
+    const extra = bonus(streak)
+    const record: ChallengeResult = {
+      grade: 'Grey', streak, passed: false, raceWon, isBoss: outcome.isBoss, shieldUsed, bumped: false, streakCap: ledger.streakCap,
+      bonusRep: extra.bonusRep, repMultiplier: extra.repMultiplier * ledger.lossMultiplier,
+    }
     return { ...ledger, streak, shieldsLeft: ledger.shieldsLeft - (shieldUsed ? 1 : 0), records: [...ledger.records, record] }
   }
 
@@ -70,6 +95,6 @@ export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll:
   const usePerk = ledger.passBumps > 0
   const bumped = grade !== 'Gold' && (usePerk || luck.roll < luck.chance)
   if (bumped) grade = raise(grade)
-  const record: ChallengeResult = { grade, streak, passed: true, raceWon, isBoss: outcome.isBoss, shieldUsed: false, bumped, ...bonus(streak) }
+  const record: ChallengeResult = { grade, streak, passed: true, raceWon, isBoss: outcome.isBoss, shieldUsed: false, bumped, streakCap: ledger.streakCap, ...bonus(streak) }
   return { ...ledger, streak, passBumps: ledger.passBumps - (bumped && usePerk ? 1 : 0), records: [...ledger.records, record] }
 }

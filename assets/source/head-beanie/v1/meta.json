@@ -1,0 +1,27 @@
+{
+  "id": "head-beanie",
+  "revision": "v1",
+  "changes": [
+    "Ribbed lavender cuff and slouched pom-pom"
+  ],
+  "role": "head",
+  "bounds": [
+    0.4554,
+    0.331,
+    0.4573
+  ],
+  "triangles": 2912,
+  "sockets": [],
+  "nodes": [
+    "head-beanie"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#8661D7",
+    "#AC8AFF",
+    "#D9BFFF"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

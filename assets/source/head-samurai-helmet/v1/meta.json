@@ -1,0 +1,30 @@
+{
+  "id": "head-samurai-helmet",
+  "revision": "v1",
+  "changes": [
+    "Crimson kabuto, layered plum neck armor and gold crescent"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5594,
+    0.371,
+    0.5607
+  ],
+  "triangles": 3512,
+  "sockets": [],
+  "nodes": [
+    "head-samurai-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#BD7535",
+    "#C93B58",
+    "#F2CB68",
+    "#FF5A6E"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

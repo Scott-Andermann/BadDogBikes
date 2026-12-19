@@ -1,0 +1,27 @@
+{
+  "id": "head-racing-cap",
+  "revision": "v2",
+  "changes": [
+    "Flipped coral peak and cream racing stripe"
+  ],
+  "role": "head",
+  "bounds": [
+    0.472,
+    0.1881,
+    0.5655
+  ],
+  "triangles": 3286,
+  "sockets": [],
+  "nodes": [
+    "head-racing-cap"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

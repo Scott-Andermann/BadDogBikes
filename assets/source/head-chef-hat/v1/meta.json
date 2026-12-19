@@ -1,0 +1,27 @@
+{
+  "id": "head-chef-hat",
+  "revision": "v1",
+  "changes": [
+    "Pleated toque with a splash of tomato sauce"
+  ],
+  "role": "head",
+  "bounds": [
+    0.4707,
+    0.322,
+    0.4753
+  ],
+  "triangles": 3288,
+  "sockets": [],
+  "nodes": [
+    "head-chef-hat"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#DED6EE",
+    "#F5F0FA",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

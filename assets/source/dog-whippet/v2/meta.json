@@ -1,0 +1,56 @@
+{
+  "id": "dog-whippet",
+  "revision": "v2",
+  "changes": [
+    "Folded rose ears and wide eyes",
+    "Yellow cheek bolts and long whip tail"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.8164,
+    1.7355,
+    1.7883
+  ],
+  "triangles": 13256,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#47345F",
+    "#9584B4",
+    "#B9ACC9",
+    "#C4AFDA",
+    "#F5F0FA",
+    "#F8A2AC",
+    "#F8EAFE",
+    "#FF5A6E",
+    "#FFDF39"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

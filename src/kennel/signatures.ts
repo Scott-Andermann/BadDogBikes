@@ -6,4 +6,10 @@ export const signatures: Record<string, { name: string; line: string }> = {
   husky: { name: 'Moon Howl', line: 'Holds a wheelie and howls at the moon.' },
   dalmatian: { name: 'Spot Spin', line: 'Two spins on the front wheel, tongue out.' },
   whippet: { name: 'Lightning Dash', line: 'Gone off one side, back from the other.' },
+  dachshund: { name: 'Sausage Roll', line: 'Stretches out long, then rolls all the way over.' },
+  pug: { name: 'Snort Rocket', line: 'Builds up one huge sneeze and blasts off on it.' },
+  'border-collie': { name: 'Round Up', line: 'Laps the stage low and fast, eyes on you.' },
+  bulldog: { name: 'Wrecking Ball', line: 'Goes up slowly. Comes down all at once.' },
+  shiba: { name: 'Side-Eye', line: 'Stops. Judges you. Whips around once.' },
+  'saint-bernard': { name: 'Avalanche', line: 'Rears up tall, wobbles, and shakes the floor.' },
 }

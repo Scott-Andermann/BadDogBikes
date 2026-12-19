@@ -49,6 +49,14 @@ describe('applying a finished Ride', () => {
   })
 })
 
+it('the Saint Bernard earns half as much again for minutes ridden, and nothing extra for Challenges', () => {
+  const start = { ...newProfile(), owned: [...newProfile().owned, 'saint-bernard'] }
+  const ride = { type: 'Threshold' as const, records: [rec({ grade: 'Gold', streak: 0 })], minutesRidden: 30, forfeited: false }
+  const { rep } = applyRide(equip(start, 'dog', 'saint-bernard'), ride, '2026-12-14').report
+  expect(rep.ridingRep).toBe(90)
+  expect(rep.challengeRep).toBe(100)
+})
+
 describe('Depth per Region', () => {
   it('a Blue Hour Boss win deepens only Blue Hour', () => {
     const { profile } = applyRide(newProfile(), { type: 'Endurance', records: [bossWin], minutesRidden: 60, forfeited: false }, '2026-12-14')

@@ -53,17 +53,24 @@ export const upgrades: Upgrade[] = [
 export const upgrade = (id: UpgradeId): Upgrade => upgrades.find((x) => x.id === id)!
 const count = (held: readonly UpgradeId[], id: UpgradeId) => held.filter((h) => h === id).length
 
-/** Three different Upgrades with at least one of each kind, skipping any already at their limit. */
-export function offerUpgrades(held: readonly UpgradeId[], random: () => number): UpgradeId[] {
+/**
+ * Different Upgrades (three unless `size` says otherwise) with at least one of each kind, skipping any already at their limit.
+ * `refused` cards from a redrawn Offer come back only when nothing else is left.
+ */
+export function offerUpgrades(
+  held: readonly UpgradeId[], random: () => number, { size = 3, refused = [] }: { size?: number; refused?: readonly UpgradeId[] } = {},
+): UpgradeId[] {
   const pool = upgrades.filter((x) => count(held, x.id) < x.max)
   const picks: Upgrade[] = []
   const draw = (from: Upgrade[]) => {
-    const left = from.filter((x) => !picks.includes(x))
+    const unpicked = from.filter((x) => !picks.includes(x))
+    const fresh = unpicked.filter((x) => !refused.includes(x.id))
+    const left = fresh.length > 0 ? fresh : unpicked
     if (left.length > 0) picks.push(left[Math.floor(random() * left.length)]!)
   }
   draw(pool.filter((x) => x.kind === 'score'))
   draw(pool.filter((x) => x.kind === 'race'))
-  while (picks.length < Math.min(3, pool.length)) draw(pool)
+  while (picks.length < Math.min(size, pool.length)) draw(pool)
   return picks.map((x) => x.id)
 }
 

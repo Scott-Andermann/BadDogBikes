@@ -1,0 +1,55 @@
+{
+  "id": "dog-dachshund",
+  "revision": "v1",
+  "changes": [
+    "Chocolate and tan points",
+    "Long saddle overhang, pendant ears and whip tail"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.6939,
+    1.5882,
+    1.6768
+  ],
+  "triangles": 12360,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#502839",
+    "#713B39",
+    "#A55C4B",
+    "#B9ACC9",
+    "#F5A758",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

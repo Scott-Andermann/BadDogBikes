@@ -1,4 +1,4 @@
-import { item, starterIds, type Slot } from '../progression/catalog'
+import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
 import { updateChain, type Chain } from '../progression/chain'
 import { makeOffer, ranksCrossed } from '../progression/club'
 import { calculateRep, type RepBreakdown } from '../progression/rep'
@@ -50,6 +50,9 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
   return { ...fresh, ...rest, depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths } }
 }
 
+/** The Saint Bernard earns more for the minutes themselves. */
+export const ridingMultiplier = (perk?: Perk): number => (perk === 'ridingRepBonus' ? tuning.ridingRepPerk : 1)
+
 export type RideResult = {
   type: RideType
   records: ChallengeResult[]
@@ -85,6 +88,7 @@ function earn(
   const rep = calculateRep({
     challenges: ride.records,
     minutesRidden: ride.minutesRidden,
+    ridingMultiplier: ridingMultiplier(perk),
     bossDepth: ride.bossDepth,
     bossMultiplier: perk === 'bossRepBonus' ? 1.5 : 1,
     chainLength: chainUpdate.chain.length,

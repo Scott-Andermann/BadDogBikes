@@ -1,0 +1,28 @@
+{
+  "id": "head-bucket-hat",
+  "revision": "v2",
+  "changes": [
+    "Wavy mint brim and stitched patch"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5352,
+    0.2119,
+    0.5689
+  ],
+  "triangles": 3316,
+  "sockets": [],
+  "nodes": [
+    "head-bucket-hat"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#215167",
+    "#75E6BF",
+    "#F2CB68"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

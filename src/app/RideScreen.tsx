@@ -9,7 +9,8 @@ import { offerUpgrades, raceBoosts, type UpgradeId } from '../game/upgrades'
 import { item } from '../progression/catalog'
 import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep'
 import { rigEffects, rigStats } from '../progression/rig'
-import type { Profile, RideResult } from './profile'
+import { tuning } from '../progression/tuning'
+import { ridingMultiplier, type Profile, type RideResult } from './profile'
 import { demo, planChallenges, rideTypes, type RideLength, type RideType } from './ridePlan'
 import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
 import { UpgradeHand } from './UpgradeCard'
@@ -40,7 +41,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     render((n) => n + 1)
   }
   const phase = phaseRef.current
-  const ledger = useRef<Ledger>(newLedger({ shields: effects.shields + (perk === 'extraShield' ? 1 : 0), firstPassBump: perk === 'firstPassBump' }))
+  const ledger = useRef<Ledger>(newLedger({ shields: effects.shields, perk }))
   // Which demo pads or keys are held down. On a real trainer the rider's legs replace these.
   const held = useRef({ pedal: false, push: false })
   const minutes = useRef(0)
@@ -70,7 +71,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
         durationS: demo.challengeSeconds,
         // Shortcuts open as the Dog nears a Shortcut corner on the track (offerShortcut), up to this budget.
         shortcuts: [],
-        burstMultiplier: effects.burstMultiplier * boosts.burst,
+        burstMultiplier: effects.burstMultiplier * boosts.burst * (perk === 'lastChallengeDouble' && index === plan.length - 1 ? tuning.lastChallengePerk : 1),
         firstShortcutDouble: perk === 'firstShortcutDouble' && !runShortcutTaken.current,
         rivalPace: c.rivalPace,
         rivalQuirk: c.quirk,
@@ -107,6 +108,15 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     if (!preview) return p
     if (preview === p.preview) return { ...p, choice: preview }
     return { ...p, preview, choice: null, confirmAt: p.t + 5 }
+  })
+
+  /** Swaps the whole Offer for new cards, dropping whatever was being looked at. */
+  const redraw = () => setPhase((p) => {
+    const { redrawsLeft, upgrades, offerSize } = ledger.current
+    if (p.kind !== 'recovery' || redrawsLeft === 0) return p
+    ledger.current = { ...ledger.current, redrawsLeft: redrawsLeft - 1 }
+    const offer = offerUpgrades(upgrades, Math.random, { size: offerSize, refused: p.offer })
+    return { ...p, offer, choice: null, preview: undefined, confirmAt: undefined }
   })
 
   const doAutopilot = () => setPhase((p) => (p.kind === 'challenge' ? { ...p, sim: startAutopilot(p.sim) } : p))
@@ -153,7 +163,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
             const result = finishChallenge(s)
             const c = plan[p.index]!
             ledger.current = resolveChallenge(ledger.current, { ...result, isBoss: c.isBoss }, { roll: Math.random(), chance: effects.noseChance })
-            return p.index === plan.length - 1 ? { kind: 'cooldown', t: 0 } : { kind: 'recovery', index: p.index, t: 0, offer: offerUpgrades(ledger.current.upgrades, Math.random), choice: null }
+            return p.index === plan.length - 1 ? { kind: 'cooldown', t: 0 } : { kind: 'recovery', index: p.index, t: 0, offer: offerUpgrades(ledger.current.upgrades, Math.random, { size: ledger.current.offerSize }), choice: null }
           }
           case 'recovery': {
             const d = (tick / demo.recoverySeconds) * recoveryMinutes
@@ -178,15 +188,16 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     return () => clearInterval(id)
   }, [])
 
-  // Keyboard on web: hold Space to pedal, hold P to push, S or Enter for a Shortcut, A for Autopilot, 1–3 to pick an Upgrade.
+  // Keyboard on web: hold Space to pedal, hold P to push, S or Enter for a Shortcut, A for Autopilot, 1–4 to pick an Upgrade, R to redraw.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space') { e.preventDefault(); if (!held.current.pedal) hold('pedal', true) }
       if (e.code === 'KeyP' && !held.current.push) hold('push', true)
       if (e.code === 'KeyA') doAutopilot()
-      const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code)
+      const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code)
       if (digit >= 0) choose(digit)
+      if (e.code === 'KeyR') redraw()
       if (e.code === 'KeyS' || e.code === 'Enter') doShortcut()
     }
     const up = (e: KeyboardEvent) => {
@@ -198,7 +209,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
   }, [])
 
-  const { streak, shieldsLeft, records, upgrades: owned } = ledger.current
+  const { streak, streakCap, shieldsLeft, redrawsLeft, records, upgrades: owned } = ledger.current
   const last = records[records.length - 1]
   const s = phase.kind === 'challenge' ? phase.sim : null
   const c = phase.kind === 'challenge' ? plan[phase.index]! : null
@@ -224,7 +235,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   const hill = slope === 0 ? '' : ` · ${slope > 0 ? '▲' : '▼'} ${Math.abs(slope)}%`
   // The same sums as the summary, without the Boss and Chain Rep that are only settled at the end.
   const repSoFar = calculateRep({
-    challenges: records, minutesRidden: Math.round(minutes.current), bossDepth: null, chainLength: 0, chainBonusEligible: false,
+    challenges: records, minutesRidden: Math.round(minutes.current), ridingMultiplier: ridingMultiplier(perk), bossDepth: null, chainLength: 0, chainBonusEligible: false,
     hustleMultiplier: effects.hustleMultiplier,
   }).total
   const bonuses = activeBonuses(ledger.current)
@@ -242,7 +253,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
         <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km</Chip>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: glass, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
           <Icon source={icons.streak} />
-          <Text style={chipText}>{streak} ×{streakMultiplier(streak).toFixed(1)}</Text>
+          <Text style={chipText}>{streak} ×{streakMultiplier(streak, streakCap).toFixed(1)}</Text>
           {shieldsLeft > 0 && <><Icon source={upgradeArt['streak-keeper']} /><Text style={chipText}>{shieldsLeft}</Text></>}
           {owned.filter((id) => id !== 'streak-keeper').map((id, i) => <Icon key={i} source={upgradeArt[id]} />)}
         </View>
@@ -285,6 +296,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
           <UpgradeHand offer={phase.offer} owned={owned} preview={phase.preview} choice={phase.choice}
             seconds={Math.ceil(Math.min(phase.confirmAt ?? Infinity, demo.recoverySeconds) - phase.t)}
             onPick={choose} />
+          {redrawsLeft > 0 && <Button kind="secondary" label="Redraw these cards · once per Run" onPress={redraw} />}
           <Button label={`${phase.choice ? 'Ready' : 'Pick an Upgrade'} · next: ${plan[phase.index + 1]!.name}`} disabled={!phase.choice} onPress={() => setPhase(endRecovery(phase))} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <View>
@@ -293,7 +305,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <IconRow source={icons.streak}>
-                <Text style={{ flex: 1, color: color.text, fontSize: 14, fontWeight: '700' }}>Streak {streak} · ×{streakMultiplier(streak).toFixed(1)} Challenge Rep</Text>
+                <Text style={{ flex: 1, color: color.text, fontSize: 14, fontWeight: '700' }}>Streak {streak} · ×{streakMultiplier(streak, streakCap).toFixed(1)} Challenge Rep</Text>
               </IconRow>
               {bonuses.map((b) => (
                 <IconRow key={b.id} source={upgradeArt[b.id]}>
