@@ -16,7 +16,7 @@ export function DataRow({ cells, onQuit, onPause, children }: { cells: Cell[]; o
         {cells.map((cell, i) => (
           <View key={i} style={{ flexGrow: 1, flexShrink: 1, alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
-              {cell.icon !== undefined && <Icon source={cell.icon} size={14} />}
+              {cell.icon !== undefined && <Icon source={cell.icon} size={24} />}
               <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
             </View>
             <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>

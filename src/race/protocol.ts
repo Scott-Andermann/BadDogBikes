@@ -1,4 +1,5 @@
 // Messages between the Ride screen and the race renderer (Unity), as versioned JSON strings.
+import bosses from './bosses.json'
 import type { PlannedRival } from '../app/ridePlan'
 import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
@@ -20,7 +21,7 @@ export type RigMsg = {
   head: RigPart
   neck: RigPart
   trail: RigPart
-  rival: { dog: RigPart; bike: RigPart; tint: string } | null
+  rival: { dog: RigPart; bike: RigPart; head: RigPart; tint: string } | null
 }
 
 export type FrameMsg = {
@@ -66,14 +67,14 @@ export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
 /** Who the Dog races: a Challenge's Rival or Boss, or the Ramp Test's Pacer. */
-export type Opponent = Pick<PlannedRival, 'isBoss' | 'tint'> | 'pacer'
+export type Opponent = PlannedRival | 'pacer'
 export const pacerTint = '#F5F0FA'
 
-export function rivalRig(c: Opponent): { dog: string; bike: string; tint: string } {
-  if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', tint: pacerTint }
+export function rivalRig(c: Opponent): { dog: string; bike: string; head: string | null; tint: string } {
+  if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', head: null, tint: pacerTint }
   return c.isBoss
-    ? { dog: 'husky', bike: 'furnace-track', tint: c.tint }
-    : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
+    ? { ...bosses[c.bossType], tint: c.tint }
+    : { dog: 'greyhound', bike: 'alley-cruiser', head: null, tint: c.tint }
 }
 
 const rigParts = (rig: Rig) => ({
@@ -90,7 +91,7 @@ export function rigMessage(track: RaceTrackId, rig: Rig, rival: Opponent | null)
     type: 'rig',
     track,
     ...rigParts(rig),
-    rival: r ? { dog: part(r.dog), bike: part(r.bike), tint: r.tint } : null,
+    rival: r ? { dog: part(r.dog), bike: part(r.bike), head: part(r.head), tint: r.tint } : null,
   }
 }
 
