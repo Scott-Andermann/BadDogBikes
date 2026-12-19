@@ -23,6 +23,7 @@ const autoConfirmMs = 5000
 const slopeStep = 0.005
 
 type Recovery = { offer: UpgradeId[]; preview?: UpgradeId; choice: UpgradeId | null; confirmInMs?: number }
+type ChallengeFinish = { meters: number; shortcutIndex: number }
 
 export type RideView = {
   status: RideSnapshot['status']
@@ -36,6 +37,7 @@ export type RideView = {
   /** Riding, but a connected trainer has stopped sending: it counts as 0 W. */
   trainerSilent: boolean
   race: ChallengeState | null
+  finish: ChallengeFinish | null
   compliance: ComplianceResult | null
   /** Null once the choice has closed. `confirmInMs` counts down to choosing the previewed card. */
   recovery: (Recovery & { closesInMs: number }) | null
@@ -70,6 +72,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   let riddenMs = 0
   let challengeIndex = 0
   let race: ChallengeState | null = null
+  let finish: { watts: number; position: ChallengeFinish } | null = null
   let budget = 0
   let shortcutTakenThisRun = false
   /** Parts of this Challenge the judge leaves out, in ridden time. */
@@ -142,6 +145,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       ledger = resolveChallenge(ledger, { ...outcome, isBoss: built.rivals[challengeIndex]!.isBoss }, { roll: random(), chance: effects.noseChance })
     }
     race = null
+    finish = null
     // A Shortcut still being ridden carries on into Recovery; the Dog leaves it at its exit.
     track = { ...track, offered: null }
     challengeIndex++
@@ -152,6 +156,24 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
 
   const silent = () => clock.nowMs() - heardAtMs > complianceRules.silentMs
   const heard = () => (silent() ? null : latest)
+
+  function updateFinish() {
+    if (!race || snapshot.status !== 'riding') return
+    const watts = heard()?.powerWatts ?? 0
+    if (finish?.watts === watts) return
+    let projectedRace = race
+    let projectedTrack = track
+    const remainingMs = phaseStartMs + phases[phaseIndex]!.durationMs - riddenMs
+    // Ride out the interval at the measured watts with the choices already made.
+    for (let left = remainingMs; left > 0; left -= stepMs) {
+      const seconds = Math.min(left, stepMs) / 1000
+      projectedRace = stepChallenge(projectedRace, seconds, {
+        watts, cadence: race.cadence, slope: slopeAt(projectedTrack, layout),
+      })
+      projectedTrack = advanceTrack(projectedTrack, seconds, projectedRace.groundSpeed)
+    }
+    finish = { watts, position: { meters: projectedTrack.dogMeters, shortcutIndex: projectedTrack.lane?.index ?? -1 } }
+  }
 
   /** The race, track and Recovery over `ms` of riding inside the current phase. */
   function advance(ms: number) {
@@ -225,6 +247,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       enter(phaseIndex)
     }
     steerTrainer()
+    updateFinish()
     if (snapshot.status !== 'completed' && snapshot.status !== 'forfeit') return
     unsubscribe()
     stopSteps()
@@ -252,6 +275,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
         telemetry: heard(),
         trainerSilent: riding() && silent(),
         race,
+        finish: finish?.position ?? null,
         compliance: race && current ? judge(current, race) : null,
         recovery: recovery && { ...recovery, closesInMs: closesInMs() },
         lastUnscored,

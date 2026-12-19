@@ -24,6 +24,7 @@ public class RaceDirector : MonoBehaviour
     Bloom bloom;
     Light sun;
     ShortcutGate[] gates;
+    ChallengeFinishLine finishLine;
     Rider dog;
     readonly List<Rival> rivals = new();
     ChaseCamera cam;
@@ -37,6 +38,7 @@ public class RaceDirector : MonoBehaviour
     {
         Application.targetFrameRate = 60;
         BuildStage();
+        finishLine = ChallengeFinishLine.Build(transform);
         RaceMessages.RigReceived += OnRig;
         RaceMessages.FrameReceived += f => { frames.Push(f, Time.time); lastFrameAt = Time.time; };
         OnRig(new RaceMessages.Rig
@@ -207,6 +209,7 @@ public class RaceDirector : MonoBehaviour
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
         for (var i = 0; i < gates.Length; i++) gates[i].SetOpen(f.shortcutIndex == i && f.shortcut != "none");
+        finishLine.Place(track, f);
 
         var ridersBehind = false;
         for (var i = 0; i < rivals.Count; i++)
