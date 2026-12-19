@@ -1,7 +1,6 @@
-// Demo-only Challenge simulator: a stand-in for the Ride Engine and Simulated Trainer.
-// Challenges don't use ERG: the trainer sets a resistance and the rider sets the power (ADR 0004). Here,
-// "pedal" rides the target and "push" rides above it until the simulated legs tire.
-// Rig stats reach only race distance and the number of Shortcuts; the Plan and Compliance ignore them (ADR 0001).
+// The race inside a Challenge: distances, Shortcuts and Autopilot, from the rider's measured watts.
+// Challenges don't use ERG: the rider sets the power (ADR 0004). Whether the Challenge is a Pass is
+// decided in src/core/compliance.ts; Rig stats and Upgrades never reach it (ADR 0001).
 import { noBoosts, upgradeTuning, type RaceBoosts } from './upgrades'
 
 export type RivalQuirk = 'steady' | 'starter' | 'closer'
@@ -27,19 +26,16 @@ export type ChallengeState = ChallengeConfig & {
   t: number
   /** Race speed over the last step as it would be on the flat, where 1 is riding the Plan. */
   speed: number
-  /** Simulated rider's freshness, 0–1. Only the demo has this; a real rider brings their own. */
-  legs: number
+  /** Race speed over the last step with the slope counted: how fast the road goes by. */
+  groundSpeed: number
   autopilot: { until: number; speed: number } | null
   autopilotsLeft: number
-  /** Autopilot seconds, left out of Compliance. */
-  restTime: number
   trailedAtHalf: boolean
   power: number
   cadence: number
   /** Index into `shortcuts` of the Shortcut being ridden, with its end time. */
   active: { index: number; until: number } | null
   taken: number[]
-  compliantTime: number
   shortcutGain: number
   dogDist: number
   rivalDist: number
@@ -55,17 +51,10 @@ export const sim = {
   shortcutSpeed: 0.12,
   /** Power must be at least this share of the raised target to gain ground. */
   shortcutHold: 0.97,
-  tolerance: 0.1,
-  cadenceFloor: 60,
-  passCompliance: 0.8,
-  responseSeconds: 0.8,
-  idleFraction: 0.35,
+  /** Every Challenge is this many race units long at the Plan's watts, so its gaps mean the same at any length. */
+  raceSeconds: 60,
   /** Fastest race speed from power alone, so overcooking a Challenge stops paying off. */
   maxPowerSpeed: 1.15,
-  pushRaise: 0.15,
-  /** Seconds of full pushing the simulated legs last, and how long they take to come back. */
-  pushSeconds: 20,
-  pushRecovery: 40,
   /** Extra time each meter takes per unit of slope: a 10% climb takes 20% longer, a 10% descent 20% less. */
   slopeCost: 2,
   /** Steepest simulated slope, up or down. */
@@ -76,28 +65,11 @@ export const sim = {
   draftRange: 3,
 } as const
 
-/**
- * Places up to `count` Shortcuts at random times. They never overlap, even if every one is taken,
- * and each one opens early enough to be taken before the Challenge ends.
- */
-export function scheduleShortcuts(count: number, durationS: number, random: () => number): ShortcutSpot[] {
-  const spots: ShortcutSpot[] = []
-  let earliest = 4 + random() * 8
-  for (let i = 0; i < count; i++) {
-    const opensAt = earliest
-    if (opensAt + sim.shortcutWindow > durationS - 2) break
-    const duration = sim.shortcutMin + random() * (sim.shortcutMax - sim.shortcutMin)
-    spots.push({ opensAt, closesAt: opensAt + sim.shortcutWindow, duration })
-    earliest = opensAt + sim.shortcutWindow + duration + 2 + random() * 6
-  }
-  return spots
-}
-
 export const createChallenge = (config: ChallengeConfig): ChallengeState => ({
   boosts: noBoosts, ...config,
   planWatts: Math.max(config.planWatts, Math.min(config.planWatts * (config.boosts?.target ?? 1), config.ftp * sim.shortcutCapFtp)),
-  speed: 1, legs: 1, autopilot: null, autopilotsLeft: config.boosts?.autopilots ?? 0, restTime: 0, trailedAtHalf: false,
-  t: 0, power: config.planWatts, cadence: 90, active: null, taken: [], compliantTime: 0, shortcutGain: 0, dogDist: 0, rivalDist: 0,
+  speed: 1, groundSpeed: 1, autopilot: null, autopilotsLeft: config.boosts?.autopilots ?? 0, trailedAtHalf: false,
+  t: 0, power: config.planWatts, cadence: 90, active: null, taken: [], shortcutGain: 0, dogDist: 0, rivalDist: 0,
 })
 
 /** The Shortcut that can be taken right now, if any. */
@@ -152,60 +124,46 @@ function rivalSpeed(s: ChallengeState): number {
 }
 
 /**
- * Speed comes from watts and slope alone; cadence never changes it (ADR 0006).
- * `atPlan`: the scripted rider ignores a Shortcut's raise and rides the Plan's watts.
+ * Advances the race by `dt` seconds at the measured watts. Speed comes from watts and slope alone;
+ * cadence never changes it (ADR 0006).
  */
-export function stepChallenge(s: ChallengeState, dt: number, input: { pedaling: boolean; push?: boolean; atPlan?: boolean; slope?: number }): ChallengeState {
+export function stepChallenge(s: ChallengeState, dt: number, input: { watts: number; cadence: number; slope?: number }): ChallengeState {
   if (s.t >= s.durationS) return s
-  const target = targetWatts(s)
-  const wobble = 1 + 0.03 * Math.sin(s.t * 2.3)
+  const { watts: power, cadence } = input
   const resting = onAutopilot(s)
-  const effort = input.push && !resting ? Math.min(1, s.legs * 5) : 0
-  const pushed = Math.max(target, Math.min(target * (1 + sim.pushRaise * effort), s.ftp * sim.shortcutCapFtp))
-  const goal = input.pedaling || input.push ? (input.atPlan ? s.planWatts : pushed) * wobble : s.planWatts * sim.idleFraction
-  const legs = Math.min(1, Math.max(0, s.legs + dt * ((1 - effort) / sim.pushRecovery - effort / sim.pushSeconds)))
-  const k = Math.min(1, dt / sim.responseSeconds)
-  const power = s.power + (goal - s.power) * k
-  const cadence = s.cadence + ((input.push ? 98 : input.pedaling ? 90 : 45) - s.cadence) * k
-
-  // The Plan is a floor: riding harder, or missing a Shortcut's raised target, never costs the Pass.
-  const compliant = power >= s.planWatts * (1 - sim.tolerance) && cadence >= sim.cadenceFloor
-
-  const holding = holdingShortcut({ ...s, power, cadence })
+  const holding = holdingShortcut({ ...s, power })
   const firstOfRun = s.firstShortcutDouble && s.taken.length === 1
   const gainSpeed = holding ? sim.shortcutSpeed * s.burstMultiplier * (firstOfRun ? 2 : 1) : 0
   const powerSpeed = Math.min(power / s.planWatts, sim.maxPowerSpeed)
   const gap = s.rivalDist - s.dogDist
   const draft = gap > 0 && gap <= sim.draftRange ? s.boosts.draft : 0
-  const flatSpeed = resting ? s.autopilot!.speed : (powerSpeed + gainSpeed + draft) * s.boosts.speed
+  const steadySpeed = resting ? s.autopilot!.speed : (powerSpeed + draft) * s.boosts.speed
+  const gainedSpeed = gainSpeed * s.boosts.speed
+  const onSlope = slopeSpeed(input.slope ?? 0)
   const t = Math.min(s.durationS, s.t + dt)
   const half = s.durationS / 2
+  // Steady speeds build gaps over the whole Challenge, so they scale with its length. A Shortcut lasts
+  // 20–30 s in any Challenge, so its gain does not.
+  const perSecond = sim.raceSeconds / s.durationS
 
   return {
     ...s,
     t,
     power,
     cadence,
-    speed: flatSpeed,
-    legs,
+    speed: steadySpeed + gainedSpeed,
+    groundSpeed: (steadySpeed + gainedSpeed) * onSlope,
     autopilot: s.autopilot && t >= s.autopilot.until ? null : s.autopilot,
-    restTime: s.restTime + (resting ? dt : 0),
     trailedAtHalf: s.t < half && t >= half ? gap > 0 : s.trailedAtHalf,
     active: s.active && t >= s.active.until ? null : s.active,
-    compliantTime: s.compliantTime + (compliant && !resting ? dt : 0),
     shortcutGain: s.shortcutGain + gainSpeed * dt,
-    dogDist: s.dogDist + flatSpeed * slopeSpeed(input.slope ?? 0) * dt,
-    rivalDist: s.rivalDist + rivalSpeed(s) * dt,
+    dogDist: s.dogDist + (steadySpeed * perSecond + gainedSpeed) * onSlope * dt,
+    rivalDist: s.rivalDist + rivalSpeed(s) * perSecond * dt,
   }
 }
 
-export const compliance = (s: ChallengeState): number => {
-  const judged = s.t - s.restTime
-  return judged <= 0 ? 1 : s.compliantTime / judged
-}
-
-export function finishChallenge(s: ChallengeState) {
-  const passed = compliance(s) >= sim.passCompliance
+/** The race result. `passed` comes from the judge: a race is never won without a Pass. */
+export function finishChallenge(s: ChallengeState, passed: boolean) {
   const dogAhead = s.dogDist > s.rivalDist
-  return { passed, dogAhead, raceWon: passed && dogAhead, comeback: dogAhead && s.trailedAtHalf, tookShortcut: s.taken.length > 0, shortcutsTaken: s.taken.length, compliance: compliance(s) }
+  return { passed, dogAhead, raceWon: passed && dogAhead, comeback: dogAhead && s.trailedAtHalf, tookShortcut: s.taken.length > 0, shortcutsTaken: s.taken.length }
 }

@@ -1,6 +1,7 @@
-import { createChallenge, stepChallenge, takeShortcut, type ChallengeState } from '../game/challengeSim'
+import { createChallenge, takeShortcut, type ChallengeState } from '../game/challengeSim'
+import { pedalStep } from '../game/testRide'
 import {
-  advanceTrack, challengeSpeed, offerShortcut, rivalMeters, shortcutView, slopeAt, startTrack, takeLane, track,
+  advanceTrack, offerShortcut, rivalMeters, shortcutView, slopeAt, startTrack, takeLane, track,
   type TrackLayout, type TrackState,
 } from './trackProgress'
 
@@ -24,8 +25,8 @@ describe('track progress', () => {
     let rode = false
     for (let i = 0; i < 600; i++) {
       const before = state
-      const next = stepChallenge(s, 0.1, { pedaling: true })
-      state = advanceTrack(state, 0.1, challengeSpeed(s, next))
+      const next = pedalStep(s, 0.1, { pedaling: true })
+      state = advanceTrack(state, 0.1, next.groundSpeed)
       ;({ s, state } = offerShortcut(next, state, layout, 1))
       const taken = takeShortcut(s)
       if (taken !== s) { state = takeLane(state); s = taken }
