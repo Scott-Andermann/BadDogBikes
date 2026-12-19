@@ -27,7 +27,7 @@ type Phase =
   | { kind: 'cooldown'; t: number }
 
 const tick = 0.1
-const glass = '#180F24D9' // panels over the scene
+export const glass = '#180F24D9' // panels over the scene
 
 export function RideScreen({ profile, type, length, onFinish }: { profile: Profile; type: RideType; length: RideLength; onFinish: (r: RideResult) => void }) {
   const [plan] = useState(() => planChallenges(type, length, profile.depths[type], profile.rideCount))
@@ -233,24 +233,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
     <View style={{ flex: 1 }}>
       <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rival: s ? s.rivalDist : null, rivalTint: c?.tint ?? '#AC8AFF', boosted: holding }} />
 
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
-          {cells.map((cell, i) => (
-            <View key={i} style={{ flexGrow: 1, flexShrink: 1, alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
-                {'icon' in cell && cell.icon && <Icon source={cell.icon} size={14} />}
-                <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
-              </View>
-              <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
-            </View>
-          ))}
-          <Pressable accessibilityRole="button" accessibilityLabel="Quit Ride (Forfeit)" onPress={() => finish(true)} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
-          </Pressable>
-        </View>
+      <HudBar cells={cells} onQuit={() => finish(true)}>
         {/* Share of the Challenge on target: green once it is enough for a Pass. */}
         {s && <Bar value={comp} max={1} height={4} tint={comp >= sim.passCompliance ? color.connected : color.warning} />}
-      </View>
+      </HudBar>
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 68, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km</Chip>
@@ -335,13 +321,38 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   )
 }
 
-const chipText = { color: color.text, fontWeight: '800', fontSize: 13 } as const
+export type HudCell = { label: string; value: string; tint: string; icon?: number }
 
-const Chip = ({ children }: { children: ReactNode }) => (
+/** The one data row across the top of a Ride, with the Quit (Forfeit) button. */
+export function HudBar({ cells, onQuit, children }: { cells: HudCell[]; onQuit: () => void; children?: ReactNode }) {
+  return (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
+        {cells.map((cell, i) => (
+          <View key={i} style={{ flexGrow: 1, flexShrink: 1, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
+              {cell.icon !== undefined && <Icon source={cell.icon} size={14} />}
+              <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
+            </View>
+            <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
+          </View>
+        ))}
+        <Pressable accessibilityRole="button" accessibilityLabel="Quit Ride (Forfeit)" onPress={onQuit} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
+        </Pressable>
+      </View>
+      {children}
+    </View>
+  )
+}
+
+export const chipText = { color: color.text, fontWeight: '800', fontSize: 13 } as const
+
+export const Chip = ({ children }: { children: ReactNode }) => (
   <Text style={{ ...chipText, backgroundColor: glass, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3 }}>{children}</Text>
 )
 
-const Banner = ({ tint, icon, children }: { tint: string; icon?: number; children: ReactNode }) => (
+export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; children: ReactNode }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: glass, borderRadius: 12, padding: space.sm }}>
     {icon !== undefined && <Icon source={icon} size={24} />}
     <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
@@ -349,13 +360,13 @@ const Banner = ({ tint, icon, children }: { tint: string; icon?: number; childre
 )
 
 /** A panel over the bottom of the scene that never hides more than half of it. */
-const Sheet = ({ children }: { children: ReactNode }) => (
+export const Sheet = ({ children }: { children: ReactNode }) => (
   <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
     {children}
   </ScrollView>
 )
 
-function Pad({ label, hint, on, tint, onHold }: { label: string; hint: string; on: boolean; tint: string; onHold: (on: boolean) => void }) {
+export function Pad({ label, hint, on, tint, onHold }: { label: string; hint: string; on: boolean; tint: string; onHold: (on: boolean) => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Hold to ${label.toLowerCase()}`} onPressIn={() => onHold(true)} onPressOut={() => onHold(false)}
       style={{ flex: 1, minHeight: 76, borderRadius: 16, backgroundColor: on ? tint : glass, borderWidth: 2, borderColor: tint, alignItems: 'center', justifyContent: 'center' }}>

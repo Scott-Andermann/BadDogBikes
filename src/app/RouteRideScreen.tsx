@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, Image, Platform, Pressable, Text, View } from 'react-native'
+import { art } from '../design/art'
+import { color, space } from '../design/theme'
+import { useRaceHost } from '../race/RaceHost'
+import { RaceView } from '../race/RaceView'
+import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
+import type { RouteLayout } from '../race/routes'
+import { finishSeconds, routeSlope, startRoute, type RouteState } from '../route/routeSim'
+import { nearTrap, trapView, type TrapResult } from '../route/speedTraps'
+import type { Profile, RouteResult } from './profile'
+import { Banner, Chip, HudBar, Pad, glass, type HudCell } from './RideScreen'
+import { demoStep, demoTick } from './routeDemo'
+import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
+import { Bar } from './ui'
+
+/** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
+export type RouteRideEnd = { result: RouteResult; traps: TrapResult[]; ridingSeconds: number }
+
+const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
+
+export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profile; layout: RouteLayout; onFinish: (end: RouteRideEnd) => void }) {
+  const host = useRaceHost()
+  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }))
+  const [, render] = useState(0)
+  const held = useRef({ pedal: false, push: false })
+  const [fast, setFastState] = useState(false)
+  const fastRef = useRef(false)
+  const reducedMotion = useRef(false)
+  const done = useRef(false)
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const report = useRef(onFinish)
+  report.current = onFinish
+  const trackId = layout.id as RaceTrackId
+
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
+
+  const hold = (input: 'pedal' | 'push', on: boolean) => { held.current = { ...held.current, [input]: on }; render((n) => n + 1) }
+  const setFast = (on: boolean) => { fastRef.current = on; setFastState(on) }
+
+  /** Reports the Ride once, whether it ends at the line or by Forfeit, and stops the clock. */
+  const finish = (forfeited: boolean) => {
+    if (done.current) return
+    done.current = true
+    if (timer.current) clearInterval(timer.current)
+    const s = sim.current
+    const finished = !forfeited && s.finished
+    report.current({
+      result: {
+        routeId: layout.id,
+        minutesRidden: Math.round(s.seconds / 60),
+        finishSeconds: finished ? finishSeconds(s) : null,
+        lengthMeters: layout.lengthMeters,
+        climbMeters: layout.climbMeters,
+      },
+      traps: s.traps.results,
+      ridingSeconds: s.seconds,
+    })
+  }
+
+  useEffect(() => {
+    host.send(rigMessage(trackId, profile.rig, null))
+    timer.current = setInterval(() => {
+      if (done.current) return
+      const next = demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
+      sim.current = next
+      host.send(routeFrame(next, reducedMotion.current))
+      render((n) => n + 1)
+      if (next.finished) finish(false)
+    }, demoTick * 1000)
+    return () => { if (timer.current) clearInterval(timer.current) }
+  }, [])
+
+  // Keyboard on web: hold Space to pedal, hold P to push, F for ×5.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Space') { e.preventDefault(); if (!held.current.pedal) hold('pedal', true) }
+      if (e.code === 'KeyP' && !held.current.push) hold('push', true)
+      if (e.code === 'KeyF' && !e.repeat) setFast(!fastRef.current)
+    }
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') hold('pedal', false)
+      if (e.code === 'KeyP') hold('push', false)
+    }
+    document.addEventListener('keydown', down)
+    document.addEventListener('keyup', up)
+    return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
+  }, [])
+
+  const s = sim.current
+  const kmh = s.speed * 3.6
+  const slope = Math.round(routeSlope(layout, s.meters) * 100)
+  const view = trapView(s)
+  const banner = trapBanner(view, kmh)
+  const best = profile.routeBests[layout.id]
+  const slowed = fast && nearTrap(s)
+  const cells: HudCell[] = [
+    { label: 'km/h', value: `${Math.round(kmh)}`, tint: color.text },
+    { label: 'Watts', value: `${Math.round(s.power)}`, tint: color.text },
+    { label: 'Slope', value: slope === 0 ? '0%' : `${slope > 0 ? '▲' : '▼'}${Math.abs(slope)}%`, tint: slope > 0 ? color.warning : color.text },
+    { label: 'Time', value: formatTime(finishSeconds(s)), tint: color.text },
+  ]
+
+  return (
+    <View style={{ flex: 1 }}>
+      <RaceView style={{ flex: 1 }} strip={{ dog: 0, rival: null, rivalTint: '#AC8AFF', boosted: held.current.push }}>
+        {host.renderer !== 'unity' && <RouteProgress layout={layout} meters={s.meters} />}
+      </RaceView>
+
+      <HudBar cells={cells} onQuit={() => finish(true)}>
+        <Bar value={s.meters} max={layout.lengthMeters} height={4} />
+      </HudBar>
+
+      <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+        <Chip>{layout.name} · {formatKm(Math.max(0, layout.lengthMeters - s.meters))} left</Chip>
+        <Chip>{best === undefined ? 'No best yet' : `Best ${formatTime(best)}`}</Chip>
+      </View>
+
+      {/* Read out by a screen reader only when the trap's state changes, not on every tick. */}
+      <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(view)}</Text>
+
+      <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
+        {banner && <Banner tint={toneColor[banner.tone]}>{banner.text}</Banner>}
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <Pad label="PEDAL" hint="ride 75% FTP · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
+          <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: fast }} accessibilityLabel={fast ? 'Demo speed ×5 on' : 'Demo speed ×5 off'} onPress={() => setFast(!fast)}
+            style={{ width: 76, borderRadius: 16, backgroundColor: fast ? color.warning : glass, borderWidth: 2, borderColor: color.warning, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: fast ? color.onPrimary : color.warning, fontSize: 22, fontWeight: '900' }}>{slowed ? '×1' : '×5'}</Text>
+            <Text style={{ color: fast ? color.onPrimary : color.secondary, fontSize: 12, fontWeight: '600' }}>{slowed ? 'trap' : fast ? 'on · F' : 'F'}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+/** The fallback when Unity is unavailable: the road's ups and downs, the Speed Traps on it, and the Dog's place. */
+function RouteProgress({ layout, meters }: { layout: RouteLayout; meters: number }) {
+  const [width, setWidth] = useState(300)
+  const height = 120
+  const columns = Math.max(20, Math.min(160, Math.floor(width / 4)))
+  const { heights, traps } = routeProfile(layout, columns)
+  const at = Math.min(1, meters / layout.lengthMeters)
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: space.md, right: space.md, top: 120 }}>
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: height + 34, justifyContent: 'flex-end' }}>
+        <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 1 }}>
+          {heights.map((h, i) => (
+            <View key={i} style={{ flex: 1, height: 10 + h * (height - 10), borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: i / (columns - 1) <= at ? color.primary : color.raised }} />
+          ))}
+        </View>
+        {traps.map((x, i) => (
+          <Text key={i} style={{ position: 'absolute', left: `${x * 100}%`, bottom: 10 + (heights[Math.round(x * (columns - 1))] ?? 0) * (height - 10) + 2, marginLeft: -6, color: color.warning, fontSize: 14, fontWeight: '800' }}>◆</Text>
+        ))}
+        <Image source={art.rider} style={{ position: 'absolute', left: `${at * 100}%`, bottom: 10 + (heights[Math.round(at * (columns - 1))] ?? 0) * (height - 10) + 2, width: 34, height: 34, marginLeft: -17 }} />
+      </View>
+      <Text style={{ color: color.secondary, fontSize: 13, fontWeight: '600' }}>◆ Speed Trap · {formatKm(layout.lengthMeters)} · {Math.round(layout.climbMeters)} m climb</Text>
+    </View>
+  )
+}

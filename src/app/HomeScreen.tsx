@@ -9,16 +9,20 @@ import { rigStats } from '../progression/rig'
 import type { Profile } from './profile'
 import { localDay } from './storage'
 import { Bar, Button, H, Icon, IconRow, ItemSwatch, P, Panel, StatBars } from './ui'
+import { routes } from '../race/routes'
+import { RoutesPanel } from './RoutesPanel'
 import { rideLengths, rideMinutes, rideTypes, type RideLength, type RideType } from './ridePlan'
 
 type Props = {
   profile: Profile
   onStart: (type: RideType, length: RideLength) => void
   onKennel: () => void
+  onRoute: (routeId: string) => void
+  onWeight: (kg: number) => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
 
-export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
+export function HomeScreen({ profile, onStart, onKennel, onRoute, onWeight, onDemo }: Props) {
   const today = localDay(profile.dayOffset)
   const rank = rankForRep(profile.rep)
   const floor = repForRank(rank)
@@ -107,6 +111,8 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
           />
         ))}
       </Panel>
+
+      <RoutesPanel routes={routes} bests={profile.routeBests} riderKg={profile.riderKg} onWeight={onWeight} onRide={onRoute} />
 
       <Panel>
         <H size="sub">Demo controls</H>

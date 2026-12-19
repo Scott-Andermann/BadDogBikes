@@ -2,15 +2,19 @@
 import type { PlannedChallenge } from '../app/ridePlan'
 import { item } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
+import type { RouteState } from '../route/routeSim'
 import type { TrackId } from './layouts'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown'
 export type RigPart = { id: string; color: string } | null
 
+/** A Region track, or a Route by its id. */
+export type RaceTrackId = TrackId | `route-${string}`
+
 export type RigMsg = {
   v: 1
   type: 'rig'
-  track: TrackId
+  track: RaceTrackId
   dog: RigPart
   bike: RigPart
   head: RigPart
@@ -45,7 +49,7 @@ export function rivalRig(c: PlannedChallenge): { dog: string; bike: string; tint
     : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
 }
 
-export function rigMessage(track: TrackId, rig: Rig, rival: PlannedChallenge | null): RigMsg {
+export function rigMessage(track: RaceTrackId, rig: Rig, rival: PlannedChallenge | null): RigMsg {
   const r = rival && rivalRig(rival)
   return {
     v: 1,
@@ -59,6 +63,13 @@ export function rigMessage(track: TrackId, rig: Rig, rival: PlannedChallenge | n
     rival: r ? { dog: part(r.dog), bike: part(r.bike), tint: r.tint } : null,
   }
 }
+
+/** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
+export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
+  v: 1, type: 'frame', phase: 'challenge',
+  dogMeters: s.meters, rivalMeters: null, cadence: s.cadence, effort: s.power / s.ftp,
+  shortcut: 'none', shortcutIndex: -1, reducedMotion,
+})
 
 export const encode = (m: RigMsg | FrameMsg): string => JSON.stringify(m)
 

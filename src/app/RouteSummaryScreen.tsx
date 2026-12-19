@@ -1,0 +1,95 @@
+import { ScrollView, Text, View } from 'react-native'
+import { icons } from '../design/art'
+import { color, space } from '../design/theme'
+import type { RouteLayout } from '../race/routes'
+import { rankForRep, rankName, repForRank } from '../progression/club'
+import { tuning } from '../progression/tuning'
+import type { RouteReport } from './profile'
+import type { RouteRideEnd } from './RouteRideScreen'
+import { bestLine, formatKm, formatTime } from './routeFormat'
+import { Bar, Button, H, IconRow, P, Panel } from './ui'
+
+type Props = { layout: RouteLayout; end: RouteRideEnd; report: RouteReport; onKennel: () => void; onHome: () => void }
+
+export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Props) {
+  const { result, traps, ridingSeconds } = end
+  const finished = result.finishSeconds !== null
+  const rankBefore = rankForRep(report.repBefore)
+  const rank = rankForRep(report.repAfter)
+  const floor = repForRank(rank)
+  const next = repForRank(rank + 1)
+  const penalty = traps.reduce((sum, t) => sum + t.penaltySeconds, 0)
+  const best = bestLine(result.finishSeconds, report.previousBest, report.isBest)
+  const row = (label: string, value: number, note?: string) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>  {note}</Text> : null}</P>
+      <P style={{ fontWeight: '700' }}>+{value.toLocaleString()}</P>
+    </View>
+  )
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
+      <H size="title">{finished ? (report.isBest ? 'New best!' : 'Route finished') : 'Ride forfeited'}</H>
+      <P dim>{layout.name} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{finished ? '' : ' · no finish time, Rep for the riding kept'}</P>
+
+      {rank > rankBefore && (
+        <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
+          <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
+          <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: pick your new gear in the Kennel.` : 'Nothing left to unlock. Legend status!'}</P>
+          {report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
+        </Panel>
+      )}
+
+      {finished && (
+        <Panel>
+          <P dim>Finish time</P>
+          <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{formatTime(result.finishSeconds ?? 0)}</Text>
+          {best && <P style={{ color: report.isBest ? color.warning : color.secondary, fontWeight: '700' }}>{best}</P>}
+          <View style={{ height: 1, backgroundColor: color.raised }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <P dim>Riding time</P><P style={{ fontWeight: '700' }}>{formatTime(ridingSeconds)}</P>
+          </View>
+          {layout.traps.length === 0 && <P dim>This Route has no Speed Traps.</P>}
+          {layout.traps.map((trap, i) => {
+            const t = traps.find((r) => r.index === i)
+            return (
+              <View key={trap.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+                <P dim style={{ flexShrink: 1 }}>Speed Trap {i + 1} · {trap.targetKmh} km/h</P>
+                <P style={{ fontWeight: '700', color: t ? (t.cleared ? color.connected : color.error) : color.secondary }}>
+                  {!t ? 'not reached' : t.cleared ? '✓ Cleared' : `✕ ${Math.round(t.speedKmh)} km/h · +${t.penaltySeconds.toFixed(1)} s`}
+                </P>
+              </View>
+            )
+          })}
+          {penalty > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P dim>Time penalties</P><P style={{ fontWeight: '700', color: color.error }}>+{penalty.toFixed(1)} s</P>
+            </View>
+          )}
+        </Panel>
+      )}
+
+      <Panel>
+        <H size="sub">Rep earned</H>
+        {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
+        {finished && row('Route', report.rep.routeRep, `${tuning.routeRepPerKm}/km + ${tuning.routeRepPerClimbMeter}/m climbed${report.isBest && report.previousBest !== null ? ` + ${tuning.routeBestRep} new best` : ''}`)}
+        {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `day ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
+        {report.rep.hustleRep > 0 && row('Hustle', report.rep.hustleRep)}
+        <View style={{ height: 1, backgroundColor: color.raised }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <H size="sub">Total</H>
+          <H size="sub">+{report.rep.total.toLocaleString()} Rep</H>
+        </View>
+        <Bar value={report.repAfter - floor} max={next - floor} height={12} />
+        <P dim>{report.repAfter.toLocaleString()} lifetime Rep · {(next - report.repAfter).toLocaleString()} to Rank {rank + 1}</P>
+      </Panel>
+
+      <Panel>
+        <P dim>Chain</P>
+        <IconRow source={icons.chain} size={28}><H>{report.chainAfter}</H></IconRow>
+      </Panel>
+
+      <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
+    </ScrollView>
+  )
+}
