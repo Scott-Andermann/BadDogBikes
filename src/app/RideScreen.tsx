@@ -208,10 +208,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
 
   // The only data row. Everything else on the screen is the race.
   const cells = s && c ? [
-    { label: `vs ${c.name}`, icon: c.isBoss ? icons.boss : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning },
+    { label: c.isBoss ? c.name : `vs ${c.name}`, icon: c.isBoss ? icons.boss : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning },
     { label: `Power / ${target} W`, value: `${Math.round(s.power)}`, tint: s.power >= target * (1 - sim.tolerance) ? color.connected : color.warning },
     { label: 'Cadence', value: `${Math.round(s.cadence)}`, tint: s.cadence >= sim.cadenceFloor || onAutopilot(s) ? color.text : color.error },
-    { label: `${Math.round(minutes.current)} min ridden`, value: `${Math.ceil(s.durationS - s.t)}s`, tint: color.text },
+    { label: `${Math.round(minutes.current)} min in`, value: `${Math.ceil(s.durationS - s.t)}s`, tint: color.text },
   ] : [
     { label: region, value: phase.kind === 'warmup' ? 'Warm-up' : phase.kind === 'recovery' ? 'Recovery' : 'Cool-down', tint: color.text },
     { label: `${Math.round(minutes.current)} min ridden`, value: `${Math.ceil((phase.kind === 'warmup' ? demo.warmupSeconds : phase.kind === 'recovery' ? demo.recoverySeconds : demo.cooldownSeconds) - (phase as { t: number }).t)}s`, tint: color.text },
@@ -236,7 +236,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
           {cells.map((cell, i) => (
-            <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+            <View key={i} style={{ flexGrow: 1, flexShrink: 1, alignItems: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
                 {'icon' in cell && cell.icon && <Icon source={cell.icon} size={14} />}
                 <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
