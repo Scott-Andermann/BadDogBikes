@@ -37,7 +37,7 @@ Anti-goals: shrinking a route to fit; a route that silently loses part of its ro
 | Not GPX, unreadable XML, a `DOCTYPE`, or over 50 MB | Stop with one plain sentence. For `.fit`/`.tcx`, say to export GPX. |
 | No elevation on any point, or on more than 5% of points | Stop: hills need elevation. Never look it up online, because that would send the rider's location out. Gaps under 5% are interpolated. |
 | Length over **20 km** (after `--from-km`/`--to-km`) | Stop before Blender, name the length and the limit, and show a `--from-km X --to-km Y` example. |
-| Length under 0.5 km | Stop. |
+| Length under 0.5 km | Stop. Limits apply to the recorded line; smoothing may shorten a 0.5 km route by up to 5% without refusing it. *(call)* |
 | A hole of more than 200 m between two recorded (`trk`) points | Keep the longest unbroken stretch and print what was dropped. *(call)* Planned routes (`rte`) may have sparse points, so holes are fine there. |
 | Slug already exists | Stop unless `--replace`. |
 
