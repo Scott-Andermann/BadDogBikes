@@ -28,6 +28,14 @@ export function tierForRank(rank: number): number {
 export const isDogRank = (rank: number): boolean =>
   rank <= tuning.maxTieredRank && rank % tuning.dogOfferEvery === 0
 
+/** The first Club Rank whose Offer can include the item. */
+export function unlockRank(entry: Item): number {
+  if (entry.slot === 'dog') return entry.tier === 0 ? 1 : tuning.dogOfferEvery
+  let rank = 1
+  while (entry.tier > 0 && (rank === 1 || isDogRank(rank) || tierForRank(rank) < entry.tier)) rank++
+  return rank
+}
+
 export const rankName = (rank: number): string =>
   ['Stray', 'Pup', 'Scrapper', 'Runner', 'Racer', 'Chaser', 'Sprinter', 'Hound', 'Ace', 'Pack Rider',
     'Street Captain', 'Night Racer', 'Neon Ace', 'Alley Legend', 'Pack Leader', 'Big Dog', 'Iron Paw',

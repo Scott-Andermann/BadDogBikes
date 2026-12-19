@@ -3,7 +3,7 @@ import { budgetProblems, catalog, item } from './catalog'
 import { rigEffects, rigStats, type Rig } from './rig'
 import { chainBreaksAfter, currentChain, updateChain } from './chain'
 import { calculateRep } from './rep'
-import { makeOffer, rankForRep, ranksCrossed, repForRank } from './club'
+import { makeOffer, rankForRep, ranksCrossed, repForRank, unlockRank } from './club'
 
 const rig = (over: Partial<Rig> = {}): Rig => ({
   dog: 'terrier', bike: 'coral-bmx', head: null, neck: null, trail: null, ...over,
@@ -155,6 +155,15 @@ describe('club ranks', () => {
     const offer = makeOffer(5, owned, 7)
     expect(offer).toHaveLength(3)
     for (const id of offer) expect(item(id).slot).toBe('dog')
+  })
+
+  // The Kennel promises this Rank on every locked item, so it has to agree with what Offers really draw from.
+  it('names the first Rank whose Offer can hold each item', () => {
+    for (const entry of catalog.filter((i) => i.tier > 0)) {
+      const owned = catalog.filter((i) => i.id !== entry.id && (i.slot === 'dog') === (entry.slot === 'dog')).map((i) => i.id)
+      const first = Array.from({ length: 19 }, (_, i) => i + 2).find((rank) => makeOffer(rank, owned, 1).includes(entry.id))
+      expect(unlockRank(entry), entry.id).toBe(first)
+    }
   })
 
   it('always includes the slot the rider owns the fewest of', () => {

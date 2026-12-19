@@ -1,0 +1,30 @@
+{
+  "id": "head-mirror-shades",
+  "revision": "v1",
+  "changes": [
+    "Faceted sunset mirror shield"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5725,
+    0.216,
+    0.6126
+  ],
+  "triangles": 800,
+  "sockets": [],
+  "nodes": [
+    "head-mirror-shades"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#453682",
+    "#54DDF0",
+    "#A548B6",
+    "#F477DC",
+    "#F5F0FA"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

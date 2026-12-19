@@ -7,7 +7,8 @@
     "backgroundColor": "#180F24",
     "plugins": [
       "expo-status-bar",
-      "@azesmway/react-native-unity"
+      "@azesmway/react-native-unity",
+      "expo-font"
     ],
     "ios": {
       "bundleIdentifier": "com.baddogbikes.app"

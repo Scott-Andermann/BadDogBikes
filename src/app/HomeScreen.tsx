@@ -1,138 +1,200 @@
 import { useState } from 'react'
-import { Image, Pressable, ScrollView, Text, View } from 'react-native'
+import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { art, icons } from '../design/art'
-import { color, regions, space } from '../design/theme'
-import { item } from '../progression/catalog'
+import { color, displayFont, radius, regions, space, touch } from '../design/theme'
+import { RigStage } from '../kennel/RigStage'
+import { signatures } from '../kennel/signatures'
+import { catalog, item, type Slot } from '../progression/catalog'
 import { chainBreaksAfter, currentChain } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
-import { rigStats } from '../progression/rig'
-import type { Profile } from './profile'
+import { equip, type Profile } from './profile'
 import { localDay } from './storage'
-import { Bar, Button, H, Icon, IconRow, ItemSwatch, P, Panel, StatBars } from './ui'
+import { Bar, Button, Icon, IconRow, ItemPicture, P, s, slotLabel } from './ui'
 import { rideLengths, rideMinutes, rideTypes, type RideLength, type RideType } from './ridePlan'
 
 type Props = {
   profile: Profile
   onStart: (type: RideType, length: RideLength) => void
-  onKennel: () => void
+  onKennel: (slot: Slot) => void
+  onChange: (profile: Profile) => void
   onRampTest: () => void
   onEditFtp: () => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
 
-export function HomeScreen({ profile, onStart, onKennel, onRampTest, onEditFtp, onDemo }: Props) {
-  const today = localDay(profile.dayOffset)
-  const rank = rankForRep(profile.rep)
-  const floor = repForRank(rank)
-  const next = repForRank(rank + 1)
-  const chain = currentChain(profile.chain, today)
-  const breaks = chainBreaksAfter(profile.chain)
-  const rodeToday = profile.chain.lastRideDay === today
+const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
+const regionArt = { Threshold: art.regionThreshold, Endurance: art.regionEndurance, 'VO2 Max': art.regionVO2 }
+
+export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, onEditFtp, onDemo }: Props) {
+  const { width, height } = useWindowDimensions()
+  const wide = width >= 860
   const [type, setType] = useState<RideType>('Threshold')
-  const ride = rideTypes[type]
+  const [length, setLength] = useState<RideLength>('standard')
+  const [demoOpen, setDemoOpen] = useState(false)
+  const today = localDay(profile.dayOffset)
+  const offers = profile.pendingOffers.length
   const tested = profile.ftpSource === 'tested'
+  const ftpNote = tested ? 'Tested' : profile.ftpSource === 'estimated' ? 'From weight' : 'Entered'
 
-  return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <Image source={art.portrait} style={{ width: 56, height: 56, borderRadius: 28 }} />
-        <View>
-          <H size="title">badDogBikes</H>
-          <P dim>Neon Alley Bike Club · demo</P>
+  const dogs = catalog.filter((i) => i.slot === 'dog' && profile.owned.includes(i.id))
+  const dog = item(profile.rig.dog)
+  const step = (by: number) => {
+    const next = dogs[(dogs.findIndex((d) => d.id === dog.id) + by + dogs.length) % dogs.length]!
+    onChange(equip(profile, 'dog', next.id))
+  }
+
+  const stage = (
+    <RigStage rig={profile.rig} focus="dog" covered={wide ? { top: 24, bottom: 116 } : { top: 28, bottom: 92 }} style={wide ? { flex: 1 } : { height: Math.max(300, height * 0.42) }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <RankBadge rep={profile.rep} />
+        <ChainBadge profile={profile} today={today} />
+      </View>
+      {dogs.length > 1 && <Arrow side="left" label="Previous Dog" onPress={() => step(-1)} />}
+      {dogs.length > 1 && <Arrow side="right" label="Next Dog" onPress={() => step(1)} />}
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: space.md, left: space.lg, right: space.lg, alignItems: 'center' }}>
+        <Text style={[s.display, { fontSize: wide ? 56 : 40, lineHeight: wide ? 62 : 46, textShadowColor: color.background, textShadowRadius: 12 }]}>{dog.name}</Text>
+        <View style={{ backgroundColor: '#180F24CC', borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs }}>
+          <Text style={{ color: color.text, fontSize: 14, fontWeight: '600' }}>Tap for the {signatures[dog.id]?.name}</Text>
         </View>
       </View>
+    </RigStage>
+  )
 
-      <Panel>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <H>Rank {rank} · {rankName(rank)}</H>
-          <P dim>{profile.rep.toLocaleString()} Rep</P>
-        </View>
-        <Bar value={profile.rep - floor} max={next - floor} height={12} />
-        <P dim>{(next - profile.rep).toLocaleString()} Rep to Rank {rank + 1} · {rankName(rank + 1)}</P>
-      </Panel>
-
-      <View style={{ flexDirection: 'row', gap: space.lg }}>
-        <Panel style={{ flex: 1 }}>
-          <P dim>Chain</P>
-          <IconRow source={icons.chain} size={28}><H>{chain} day{chain === 1 ? '' : 's'}</H></IconRow>
-          <P dim style={{ fontSize: 13 }}>
-            {rodeToday ? 'Ridden today ✓' : chain > 0 && breaks ? `Ride by ${breaks} to keep it` : 'Ride 20+ min to start one'}
-          </P>
-        </Panel>
-        <Panel style={{ flex: 1 }}>
-          <P dim>{ride.region}</P>
-          <H>Depth {profile.depths[type]}</H>
-          <P dim style={{ fontSize: 13 }}>Beat the Boss to go deeper</P>
-        </Panel>
-      </View>
-
-      <Pressable onPress={onKennel} accessibilityRole="button">
-        <Panel>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <H size="sub">Your Rig</H>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {profile.pendingOffers.length > 0 && <Icon source={icons.offer} />}
-              <Text style={{ color: color.primary, fontWeight: '700' }}>
-                {profile.pendingOffers.length > 0 ? `${profile.pendingOffers.length} Offer${profile.pendingOffers.length > 1 ? 's' : ''} waiting · ` : ''}Kennel ›
-              </Text>
+  const controls = (
+    <>
+      <ScrollView style={{ flex: 1, backgroundColor: color.background }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xl }}>
+        {offers > 0 && (
+          <Pressable accessibilityRole="button" onPress={() => onKennel('dog')}
+            style={({ pressed }) => ({ backgroundColor: color.warning, opacity: pressed ? 0.85 : 1, borderRadius: radius.panel, padding: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' })}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <Icon source={icons.offer} size={32} />
+              <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 20 }}>{offers === 1 ? 'New prize to pick' : `${offers} new prizes to pick`}</Text>
             </View>
-          </View>
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            {[profile.rig.dog, profile.rig.bike, profile.rig.head, profile.rig.neck, profile.rig.trail].map((id, i) =>
-              id ? <ItemSwatch key={i} entry={item(id)} /> : <View key={i} style={{ width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: color.outline, borderStyle: 'dashed' }} />,
-            )}
-          </View>
-          <StatBars stats={rigStats(profile.rig)} />
-        </Panel>
-      </Pressable>
+            <Text style={{ color: color.onPrimary, fontSize: 17, fontWeight: '800' }}>Open</Text>
+          </Pressable>
+        )}
 
-      <Panel style={tested ? undefined : { borderWidth: 2, borderColor: color.warning }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <H>FTP {profile.ftp} W</H>
-          <P dim>{tested ? 'from your Ramp Test' : profile.ftpSource === 'estimated' ? 'estimated from weight' : 'entered by you'}</P>
-        </View>
-        <P dim>{tested ? 'Test again when your Rides start to feel easy.' : 'Race the Pacer to find your real FTP, so every Ride has the right watts.'}</P>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button style={{ flex: 2, paddingHorizontal: space.sm }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test · ≈20 min" onPress={onRampTest} />
-          <Button style={{ flex: 1, paddingHorizontal: space.sm }} kind="secondary" label="Change" onPress={onEditFtp} />
-        </View>
-      </Panel>
-
-      <Panel>
-        <H size="sub">Start a Ride</H>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: space.sm }}>
-          {(Object.keys(rideTypes) as RideType[]).map((option) => {
-            const chosen = option === type
+          {slots.map((slot) => {
+            const id = profile.rig[slot]
             return (
-              <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setType(option)}
-                style={{ flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 2, borderColor: chosen ? regions[option].accent : color.raised, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center', padding: space.sm }}>
-                <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
-                <Text style={{ color: color.secondary, fontSize: 13 }}>{option}</Text>
+              <Pressable key={slot} accessibilityRole="button" accessibilityLabel={`Change ${slotLabel[slot]}: ${id ? item(id).name : 'empty'}`} onPress={() => onKennel(slot)}
+                style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: space.xs, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+                <View style={{ width: '100%', aspectRatio: 1, maxWidth: 84, borderRadius: radius.panel, backgroundColor: color.panel, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4, borderBottomColor: id ? item(id).color : color.raised }}>
+                  {id ? <ItemPicture entry={item(id)} /> : <Text style={{ color: color.outline, fontSize: 28 }}>+</Text>}
+                </View>
+                <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>{slotLabel[slot]}</Text>
               </Pressable>
             )
           })}
         </View>
-        <P dim>{ride.hint} Each demo Challenge lasts 60 s and stands in for {ride.challengeMinutes} minutes.</P>
-        {(Object.keys(rideLengths) as RideLength[]).map((length) => (
-          <Button
-            key={length}
-            label={`${rideLengths[length]} · ${ride.challenges[length]} Challenges · ≈${rideMinutes(type, length)} min`}
-            kind={length === 'standard' ? 'primary' : 'secondary'}
-            onPress={() => onStart(type, length)}
-          />
-        ))}
-      </Panel>
 
-      <Panel>
-        <H size="sub">Demo controls</H>
-        <P dim>Today is {today}. Move the calendar to try the Chain, or add Rep to see Club Ranks.</P>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          <Button kind="secondary" label="Next day" onPress={() => onDemo('nextDay')} />
-          <Button kind="secondary" label="Skip 2 days" onPress={() => onDemo('skipDays')} />
-          <Button kind="secondary" label="+5,000 Rep" onPress={() => onDemo('addRep')} />
-          <Button kind="secondary" label="Reset save" onPress={() => onDemo('reset')} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.panel, backgroundColor: color.panel, borderWidth: 2, borderColor: tested ? color.panel : color.warning }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Change FTP: ${profile.ftp} watts, ${ftpNote}`} onPress={onEditFtp}
+            style={({ pressed }) => ({ flex: 1, minHeight: touch.minimum, paddingHorizontal: space.sm, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ color: color.text, fontSize: 18, fontWeight: '800' }}>FTP {profile.ftp} W</Text>
+            <Text style={{ color: color.secondary, fontSize: 14 }}>{ftpNote} · Change</Text>
+          </Pressable>
+          <Button style={{ paddingHorizontal: space.md }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test" onPress={onRampTest} />
         </View>
-      </Panel>
-    </ScrollView>
+
+        <View style={{ gap: space.md }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Region" style={{ flexDirection: 'row', gap: space.sm }}>
+            {(Object.keys(rideTypes) as RideType[]).map((option) => {
+              const chosen = option === type
+              return (
+                <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setType(option)}
+                  style={{ flex: 1, height: 112, justifyContent: 'flex-end', borderRadius: radius.panel, borderWidth: 3, borderColor: chosen ? regions[option].accent : color.raised, overflow: 'hidden' }}>
+                  <Image source={regionArt[option]} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: chosen ? 1 : 0.5 }} />
+                  <View style={{ backgroundColor: '#180F24CC', paddingHorizontal: space.sm, paddingVertical: space.sm }}>
+                    <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 16 }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
+                    <Text style={{ color: color.text, fontSize: 14 }}>{option}, Depth {profile.depths[option]}</Text>
+                  </View>
+                </Pressable>
+              )
+            })}
+          </View>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', backgroundColor: color.panel, borderRadius: radius.control, padding: space.xs }}>
+            {(Object.keys(rideLengths) as RideLength[]).map((option) => {
+              const chosen = option === length
+              return (
+                <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => setLength(option)}
+                  style={{ flex: 1, minHeight: touch.minimum, borderRadius: radius.control - 2, backgroundColor: chosen ? color.raised : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: chosen ? color.text : color.secondary, fontWeight: '700', fontSize: 16 }}>{chosen ? '✓ ' : ''}{rideLengths[option]}</Text>
+                  <Text style={{ color: color.secondary, fontSize: 14 }}>{rideMinutes(type, option)} min</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+          <P dim>{rideTypes[type].hint}</P>
+        </View>
+
+        <View style={{ gap: space.md }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoOpen }} onPress={() => setDemoOpen(!demoOpen)} style={{ minHeight: touch.minimum, justifyContent: 'center' }}>
+            <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>{demoOpen ? '▾' : '▸'} Demo controls</Text>
+          </Pressable>
+          {demoOpen && (
+            <>
+              <P dim>Today is {today}. Each demo Challenge lasts 60 s and stands in for {rideTypes[type].challengeMinutes} minutes.</P>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                <Button kind="secondary" label="Next day" onPress={() => onDemo('nextDay')} />
+                <Button kind="secondary" label="Skip 2 days" onPress={() => onDemo('skipDays')} />
+                <Button kind="secondary" label="+5,000 Rep" onPress={() => onDemo('addRep')} />
+                <Button kind="secondary" label="Reset save" onPress={() => onDemo('reset')} />
+              </View>
+            </>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={{ padding: space.lg, paddingTop: space.md, backgroundColor: color.background }}>
+        <Pressable accessibilityRole="button" onPress={() => onStart(type, length)}
+          style={({ pressed }) => ({ minHeight: 68, borderRadius: 20, backgroundColor: pressed ? color.pressed : color.primary, alignItems: 'center', justifyContent: 'center', borderBottomWidth: pressed ? 2 : 6, borderBottomColor: '#B84A45' })}>
+          <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 28 }}>Ride</Text>
+          <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>{rideTypes[type].challenges[length]} Challenges in {rideTypes[type].region}</Text>
+        </Pressable>
+      </View>
+    </>
+  )
+
+  return (
+    <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column' }}>
+      {stage}
+      <View style={wide ? { width: 440 } : { flex: 1 }}>{controls}</View>
+    </View>
+  )
+}
+
+function RankBadge({ rep }: { rep: number }) {
+  const rank = rankForRep(rep)
+  const floor = repForRank(rank)
+  const next = repForRank(rank + 1)
+  return (
+    <View style={{ backgroundColor: '#180F24CC', borderRadius: radius.control, padding: space.md, gap: space.xs, width: 168 }}>
+      <Text style={{ color: color.text, fontWeight: '800', fontSize: 16 }}>Rank {rank} {rankName(rank)}</Text>
+      <Bar value={rep - floor} max={next - floor} />
+      <Text style={{ color: color.secondary, fontSize: 14 }}>{(next - rep).toLocaleString()} Rep to go</Text>
+    </View>
+  )
+}
+
+function ChainBadge({ profile, today }: { profile: Profile; today: string }) {
+  const chain = currentChain(profile.chain, today)
+  const breaks = chainBreaksAfter(profile.chain)
+  const note = profile.chain.lastRideDay === today ? 'Ridden today ✓' : chain > 0 && breaks ? `Ride by ${breaks.slice(5)}` : 'Ride to start one'
+  return (
+    <View style={{ backgroundColor: '#180F24CC', borderRadius: radius.control, padding: space.md, alignItems: 'flex-end' }}>
+      <IconRow source={icons.chain}><Text style={{ color: color.text, fontWeight: '800', fontSize: 16 }}>Chain {chain}</Text></IconRow>
+      <Text style={{ color: color.secondary, fontSize: 14 }}>{note}</Text>
+    </View>
+  )
+}
+
+function Arrow({ side, label, onPress }: { side: 'left' | 'right'; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => ({ position: 'absolute', [side]: space.md, top: '52%', width: 52, height: 52, borderRadius: 26, backgroundColor: pressed ? color.raised : '#180F24CC', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] })}>
+      <Text style={{ color: color.text, fontSize: 30, lineHeight: 34, fontWeight: '700' }}>{side === 'left' ? '‹' : '›'}</Text>
+    </Pressable>
   )
 }

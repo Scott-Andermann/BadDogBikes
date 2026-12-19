@@ -1,0 +1,28 @@
+{
+  "id": "head-halo-helmet",
+  "revision": "v1",
+  "changes": [
+    "Double halo and feathered wings"
+  ],
+  "role": "head",
+  "bounds": [
+    0.816,
+    0.3615,
+    0.4679
+  ],
+  "triangles": 840,
+  "sockets": [],
+  "nodes": [
+    "head-halo-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#8799CE",
+    "#D0E7FF",
+    "#F2CB68",
+    "#F5F0FA"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

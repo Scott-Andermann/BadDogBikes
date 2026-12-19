@@ -1,0 +1,55 @@
+{
+  "id": "dog-whippet",
+  "revision": "v1",
+  "changes": [
+    "articulated riding pose",
+    "rose ears and lightning flash"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.743,
+    1.7516,
+    1.7503
+  ],
+  "triangles": 3608,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail",
+    "dog-whippet"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#594378",
+    "#9584B4",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#F8EAFE",
+    "#FF786A",
+    "#FF98AA",
+    "#FFF099"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -81,6 +82,34 @@ public class RaceTests
         buffer.Push(new RaceFrame { dogMeters = 3f }, 0f);
         buffer.Push(new RaceFrame { dogMeters = 4f }, 0.1f);
         Assert.AreEqual(4f, buffer.Sample(9f).dogMeters, 1e-4f);
+    }
+
+    /// Jointed heads once tipped every hat and collar 90° forward.
+    [Test]
+    public void Accessories_SitUprightOnEveryDog([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet")] string dog)
+    {
+        RaceMessages.Part Part(string id) => new() { id = id, color = "#FFFFFF" };
+        var rider = Rider.Build("test", Part(dog), Part("coral-bmx"), Part("bucket-hat"), Part("bell-collar"), null, Color.white);
+        try
+        {
+            var hat = rider.GetComponentsInChildren<Transform>().First(t => t.name == "head-bucket-hat").GetComponentInChildren<Renderer>().bounds;
+            Assert.That(hat.size.y, Is.LessThan(hat.size.z * 0.7f), "the brim is level");
+            Assert.That(hat.center.y, Is.GreaterThan(1.6f), "the hat is on top of the head");
+        }
+        finally { Object.DestroyImmediate(rider.gameObject); }
+    }
+
+    [Test]
+    public void SignatureMoves_StartAndEndAtRest([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet")] string dog)
+    {
+        foreach (var t in new[] { 0f, SignatureMoves.Seconds(dog) })
+        {
+            var p = SignatureMoves.At(dog, t);
+            Assert.That(p.hidden, Is.False);
+            Assert.That(p.offset.magnitude, Is.LessThan(0.02f), $"offset at {t}");
+            Assert.That(Quaternion.Angle(Quaternion.Euler(p.noseUp, p.yaw, p.roll), Quaternion.identity), Is.LessThan(1f), $"turn at {t}");
+            Assert.That(Mathf.Abs(p.headUp) + Mathf.Abs(p.jaw) + Mathf.Abs(p.armLeft) + Mathf.Abs(p.armRight), Is.LessThan(3f), $"joints at {t}");
+        }
     }
 
     [Test]

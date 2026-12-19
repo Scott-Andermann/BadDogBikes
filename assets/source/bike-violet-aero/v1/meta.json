@@ -1,0 +1,46 @@
+{
+  "id": "bike-violet-aero",
+  "revision": "v1",
+  "changes": [
+    "rear disc",
+    "three-blade front",
+    "airfoil frame"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.64,
+    1.1627,
+    1.86
+  ],
+  "triangles": 2728,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-violet-aero",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#473580",
+    "#56E3FB",
+    "#AC8AFF",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

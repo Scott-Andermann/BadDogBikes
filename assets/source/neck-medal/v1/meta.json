@@ -1,0 +1,31 @@
+{
+  "id": "neck-medal",
+  "revision": "v1",
+  "changes": [
+    "paw stamp and tricolor ribbon"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.398,
+    0.25,
+    0.437
+  ],
+  "triangles": 632,
+  "sockets": [],
+  "nodes": [
+    "neck-medal"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#3653AC",
+    "#763B44",
+    "#B46231",
+    "#F2CB68",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFDE85"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
