@@ -1,0 +1,27 @@
+{
+  "id": "head-cat-ear-helmet",
+  "revision": "v2",
+  "changes": [
+    "Pink cat ears and buckled chin strap"
+  ],
+  "role": "head",
+  "bounds": [
+    0.53,
+    0.6606,
+    0.486
+  ],
+  "triangles": 3426,
+  "sockets": [],
+  "nodes": [
+    "head-cat-ear-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#F2CB68",
+    "#F477DC"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

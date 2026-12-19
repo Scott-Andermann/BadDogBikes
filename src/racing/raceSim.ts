@@ -1,8 +1,17 @@
 // A Race: the rider and three NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
-// There is no Plan here (ADR 0007), so drafting and cards may ease the load.
+// There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 import { card, cardTuning, earn, type CardId } from './cards'
 import { drafting, draftSaving, effortFor, speedAt } from './physics'
-import { chooseMove, rideMove, styles, tire, legTuning, type Move, type Style, type View } from './tactics'
+import {
+  chooseMove,
+  rideMove,
+  styles,
+  tire,
+  legTuning,
+  type Move,
+  type Style,
+  type View,
+} from './tactics'
 
 export type Racer = {
   id: string
@@ -53,7 +62,11 @@ export const raceTuning = {
   thinkMost: 3,
 } as const
 
-const field: Record<Style, string[]> = { attacker: ['Sparky', 'Rocket'], engine: ['Tread', 'Biscuit'], sitter: ['Moxie', 'Nova'] }
+const field: Record<Style, string[]> = {
+  attacker: ['Sparky', 'Rocket'],
+  engine: ['Tread', 'Biscuit'],
+  sitter: ['Moxie', 'Nova'],
+}
 
 /** A small seeded generator whose whole state is one number, so it can live in the Race's state. */
 function draws(seed: number): { next: () => number; seed: () => number } {
@@ -72,22 +85,52 @@ function draws(seed: number): { next: () => number; seed: () => number } {
 export function createRace(raceMeters: number, seed: number): RaceState {
   const random = draws(seed)
   const racer = (id: string, name: string, style: Style | null, row: number): Racer => ({
-    id, name, style, meters: -row * drafting.wheel, speed: 0, effort: 0, draft: 0, wide: false, legs: 1, tired: false,
-    move: { kind: 'sit', from: 0, least: 0, until: 0, effort: 0.92 }, nextThink: row, frontSince: null, lastAttackEnd: -999, finishedAt: null,
+    id,
+    name,
+    style,
+    meters: -row * drafting.wheel,
+    speed: 0,
+    effort: 0,
+    draft: 0,
+    wide: false,
+    legs: 1,
+    tired: false,
+    move: { kind: 'sit', from: 0, least: 0, until: 0, effort: 0.92 },
+    nextThink: row,
+    frontSince: null,
+    lastAttackEnd: -999,
+    finishedAt: null,
   })
-  const order = (['attacker', 'engine', 'sitter'] as Style[]).map((style) => ({ style, at: random.next() })).sort((a, b) => a.at - b.at)
-  const npcs = order.map(({ style }, i) => racer(style, field[style][random.next() < 0.5 ? 0 : 1]!, style, i + 1))
-  return { t: 0, raceMeters, racers: [racer('dog', 'You', null, 0), ...npcs], hand: [], meter: 0, active: [], cardsPlayed: 0, seed: random.seed() }
+  const order = (['attacker', 'engine', 'sitter'] as Style[])
+    .map((style) => ({ style, at: random.next() }))
+    .sort((a, b) => a.at - b.at)
+  const npcs = order.map(({ style }, i) =>
+    racer(style, field[style][random.next() < 0.5 ? 0 : 1]!, style, i + 1),
+  )
+  return {
+    t: 0,
+    raceMeters,
+    racers: [racer('dog', 'You', null, 0), ...npcs],
+    hand: [],
+    meter: 0,
+    active: [],
+    cardsPlayed: 0,
+    seed: random.seed(),
+  }
 }
 
 export const dogOf = (r: RaceState): Racer => r.racers[0]!
-export const activeCard = (r: RaceState, id: CardId): ActiveCard | undefined => r.active.find((a) => a.id === id && r.t < a.until)
+export const activeCard = (r: RaceState, id: CardId): ActiveCard | undefined =>
+  r.active.find((a) => a.id === id && r.t < a.until)
 export const raceOver = (r: RaceState): boolean => dogOf(r).finishedAt !== null
 
 /** Riders in race order: finishers by time, then everyone else by distance. */
 export const standings = (r: RaceState): Racer[] =>
-  [...r.racers].sort((a, b) => (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity) || b.meters - a.meters)
-export const placeOf = (r: RaceState, id: string): number => standings(r).findIndex((x) => x.id === id) + 1
+  [...r.racers].sort(
+    (a, b) => (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity) || b.meters - a.meters,
+  )
+export const placeOf = (r: RaceState, id: string): number =>
+  standings(r).findIndex((x) => x.id === id) + 1
 
 /** The rival ahead, or the closest one behind when nobody is. */
 function toyTarget(r: RaceState): string {
@@ -104,16 +147,25 @@ export function playCard(r: RaceState, id: CardId): RaceState {
   if (id === 'squeaky-toy') played.target = toyTarget(r)
   if (id === 'autopilot') played.speed = dogOf(r).speed
   return {
-    ...r, hand: r.hand.filter((h) => h !== id), cardsPlayed: r.cardsPlayed + 1,
+    ...r,
+    hand: r.hand.filter((h) => h !== id),
+    cardsPlayed: r.cardsPlayed + 1,
     active: [...r.active.filter((a) => a.id !== id), played],
   }
 }
 
-type Around = { ahead: Racer | null; gap: number; behind: Racer | null; gapBehind: number; wheels: number }
+type Around = {
+  ahead: Racer | null
+  gap: number
+  behind: Racer | null
+  gapBehind: number
+  wheels: number
+}
 
 /** Who is around a rider. Riders out in the wind don't count as a wheel until they are clear ahead. */
 function around(racers: Racer[], self: Racer): Around {
-  let ahead: Racer | null = null, behind: Racer | null = null
+  let ahead: Racer | null = null,
+    behind: Racer | null = null
   for (const x of racers) {
     if (x === self || x.finishedAt !== null) continue
     const gap = x.meters - self.meters
@@ -124,17 +176,36 @@ function around(racers: Racer[], self: Racer): Around {
     } else if (!behind || x.meters > behind.meters) behind = x
   }
   const wheels = ahead
-    ? 1 + (racers.some((x) => x !== ahead && x !== self && !x.wide && x.meters > ahead!.meters && x.meters - ahead!.meters < drafting.wheel * 1.6) ? 1 : 0)
+    ? 1 +
+      (racers.some(
+        (x) =>
+          x !== ahead &&
+          x !== self &&
+          !x.wide &&
+          x.meters > ahead!.meters &&
+          x.meters - ahead!.meters < drafting.wheel * 1.6,
+      )
+        ? 1
+        : 0)
     : 0
-  return { ahead, gap: ahead ? ahead.meters - self.meters : Infinity, behind, gapBehind: behind ? self.meters - behind.meters : Infinity, wheels }
+  return {
+    ahead,
+    gap: ahead ? ahead.meters - self.meters : Infinity,
+    behind,
+    gapBehind: behind ? self.meters - behind.meters : Infinity,
+    wheels,
+  }
 }
 
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
   const random = draws(r.seed)
   const t = r.t + dt
-  const aero = activeCard(r, 'aero'), slip = activeCard(r, 'slipstream'), rocket = activeCard(r, 'rocket-bone')
-  const toy = activeCard(r, 'squeaky-toy'), autopilot = activeCard(r, 'autopilot')
+  const aero = activeCard(r, 'aero'),
+    slip = activeCard(r, 'slipstream'),
+    rocket = activeCard(r, 'rocket-bone')
+  const toy = activeCard(r, 'squeaky-toy'),
+    autopilot = activeCard(r, 'autopilot')
 
   const racers = r.racers.map((x): Racer => {
     const near = around(r.racers, x)
@@ -154,37 +225,74 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     // What this rider wants to do.
     const frontSince = near.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd } = x
-    let want = effort, follow = false
+    let want = effort,
+      follow = false
     if (x.style) {
       const view: View = {
-        t: r.t, meters: x.meters, left: r.raceMeters - x.meters, raceMeters: r.raceMeters, legs: x.legs, tired: x.tired,
-        gapAhead: near.ahead ? near.gap : null, speedAhead: near.ahead?.speed ?? 0, gapBehind: near.behind ? near.gapBehind : null,
-        frontSeconds: frontSince === null ? 0 : r.t - frontSince, speed: x.speed, lastAttackEnd,
+        t: r.t,
+        meters: x.meters,
+        left: r.raceMeters - x.meters,
+        raceMeters: r.raceMeters,
+        legs: x.legs,
+        tired: x.tired,
+        gapAhead: near.ahead ? near.gap : null,
+        speedAhead: near.ahead?.speed ?? 0,
+        gapBehind: near.behind ? near.gapBehind : null,
+        frontSeconds: frontSince === null ? 0 : r.t - frontSince,
+        speed: x.speed,
+        lastAttackEnd,
       }
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
-      const done = (move.kind === 'chase' && near.gap < drafting.wheel + 1.5) || (move.kind === 'swap' && near.gapBehind > drafting.wheel * 1.2 && near.ahead !== null && r.t > move.from + 2)
-      if (done) { move = { ...move, kind: 'sit', effort: 0.92, least: r.t, until: r.t }; nextThink = Math.max(nextThink, r.t + 1) }
-      else if (r.t >= nextThink || r.t >= move.until) {
+      const done =
+        (move.kind === 'chase' && near.gap < drafting.wheel + 1.5) ||
+        (move.kind === 'swap' &&
+          near.gapBehind > drafting.wheel * 1.2 &&
+          near.ahead !== null &&
+          r.t > move.from + 2)
+      if (done) {
+        move = { ...move, kind: 'sit', effort: 0.92, least: r.t, until: r.t }
+        nextThink = Math.max(nextThink, r.t + 1)
+      } else if (r.t >= nextThink || r.t >= move.until) {
         const next = chooseMove(x.style, view, move, random.next)
-        if (next.kind !== move.kind && (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'intervals')) lastAttackEnd = r.t
+        if (
+          next.kind !== move.kind &&
+          (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'intervals')
+        )
+          lastAttackEnd = r.t
         move = next
-        nextThink = r.t + raceTuning.thinkLeast + random.next() * (raceTuning.thinkMost - raceTuning.thinkLeast)
+        nextThink =
+          r.t +
+          raceTuning.thinkLeast +
+          random.next() * (raceTuning.thinkMost - raceTuning.thinkLeast)
       }
-      ;({ effort: want, follow } = rideMove(x.style, view, move, drag))
+      const ridden = rideMove(x.style, view, move, drag)
+      want = ridden.effort
+      follow = ridden.follow
     }
 
     // What the legs and cards make of it.
-    const counted = isDog && rocket && want > 1 ? Math.min(want, cardTuning.rocketLimit) * 2 - 1 : want
-    const factor = isDog && aero ? cardTuning.aeroSpeed : toy?.target === x.id ? cardTuning.toySlow : 1
-    const pace = (d: number) => (isDog && autopilot ? autopilot.speed! : speedAt(counted, d) * factor)
+    const counted =
+      isDog && rocket && want > 1 ? Math.min(want, cardTuning.rocketLimit) * 2 - 1 : want
+    const factor =
+      isDog && aero ? cardTuning.aeroSpeed : toy?.target === x.id ? cardTuning.toySlow : 1
+    const pace = (d: number) =>
+      isDog && autopilot ? autopilot.speed! : speedAt(counted, d) * factor
     const alone = pace(1)
 
     // Sit on the wheel, or swing out and pass. Passing happens in the wind, so it has to be worth it alone.
     const close = near.ahead !== null && near.gap < drafting.wheel * 1.6
-    const faster = near.ahead !== null && alone > near.ahead.speed * (x.wide ? 1 : raceTuning.passMargin)
-    const beside = r.racers.some((o) => o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6)
+    const faster =
+      near.ahead !== null && alone > near.ahead.speed * (x.wide ? 1 : raceTuning.passMargin)
+    const beside = r.racers.some(
+      (o) =>
+        o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
+    )
     const swapping = move.kind === 'swap' && x.style !== null && frontSince !== null
-    const wide = swapping || (x.move.kind === 'swap' && move.kind === 'swap' && beside) || (!follow && close && faster) || (x.wide && beside)
+    const wide =
+      swapping ||
+      (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
+      (!follow && close && faster) ||
+      (x.wide && beside)
 
     let goal = wide ? alone : pace(drag)
     let settle: number = goal > x.speed ? raceTuning.accelerate : raceTuning.coast
@@ -203,10 +311,33 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     const threshold = x.style ? styles[x.style].threshold : 1
     const legs = x.style ? tire(x.legs, used / threshold, dt) : x.legs
     const tired = x.style ? (x.tired ? legs < legTuning.recovered : legs <= 0) : false
-    const finishedAt = meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
-    return { ...x, meters, speed, effort: used, draft: saving, wide, legs, tired, move, nextThink, frontSince, lastAttackEnd, finishedAt }
+    const finishedAt =
+      meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
+    return {
+      ...x,
+      meters,
+      speed,
+      effort: used,
+      draft: saving,
+      wide,
+      legs,
+      tired,
+      move,
+      nextThink,
+      frontSince,
+      lastAttackEnd,
+      finishedAt,
+    }
   })
 
-  const earned = autopilot || raceOver(r) ? { hand: r.hand, meter: r.meter } : earn(r, effort, dt, random.next)
-  return { ...r, t, racers, ...earned, active: r.active.filter((a) => t < a.until), seed: random.seed() }
+  const earned =
+    autopilot || raceOver(r) ? { hand: r.hand, meter: r.meter } : earn(r, effort, dt, random.next)
+  return {
+    ...r,
+    t,
+    racers,
+    ...earned,
+    active: r.active.filter((a) => t < a.until),
+    seed: random.seed(),
+  }
 }

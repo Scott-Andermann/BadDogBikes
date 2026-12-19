@@ -1,0 +1,28 @@
+{
+  "id": "neck-studded-collar",
+  "revision": "v1",
+  "changes": [
+    "domed studs and brass buckle"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.434,
+    0.112,
+    0.4266
+  ],
+  "triangles": 1008,
+  "sockets": [],
+  "nodes": [
+    "neck-studded-collar"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#442640",
+    "#A55362",
+    "#B9ACC9",
+    "#F2CB68"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

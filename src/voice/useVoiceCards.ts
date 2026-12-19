@@ -9,7 +9,8 @@ export type VoiceStatus = 'off' | 'waiting' | 'listening' | 'unavailable'
 /** Null where the native module isn't built in, so an older build still runs with taps only. */
 function recognizer(): typeof Recognizer | null {
   try {
-    return (require('expo-speech-recognition') as typeof import('expo-speech-recognition')).ExpoSpeechRecognitionModule
+    return (require('expo-speech-recognition') as typeof import('expo-speech-recognition'))
+      .ExpoSpeechRecognitionModule
   } catch {
     return null
   }
@@ -32,7 +33,11 @@ export async function enableVoice(): Promise<boolean> {
 }
 
 /** Listens for "play <card>" while voice is on and a card is held. Never needed: every card can be tapped. */
-export function useVoiceCards(on: boolean, hand: readonly CardId[], onPlay: (id: CardId) => void): VoiceStatus {
+export function useVoiceCards(
+  on: boolean,
+  hand: readonly CardId[],
+  onPlay: (id: CardId) => void,
+): VoiceStatus {
   const [status, setStatus] = useState<VoiceStatus>('waiting')
   const latest = useRef({ hand, onPlay })
   latest.current = { hand, onPlay }
@@ -41,7 +46,10 @@ export function useVoiceCards(on: boolean, hand: readonly CardId[], onPlay: (id:
   useEffect(() => {
     if (!wanted || status === 'unavailable') return
     const module = recognizer()
-    if (!module) { setStatus('unavailable'); return }
+    if (!module) {
+      setStatus('unavailable')
+      return
+    }
     let retry: ReturnType<typeof setTimeout> | undefined
     let done = false
     // One command per listening session: what was heard before a card was played must not play the next one.
@@ -51,10 +59,18 @@ export function useVoiceCards(on: boolean, hand: readonly CardId[], onPlay: (id:
       played = false
       try {
         module.start({
-          lang: 'en-US', interimResults: true, continuous: true, maxAlternatives: 3, contextualStrings: cardPhrases,
+          lang: 'en-US',
+          interimResults: true,
+          continuous: true,
+          maxAlternatives: 3,
+          contextualStrings: cardPhrases,
           requiresOnDeviceRecognition: Platform.OS !== 'web',
           // Keep the rider's music playing, and use the phone's own mic so headphones stay in music quality.
-          iosCategory: { category: 'playAndRecord', categoryOptions: ['mixWithOthers', 'defaultToSpeaker', 'allowBluetoothA2DP'], mode: 'default' },
+          iosCategory: {
+            category: 'playAndRecord',
+            categoryOptions: ['mixWithOthers', 'defaultToSpeaker', 'allowBluetoothA2DP'],
+            mode: 'default',
+          },
         })
       } catch {
         setStatus('unavailable')
@@ -74,10 +90,20 @@ export function useVoiceCards(on: boolean, hand: readonly CardId[], onPlay: (id:
         }
       }),
       module.addListener('error', (event) => {
-        if (['not-allowed', 'service-not-allowed', 'language-not-supported'].includes(event.error)) { done = true; setStatus('unavailable') }
+        if (
+          ['not-allowed', 'service-not-allowed', 'language-not-supported'].includes(event.error)
+        ) {
+          done = true
+          setStatus('unavailable')
+        }
       }),
       // Recognizers stop by themselves after silence or a result, so start again while a card is held.
-      module.addListener('end', () => { if (!done) { setStatus('waiting'); retry = setTimeout(start, 300) } }),
+      module.addListener('end', () => {
+        if (!done) {
+          setStatus('waiting')
+          retry = setTimeout(start, 300)
+        }
+      }),
     ]
     start()
     return () => {

@@ -3,11 +3,11 @@ import { Text, View } from 'react-native'
 import { color } from '../design/theme'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { tuning } from '../progression/tuning'
-import type { RepReport } from './profile'
+import type { Earnings } from './profile'
 import { Bar, Button, H, P, Panel } from './ui'
 
 /** Shows only when the Rep crossed a Club Rank. */
-export function RankUp({ report, onKennel }: { report: RepReport; onKennel: () => void }) {
+export function RankUp({ report, onKennel }: { report: Earnings; onKennel: () => void }) {
   const rank = rankForRep(report.repAfter)
   if (rank <= rankForRep(report.repBefore)) return null
   return (
@@ -26,7 +26,7 @@ const row = (label: string, value: number, note?: string) => (
   </View>
 )
 
-export function RepPanel({ report, depth }: { report: RepReport; depth?: number }) {
+export function RepPanel({ report, depth }: { report: Earnings; depth?: number }) {
   const rank = rankForRep(report.repAfter)
   const floor = repForRank(rank)
   const next = repForRank(rank + 1)
@@ -35,7 +35,7 @@ export function RepPanel({ report, depth }: { report: RepReport; depth?: number 
       <H size="sub">Rep earned</H>
       {report.rep.challengeRep > 0 && row('Challenges', report.rep.challengeRep, 'Grade × Streak')}
       {report.rep.raceRep > 0 && row('Finish', report.rep.raceRep, 'place × laps')}
-      {report.rep.upgradeRep > 0 && row('Upgrades', report.rep.upgradeRep)}
+      {report.rep.upgradeRep > 0 && row('Bonuses', report.rep.upgradeRep)}
       {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
       {report.rep.bossRep > 0 && row('Boss', report.rep.bossRep, `Depth ${depth}`)}
       {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `day ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}

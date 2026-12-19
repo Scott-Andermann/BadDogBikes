@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import type { ChallengeResult } from '../game/ledger'
-import { applyRace, applyRide, equip, newProfile, pickOffer, restoreProfile } from './profile'
+import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, newProfile, pickOffer, restoreProfile, setFtp, setRiderKg, type RouteResult } from './profile'
 
 const rec = (over: Partial<ChallengeResult>): ChallengeResult => ({
   grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, bonusRep: 0, repMultiplier: 1, ...over,
@@ -49,15 +48,51 @@ describe('applying a finished Ride', () => {
   })
 })
 
+it('the Saint Bernard earns half as much again for minutes ridden, and nothing extra for Challenges', () => {
+  const start = { ...newProfile(), owned: [...newProfile().owned, 'saint-bernard'] }
+  const ride = { type: 'Threshold' as const, records: [rec({ grade: 'Gold', streak: 0 })], minutesRidden: 30, forfeited: false }
+  const { rep } = applyRide(equip(start, 'dog', 'saint-bernard'), ride, '2026-12-14').report
+  expect(rep.ridingRep).toBe(90)
+  expect(rep.challengeRep).toBe(100)
+})
+
 describe('Depth per Region', () => {
   it('a Blue Hour Boss win deepens only Blue Hour', () => {
     const { profile } = applyRide(newProfile(), { type: 'Endurance', records: [bossWin], minutesRidden: 60, forfeited: false }, '2026-12-14')
-    expect(profile.depths).toEqual({ Threshold: 1, Endurance: 2 })
+    expect(profile.depths).toEqual({ Threshold: 1, Endurance: 2, 'VO2 Max': 1 })
   })
 
   it('keeps the Depth from a save made before Regions, and from one made after', () => {
     expect(restoreProfile({ rep: 900, depth: 4 })).toMatchObject({ rep: 900, depths: { Threshold: 4, Endurance: 1 } })
-    expect(restoreProfile({ depths: { Threshold: 2, Endurance: 3 } }).depths).toEqual({ Threshold: 2, Endurance: 3 })
+    expect(restoreProfile({ depths: { Threshold: 2, Endurance: 3 } }).depths).toEqual({ Threshold: 2, Endurance: 3, 'VO2 Max': 1 })
+  })
+})
+
+describe('Ramp Test and FTP', () => {
+  const test = { minutesRidden: 12, ftp: 280, bestMinuteWatts: 373 }
+
+  it('a finished Ramp Test keeps the Chain under 20 minutes, but leaves FTP for the rider to accept', () => {
+    const { profile, earnings } = applyRampTest(newProfile(), test, '2026-12-14')
+    expect(profile).toMatchObject({ ftp: 250, ftpSource: null, chain: { length: 1 } })
+    expect(earnings.rep).toMatchObject({ ridingRep: 24, chainRep: 25 })
+  })
+
+  it('a Ramp Test stopped before a full minute earns only its minutes', () => {
+    const { profile, earnings } = applyRampTest(newProfile(), { minutesRidden: 5, ftp: null, bestMinuteWatts: null }, '2026-12-14')
+    expect(profile.chain.length).toBe(0)
+    expect(earnings.rep.total).toBe(10)
+  })
+
+  it('saves a new FTP with its source, and refuses one no rider has', () => {
+    expect(setFtp(newProfile(), 279.6, 'tested')).toMatchObject({ ftp: 280, ftpSource: 'tested' })
+    const p = newProfile()
+    expect(setFtp(p, 0, 'entered')).toBe(p)
+    expect(setFtp(p, NaN, 'entered')).toBe(p)
+  })
+
+  it('asks riders with older saves for their FTP, once', () => {
+    expect(restoreProfile({ rep: 900, ftp: 250 }).ftpSource).toBeNull()
+    expect(restoreProfile({ ftp: 230, ftpSource: 'entered' })).toMatchObject({ ftp: 230, ftpSource: 'entered' })
   })
 })
 
@@ -76,6 +111,69 @@ describe('offers and equipping', () => {
     expect(equip(p, 'head', 'paper-fixie')).toBe(p)
     expect(equip(p, 'bike', null)).toBe(p)
     expect(equip(p, 'neck', null).rig.neck).toBeNull()
+  })
+})
+
+describe('Route Rides', () => {
+  const ride = (over: Partial<RouteResult> = {}): RouteResult => ({ routeId: 'route-hill', minutesRidden: 12, finishSeconds: 600, lengthMeters: 4000, climbMeters: 150, ...over })
+  const day = '2026-12-14'
+
+  it('an old save loads with default weight and no best times; unusable saved values fall back', () => {
+    expect(restoreProfile({ rep: 10 })).toMatchObject({ riderKg: 75, routeBests: {} })
+    expect(restoreProfile({ riderKg: 'heavy', routeBests: [] } as never)).toMatchObject({ riderKg: 75, routeBests: {} })
+    expect(restoreProfile({ riderKg: 82, routeBests: { good: 600, zero: 0, text: 'fast', nan: NaN } as never })).toMatchObject({ riderKg: 82, routeBests: { good: 600 } })
+  })
+
+  it('keeps rider weight between 35 and 180 kg', () => {
+    expect(setRiderKg(newProfile(), 20).riderKg).toBe(35)
+    expect(setRiderKg(newProfile(), 500).riderKg).toBe(180)
+    expect(setRiderKg(newProfile(), 82).riderKg).toBe(82)
+    const p = newProfile()
+    expect(setRiderKg(p, NaN)).toBe(p)
+  })
+
+  it('a first finish sets the best without the best-time bonus', () => {
+    const { profile, report } = applyRouteRide(newProfile(), ride(), day)
+    expect(profile.routeBests).toEqual({ 'route-hill': 600 })
+    expect(report).toMatchObject({ previousBest: null, isBest: true })
+    expect(report.rep.routeRep).toBe(4 * 5 + 150 * 0.5)
+  })
+
+  it('a faster finish earns the 50 Rep bonus; a slower one keeps the old best', () => {
+    const first = applyRouteRide(newProfile(), ride(), day).profile
+    const faster = applyRouteRide(first, ride({ finishSeconds: 590 }), day)
+    expect(faster.profile.routeBests['route-hill']).toBe(590)
+    expect(faster.report).toMatchObject({ previousBest: 600, isBest: true })
+    expect(faster.report.rep.routeRep).toBe(95 + 50)
+
+    const slower = applyRouteRide(first, ride({ finishSeconds: 650 }), day)
+    expect(slower.profile.routeBests['route-hill']).toBe(600)
+    expect(slower.report).toMatchObject({ previousBest: 600, isBest: false })
+    expect(slower.report.rep.routeRep).toBe(95)
+
+    expect(applyRouteRide(first, ride({ finishSeconds: 600 }), day).report.isBest).toBe(false)
+  })
+
+  it('a Forfeit changes no best and earns no route Rep, but keeps riding Rep', () => {
+    const first = applyRouteRide(newProfile(), ride(), day).profile
+    const { profile, report } = applyRouteRide(first, ride({ finishSeconds: null, minutesRidden: 12 }), day)
+    expect(profile.routeBests).toEqual({ 'route-hill': 600 })
+    expect(report.rep.routeRep).toBe(0)
+    expect(report.rep.ridingRep).toBe(24)
+    expect(report.isBest).toBe(false)
+    expect(profile.rep).toBe(first.rep + report.rep.total)
+  })
+
+  it('counts the Ride, extends the Chain and grants Offers like any Ride, and leaves Depths alone', () => {
+    const start = { ...newProfile(), rep: 450 }
+    const { profile, report } = applyRouteRide(start, ride({ minutesRidden: 25 }), day)
+    expect(profile.rideCount).toBe(1)
+    expect(profile.chain).toEqual({ length: 1, lastRideDay: day })
+    expect(report).toMatchObject({ chainAfter: 1, chainBonusEligible: true, qualifying: true, repBefore: 450 })
+    expect(report.rep.chainRep).toBe(25)
+    expect(report.newOffers.map((o) => o.rank)).toEqual([2])
+    expect(profile.pendingOffers).toEqual(report.newOffers)
+    expect(profile.depths).toEqual(start.depths)
   })
 })
 

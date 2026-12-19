@@ -1,0 +1,52 @@
+{
+  "id": "dog-dalmatian",
+  "revision": "v2",
+  "changes": [
+    "Asymmetric mask and hanging ears",
+    "Spotted coat and curled pink tongue"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.7239,
+    1.5889,
+    1.3777
+  ],
+  "triangles": 13047,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#2B1B38",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFF5E7"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

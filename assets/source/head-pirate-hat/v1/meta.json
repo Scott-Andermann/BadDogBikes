@@ -1,0 +1,29 @@
+{
+  "id": "head-pirate-hat",
+  "revision": "v1",
+  "changes": [
+    "Lilac tricorn with hound skull, crossbones and plume"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5855,
+    0.2863,
+    0.5956
+  ],
+  "triangles": 3746,
+  "sockets": [],
+  "nodes": [
+    "head-pirate-hat"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

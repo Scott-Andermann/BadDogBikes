@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { spokenCard } from './cardCommand'
 
 describe('voice card commands', () => {

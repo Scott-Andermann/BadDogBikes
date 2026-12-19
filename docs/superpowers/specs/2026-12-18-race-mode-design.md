@@ -125,7 +125,7 @@ Messages carry a list of riders instead of one Rival. Riders share the Dog's lin
 
 ## Documents to change
 
-New ADR 0007: a Race has no Plan, so the floor of ADR 0001 has nothing to protect there, and drafting and cards may ease the load; speed uses drag physics instead of ADR 0006. Glossary: Race, Draft, Attack, Surge, Card.
+New ADR 0008: a Race has no Plan, so the floor of ADR 0001 has nothing to protect there, and drafting and cards may ease the load; speed uses drag physics instead of ADR 0006. Glossary: Race, Draft, Attack, Surge, Card.
 
 ## Testing
 

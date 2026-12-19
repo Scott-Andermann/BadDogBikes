@@ -1,0 +1,28 @@
+{
+  "id": "neck-champion-sash",
+  "revision": "v1",
+  "changes": [
+    "star rosette and gold piping"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.4318,
+    0.3782,
+    0.5719
+  ],
+  "triangles": 976,
+  "sockets": [],
+  "nodes": [
+    "neck-champion-sash"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#CE348B",
+    "#F2CB68",
+    "#F477DC",
+    "#F5F0FA"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

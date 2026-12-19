@@ -2,7 +2,7 @@
 
 > Triage: `needs-triage` (no issue tracker yet; apply this label when published)
 
-Vocabulary follows [GLOSSARY.md](../GLOSSARY.md). Respects [ADR 0001](adr/0001-game-never-compromises-the-workout.md) and [ADR 0002](adr/0002-expo-and-skia-not-a-game-engine.md).
+Vocabulary follows [GLOSSARY.md](../GLOSSARY.md). Respects [ADR 0001](adr/0001-game-never-compromises-the-workout.md) and [ADR 0003](adr/0003-unity-race-scene-in-expo.md).
 
 ## Problem Statement
 
@@ -127,18 +127,26 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 79. As a rider, I want a daily Chain that survives one rest day, so that I'm rewarded for consistency without being pushed to overtrain.
 80. As a rider, I want each Club Rank to let me pick 1 of 3 new items, with unpicked items coming back later, so that I'm never punished for a choice.
 
+### GPS Routes
+
+- As a rider, I want to turn a GPX file with elevation into a Route and select it from Home. The importer caps the route at 20 km and lets me select a section of a longer file.
+- As a rider, I want to ride the road at its recorded scale, feel the difference between climbs and descents in the simulation, and get a finish time and personal best.
+- As a rider, I want advance notice of sharp corners and a clear Speed Trap result so I can ease off to avoid Time Penalties.
+
+Route Rides use simulated pedal input. The importer runs locally from the repo and requires a Unity rebuild to show newly imported 3D assets. In-app GPX imports and physical trainer braking are out of scope for this release.
+
 ## Implementation Decisions
 
 ### Stack
 
 - Expo + React Native, TypeScript throughout, targeting iOS and Android phones.
-- React Native Skia for the 2.5D neon ride screen (perspective grid, glowing line-art Dogs, particle trails), animated on the UI thread.
+- A Unity scene inside the Expo app for the 3D race ([ADR 0003](adr/0003-unity-race-scene-in-expo.md)). React Native draws the data, pads and menus on top.
 - A native BLE library for FTMS trainer control and heart rate.
 - On-device persistence only; no accounts or backend in v1.
 
 ### Modules
 
-Core logic modules are pure TypeScript with no React, Skia or BLE dependencies, so they can be tested and reasoned about in isolation.
+Core logic modules are pure TypeScript with no React, Unity or BLE dependencies, so they can be tested and reasoned about in isolation.
 
 1. **Plan Builder** (deep, pure). Input: Level Type, duration, Depth, FTP. Output: a Plan, an ordered list of phases (warm-up, Challenge, Recovery, cool-down) each with duration and absolute target watts, plus Drill markers for Endurance. Encodes zone definitions and Depth-based progression. Invariant: deeper Depth never yields an easier Plan for the same Level Type and duration.
 2. **Run Generator** (deep, pure, seeded). Input: Plan, Region, Depth, seed, unlocked content. Output: a Map of Nodes: each Challenge gets a Node with branches assigning Rival, Reward type, optional Shop/Event. Invariants: the Map never alters the Plan; the final Node is always the Region Boss; same inputs and seed produce the same Map.
@@ -153,7 +161,7 @@ Core logic modules are pure TypeScript with no React, Skia or BLE dependencies, 
 
 ### UI
 
-- Ride screen (Skia): race lane with my Dog and the Rival/Boss/Pacer, neon perspective grid, training data overlay, full-screen Shortcut target while a Shortcut is open.
+- Ride screen (Unity): the street with my Dog and the Rival/Boss/Pacer, training data overlay, full-screen Shortcut target while a Shortcut is open.
 - Recovery overlay: up to three large options with countdown; auto-pick on timeout.
 - Map preview during warm-up.
 - Home / Ride setup (Level Type, duration, Depth, Dog), Region screens, Dog kennel and cosmetics, Ride history, end-of-Ride summary, trainer pairing, FTP onboarding.
@@ -182,7 +190,7 @@ A good test catches a plausible bug by asserting observable behavior at a module
 - **FTMS Codec**: decoding and encoding checked against example byte sequences from the FTMS specification.
 - **FIT Exporter**: an exported Ride decodes back to the same samples with a standard FIT decoder.
 
-**Not tested:** Skia ride screen rendering, static screens and layout, and Progression Store reads/writes (add tests when schema migrations exist).
+**Not tested:** Unity race scene rendering, static screens and layout, and Progression Store reads/writes (add tests when schema migrations exist).
 
 **Prior art:** none yet; this is a new codebase. These tests establish the patterns.
 

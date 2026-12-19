@@ -22,12 +22,14 @@ export const drafting = {
   lineSaving: 0.38,
 } as const
 
-const watts = (v: number, drag: number) => ((road.rolling + road.drag * drag * v * v) * v) / road.drivetrain
+const watts = (v: number, drag: number) =>
+  ((road.rolling + road.drag * drag * v * v) * v) / road.drivetrain
 
 /** Real-world speed for watts, by bisection: the curve only ever rises. */
 function realSpeed(power: number, drag: number): number {
   if (power <= 0) return 0
-  let low = 0, high = 40
+  let low = 0,
+    high = 40
   for (let i = 0; i < 26; i++) {
     const mid = (low + high) / 2
     if (watts(mid, drag) < power) low = mid
@@ -39,10 +41,12 @@ function realSpeed(power: number, drag: number): number {
 const scale = ftpSpeed / realSpeed(road.ftpWatts, 1)
 
 /** Steady track speed for an effort. `drag` is the share of air drag left: 1 alone, less in a draft. */
-export const speedAt = (effort: number, drag = 1): number => realSpeed(effort * road.ftpWatts, drag) * scale
+export const speedAt = (effort: number, drag = 1): number =>
+  realSpeed(effort * road.ftpWatts, drag) * scale
 
 /** The effort it takes to hold a track speed. */
-export const effortFor = (speed: number, drag = 1): number => watts(speed / scale, drag) / road.ftpWatts
+export const effortFor = (speed: number, drag = 1): number =>
+  watts(speed / scale, drag) / road.ftpWatts
 
 /** Share of air drag saved `gap` track meters behind a rider, with `wheels` riders in line ahead. */
 export function draftSaving(gap: number, wheels: number, reach: number = drafting.reach): number {

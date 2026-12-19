@@ -1,0 +1,29 @@
+{
+  "id": "head-jet-visor",
+  "revision": "v1",
+  "changes": [
+    "Raised flight shield and twin boosters"
+  ],
+  "role": "head",
+  "bounds": [
+    0.6765,
+    0.295,
+    0.624
+  ],
+  "triangles": 860,
+  "sockets": [],
+  "nodes": [
+    "head-jet-visor"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#475288",
+    "#54DDF0",
+    "#F5F0FA",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

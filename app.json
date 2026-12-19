@@ -14,6 +14,16 @@
           "microphonePermission": "badDogBikes listens for \"play\" and a card's name during a Race, only if you turn Voice cards on.",
           "speechRecognitionPermission": "badDogBikes recognizes card names on your device during a Race, only if you turn Voice cards on."
         }
+      ],
+      "expo-font",
+      "expo-sharing",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "Allow BadDogBikes to connect to your trainer and heart rate strap."
+        }
       ]
     ],
     "ios": {
@@ -21,6 +31,8 @@
     },
     "android": {
       "package": "com.baddogbikes.app"
-    }
+    },
+    "version": "0.1.0",
+    "scheme": "baddogbikes"
   }
 }

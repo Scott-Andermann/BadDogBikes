@@ -7,8 +7,21 @@ export type DemoRider = { effort: number; legs: number; tired: boolean }
 export const freshRider = (): DemoRider => ({ effort: 0, legs: 1, tired: false })
 
 /** `load` is what the trainer asks of each turn of the pedals: less than 1 on Autopilot. */
-export function rideDemo(r: DemoRider, held: { pedal: boolean; push: boolean }, load: number, dt: number, wobble = 0): DemoRider {
-  const asked = held.push && held.pedal ? demoRider.sprint : held.push ? demoRider.push : held.pedal ? demoRider.pedal : 0
+export function rideDemo(
+  r: DemoRider,
+  held: { pedal: boolean; push: boolean },
+  load: number,
+  dt: number,
+  wobble = 0,
+): DemoRider {
+  const asked =
+    held.push && held.pedal
+      ? demoRider.sprint
+      : held.push
+        ? demoRider.push
+        : held.pedal
+          ? demoRider.pedal
+          : 0
   const goal = Math.min(asked, r.tired ? tactics.tiredCap : Infinity) * load * (1 + wobble)
   const effort = r.effort + (goal - r.effort) * Math.min(1, dt / demoRider.responseSeconds)
   const legs = tire(r.legs, effort, dt)

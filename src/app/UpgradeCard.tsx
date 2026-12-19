@@ -10,17 +10,19 @@ type Props = {
   copies: number
   selected: boolean
   side?: number
+  narrow?: boolean
   onPress: () => void
 }
 
-export function UpgradeCard({ upgrade, artwork, copies, selected, side = 0, onPress }: Props) {
+export function UpgradeCard({ upgrade, artwork, copies, selected, side = 0, narrow, onPress }: Props) {
+  const covered = narrow ? 24 : 37 // how much of a side card the next one hides
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }}
       accessibilityLabel={`${upgrade.name}: ${upgrade.text(copies)}`} onPress={onPress}
       style={({ pressed }) => [s.card, selected && s.selected, pressed && { borderColor: color.pressed }]}>
       <Image source={artwork} accessible={false} style={s.art} />
-      <View style={[s.plate, { paddingLeft: side > 0 ? 37 : 0, paddingRight: side < 0 ? 37 : 0 }]}>
-        <Text style={[s.name, side !== 0 && { fontSize: 14 }]}>{upgrade.name}</Text>
+      <View style={[s.plate, { paddingLeft: side > 0 ? covered : 0, paddingRight: side < 0 ? covered : 0 }]}>
+        <Text style={[s.name, side !== 0 && { fontSize: 14 }, narrow && s.narrowName]}>{upgrade.name}</Text>
       </View>
     </Pressable>
   )
@@ -49,15 +51,17 @@ export function UpgradeHand({ offer, owned, preview, choice, seconds, onPick }: 
     <View>
       <View style={s.hand} {...swipe.panHandlers}>
         {offer.map((id, i) => {
-          const side = (i - center + 4) % 3 - 1
+          // Three cards turn like a wheel around the middle one. Four keep their places, so each stays in reach.
+          const four = offer.length > 3
+          const side = four ? i - center : (i - center + 4) % 3 - 1
           const option = upgrade(id)
           return (
             <View key={id} style={[s.slot, {
-              left: `${50 + side * 26}%`, top: side ? 24 : 0, zIndex: side ? 0 : 1,
-              transform: [{ rotate: `${side * 12}deg` }],
-            }]}>
+              left: `${four ? 50 + (i - 1.5) * 23 : 50 + side * 26}%`, top: side ? 24 : 0, zIndex: 10 - Math.abs(side),
+              transform: [{ rotate: `${four ? (i - 1.5) * 5 : side * 12}deg` }],
+            }, four && s.narrow]}>
               <UpgradeCard upgrade={option} artwork={upgradeArt[id]} copies={copies(id)}
-                side={side} selected={choice === id} onPress={() => onPick(i)} />
+                side={side} narrow={four} selected={choice === id} onPress={() => onPick(i)} />
             </View>
           )
         })}
@@ -73,6 +77,8 @@ export function UpgradeHand({ offer, owned, preview, choice, seconds, onPick }: 
 const s = StyleSheet.create({
   hand: { height: 210 },
   slot: { position: 'absolute', width: 128, marginLeft: -64 },
+  narrow: { width: 100, marginLeft: -50 },
+  narrowName: { fontSize: 13, lineHeight: 15 },
   card: {
     borderWidth: 3, borderRadius: radius.control, padding: 3,
     borderColor: color.outline, backgroundColor: color.background,

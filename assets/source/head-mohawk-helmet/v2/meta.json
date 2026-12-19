@@ -1,0 +1,28 @@
+{
+  "id": "head-mohawk-helmet",
+  "revision": "v2",
+  "changes": [
+    "Seven swept neon spikes"
+  ],
+  "role": "head",
+  "bounds": [
+    0.472,
+    0.364,
+    0.6158
+  ],
+  "triangles": 3422,
+  "sockets": [],
+  "nodes": [
+    "head-mohawk-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#475288",
+    "#F477DC",
+    "#FF4489"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

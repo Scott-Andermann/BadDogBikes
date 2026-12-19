@@ -5,9 +5,9 @@ import { RaceStrip2D, type Strip } from './RaceStrip2D'
 
 /**
  * The race area. With Unity running it is a transparent window onto the Unity layer behind the
- * screens; otherwise it draws the 2D strip. `children` are overlays drawn on top either way.
+ * screens; otherwise it draws the supplied fallback or the 2D strip.
  */
-export function RaceView({ style, strip, children }: { style?: ViewStyle; strip: Strip; children?: ReactNode }) {
+export function RaceView({ style, strip, fallback, children }: { style?: ViewStyle; strip?: Strip; fallback?: ReactNode; children?: ReactNode }) {
   const host = useRaceHost()
   const box = useRef<ComponentRef<typeof View>>(null)
   const [width, setWidth] = useState(300)
@@ -21,7 +21,7 @@ export function RaceView({ style, strip, children }: { style?: ViewStyle; strip:
       onLayout={(e) => { setWidth(e.nativeEvent.layout.width); report() }}
       style={[{ overflow: 'hidden', backgroundColor: host.renderer === 'unity' ? 'transparent' : '#120A1C' }, style]}
     >
-      {host.renderer !== 'unity' && <RaceStrip2D width={width} {...strip} />}
+      {host.renderer !== 'unity' && (fallback ?? (strip && <RaceStrip2D width={width} {...strip} />))}
       {children}
     </View>
   )

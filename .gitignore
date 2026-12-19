@@ -21,3 +21,8 @@ unity/BadDogRace/*.slnx
 unity/BadDogRace/*.sln
 unity/BadDogRace/Data/
 __pycache__/
+/.expo-shared/
+/web-build/
+/build/
+/evidence/
+.superpowers/

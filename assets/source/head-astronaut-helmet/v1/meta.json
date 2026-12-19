@@ -1,0 +1,32 @@
+{
+  "id": "head-astronaut-helmet",
+  "revision": "v1",
+  "changes": [
+    "Open white flight shell with raised gold shield, radio and antenna"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5664,
+    0.2739,
+    0.5259
+  ],
+  "triangles": 3652,
+  "sockets": [],
+  "nodes": [
+    "head-astronaut-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#392747",
+    "#54DDF0",
+    "#59668E",
+    "#BD7535",
+    "#F2CB68",
+    "#F5F0FA",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

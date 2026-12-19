@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { draftSaving, effortFor, speedAt } from './physics'
 
 // Expected shares come from the road-cycling power equation for an 83 kg rider, worked out by hand in the design doc.
@@ -20,7 +19,8 @@ describe('race physics', () => {
   })
 
   it('fades the draft to nothing as the gap opens', () => {
-    const near = draftSaving(3.4, 1), middle = draftSaving(8, 1)
+    const near = draftSaving(3.4, 1),
+      middle = draftSaving(8, 1)
     expect(near).toBeGreaterThan(middle)
     expect(middle).toBeGreaterThan(0)
     expect(draftSaving(14, 1)).toBe(0)

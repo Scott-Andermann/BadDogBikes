@@ -1,0 +1,127 @@
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class ImportRoute(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.runtime = self.root / 'assets/runtime'
+        self.source = self.root / 'assets/source'
+        self.registry = self.runtime / 'routes.json'
+        self.generated = self.root / 'src/race/routes.generated.ts'
+        self.cli = self.root / 'scripts/import-route.py'
+        self.cli.parent.mkdir()
+        self.runtime.mkdir(parents=True)
+        self.generated.parent.mkdir(parents=True)
+        shutil.copytree(ROOT / 'assets/source/route-kit', self.source / 'route-kit',
+                        ignore=shutil.ignore_patterns('__pycache__', 'test_*'))
+        if (ROOT / 'scripts/import-route.py').exists():
+            shutil.copyfile(ROOT / 'scripts/import-route.py', self.cli)
+        self.gpx = self.root / 'private.gpx'
+        self.blender = self.root / 'blender'
+        self.calls = self.root / 'blender.calls'
+        self.blender.write_text(f'#!{sys.executable}\n' + """
+import os
+from pathlib import Path
+import sys
+source, runtime = map(Path, sys.argv[-2:])
+with open(os.environ['BLENDER_CALLS'], 'a') as calls:
+    calls.write('build\\n')
+for name in ('track.fbx', 'sky.fbx'):
+    (runtime / name).write_text('mesh')
+for name in ('meta.json', 'preview.png', 'profile.png'):
+    (source / name).write_text('preview')
+raise SystemExit(int(os.environ['BLENDER_EXIT']))
+""")
+        self.blender.chmod(0o755)
+
+    def write_route(self, length=1000):
+        # Sparse planned route on the equator, with longitude proportional to meters.
+        self.gpx.write_text(f'<gpx><rte><rtept lat="0" lon="41"><ele>320</ele></rtept>'
+                            f'<rtept lat="0" lon="{41 + length / 111319.49}"><ele>350</ele></rtept>'
+                            '</rte></gpx>')
+
+    def run_import(self, *args, name='Hill "East"', blender_exit=0):
+        return subprocess.run(
+            [sys.executable, str(self.cli), str(self.gpx), '--name', name, *args],
+            cwd=self.root, text=True, capture_output=True,
+            env={**os.environ, 'BLENDER': str(self.blender), 'BLENDER_CALLS': str(self.calls),
+                 'BLENDER_EXIT': str(blender_exit)},
+        )
+
+    def test_oversize_is_rejected_before_building(self):
+        self.write_route(20800)
+        result = self.run_import()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('20 km', result.stderr)
+        self.assertIn('--from-km', result.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_nonfinite_trim_is_rejected_before_building(self):
+        self.write_route()
+        result = self.run_import('--to-km', 'nan')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('--to-km must be a finite number', result.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_check_reports_route_without_creating_outputs(self):
+        self.write_route()
+        result = self.run_import('--check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('1.00 km', result.stdout)
+        self.assertIn('climb', result.stdout)
+        self.assertFalse(self.calls.exists())
+        self.assertFalse(self.registry.exists())
+        self.assertFalse(self.generated.exists())
+        self.assertEqual(list(self.source.glob('route-*/v1')), [])
+        self.assertFalse((self.source / 'route-kit/__pycache__').exists())
+
+    def test_replacement_failure_retains_the_previous_build_and_registry(self):
+        self.write_route()
+        result = self.run_import()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        original_files = (self.registry.read_bytes(), self.generated.read_bytes())
+        route = self.runtime / 'route-hill-east/v1'
+        original_layout = (route / 'layout.json').read_bytes()
+        self.write_route(1400)
+        result = self.run_import('--replace', blender_exit=2)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Blender', result.stderr)
+        self.assertEqual(original_files, (self.registry.read_bytes(), self.generated.read_bytes()))
+        self.assertEqual((route / 'layout.json').read_bytes(), original_layout)
+        self.assertEqual(list(self.runtime.glob('route-*')), [route.parent])
+
+    def test_registered_layout_matches_the_exported_open_line_and_escapes_name(self):
+        self.write_route()
+        name = 'Hill "East"'
+        result = self.run_import(name=name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        entry, = json.loads(self.registry.read_text())
+        route = self.runtime / entry['folder']
+        self.assertEqual(entry['id'], 'route-hill-east')
+        self.assertEqual(entry['name'], name)
+        layout = json.loads((route / 'layout.json').read_text())
+        line = json.loads((route / 'racing-line.json').read_text())
+        self.assertEqual(layout['name'], name)
+        self.assertAlmostEqual(layout['lengthMeters'], line['lengthMeters'])
+        self.assertEqual(line['points'][0][:2], [0, 0])
+        self.assertFalse(line['closed'])
+        self.assertEqual(line['shortcuts'], [])
+        self.assertIn(f"../../assets/runtime/{entry['folder']}/layout.json", self.generated.read_text())
+        self.assertEqual(self.run_import().returncode, 1)
+        self.assertEqual(self.calls.read_text(), 'build\n')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { icons } from '../design/art'
+import type { RideRecording } from '../core/ride-fit'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { streakMultiplier } from '../progression/rep'
+import { exportRideFit } from './exportRideFit'
 import type { RideReport, RideResult } from './profile'
 import { RankUp, RepPanel } from './repPanels'
 import { Button, GradeBadge, H, IconRow, P, Panel } from './ui'
@@ -12,6 +15,15 @@ const note = { color: color.secondary, fontSize: 13 } as const
 type Props = { ride: RideResult; report: RideReport; onKennel: () => void; onHome: () => void }
 
 export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const exportFit = async (recording: RideRecording) => {
+    setExporting(true)
+    setExportError(null)
+    const outcome = await exportRideFit(recording)
+    setExportError(outcome === 'shared' ? null : outcome)
+    setExporting(false)
+  }
   const passes = ride.records.filter((r) => r.passed).length
 
   return (
@@ -31,7 +43,7 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
               <P>{r.passed ? 'Pass' : 'Missed'}{r.raceWon ? ' · race won' : ''}</P>
               {r.shieldUsed && <IconRow source={upgradeArt['streak-keeper']}><Text style={note}>shielded</Text></IconRow>}
               {r.bumped && <IconRow source={icons.nose}><Text style={note}>+1 Grade</Text></IconRow>}
-              <Text style={note}>×{streakMultiplier(r.streak).toFixed(1)}</Text>
+              <Text style={note}>×{streakMultiplier(r.streak, r.streakCap).toFixed(1)}</Text>
             </View>
             <GradeBadge grade={r.grade} />
           </View>
@@ -51,6 +63,13 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
           <H>{report.depthAfter}{report.depthAfter > report.depthBefore ? ' ⬆\uFE0E' : ''}</H>
         </Panel>
       </View>
+
+      {ride.recording && (
+        <View style={{ gap: space.sm }}>
+          <Button kind="secondary" label={exporting ? 'Exporting…' : 'Export FIT'} disabled={exporting} onPress={() => exportFit(ride.recording!)} />
+          {exportError && <P dim>{exportError}</P>}
+        </View>
+      )}
 
       <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
     </ScrollView>

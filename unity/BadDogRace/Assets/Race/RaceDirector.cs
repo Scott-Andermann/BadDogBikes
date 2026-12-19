@@ -45,7 +45,7 @@ public class RaceDirector : MonoBehaviour
             dog = new RaceMessages.Part { id = "terrier", color = "#FF786A" },
             bike = new RaceMessages.Part { id = "coral-bmx", color = "#FF786A" },
             neck = new RaceMessages.Part { id = "red-bandana", color = "#FF5A6E" },
-            trail = new RaceMessages.Part { id = "cyan-streak", color = "#54DDF0" },
+            trail = new RaceMessages.Part { id = Argument("-raceTrail", "cyan-streak"), color = "#54DDF0" },
             rivals = new[] { Npc("greyhound", "alley-cruiser", "#AC8AFF"), Npc("terrier", "paper-fixie", "#FF786A"), Npc("greyhound", "coral-bmx", "#F2CB68") }
                 .Take(InLinePreview ? 3 : 1).ToArray(),
         });
@@ -57,14 +57,22 @@ public class RaceDirector : MonoBehaviour
     /// `-raceInLine` previews Race mode: a line of riders instead of one Rival.
     static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
 
+    public RaceTrack Track => track;
+    public string TrackName => trackName;
+
+    /// For screenshots: puts the attract ride at `meters`.
+    public void Seek(float meters) => attractMeters = meters;
+
     void OnDestroy() => RaceMessages.RigReceived -= OnRig;
 
-    /// `-raceTrack <name>` picks the preview's track; React Native picks it otherwise.
-    static string StartTrack()
+    /// `-raceTrack <name>` picks the preview's track and `-raceTrail <id>` its Trail; React Native picks it otherwise.
+    static string StartTrack() => Argument("-raceTrack", RaceTheme.Default);
+
+    static string Argument(string name, string fallback)
     {
         var args = System.Environment.GetCommandLineArgs();
-        var i = System.Array.IndexOf(args, "-raceTrack");
-        return i >= 0 && i + 1 < args.Length ? args[i + 1] : RaceTheme.Default;
+        var i = System.Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
     }
 
     /// Camera, light and effects, shared by every track.
@@ -106,14 +114,14 @@ public class RaceDirector : MonoBehaviour
         trackName = name;
         if (world) { world.SetActive(false); Destroy(world); }
         world = new GameObject("World " + name);
-        var theme = RaceTheme.For(name);
 
         var solid = RaceLook.Make(outline: 0f);
         solid.SetColor("_RimColor", Color.black); // rim light is for riders; on flat road it bands at grazing angles
         var glow = RaceLook.Make(emission: 2.5f, outline: 0f);
         var model = Instantiate(Resources.Load<GameObject>($"Tracks/{name}/track"), world.transform);
         RaceLook.Apply(model, solid, glow);
-        track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text);
+        track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
+        var theme = RaceTheme.For(track.Theme);
 
         var backdrop = RaceLook.Make(emission: 1f, outline: 0f);
         backdrop.SetFloat("_FogAmount", 0f);
@@ -137,7 +145,7 @@ public class RaceDirector : MonoBehaviour
         sun.color = theme.sun;
         cam.GetComponent<Camera>().backgroundColor = theme.fog;
         bloom.intensity.Override(theme.bloom);
-        attractMeters = track.ShortcutEntry[0] - 70f;
+        attractMeters = track.AttractStart;
         snapCamera = true;
     }
 
@@ -164,11 +172,12 @@ public class RaceDirector : MonoBehaviour
     RaceFrame Current()
     {
         if (Time.time - lastFrameAt < 2f && frames.HasFrame) return frames.Sample(Time.time);
-        // Attract loop: ride at a steady pace with a rival nearby, taking the first Shortcut each lap.
-        attractMeters += 15f * Time.deltaTime;
+        // Attract loop: ride at a steady pace, taking the first Shortcut each lap, with a rival nearby on a closed track.
+        // A route is ridden start to finish, then starts over.
+        attractMeters = track.AttractLoop(attractMeters + 15f * Time.deltaTime);
         var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1 };
-        var here = Mathf.Repeat(attractMeters, track.Main.Length);
-        if (here > track.ShortcutEntry[0] - 60f && here < track.ShortcutExit[0]) { f.shortcut = "riding"; f.shortcutIndex = 0; }
+        var cut = track.AttractShortcut(attractMeters);
+        if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;
         if (InLinePreview)
         {
@@ -177,7 +186,7 @@ public class RaceDirector : MonoBehaviour
             f.shortcut = "none"; f.shortcutIndex = -1; f.inLine = true;
             f.rivals = new[] { new RivalFrame { meters = attractMeters + 3.4f, cadence = 88 }, new RivalFrame { meters = attractMeters - 3.4f, cadence = 85 }, new RivalFrame { meters = attractMeters + passing, cadence = 100, wide = true } };
         }
-        else f.rivals = new[] { new RivalFrame { meters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f), cadence = 88 } };
+        else if (track.Closed) f.rivals = new[] { new RivalFrame { meters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f), cadence = 88 } };
         return f;
     }
 

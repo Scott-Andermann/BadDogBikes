@@ -1,0 +1,29 @@
+{
+  "id": "neck-neon-bowtie",
+  "revision": "v1",
+  "changes": [
+    "hot pink tube trim"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.376,
+    0.1704,
+    0.465
+  ],
+  "triangles": 552,
+  "sockets": [],
+  "nodes": [
+    "neck-neon-bowtie"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#772F88",
+    "#C52798",
+    "#F477DC",
+    "#F5F0FA",
+    "#FFAEF3"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -1,17 +1,21 @@
 // Messages between the Ride screen and the race renderer (Unity), as versioned JSON strings.
-import type { PlannedChallenge } from '../app/ridePlan'
-import { item } from '../progression/catalog'
+import type { PlannedRival } from '../app/ridePlan'
+import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
+import type { RouteState } from '../route/routeSim'
 import type { TrackId } from './layouts'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown' | 'race'
 export type RivalRig = { dog: string; bike: string; tint: string }
 export type RigPart = { id: string; color: string } | null
 
+/** A Region track, or a Route by its id. */
+export type RaceTrackId = TrackId | `route-${string}`
+
 export type RigMsg = {
   v: 2
   type: 'rig'
-  track: TrackId
+  track: RaceTrackId
   dog: RigPart
   bike: RigPart
   head: RigPart
@@ -43,31 +47,72 @@ export type FrameMsg = {
   reducedMotion: boolean
 }
 
+/** Shows the Rig on the menu stage, until the next rig or frame message starts a race. */
+export type StageMsg = {
+  v: 2
+  type: 'stage'
+  dog: RigPart
+  bike: RigPart
+  head: RigPart
+  neck: RigPart
+  trail: RigPart
+  /** The part to look at; 'dog' shows the whole Rig. */
+  focus: Slot
+  /** Degrees the player turned the Dog. */
+  yaw: number
+  /** Share of the view covered by labels at the top and bottom, 0 to 1; the Rig is framed between them. */
+  top: number
+  bottom: number
+  /** Plays the Dog's signature move whenever it changes. */
+  move: number
+  reducedMotion: boolean
+}
+
+export type ToUnity = RigMsg | FrameMsg | StageMsg
 export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
 
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
-export function rivalRig(c: PlannedChallenge): RivalRig {
+/** Who the Dog races: a Challenge's Rival or Boss, or the Ramp Test's Pacer. */
+export type Opponent = Pick<PlannedRival, 'isBoss' | 'tint'> | 'pacer'
+export const pacerTint = '#F5F0FA'
+
+export function rivalRig(c: Opponent): RivalRig {
+  if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', tint: pacerTint }
   return c.isBoss
     ? { dog: 'husky', bike: 'furnace-track', tint: c.tint }
     : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
 }
 
-export function rigMessage(track: TrackId, rig: Rig, rivals: RivalRig[]): RigMsg {
+const rigParts = (rig: Rig) => ({
+  dog: part(rig.dog), bike: part(rig.bike), head: part(rig.head), neck: part(rig.neck), trail: part(rig.trail),
+})
+
+export const stageMessage = (rig: Rig, view: Pick<StageMsg, 'focus' | 'yaw' | 'top' | 'bottom' | 'move' | 'reducedMotion'>): StageMsg =>
+  ({ v: 2, type: 'stage', ...rigParts(rig), ...view })
+
+export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[]): RigMsg {
   return {
     v: 2,
     type: 'rig',
     track,
-    dog: part(rig.dog),
-    bike: part(rig.bike),
-    head: part(rig.head),
-    neck: part(rig.neck),
-    trail: part(rig.trail),
+    ...rigParts(rig),
     rivals: rivals.map((r) => ({ dog: part(r.dog), bike: part(r.bike), tint: r.tint })),
   }
 }
 
-export const encode = (m: RigMsg | FrameMsg): string => JSON.stringify(m)
+/** The one Rival beside the Dog in a Ride, or nobody. */
+export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'inLine' | 'wide'> =>
+  ({ rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }], inLine: false, wide: false })
+
+/** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
+export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
+  v: 2, type: 'frame', phase: 'challenge',
+  dogMeters: s.meters, ...besideRival(null), cadence: s.cadence, effort: s.power / s.ftp,
+  shortcut: 'none', shortcutIndex: -1, reducedMotion,
+})
+
+export const encode = (m: ToUnity): string => JSON.stringify(m)
 
 export function decode(raw: string): FromUnity | null {
   try {

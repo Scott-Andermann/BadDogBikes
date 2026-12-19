@@ -8,28 +8,49 @@ public class ArtSync : AssetPostprocessor
 {
     static readonly string Repo = Path.GetFullPath("../..");
     /// Track name in the app (src/race/layouts.ts) → its folder under assets/runtime.
-    static readonly (string name, string folder)[] Tracks = { ("furnace", "track-furnace/v4"), ("blue-hour", "track-blue-hour/v1") };
-    /// Rider model → its revision under assets/runtime. Every revision shares the same sockets, so they mix.
-    static readonly (string id, string revision)[] Riders =
+    static readonly (string name, string folder)[] Tracks = { ("furnace", "track-furnace/v4"), ("blue-hour", "track-blue-hour/v1"), ("violet-heights", "track-violet-heights/v1") };
+    /// Every rider part under assets/runtime, at its newest revision: adding a model needs no change here.
+    static (string id, string file)[] Riders() =>
+        Directory.GetDirectories(Path.Combine(Repo, "assets/runtime"))
+            .Select(Path.GetFileName)
+            .Where(id => new[] { "dog-", "bike-", "head-", "neck-", "placeholder-" }.Any(id.StartsWith))
+            .Select(id => (id, Directory.GetDirectories(Path.Combine(Repo, "assets/runtime", id), "v*")
+                .OrderBy(d => int.Parse(Path.GetFileName(d).Substring(1))).Last() + $"/{id}.fbx"))
+            .ToArray();
+
+    [System.Serializable] class RouteEntry { public string id, folder; }
+    [System.Serializable] class RouteList { public RouteEntry[] routes; }
+
+    /// Every route in assets/runtime/routes.json (id → folder under assets/runtime). None if the file is missing.
+    static RouteEntry[] Routes()
     {
-        ("dog-terrier", "v3"), ("dog-greyhound", "v3"),
-        ("bike-coral-bmx", "v1"), ("bike-alley-cruiser", "v1"), ("bike-paper-fixie", "v1"),
-        ("head-visor-cap", "v3"), ("head-neon-goggles", "v3"), ("neck-red-bandana", "v3"), ("neck-bell-collar", "v3"),
-        ("placeholder-bike", "v1"), ("placeholder-head", "v1"), ("placeholder-neck", "v1"),
-    };
+        var path = Path.Combine(Repo, "assets/runtime/routes.json");
+        return File.Exists(path) ? JsonUtility.FromJson<RouteList>("{\"routes\":" + File.ReadAllText(path) + "}").routes : new RouteEntry[0];
+    }
 
     [MenuItem("Race/Sync Art")]
     public static void Sync()
     {
         Directory.CreateDirectory("Assets/Resources/Riders");
-        foreach (var (id, revision) in Riders)
-            File.Copy(Path.Combine(Repo, $"assets/runtime/{id}/{revision}/{id}.fbx"), $"Assets/Resources/Riders/{id}.fbx", true);
+        foreach (var (id, file) in Riders()) File.Copy(file, $"Assets/Resources/Riders/{id}.fbx", true);
+        Directory.CreateDirectory("Assets/Resources/Kennel");
+        File.Copy(Path.Combine(Repo, "assets/runtime/kennel-garage/v1/garage.fbx"), "Assets/Resources/Kennel/garage.fbx", true);
         foreach (var (name, folder) in Tracks)
         {
             Directory.CreateDirectory($"Assets/Resources/Tracks/{name}");
             foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json" })
                 File.Copy(Path.Combine(Repo, "assets/runtime", folder, file), $"Assets/Resources/Tracks/{name}/{file}", true);
         }
+        var routes = Routes();
+        foreach (var route in routes)
+        {
+            Directory.CreateDirectory($"Assets/Resources/Tracks/{route.id}");
+            foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json", "layout.json" })
+                File.Copy(Path.Combine(Repo, "assets/runtime", route.folder, file), $"Assets/Resources/Tracks/{route.id}/{file}", true);
+        }
+        // A route removed from routes.json must not stay in the build.
+        foreach (var dir in Directory.GetDirectories("Assets/Resources/Tracks", "route-*"))
+            if (!routes.Any(r => r.id == Path.GetFileName(dir))) AssetDatabase.DeleteAsset(dir.Replace('\\', '/'));
         AssetDatabase.Refresh();
     }
 
@@ -44,7 +65,7 @@ public class ArtSync : AssetPostprocessor
             importer.animationType = ModelImporterAnimationType.Legacy;
             importer.importAnimation = true;
         }
-        if (assetPath.Contains("/Resources/Tracks/")) importer.importAnimation = false;
+        if (assetPath.Contains("/Resources/Tracks/") || assetPath.Contains("/Resources/Kennel/")) importer.importAnimation = false;
     }
 
     /// Logs what the imported models contain, to check coordinates and names.
@@ -55,7 +76,7 @@ public class ArtSync : AssetPostprocessor
             Debug.Log($"[Inspect] {t.name} {t.position.x:F3} {t.position.y:F3} {t.position.z:F3}");
         foreach (var r in track.GetComponentsInChildren<Renderer>().Take(5))
             Debug.Log($"[Inspect] track renderer {r.name}: {string.Join(",", r.sharedMaterials.Select(m => m ? m.name : "null"))}");
-        foreach (var (id, _) in Riders)
+        foreach (var (id, _) in Riders())
         {
             var go = Resources.Load<GameObject>("Riders/" + id);
             var names = string.Join(",", go.GetComponentsInChildren<Transform>().Select(t => t.name));

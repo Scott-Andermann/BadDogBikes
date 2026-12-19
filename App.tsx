@@ -1,51 +1,97 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
+import { TitanOne_400Regular, useFonts } from '@expo-google-fonts/titan-one'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { color } from './src/design/theme'
+import { FtpScreen } from './src/app/FtpScreen'
 import { HomeScreen } from './src/app/HomeScreen'
+import { PairingScreen, type PairedTrainer } from './src/app/PairingScreen'
 import { KennelScreen } from './src/app/KennelScreen'
-import { RideScreen } from './src/app/RideScreen'
+import { RampSummaryScreen } from './src/app/RampSummaryScreen'
+import { RampTestScreen } from './src/app/RampTestScreen'
+import { RideScreen, type Rider } from './src/app/RideScreen'
+import { RouteRideScreen, type RouteRideEnd } from './src/app/RouteRideScreen'
+import { RouteSummaryScreen } from './src/app/RouteSummaryScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
 import { RaceScreen } from './src/app/RaceScreen'
 import type { RaceChoice } from './src/app/RaceSetup'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
-import { applyRace, applyRide, grantRep, newProfile, type Profile, type RaceResult, type RepReport, type RideReport, type RideResult } from './src/app/profile'
+import { applyRace, applyRampTest, applyRide, applyRouteRide, grantRep, newProfile, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
-import type { RideLength, RideType } from './src/app/ridePlan'
+import type { BuiltRide } from './src/app/ridePlan'
+import type { Slot } from './src/progression/catalog'
 import { RaceHostProvider } from './src/race/RaceHost'
+import { routeById } from './src/race/routes'
 
 type Screen =
   | { name: 'home' }
-  | { name: 'kennel' }
-  | { name: 'ride'; type: RideType; length: RideLength; key: number }
-  | { name: 'race'; choice: RaceChoice; key: number }
-  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: RepReport }
+  | { name: 'kennel'; slot: Slot }
+  | { name: 'pair'; ride: BuiltRide }
+  | { name: 'pairRace'; choice: RaceChoice }
+  | { name: 'race'; choice: RaceChoice; key: number; trainer: PairedTrainer | null }
+  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings }
+  | { name: 'ride'; ride: BuiltRide; key: number; rider: Rider | PairedTrainer }
+  | { name: 'ftp' }
+  | { name: 'ramp'; key: number }
+  | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
+  | { name: 'route'; routeId: string; key: number }
+  | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
+  /** The key of the Route Ride already reported, so one Ride is only ever settled once. */
+  const settledRoute = useRef<number | null>(null)
+
+  const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
   useEffect(() => { loadProfile().then(setProfile) }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
 
-  if (!profile) {
+  if (!profile || !(fontsLoaded || fontError)) {
     return <View style={{ flex: 1, backgroundColor: color.background, justifyContent: 'center' }}><ActivityIndicator color={color.primary} /></View>
   }
 
-  const startRace = (choice: RaceChoice) => setScreen({ name: 'race', choice, key: Date.now() })
+  /** A Race on a trainer goes through pairing first, which reconnects the last one by itself. */
+  const startRace = (choice: RaceChoice) =>
+    setScreen(choice.onTrainer ? { name: 'pairRace', choice } : { name: 'race', choice, key: Date.now(), trainer: null })
+  const home = () => setScreen({ name: 'home' })
+  const rampTest = () => setScreen({ name: 'ramp', key: Date.now() })
+  const finishRamp = (ride: RampRide) => {
+    const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
+    update(next)
+    setScreen({ name: 'rampSummary', ride, earnings })
+  }
 
   const body = (() => {
+    const firstLaunch = profile.ftpSource === null
+    if (firstLaunch || screen.name === 'ftp') {
+      return (
+        <FtpScreen
+          key={firstLaunch ? 'first' : 'edit'}
+          current={firstLaunch ? null : profile.ftp}
+          onSave={(ftp, source, test) => { update(setFtp(profile, ftp, source)); if (test) rampTest(); else home() }}
+          onCancel={firstLaunch ? undefined : home}
+        />
+      )
+    }
     switch (screen.name) {
       case 'home':
         return (
           <HomeScreen
             profile={profile}
-            onStart={(type, length) => setScreen({ name: 'ride', type, length, key: Date.now() })}
             onRace={startRace}
-            onKennel={() => setScreen({ name: 'kennel' })}
+            onPair={(ride) => setScreen({ name: 'pair', ride })}
+            onStart={(ride, rider) => setScreen({ name: 'ride', ride, rider, key: Date.now() })}
+            onKennel={(slot) => setScreen({ name: 'kennel', slot })}
+            onChange={update}
+            onRampTest={rampTest}
+            onEditFtp={() => setScreen({ name: 'ftp' })}
+            onRoute={(routeId) => { if (routeById(routeId)) setScreen({ name: 'route', routeId, key: Date.now() }) }}
+            onWeight={(kg) => update(setRiderKg(profile, kg))}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
               if (action === 'skipDays') update({ ...profile, dayOffset: profile.dayOffset + 2 })
@@ -55,14 +101,16 @@ export default function App() {
           />
         )
       case 'kennel':
-        return <KennelScreen profile={profile} onChange={update} onBack={() => setScreen({ name: 'home' })} />
+        return <KennelScreen profile={profile} startSlot={screen.slot} onChange={update} onBack={home} />
+      case 'pair':
+        return <PairingScreen onBack={home} onStart={(rider) => setScreen({ name: 'ride', ride: screen.ride, rider, key: Date.now() })} />
       case 'ride':
         return (
           <RideScreen
             key={screen.key}
             profile={profile}
-            type={screen.type}
-            length={screen.length}
+            ride={screen.ride}
+            rider={screen.rider}
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
@@ -70,12 +118,15 @@ export default function App() {
             }}
           />
         )
+      case 'pairRace':
+        return <PairingScreen startLabel="Start Race" onBack={home} onStart={(trainer) => setScreen({ name: 'race', choice: screen.choice, trainer, key: Date.now() })} />
       case 'race':
         return (
           <RaceScreen
             key={screen.key}
             profile={profile}
             choice={screen.choice}
+            trainer={screen.trainer}
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
@@ -84,9 +135,39 @@ export default function App() {
           />
         )
       case 'raceSummary':
-        return <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={() => setScreen({ name: 'home' })} onAgain={() => startRace(screen.choice)} />
+        return <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} onAgain={() => startRace(screen.choice)} />
+      case 'ramp':
+        return <RampTestScreen key={screen.key} profile={profile} onFinish={finishRamp} />
+      case 'rampSummary':
+        return (
+          <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
+            onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} />
+        )
+      case 'route': {
+        const layout = routeById(screen.routeId)
+        if (!layout) return null
+        return (
+          <RouteRideScreen
+            key={screen.key}
+            profile={profile}
+            layout={layout}
+            onFinish={(end) => {
+              if (settledRoute.current === screen.key) return
+              settledRoute.current = screen.key
+              const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
+              update(next)
+              setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
+            }}
+          />
+        )
+      }
+      case 'routeSummary': {
+        const layout = routeById(screen.routeId)
+        if (!layout) return null
+        return <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
+      }
       case 'summary':
-        return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={() => setScreen({ name: 'home' })} />
+        return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
     }
   })()
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -43,6 +44,7 @@ public class RaceTests
     /// Rides every Shortcut on the real track. The Dog once swept back along the whole skipped corner at the exit.
     [TestCase("furnace")]
     [TestCase("blue-hour")]
+    [TestCase("violet-heights")]
     public void DogPose_NeverJumpsWhenTakingOrLeavingAShortcut(string name)
     {
         var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text);
@@ -62,6 +64,134 @@ public class RaceTests
             }
             Assert.That(climbed, Is.GreaterThan(2f), $"Shortcut {i} was never ridden");
         }
+    }
+
+    /// A straight 100 m climb at 10%, then 100 m flat, as a route's racing line (Z up, like the files).
+    static string RouteJson(string extra = "\"shortcuts\": []") =>
+        "{\"closed\": false, \"lengthMeters\": 200.0, \"theme\": \"blue-hour\", " +
+        "\"points\": [[0, 0, 0], [0, 50, 5], [0, 100, 10], [0, 150, 10], [0, 200, 10]], " + extra + "}";
+
+    static RaceTrack Route(string json = null) => new RaceTrack(json ?? RouteJson());
+    const string RoutePath = "Tracks/route-hairpin-hill";
+
+    [Test]
+    public void OpenRoute_ReadsItsClosedFlagThemeAndLength()
+    {
+        var route = Route();
+        Assert.IsFalse(route.Closed);
+        Assert.AreEqual("blue-hour", route.Theme);
+        Assert.AreEqual(Mathf.Sqrt(50 * 50 + 5 * 5) * 2 + 100f, route.Main.Length, 0.1f);
+        Assert.AreEqual(0, route.Shortcuts.Length);
+    }
+
+    [TestCase("furnace")]
+    [TestCase("blue-hour")]
+    public void ClosedTracks_StillLoadAsClosedWithTheirOwnTheme(string name)
+    {
+        var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
+        Assert.IsTrue(track.Closed);
+        Assert.AreEqual(name, track.Theme);
+        Assert.Greater(track.Shortcuts.Length, 0);
+    }
+
+    [Test]
+    public void MissingClosedFlag_MeansClosed()
+    {
+        var json = "{\"lengthMeters\": 40, \"points\": [[0,0,0],[10,0,0],[10,10,0],[0,10,0]], \"shortcuts\": []}";
+        var track = new RaceTrack(json, "furnace");
+        Assert.IsTrue(track.Closed);
+        Assert.AreEqual("furnace", track.Theme);
+        Assert.AreEqual(40f, track.Main.Length, 1e-3f);
+    }
+
+    [Test]
+    public void OpenRoute_DogStaysAtTheFinishInsteadOfWrapping()
+    {
+        var route = Route();
+        var end = route.DogPose(new RaceFrame { dogMeters = route.Main.Length, shortcutIndex = -1, shortcut = "none" });
+        foreach (var past in new[] { 1f, 50f, 5000f })
+        {
+            var pose = route.DogPose(new RaceFrame { dogMeters = route.Main.Length + past, shortcutIndex = -1, shortcut = "none" });
+            Assert.That(Vector3.Distance(pose.position, end.position), Is.LessThan(1e-3f), $"{past} m past the finish");
+        }
+    }
+
+    [Test]
+    public void OpenRoute_LaneMetersDoNotWrapPastTheFinish()
+    {
+        var cut = "\"shortcuts\": [{\"id\": \"x\", \"entryMeters\": 20, \"exitMeters\": 60, \"lengthMeters\": 30, \"gateMeters\": 5, \"points\": [[0, 20, 2], [0, 60, 6]]}]";
+        var route = Route(RouteJson(cut));
+        Assert.Greater(route.LaneMeters(0, 40f), 0f);
+        Assert.AreEqual(-1f, route.LaneMeters(0, route.Main.Length + 40f), "a lap-wrapped 40 m would land inside the Shortcut");
+    }
+
+    [Test]
+    public void AttractLoop_RestartsAnOpenRouteAndLeavesClosedTracksAlone()
+    {
+        var route = Route();
+        Assert.AreEqual(0f, route.AttractStart);
+        Assert.AreEqual(route.Main.Length + 5f, route.AttractLoop(route.Main.Length + 5f), 1e-3f, "a moment at the finish");
+        Assert.AreEqual(0f, route.AttractLoop(route.Main.Length + 60f), "back to the start");
+        Assert.AreEqual(-1, route.AttractShortcut(30f), "no Shortcut to ride, and no first Shortcut to index");
+
+        var furnace = new RaceTrack(Resources.Load<TextAsset>("Tracks/furnace/racing-line").text, "furnace");
+        Assert.AreEqual(furnace.Main.Length * 3f, furnace.AttractLoop(furnace.Main.Length * 3f), 1e-2f);
+        Assert.AreEqual(furnace.ShortcutEntry[0] - 70f, furnace.AttractStart, 1e-3f);
+        Assert.AreEqual(0, furnace.AttractShortcut(furnace.ShortcutEntry[0] + 1f));
+        Assert.AreEqual(-1, furnace.AttractShortcut(furnace.ShortcutExit[0] + 50f));
+    }
+
+    [Test]
+    public void DemoRoute_RidesFromStartToFinishWithoutJumpsOrKinks()
+    {
+        var route = LoadDemo(out _);
+        var last = route.DogPose(new RaceFrame { dogMeters = 0f, shortcutIndex = -1, shortcut = "none" });
+        for (var m = 0.25f; m <= route.Main.Length; m += 0.25f)
+        {
+            var pose = route.DogPose(new RaceFrame { dogMeters = m, shortcutIndex = -1, shortcut = "none" });
+            Assert.That(Vector3.Distance(pose.position, last.position), Is.LessThan(0.5f), $"at {m} m");
+            Assert.That(Quaternion.Angle(pose.rotation, last.rotation), Is.LessThan(4f), $"at {m} m");
+            last = pose;
+        }
+    }
+
+    [Test]
+    public void DemoRoute_FinishPoseIsTheSamePastTheLengthAndMatchesItsLayout()
+    {
+        var route = LoadDemo(out var layout);
+        var end = route.DogPose(new RaceFrame { dogMeters = layout.lengthMeters, shortcutIndex = -1, shortcut = "none" });
+        var past = route.DogPose(new RaceFrame { dogMeters = layout.lengthMeters + 50f, shortcutIndex = -1, shortcut = "none" });
+        Assert.That(Vector3.Distance(end.position, past.position), Is.LessThan(0.01f));
+        Assert.That(Quaternion.Angle(end.rotation, past.rotation), Is.LessThan(0.1f));
+        Assert.AreEqual(layout.lengthMeters, route.Main.Length, 0.1f);
+        Assert.AreEqual(layout.lengthMeters, route.LengthMeters, 0.1f);
+    }
+
+    [Test]
+    public void DemoRoute_ClimbsAsMuchAsItsLayoutSays()
+    {
+        var route = LoadDemo(out var layout);
+        var climbed = 0f;
+        var last = route.Main.PoseAt(0f).position.y;
+        for (var m = layout.stepMeters; m < layout.lengthMeters + layout.stepMeters; m += layout.stepMeters)
+        {
+            var y = route.Main.PoseAt(Mathf.Min(m, layout.lengthMeters)).position.y;
+            climbed += Mathf.Max(0f, y - last);
+            last = y;
+        }
+        Assert.AreEqual(layout.climbMeters, climbed, layout.climbMeters * 0.05f);
+    }
+
+    [System.Serializable] class DemoLayout { public float lengthMeters, climbMeters, stepMeters; }
+
+    static RaceTrack LoadDemo(out DemoLayout layout)
+    {
+        var line = Resources.Load<TextAsset>($"{RoutePath}/racing-line");
+        var info = Resources.Load<TextAsset>($"{RoutePath}/layout");
+        Assert.IsNotNull(line, "run ArtSync.Sync with the demo route imported");
+        Assert.IsNotNull(info, "layout.json is synced beside the racing line");
+        layout = JsonUtility.FromJson<DemoLayout>(info.text);
+        return new RaceTrack(line.text, "route-hairpin-hill");
     }
 
     [Test]
@@ -113,6 +243,34 @@ public class RaceTests
         Assert.AreEqual(5f, sampled[0].meters, 1e-3f);
         Assert.AreEqual(110f, sampled[1].meters, 1e-3f);
         Assert.AreEqual(120f, second[1].meters);
+    }
+
+    /// Jointed heads once tipped every hat and collar 90° forward.
+    [Test]
+    public void Accessories_SitUprightOnEveryDog([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)
+    {
+        RaceMessages.Part Part(string id) => new() { id = id, color = "#FFFFFF" };
+        var rider = Rider.Build("test", Part(dog), Part("coral-bmx"), Part("bucket-hat"), Part("bell-collar"), null, Color.white);
+        try
+        {
+            var hat = rider.GetComponentsInChildren<Transform>().First(t => t.name == "head-bucket-hat").GetComponentInChildren<Renderer>().bounds;
+            Assert.That(hat.size.y, Is.LessThan(hat.size.z * 0.7f), "the brim is level");
+            Assert.That(hat.center.y, Is.GreaterThan(1.6f), "the hat is on top of the head");
+        }
+        finally { Object.DestroyImmediate(rider.gameObject); }
+    }
+
+    [Test]
+    public void SignatureMoves_StartAndEndAtRest([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)
+    {
+        foreach (var t in new[] { 0f, SignatureMoves.Seconds(dog) })
+        {
+            var p = SignatureMoves.At(dog, t);
+            Assert.That(p.hidden, Is.False);
+            Assert.That(p.offset.magnitude, Is.LessThan(0.02f), $"offset at {t}");
+            Assert.That(Quaternion.Angle(Quaternion.Euler(p.noseUp, p.yaw, p.roll), Quaternion.identity), Is.LessThan(1f), $"turn at {t}");
+            Assert.That(Mathf.Abs(p.headUp) + Mathf.Abs(p.jaw) + Mathf.Abs(p.armLeft) + Mathf.Abs(p.armRight), Is.LessThan(3f), $"joints at {t}");
+        }
     }
 
     [Test]

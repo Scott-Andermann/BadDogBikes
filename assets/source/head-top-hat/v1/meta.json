@@ -1,0 +1,29 @@
+{
+  "id": "head-top-hat",
+  "revision": "v1",
+  "changes": [
+    "Tilted violet silk, cyan ribbon and a gold bone"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5844,
+    0.3615,
+    0.5821
+  ],
+  "triangles": 2416,
+  "sockets": [],
+  "nodes": [
+    "head-top-hat"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#392747",
+    "#54DDF0",
+    "#7951BF",
+    "#AC8AFF",
+    "#F2CB68"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

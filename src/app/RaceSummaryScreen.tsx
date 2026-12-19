@@ -1,12 +1,12 @@
 import { ScrollView, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { clock, ordinal } from '../racing/raceDisplay'
-import type { RaceResult, RepReport } from './profile'
+import type { RaceResult, Earnings } from './profile'
 import { trackLook } from './RaceSetup'
 import { RankUp, RepPanel } from './repPanels'
 import { Button, H, P, Panel } from './ui'
 
-type Props = { race: RaceResult; report: RepReport; onKennel: () => void; onHome: () => void; onAgain: () => void }
+type Props = { race: RaceResult; report: Earnings; onKennel: () => void; onHome: () => void; onAgain: () => void }
 
 export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain }: Props) {
   const best = race.standings[0]!

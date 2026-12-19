@@ -1,0 +1,360 @@
+import { buildPlan } from './plan'
+import { startRide } from './ride-engine'
+import type { TrainerClock, TrainerTelemetry } from './trainer-link'
+import { createSimulatedTrainer, type SimulatedTrainerProfile } from './trainer-simulator'
+
+async function setup(
+  profile: SimulatedTrainerProfile = 'perfect',
+  onFinish?: () => void,
+  interruptStart = false,
+) {
+  let nowMs = 10_000
+  const timers = new Set<{ next: number; interval: number; callback: () => void }>()
+  const clock: TrainerClock = {
+    nowMs: () => nowMs,
+    every(interval, callback) {
+      const timer = { next: nowMs + interval, interval, callback }
+      timers.add(timer)
+      return () => {
+        timers.delete(timer)
+      }
+    },
+  }
+  function advance(ms: number) {
+    const end = nowMs + ms
+    for (;;) {
+      const next = Math.min(...Array.from(timers, (timer) => timer.next))
+      if (next > end) break
+      nowMs = next
+      for (const timer of timers) {
+        if (timer.next !== next) continue
+        timer.next += timer.interval
+        timer.callback()
+      }
+    }
+    nowMs = end
+  }
+
+  const trainer = createSimulatedTrainer(clock, profile)
+  const [device] = await trainer.scan()
+  if (!device) throw new Error('Simulated Trainer missing')
+  await trainer.connect(device.id)
+  trainer.cue({ targetWatts: 190, planWatts: 190 })
+  const setControl = jest.spyOn(trainer, 'setControl')
+  let deliver: (sample: TrainerTelemetry) => void = () => {}
+  const unsubscribeConnection = jest.fn()
+  const subscribeConnection = trainer.subscribeConnectionState
+  jest.spyOn(trainer, 'subscribeConnectionState').mockImplementation((listener) => {
+    unsubscribeConnection.mockImplementation(subscribeConnection(listener))
+    return unsubscribeConnection
+  })
+  const unsubscribeTelemetry = jest.fn()
+  const subscribeTelemetry = trainer.subscribeTelemetry
+  jest.spyOn(trainer, 'subscribeTelemetry').mockImplementation((listener) => {
+    deliver = listener
+    unsubscribeTelemetry.mockImplementation(subscribeTelemetry(listener))
+    return unsubscribeTelemetry
+  })
+  const plan = buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 })
+  if (interruptStart) {
+    setControl.mockImplementationOnce(() => {
+      void trainer.disconnect()
+      void trainer.connect(device.id)
+    })
+  }
+  const ride = startRide(plan, trainer, clock, onFinish)
+  return {
+    advance,
+    deliver,
+    delay: (ms: number) => {
+      nowMs += ms
+    },
+    ride,
+    setControl,
+    timers,
+    trainer,
+    unsubscribeConnection,
+    unsubscribeTelemetry,
+  }
+}
+
+const erg = (watts: number) => ({ kind: 'erg', watts })
+const flat = { kind: 'slope', slope: 0 }
+
+test('runs the Plan to completion and exposes Challenge windows on the ridden timeline', async () => {
+  const { advance, ride, setControl, timers } = await setup()
+  advance(359_999)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'riding', phaseIndex: 0, riddenMs: 359_999 })
+  advance(1)
+  expect(ride.getSnapshot()).toMatchObject({ phaseIndex: 1, targetWatts: 190 })
+  advance(1_440_000)
+  const result = ride.getSnapshot()
+  expect(result).toMatchObject({ status: 'completed', phaseIndex: null, riddenMs: 1_800_000 })
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat], [erg(100)], [flat], [erg(90)]])
+  expect(
+    result.challenges.map(({ challengeStartMs, riddenMs, completed }) => [
+      challengeStartMs,
+      riddenMs,
+      completed,
+    ]),
+  ).toEqual([
+    [360_000, 510_000, true],
+    [1_050_000, 510_000, true],
+  ])
+  expect(result.challenges[0]?.samples).toContainEqual({
+    timestampMs: 362_000,
+    powerWatts: 190,
+    cadenceRpm: 90,
+  })
+  expect(result.challenges[0]?.samples.every(({ timestampMs }) => timestampMs < 870_000)).toBe(true)
+  expect(timers.size).toBe(1)
+})
+
+test('freezes on disconnect and waits for explicit resume after reconnect', async () => {
+  const { advance, ride, trainer } = await setup('disconnect-reconnect')
+  advance(10_000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', connected: false, riddenMs: 10_000 })
+  ride.resume()
+  advance(7_000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', connected: true, riddenMs: 10_000 })
+  ride.resume()
+  advance(350_001)
+  expect(ride.getSnapshot()).toMatchObject({
+    status: 'riding',
+    phaseIndex: 1,
+    phaseRiddenMs: 1,
+    riddenMs: 360_001,
+  })
+
+  await trainer.disconnect()
+  advance(5000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', phaseRiddenMs: 1 })
+})
+
+test('keeps completed and partial Challenge samples on Forfeit across a manual pause', async () => {
+  const { advance, ride, setControl, timers } = await setup()
+  advance(1_053_250)
+  ride.pause()
+  advance(80_000)
+  expect(ride.getSnapshot()).toMatchObject({
+    status: 'paused',
+    phaseIndex: 3,
+    phaseRiddenMs: 3250,
+    targetWatts: 190,
+  })
+  ride.resume()
+  advance(1250)
+  ride.forfeit()
+  const result = ride.getSnapshot()
+  expect(result).toMatchObject({ status: 'forfeit', riddenMs: 1_054_500, phaseIndex: null })
+  const [completed, partial] = result.challenges
+  expect(completed).toMatchObject({ completed: true, riddenMs: 510_000 })
+  expect(completed?.samples.length).toBeGreaterThan(0)
+  expect(partial).toMatchObject({
+    completed: false,
+    riddenMs: 4500,
+    challengeStartMs: 1_050_000,
+  })
+  expect(partial?.samples.map(({ timestampMs }) => timestampMs)).toEqual([
+    1_051_000, 1_052_000, 1_053_000, 1_054_000,
+  ])
+  expect(timers.size).toBe(1)
+  ride.resume()
+  ride.forfeit()
+  advance(1_000_000)
+  expect(ride.getSnapshot()).toEqual(result)
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat], [erg(100)], [flat]])
+})
+
+test('a delayed phase timer starts the next target without crediting time at the previous target', async () => {
+  const { delay, ride, setControl, timers } = await setup()
+  const phaseTimer = [...timers].find(({ interval }) => interval === 360_000)
+  if (!phaseTimer) throw new Error('Phase timer missing')
+  delay(900_000)
+  phaseTimer.callback()
+  expect(ride.getSnapshot()).toMatchObject({
+    phaseIndex: 1,
+    riddenMs: 360_000,
+    phaseRiddenMs: 0,
+    challenges: [],
+  })
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat]])
+})
+
+test('uses capture time for delayed Challenge samples across disconnect and phase changes', async () => {
+  const { advance, deliver, ride, trainer } = await setup()
+  advance(362_000)
+  await trainer.disconnect()
+  advance(5000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', phaseIndex: 1, phaseRiddenMs: 2000 })
+  const [device] = await trainer.scan()
+  if (!device) throw new Error('Simulated Trainer missing')
+  await trainer.connect(device.id)
+  expect(ride.getSnapshot().status).toBe('paused')
+  ride.resume()
+  advance(508_500)
+
+  const closed = ride.getSnapshot()
+  expect(closed).toMatchObject({ phaseIndex: 2, phaseRiddenMs: 500 })
+  deliver({ timestampMs: 884_900, powerWatts: 171, cadenceRpm: 81 })
+  deliver({ timestampMs: 371_500, powerWatts: 172, cadenceRpm: 82 })
+  deliver({ timestampMs: 374_000, powerWatts: 173, cadenceRpm: 83 })
+  deliver({ timestampMs: 885_100, powerWatts: 174, cadenceRpm: 84 })
+
+  const delayed = ride
+    .getSnapshot()
+    .challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180)
+  expect(delayed).toEqual([
+    { timestampMs: 361_500, powerWatts: 172, cadenceRpm: 82 },
+    { timestampMs: 869_900, powerWatts: 171, cadenceRpm: 81 },
+  ])
+  expect(closed.challenges[0]?.samples.some(({ powerWatts }) => powerWatts < 180)).toBe(false)
+})
+
+test.each(['pause', 'disconnect'])(
+  'keeps captures at the %s instant in either delivery order',
+  async (stop) => {
+    const { advance, deliver, ride, trainer } = await setup()
+    advance(362_000)
+    deliver({ timestampMs: 372_000, powerWatts: 171, cadenceRpm: 81 })
+    if (stop === 'pause') ride.pause()
+    else await trainer.disconnect()
+
+    advance(5000)
+    const [device] = await trainer.scan()
+    if (!device) throw new Error('Simulated Trainer missing')
+    if (stop === 'disconnect') await trainer.connect(device.id)
+    ride.resume()
+    advance(1000)
+    deliver({ timestampMs: 372_000, powerWatts: 172, cadenceRpm: 82 })
+    deliver({ timestampMs: 374_000, powerWatts: 173, cadenceRpm: 83 })
+    deliver({ timestampMs: 377_000, powerWatts: 174, cadenceRpm: 84 })
+    ride.forfeit()
+
+    expect(
+      ride.getSnapshot().challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180),
+    ).toEqual([
+      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81 },
+      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82 },
+    ])
+  },
+)
+
+test.each(['completed', 'forfeit'] as const)(
+  'freezes received samples at the %s delivery cutoff',
+  async (outcome) => {
+    const { advance, deliver, delay, ride } = await setup()
+    advance(362_000)
+    deliver({ timestampMs: 372_000, powerWatts: 171, cadenceRpm: 81 })
+    deliver({ timestampMs: 372_000, powerWatts: 172, cadenceRpm: 82 })
+    if (outcome === 'completed') advance(1_438_000)
+    else ride.forfeit()
+
+    const result = ride.getSnapshot()
+    expect(result.status).toBe(outcome)
+    expect(result.challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180)).toEqual([
+      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81 },
+      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82 },
+    ])
+    deliver({ timestampMs: 372_000, powerWatts: 173, cadenceRpm: 83 })
+    delay(1)
+    deliver({ timestampMs: 371_999, powerWatts: 174, cadenceRpm: 84 })
+    expect(ride.getSnapshot()).toEqual(result)
+  },
+)
+
+test.each(['completed', 'forfeit'] as const)(
+  'notifies once after releasing both subscriptions on %s without snapshot polling',
+  async (outcome) => {
+    const releasesAtFinish: number[][] = []
+    const onFinish = jest.fn(() => {
+      releasesAtFinish.push([
+        unsubscribeConnection.mock.calls.length,
+        unsubscribeTelemetry.mock.calls.length,
+        timers.size,
+      ])
+    })
+    const { advance, ride, timers, unsubscribeConnection, unsubscribeTelemetry } = await setup(
+      'perfect',
+      onFinish,
+    )
+    expect(onFinish).not.toHaveBeenCalled()
+    if (outcome === 'completed') advance(1_800_000)
+    else ride.forfeit()
+
+    expect(releasesAtFinish).toEqual([[1, 1, 1]])
+    ride.forfeit()
+    advance(1000)
+    expect(ride.getSnapshot().status).toBe(outcome)
+    expect(onFinish).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('keeps the telemetry delivery that discovers natural completion', async () => {
+  const { advance, delay, deliver, ride } = await setup()
+  advance(1_560_000)
+  delay(240_000)
+  deliver({ timestampMs: 1_569_999, powerWatts: 171, cadenceRpm: 81 })
+  const result = ride.getSnapshot()
+  expect(result.status).toBe('completed')
+  expect(result.challenges[1]?.samples).toContainEqual({
+    timestampMs: 1_559_999,
+    powerWatts: 171,
+    cadenceRpm: 81,
+  })
+})
+
+test('a disconnect during target dispatch leaves the new Challenge paused', async () => {
+  const { advance, ride, setControl, trainer, deliver, timers, delay } = await setup()
+  setControl.mockImplementationOnce(() => {
+    delay(40)
+    void trainer.disconnect()
+  })
+  advance(361_000)
+  deliver({ timestampMs: 371_000, powerWatts: 190, cadenceRpm: 90 })
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', phaseRiddenMs: 0 })
+  expect(timers.size).toBe(0)
+  ride.forfeit()
+  expect(ride.getSnapshot().challenges).toMatchObject([{ riddenMs: 0, samples: [] }])
+})
+
+test('requires resume after a brief outage during initial dispatch', async () => {
+  const { advance, ride } = await setup('perfect', undefined, true)
+  advance(1_000)
+  expect(ride.getSnapshot()).toMatchObject({ status: 'paused', connected: true, riddenMs: 0 })
+  ride.resume()
+  advance(1_000)
+  expect(ride.getSnapshot().riddenMs).toBe(1_000)
+})
+
+test('lets the game set the trainer during a Challenge only, and returns to the Plan after it', async () => {
+  const { advance, ride, setControl } = await setup()
+  const easy = { kind: 'erg', watts: 95 } as const
+  expect(ride.setChallengeControl(easy)).toBe(false)
+  advance(361_000)
+  expect(ride.setChallengeControl(easy)).toBe(true)
+  ride.pause()
+  expect(ride.setChallengeControl({ kind: 'slope', slope: 0.05 })).toBe(false)
+  ride.resume()
+  advance(510_000)
+  expect(ride.getSnapshot().phaseIndex).toBe(2)
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat], [easy], [erg(100)]])
+})
+
+test('shows the samples so far of the Challenge being ridden', async () => {
+  const { advance, ride } = await setup()
+  advance(360_000)
+  expect(ride.getSnapshot().currentChallenge).toMatchObject({ completed: false, samples: [] })
+  advance(2_500)
+  const { currentChallenge } = ride.getSnapshot()
+  expect(currentChallenge).toMatchObject({
+    phaseIndex: 1,
+    challengeStartMs: 360_000,
+    riddenMs: 2500,
+  })
+  expect(currentChallenge?.samples.map(({ timestampMs }) => timestampMs)).toEqual([
+    361_000, 362_000,
+  ])
+  advance(510_000)
+  expect(ride.getSnapshot().currentChallenge).toBeNull()
+})

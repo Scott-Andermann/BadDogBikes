@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { planChallenges } from '../app/ridePlan'
-import { decode, encode, rigMessage, rivalRig, type FrameMsg } from './protocol'
+import { buildRide } from '../app/ridePlan'
+import type { RouteState } from '../route/routeSim'
+import { decode, encode, rigMessage, rivalRig, routeFrame, type FrameMsg } from './protocol'
 
-const plan = planChallenges('Threshold', 'standard', 1, 0)
+const plan = buildRide({ type: 'Threshold', minutes: 60, depth: 1, ftp: 200, seed: 0, demo: false }).rivals
 const regular = plan[0]!
 const boss = plan[plan.length - 1]!
 
@@ -35,5 +35,18 @@ describe('race protocol', () => {
       shortcut: 'riding', shortcutIndex: 2, reducedMotion: false,
     }
     expect(JSON.parse(encode(frame))).toEqual(frame)
+  })
+
+  it('names the Route as the track and sends no rival', () => {
+    const rig = { dog: 'terrier', bike: 'coral-bmx', head: null, neck: null, trail: null }
+    expect(rigMessage('route-hairpin-hill', rig, [])).toMatchObject({ track: 'route-hairpin-hill', rivals: [] })
+  })
+
+  it('draws a Route Ride as a plain open-road frame at the simulated distance', () => {
+    const s = { meters: 1234.5, power: 150, ftp: 200, cadence: 85 } as RouteState
+    expect(routeFrame(s, true)).toEqual({
+      v: 2, type: 'frame', phase: 'challenge', dogMeters: 1234.5, rivals: [], inLine: false, wide: false, cadence: 85, effort: 0.75,
+      shortcut: 'none', shortcutIndex: -1, reducedMotion: true,
+    })
   })
 })

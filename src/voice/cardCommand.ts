@@ -13,7 +13,10 @@ const heard: Record<CardId, string[]> = {
 /** "Play" and the card's name, or "play card" while only one is held. The last command wins. */
 export function spokenCard(transcript: string, hand: readonly CardId[]): CardId | null {
   const words = transcript.toLowerCase().replace(/[^a-z\s-]/g, '')
-  const commands = words.split(/\bplay\b/).slice(1).map((after) => after.replace(/[\s-]/g, ''))
+  const commands = words
+    .split(/\bplay\b/)
+    .slice(1)
+    .map((after) => after.replace(/[\s-]/g, ''))
   for (const after of commands.reverse()) {
     const named = hand.find((id) => heard[id].some((name) => after.startsWith(name)))
     if (named) return named
@@ -23,4 +26,11 @@ export function spokenCard(transcript: string, hand: readonly CardId[]): CardId 
 }
 
 /** Words to help the recognizer listen for. */
-export const cardPhrases = ['play Aero Tuck', 'play Slipstream', 'play Rocket Bone', 'play Squeaky Toy', 'play Autopilot', 'play card']
+export const cardPhrases = [
+  'play Aero Tuck',
+  'play Slipstream',
+  'play Rocket Bone',
+  'play Squeaky Toy',
+  'play Autopilot',
+  'play card',
+]

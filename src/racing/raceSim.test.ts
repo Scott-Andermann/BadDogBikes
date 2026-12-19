@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest'
 import { cardTuning, earn, type CardId } from './cards'
 import { speedAt } from './physics'
-import { createRace, dogOf, placeOf, playCard, standings, stepRace, type RaceState } from './raceSim'
+import {
+  createRace,
+  dogOf,
+  placeOf,
+  playCard,
+  standings,
+  stepRace,
+  type RaceState,
+} from './raceSim'
 import { rideRace, steady, tactical } from './riders'
 import { styles, tactics } from './tactics'
 
@@ -11,10 +18,22 @@ function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
   const npc = race.racers.find((x) => x.style === 'engine')!
   const speed = speedAt(lead)
   return {
-    ...race, hand,
+    ...race,
+    hand,
     racers: [
       { ...dogOf(race), meters: 1000, speed },
-      { ...npc, meters: 1000 + gap, speed, move: { kind: 'pull', effort: lead / styles.engine.threshold, from: 0, least: 1e9, until: 1e9 } },
+      {
+        ...npc,
+        meters: 1000 + gap,
+        speed,
+        move: {
+          kind: 'pull',
+          effort: lead / styles.engine.threshold,
+          from: 0,
+          least: 1e9,
+          until: 1e9,
+        },
+      },
     ],
   }
 }
@@ -48,7 +67,10 @@ describe('cards', () => {
 
   it('earns a card from 60 seconds above FTP, however they are split up', () => {
     let m = { hand: [] as CardId[], meter: 0 }
-    for (let i = 0; i < 59; i++) { m = earn(m, 1.1, 1, first); m = earn(m, 1, 1, first) }
+    for (let i = 0; i < 59; i++) {
+      m = earn(m, 1.1, 1, first)
+      m = earn(m, 1, 1, first)
+    }
     expect(m.hand).toEqual([])
     expect(earn(m, 1.1, 1, first)).toEqual({ hand: ['aero'], meter: 0 })
   })
@@ -70,7 +92,8 @@ describe('cards', () => {
   })
 
   it('speeds the Dog up for 60 seconds and then stops', () => {
-    const after = (seconds: number) => dogOf(ride(playCard(behindOne(5000, 0.5, ['aero']), 'aero'), seconds, 0.9)).speed
+    const after = (seconds: number) =>
+      dogOf(ride(playCard(behindOne(5000, 0.5, ['aero']), 'aero'), seconds, 0.9)).speed
     expect(after(55) / speedAt(0.9)).toBeCloseTo(cardTuning.aeroSpeed, 2)
     expect(after(90) / speedAt(0.9)).toBeCloseTo(1, 2)
   })
@@ -84,8 +107,13 @@ describe('cards', () => {
 
   it('makes Squeaky Toy slow the rival just ahead, and the one behind when the Dog leads', () => {
     const race = createRace(1e6, 1)
-    const at = (...meters: number[]) => ({ ...race, hand: ['squeaky-toy' as const], racers: race.racers.map((x, i) => ({ ...x, meters: meters[i]! })) })
-    const target = (r: RaceState) => r.racers.findIndex((x) => x.id === playCard(r, 'squeaky-toy').active[0]!.target)
+    const at = (...meters: number[]) => ({
+      ...race,
+      hand: ['squeaky-toy' as const],
+      racers: race.racers.map((x, i) => ({ ...x, meters: meters[i]! })),
+    })
+    const target = (r: RaceState) =>
+      r.racers.findIndex((x) => x.id === playCard(r, 'squeaky-toy').active[0]!.target)
     expect(target(at(100, 180, 130, 90))).toBe(2)
     expect(target(at(100, 60, 20, 90))).toBe(3)
   })
@@ -93,7 +121,12 @@ describe('cards', () => {
   it('makes a rival work harder to follow an Aero Tuck', () => {
     const chased = (hand: CardId[]) => {
       let race: RaceState = behindOne(-3.4, 1, hand)
-      race = { ...race, racers: race.racers.map((x) => (x.style ? { ...x, move: { ...x.move, kind: 'sit', effort: 0.9 } } : x)) }
+      race = {
+        ...race,
+        racers: race.racers.map((x) =>
+          x.style ? { ...x, move: { ...x.move, kind: 'sit', effort: 0.9 } } : x,
+        ),
+      }
       return ride(hand.length ? playCard(race, 'aero') : race, 40, 1).racers[1]!.effort
     }
     expect(chased(['aero'])).toBeGreaterThan(chased([]) + 0.1)
@@ -112,7 +145,12 @@ describe('whole Races', () => {
 
   it('ranks finishers by time at the line, then everyone else by distance', () => {
     const race = createRace(1000, 1)
-    const set = [{ finishedAt: 80.2, meters: 1001 }, { finishedAt: 80.1, meters: 1000.5 }, { finishedAt: null, meters: 950 }, { finishedAt: null, meters: 990 }]
+    const set = [
+      { finishedAt: 80.2, meters: 1001 },
+      { finishedAt: 80.1, meters: 1000.5 },
+      { finishedAt: null, meters: 950 },
+      { finishedAt: null, meters: 990 },
+    ]
     const r = { ...race, racers: race.racers.map((x, i) => ({ ...x, ...set[i]! })) }
     expect(placeOf(r, 'dog')).toBe(2)
     expect(standings(r).map((x) => x.meters)).toEqual([1000.5, 1001, 990, 950])
@@ -120,7 +158,12 @@ describe('whole Races', () => {
 
   it('makes an NPC that empties its legs ease off until they come back', () => {
     let race = behindOne(400, 1.5)
-    race = { ...race, racers: race.racers.map((x) => (x.style ? { ...x, legs: 0.1, move: { ...x.move, kind: 'attack' } } : x)) }
+    race = {
+      ...race,
+      racers: race.racers.map((x) =>
+        x.style ? { ...x, legs: 0.1, move: { ...x.move, kind: 'attack' } } : x,
+      ),
+    }
     const most = tactics.tiredCap * styles.engine.threshold + 1e-9
     race = ride(race, 30, 0)
     expect(race.racers[1]!.tired).toBe(true)
@@ -141,14 +184,20 @@ describe('whole Races', () => {
     expect(wins(alone)).toBeLessThanOrEqual(2)
     expect(wins(smart)).toBeGreaterThanOrEqual(8)
     expect(wins(smart)).toBeLessThanOrEqual(28)
-    expect(new Set(smart.map((l) => standings(l.race)[0]!.id))).toEqual(new Set(['dog', 'attacker', 'engine', 'sitter']))
+    expect(new Set(smart.map((l) => standings(l.race)[0]!.id))).toEqual(
+      new Set(['dog', 'attacker', 'engine', 'sitter']),
+    )
   })
 
   it('has an attack in every Race, but never in the neutral start', () => {
     for (const seed of seeds) {
       let attacks = 0
       rideRace(lap, seed, tactical, (r) => {
-        for (const x of r.racers) if (x.style && x.move.kind === 'attack') { attacks++; expect(x.meters).toBeGreaterThan(tactics.neutralMeters) }
+        for (const x of r.racers)
+          if (x.style && x.move.kind === 'attack') {
+            attacks++
+            expect(x.meters).toBeGreaterThan(tactics.neutralMeters)
+          }
       })
       expect(attacks).toBeGreaterThan(0)
     }

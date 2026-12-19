@@ -1,0 +1,46 @@
+{
+  "id": "bike-skyline-disc",
+  "revision": "v1",
+  "changes": [
+    "Radial skyline discs",
+    "Swept blue fairing"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.636,
+    1.119,
+    1.86
+  ],
+  "triangles": 3752,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-skyline-disc",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#304978",
+    "#392747",
+    "#54DDF0",
+    "#72B8FF",
+    "#BFCFEB",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

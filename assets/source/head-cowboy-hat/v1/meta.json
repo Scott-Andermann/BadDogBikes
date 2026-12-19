@@ -1,0 +1,28 @@
+{
+  "id": "head-cowboy-hat",
+  "revision": "v1",
+  "changes": [
+    "Rolled brim, pinched felt and bone buckle"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5941,
+    0.2089,
+    0.5821
+  ],
+  "triangles": 2464,
+  "sockets": [],
+  "nodes": [
+    "head-cowboy-hat"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#392747",
+    "#BD7535",
+    "#E0A066",
+    "#F2CB68"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
