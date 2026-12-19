@@ -50,9 +50,9 @@ export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; 
   </View>
 )
 
-/** A panel over the bottom of the scene that never hides more than half of it. */
-export const Sheet = ({ children }: { children: ReactNode }) => (
-  <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
+/** A panel over the bottom of the scene that hides at most half of it. `tall` is for Recovery, whose buttons must show without scrolling. */
+export const Sheet = ({ children, tall }: { children: ReactNode; tall?: boolean }) => (
+  <ScrollView style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: tall ? '75%' : '50%', borderRadius: 18, backgroundColor: glass }} contentContainerStyle={{ padding: space.md, gap: space.sm }}>
     {children}
   </ScrollView>
 )
