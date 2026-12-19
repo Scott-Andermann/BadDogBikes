@@ -39,13 +39,6 @@ export function advanceTrack(prev: TrackState, seconds: number, targetSpeed: num
   return { ...prev, speed, dogMeters, lane: prev.lane && dogMeters < prev.lane.exitAbs ? prev.lane : null }
 }
 
-/** The sim's Dog speed over one step, where 1 is riding the Plan. */
-export function challengeSpeed(before: ChallengeState, after: ChallengeState): number {
-  const dt = after.t - before.t
-  if (dt <= 0) return 1
-  return Math.max(0, after.dogDist - before.dogDist) / dt
-}
-
 export const lapOf = (dogMeters: number, layout: TrackLayout): number => Math.floor(dogMeters / layout.lapMeters) + 1
 
 export const rivalMeters = (state: TrackState, s: ChallengeState): number =>

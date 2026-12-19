@@ -1,5 +1,5 @@
 // Messages between the Ride screen and the race renderer (Unity), as versioned JSON strings.
-import type { PlannedChallenge } from '../app/ridePlan'
+import type { PlannedRival } from '../app/ridePlan'
 import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import type { TrackId } from './layouts'
@@ -62,7 +62,7 @@ export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
 /** Who the Dog races: a Challenge's Rival or Boss, or the Ramp Test's Pacer. */
-export type Opponent = Pick<PlannedChallenge, 'isBoss' | 'tint'> | 'pacer'
+export type Opponent = Pick<PlannedRival, 'isBoss' | 'tint'> | 'pacer'
 export const pacerTint = '#F5F0FA'
 
 export function rivalRig(c: Opponent): { dog: string; bike: string; tint: string } {

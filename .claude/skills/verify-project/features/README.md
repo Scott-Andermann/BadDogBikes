@@ -17,7 +17,7 @@ Verify iOS only. Android entries are outside the current scope. Track iOS as **p
 | **Threshold Level Type**                                    | #7       | planned          | planned        | #3, #4, #5, #6                                  |
 | **VO2 Max Level Type**                                      | #7       | planned          | planned        | #3, #4, #5, #6                                  |
 | **Ramp Test**                                               | #14      | planned          | planned        | #5, #12                                         |
-| **Surge — tap, limit, cap enforcement**                     | #9       | planned          | planned        | #5, #7                                          |
+| **Shortcuts — cap, hold to gain, each one taken once**      | #42      | planned          | planned        | #5, #7                                          |
 | **Challenge compliance and grading**                        | #7       | planned          | planned        | #3, #4, #5, #6                                  |
 | **Recovery choices and countdown**                          | #10      | planned          | planned        | #3, #6, #7                                      |
 | **Recovery timeout auto-pick**                              | #10      | planned          | planned        | #3, #6, #7                                      |
@@ -33,5 +33,14 @@ Verify iOS only. Android entries are outside the current scope. Track iOS as **p
 | **Reduced motion**                                          | #11      | planned          | planned        | #7                                              |
 | **FIT export — cancel and retry**                           | #15      | planned          | planned        | #5, #7                                          |
 | **Physical FTMS probe and ERG acceptance**                  | #16, #8  | separate         | separate       | Physical hardware; keep independent work moving |
-| **Frame rate — 60 fps during Race scene**                   | #11      | separate         | separate       | Physical device; Skia profiling in #11          |
+| **Frame rate — 60 fps during Race scene**                   | #41      | separate         | separate       | Physical device; Unity profiling in #41         |
 | **Manual Strava import acceptance**                         | manual   | separate         | separate       | #15 passing                                     |
+
+## Web check of the joined Ride (#42)
+
+iOS Ride journeys are blocked on Unity's iOS Build Support, which builds the `UnityFramework` the app needs. Until then their iOS status stays **planned**. On 2026-12-19 these passed in the web build with simulated riders:
+
+- A short demo Ride of each Level Type, from Home to the summary.
+- Shortcuts and Autopilot, and a pause in the middle of a Shortcut.
+- Trainer disconnect: the Ride pauses, and Resume waits for the trainer.
+- Upgrade choice in Recovery, and the next Depth after a Boss win.

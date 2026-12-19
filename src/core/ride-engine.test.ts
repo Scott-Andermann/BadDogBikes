@@ -1,5 +1,3 @@
-import { judgeCompliance } from './compliance'
-import { createSimulatedClock } from './simulated-clock'
 import { buildPlan } from './plan'
 import { startRide } from './ride-engine'
 import type { TrainerClock, TrainerTelemetry } from './trainer-link'
@@ -41,7 +39,8 @@ async function setup(
   const [device] = await trainer.scan()
   if (!device) throw new Error('Simulated Trainer missing')
   await trainer.connect(device.id)
-  const setTarget = jest.spyOn(trainer, 'setTargetWatts')
+  trainer.cue({ targetWatts: 190, planWatts: 190 })
+  const setControl = jest.spyOn(trainer, 'setControl')
   let deliver: (sample: TrainerTelemetry) => void = () => {}
   const unsubscribeConnection = jest.fn()
   const subscribeConnection = trainer.subscribeConnectionState
@@ -58,7 +57,7 @@ async function setup(
   })
   const plan = buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 })
   if (interruptStart) {
-    setTarget.mockImplementationOnce(() => {
+    setControl.mockImplementationOnce(() => {
       void trainer.disconnect()
       void trainer.connect(device.id)
     })
@@ -71,7 +70,7 @@ async function setup(
       nowMs += ms
     },
     ride,
-    setTarget,
+    setControl,
     timers,
     trainer,
     unsubscribeConnection,
@@ -79,8 +78,11 @@ async function setup(
   }
 }
 
+const erg = (watts: number) => ({ kind: 'erg', watts })
+const flat = { kind: 'slope', slope: 0 }
+
 test('runs the Plan to completion and exposes Challenge windows on the ridden timeline', async () => {
-  const { advance, ride, setTarget, timers } = await setup()
+  const { advance, ride, setControl, timers } = await setup()
   advance(359_999)
   expect(ride.getSnapshot()).toMatchObject({ status: 'riding', phaseIndex: 0, riddenMs: 359_999 })
   advance(1)
@@ -88,7 +90,7 @@ test('runs the Plan to completion and exposes Challenge windows on the ridden ti
   advance(1_440_000)
   const result = ride.getSnapshot()
   expect(result).toMatchObject({ status: 'completed', phaseIndex: null, riddenMs: 1_800_000 })
-  expect(setTarget.mock.calls).toEqual([[110], [190], [100], [190], [90]])
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat], [erg(100)], [flat], [erg(90)]])
   expect(
     result.challenges.map(({ challengeStartMs, riddenMs, completed }) => [
       challengeStartMs,
@@ -103,7 +105,6 @@ test('runs the Plan to completion and exposes Challenge windows on the ridden ti
     timestampMs: 362_000,
     powerWatts: 190,
     cadenceRpm: 90,
-    targetWatts: 190,
   })
   expect(result.challenges[0]?.samples.every(({ timestampMs }) => timestampMs < 870_000)).toBe(true)
   expect(timers.size).toBe(1)
@@ -131,7 +132,7 @@ test('freezes on disconnect and waits for explicit resume after reconnect', asyn
 })
 
 test('keeps completed and partial Challenge samples on Forfeit across a manual pause', async () => {
-  const { advance, ride, setTarget, timers } = await setup()
+  const { advance, ride, setControl, timers } = await setup()
   advance(1_053_250)
   ride.pause()
   advance(80_000)
@@ -153,7 +154,6 @@ test('keeps completed and partial Challenge samples on Forfeit across a manual p
     completed: false,
     riddenMs: 4500,
     challengeStartMs: 1_050_000,
-    targetChangeTimesMs: [],
   })
   expect(partial?.samples.map(({ timestampMs }) => timestampMs)).toEqual([
     1_051_000, 1_052_000, 1_053_000, 1_054_000,
@@ -163,11 +163,11 @@ test('keeps completed and partial Challenge samples on Forfeit across a manual p
   ride.forfeit()
   advance(1_000_000)
   expect(ride.getSnapshot()).toEqual(result)
-  expect(setTarget.mock.calls).toEqual([[110], [190], [100], [190]])
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat], [erg(100)], [flat]])
 })
 
 test('a delayed phase timer starts the next target without crediting time at the previous target', async () => {
-  const { delay, ride, setTarget, timers } = await setup()
+  const { delay, ride, setControl, timers } = await setup()
   const phaseTimer = [...timers].find(({ interval }) => interval === 360_000)
   if (!phaseTimer) throw new Error('Phase timer missing')
   delay(900_000)
@@ -178,7 +178,7 @@ test('a delayed phase timer starts the next target without crediting time at the
     phaseRiddenMs: 0,
     challenges: [],
   })
-  expect(setTarget.mock.calls).toEqual([[110], [190]])
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat]])
 })
 
 test('uses capture time for delayed Challenge samples across disconnect and phase changes', async () => {
@@ -205,8 +205,8 @@ test('uses capture time for delayed Challenge samples across disconnect and phas
     .getSnapshot()
     .challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180)
   expect(delayed).toEqual([
-    { timestampMs: 361_500, powerWatts: 172, cadenceRpm: 82, targetWatts: 190 },
-    { timestampMs: 869_900, powerWatts: 171, cadenceRpm: 81, targetWatts: 190 },
+    { timestampMs: 361_500, powerWatts: 172, cadenceRpm: 82 },
+    { timestampMs: 869_900, powerWatts: 171, cadenceRpm: 81 },
   ])
   expect(closed.challenges[0]?.samples.some(({ powerWatts }) => powerWatts < 180)).toBe(false)
 })
@@ -234,8 +234,8 @@ test.each(['pause', 'disconnect'])(
     expect(
       ride.getSnapshot().challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180),
     ).toEqual([
-      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81, targetWatts: 190 },
-      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82, targetWatts: 190 },
+      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81 },
+      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82 },
     ])
   },
 )
@@ -253,8 +253,8 @@ test.each(['completed', 'forfeit'] as const)(
     const result = ride.getSnapshot()
     expect(result.status).toBe(outcome)
     expect(result.challenges[0]?.samples.filter(({ powerWatts }) => powerWatts < 180)).toEqual([
-      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81, targetWatts: 190 },
-      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82, targetWatts: 190 },
+      { timestampMs: 362_000, powerWatts: 171, cadenceRpm: 81 },
+      { timestampMs: 362_000, powerWatts: 172, cadenceRpm: 82 },
     ])
     deliver({ timestampMs: 372_000, powerWatts: 173, cadenceRpm: 83 })
     delay(1)
@@ -301,13 +301,12 @@ test('keeps the telemetry delivery that discovers natural completion', async () 
     timestampMs: 1_559_999,
     powerWatts: 171,
     cadenceRpm: 81,
-    targetWatts: 190,
   })
 })
 
 test('a disconnect during target dispatch leaves the new Challenge paused', async () => {
-  const { advance, ride, setTarget, trainer, deliver, timers, delay } = await setup()
-  setTarget.mockImplementationOnce(() => {
+  const { advance, ride, setControl, trainer, deliver, timers, delay } = await setup()
+  setControl.mockImplementationOnce(() => {
     delay(40)
     void trainer.disconnect()
   })
@@ -328,132 +327,34 @@ test('requires resume after a brief outage during initial dispatch', async () =>
   expect(ride.getSnapshot().riddenMs).toBe(1_000)
 })
 
-test.each([
-  [290, 300],
-  [301, 301],
-])(
-  'keeps a %i W Plan target within the Surge cap without lowering the Plan',
-  async (base, expected) => {
-    const clock = createSimulatedClock()
-    const trainer = createSimulatedTrainer(clock, 'perfect')
-    const [device] = await trainer.scan()
-    if (!device) throw new Error('Simulated Trainer missing')
-    await trainer.connect(device.id)
-    const setTarget = jest.spyOn(trainer, 'setTargetWatts')
-    const ride = startRide(
-      {
-        ftpWatts: 200,
-        drills: [],
-        phases: [
-          { kind: 'challenge', durationMs: 100_000, targetWatts: base },
-          { kind: 'recovery', durationMs: 10_000, targetWatts: 100 },
-          { kind: 'challenge', durationMs: 100_000, targetWatts: base },
-        ],
-      },
-      trainer,
-      clock,
-    )
-    expect(ride.surge()).toBe(base < expected)
-    expect(setTarget).toHaveBeenLastCalledWith(expected)
-    if (base === expected) {
-      expect(ride.getSnapshot().surgeChargesRemaining).toBe(2)
-      return
-    }
+test('lets the game set the trainer during a Challenge only, and returns to the Plan after it', async () => {
+  const { advance, ride, setControl } = await setup()
+  const easy = { kind: 'erg', watts: 95 } as const
+  expect(ride.setChallengeControl(easy)).toBe(false)
+  advance(361_000)
+  expect(ride.setChallengeControl(easy)).toBe(true)
+  ride.pause()
+  expect(ride.setChallengeControl({ kind: 'slope', slope: 0.05 })).toBe(false)
+  ride.resume()
+  advance(510_000)
+  expect(ride.getSnapshot().phaseIndex).toBe(2)
+  expect(setControl.mock.calls).toEqual([[erg(110)], [flat], [easy], [erg(100)]])
+})
 
-    void trainer.disconnect()
-    clock.advanceBy(60_000)
-    expect(ride.getSnapshot()).toMatchObject({ status: 'paused', surgeRemainingMs: 30_000 })
-    await trainer.connect(device.id)
-    expect(ride.surge()).toBe(false)
-    ride.resume()
-    clock.advanceBy(30_000)
-    expect(setTarget).toHaveBeenLastCalledWith(base)
-    expect(ride.surge()).toBe(true)
-    clock.advanceBy(30_000)
-    expect(ride.surge()).toBe(false)
-    expect(ride.getSnapshot().surgeChargesRemaining).toBe(0)
-    clock.advanceBy(50_000)
-    expect(ride.getSnapshot().surgeChargesRemaining).toBe(2)
-    expect(ride.surge()).toBe(true)
-  },
-)
-
-test('a passing Challenge earns no Surge credit when telemetry stays at Plan watts', async () => {
-  const { advance, ride, setTarget } = await setup()
-  advance(370_000)
-  setTarget.mockImplementationOnce(() => {})
-  expect(ride.surge()).toBe(true)
-  advance(500_000)
-
-  const [challenge] = ride.getSnapshot().challenges
-  if (!challenge) throw new Error('Challenge missing')
-  expect(judgeCompliance(challenge).outcome).toBe('pass')
-  expect(challenge.surgeCompletedWithEffort).toBeUndefined()
-  expect(challenge.targetChangeTimesMs).toEqual([370_000, 400_000])
-  expect(challenge.samples).toContainEqual({
-    timestampMs: 380_000,
-    targetWatts: 209,
-    powerWatts: 190,
-    cadenceRpm: 90,
+test('shows the samples so far of the Challenge being ridden', async () => {
+  const { advance, ride } = await setup()
+  advance(360_000)
+  expect(ride.getSnapshot().currentChallenge).toMatchObject({ completed: false, samples: [] })
+  advance(2_500)
+  const { currentChallenge } = ride.getSnapshot()
+  expect(currentChallenge).toMatchObject({
+    phaseIndex: 1,
+    challengeStartMs: 360_000,
+    riddenMs: 2500,
   })
-})
-
-async function finishCappedSurge(readings: readonly { atMs: number; watts: number }[]) {
-  const clock = createSimulatedClock()
-  const trainer = createSimulatedTrainer(clock, 'perfect')
-  const [device] = await trainer.scan()
-  if (!device) throw new Error('Simulated Trainer missing')
-  await trainer.connect(device.id)
-  let deliver: (sample: TrainerTelemetry) => void = () => {}
-  jest.spyOn(trainer, 'subscribeTelemetry').mockImplementation((listener) => {
-    deliver = listener
-    return () => {}
-  })
-  const ride = startRide(
-    {
-      ftpWatts: 200,
-      drills: [],
-      phases: [{ kind: 'challenge', durationMs: 30_000, targetWatts: 296 }],
-    },
-    trainer,
-    clock,
-  )
-  expect(ride.surge()).toBe(true)
-  expect(ride.getSnapshot().targetWatts).toBe(300)
-  for (const { atMs, watts } of readings) {
-    clock.advanceBy(atMs - clock.nowMs())
-    deliver({ timestampMs: atMs, powerWatts: watts, cadenceRpm: 90 })
-  }
-  clock.advanceBy(30_000 - clock.nowMs())
-  const [challenge] = ride.getSnapshot().challenges
-  if (!challenge) throw new Error('Challenge missing')
-  return challenge
-}
-
-test('holding Plan watts earns no effort credit during a capped Surge', async () => {
-  const challenge = await finishCappedSurge(
-    Array.from({ length: 28 }, (_, index) => ({ atMs: (index + 2) * 1000, watts: 296 })),
-  )
-  expect(judgeCompliance(challenge).outcome).toBe('pass')
-  expect(challenge.surgeCompletedWithEffort).toBeUndefined()
-})
-
-test.each([
-  ['a lone late reading', [{ atMs: 29_000, watts: 300 }]],
-  [
-    'a burst of fast readings followed by a gap',
-    Array.from({ length: 280 }, (_, index) => ({ atMs: 2000 + index * 10, watts: 300 })),
-  ],
-])('%s earns no Surge effort credit', async (_, readings) => {
-  const challenge = await finishCappedSurge(readings)
-  expect(challenge.surgeCompletedWithEffort).toBeUndefined()
-})
-
-test('sustained above-Plan effort earns Surge credit despite a short telemetry gap', async () => {
-  const challenge = await finishCappedSurge(
-    Array.from({ length: 28 }, (_, index) => ({ atMs: (index + 2) * 1000, watts: 300 })).filter(
-      ({ atMs }) => atMs !== 14_000 && atMs !== 15_000,
-    ),
-  )
-  expect(challenge.surgeCompletedWithEffort).toBe(true)
+  expect(currentChallenge?.samples.map(({ timestampMs }) => timestampMs)).toEqual([
+    361_000, 362_000,
+  ])
+  advance(510_000)
+  expect(ride.getSnapshot().currentChallenge).toBeNull()
 })

@@ -1,5 +1,6 @@
 import { newLedger, resolveChallenge, type Outcome } from './ledger'
-import { compliance, createChallenge, finishChallenge, openShortcut, scheduleShortcuts, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ShortcutSpot } from './challengeSim'
+import { createChallenge, finishChallenge, openShortcut, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ShortcutSpot } from './challengeSim'
+import { pedalStep, type Ridden } from './testRide'
 import { raceBoosts } from './upgrades'
 
 const pass: Outcome = { passed: true, raceWon: false, tookShortcut: false, isBoss: false }
@@ -44,41 +45,16 @@ describe('run ledger', () => {
   })
 })
 
-describe('shortcut schedule', () => {
-  it('places Shortcuts that never overlap, last 20–30 s, and can be taken before the Challenge ends', () => {
-    let seed = 1
-    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    for (let run = 0; run < 50; run++) {
-      const spots = scheduleShortcuts(3, 120, random)
-      expect(spots.length).toBeGreaterThan(0)
-      spots.forEach((spot, i) => {
-        expect(spot.duration).toBeGreaterThanOrEqual(20)
-        expect(spot.duration).toBeLessThanOrEqual(30)
-        expect(spot.closesAt).toBeLessThan(120)
-        const prev = spots[i - 1]
-        if (prev) expect(spot.opensAt).toBeGreaterThan(prev.closesAt + prev.duration)
-      })
-    }
-  })
-
-  it('never places more than asked, and drops ones that would open too late', () => {
-    const random = () => 0.5
-    expect(scheduleShortcuts(1, 120, random)).toHaveLength(1)
-    expect(scheduleShortcuts(5, 60, random)).toHaveLength(2)
-    expect(scheduleShortcuts(2, 15, random)).toHaveLength(0)
-  })
-})
-
 describe('challenge sim', () => {
   const spot: ShortcutSpot = { opensAt: 2, closesAt: 10, duration: 20 }
   const base = {
     planWatts: 300, ftp: 250, durationS: 60, shortcuts: [spot], burstMultiplier: 1,
     firstShortcutDouble: false, rivalPace: 1, rivalQuirk: 'steady' as const,
   }
-  type S = ReturnType<typeof createChallenge>
+  type S = Ridden
   const ride = (state: S, seconds: number, pedaling: boolean | ((t: number) => boolean)) => {
     for (let i = 0; i < Math.round(seconds * 10); i++) {
-      state = stepChallenge(state, 0.1, { pedaling: typeof pedaling === 'function' ? pedaling(state.t) : pedaling })
+      state = pedalStep(state, 0.1, { pedaling: typeof pedaling === 'function' ? pedaling(state.t) : pedaling })
     }
     return state
   }
@@ -117,30 +93,24 @@ describe('challenge sim', () => {
     expect(ride(takeAt({ ...base, firstShortcutDouble: true }, 3), 20, true).shortcutGain).toBeCloseTo(plain * 2, 1)
   })
 
-  it('steady pedaling through a Shortcut passes; stopping half the time loses', () => {
-    expect(finishChallenge(ride(takeAt(base, 3), 57, true)).passed).toBe(true)
-    expect(finishChallenge(ride(createChallenge(base), 60, (t) => t % 2 < 1)).passed).toBe(false)
-  })
-
-  it('riding the Plan instead of the raised target gains no ground but still passes', () => {
-    let state = takeAt(base, 3)
-    for (let i = 0; i < 190; i++) state = stepChallenge(state, 0.1, { pedaling: true, atPlan: true })
+  it('riding the Plan instead of the raised target gains no ground', () => {
+    let state: S = takeAt(base, 3)
+    for (let i = 0; i < 190; i++) state = pedalStep(state, 0.1, { pedaling: true, atPlan: true })
     expect(state.active).not.toBeNull()
     expect(state.shortcutGain).toBe(0)
-    expect(compliance(state)).toBeGreaterThan(0.99)
   })
 
   describe('without ERG, the rider sets the power', () => {
     const push = (state: S, seconds: number) => {
-      for (let i = 0; i < Math.round(seconds * 10); i++) state = stepChallenge(state, 0.1, { pedaling: true, push: true })
+      for (let i = 0; i < Math.round(seconds * 10); i++) state = pedalStep(state, 0.1, { pedaling: true, push: true })
       return state
     }
     // Behind a slightly faster Rival with 20 s left and no Shortcut.
     const behind = ride(createChallenge({ ...base, shortcuts: [], rivalPace: 1.04 }), 40, true)
 
-    it('a late push catches a Rival that steady riding loses to, and still passes', () => {
-      expect(finishChallenge(ride(behind, 20, true))).toMatchObject({ passed: true, raceWon: false })
-      expect(finishChallenge(push(behind, 20))).toMatchObject({ passed: true, raceWon: true, tookShortcut: false })
+    it('a late push catches a Rival that steady riding loses to', () => {
+      expect(finishChallenge(ride(behind, 20, true), true).raceWon).toBe(false)
+      expect(finishChallenge(push(behind, 20), true)).toMatchObject({ raceWon: true, tookShortcut: false })
     })
 
     it('a push tires the simulated rider, so it cannot last the whole Challenge', () => {
@@ -154,7 +124,7 @@ describe('challenge sim', () => {
 
   describe('speed comes from watts and slope alone', () => {
     const roll = (state: S, seconds: number, slope: number) => {
-      for (let i = 0; i < Math.round(seconds * 10); i++) state = stepChallenge(state, 0.1, { pedaling: true, slope })
+      for (let i = 0; i < Math.round(seconds * 10); i++) state = pedalStep(state, 0.1, { pedaling: true, slope })
       return state
     }
     const plain = { ...base, shortcuts: [] }
@@ -169,7 +139,6 @@ describe('challenge sim', () => {
       expect(up!.dogDist).toBeLessThan(flat!.dogDist * 0.95)
       expect(down!.dogDist).toBeGreaterThan(flat!.dogDist * 1.05)
       expect(up!.power).toBe(flat!.power)
-      expect(compliance(up!)).toBe(compliance(flat!))
     })
 
     it('Autopilot started on a descent does not keep the downhill speed on the flat', () => {
@@ -178,12 +147,44 @@ describe('challenge sim', () => {
       const after = roll(started, 5, 0)
       expect((after.dogDist - started.dogDist) / 5).toBeLessThan(1.05)
     })
+
+    it('Autopilot started before the legs are up to speed still rides at the Plan', () => {
+      const boosts = raceBoosts(['autopilot'])
+      const rolling = stepChallenge(createChallenge({ ...plain, boosts }), 0.1, { watts: plain.planWatts / 2, cadence: 85 })
+      const started = startAutopilot(rolling)
+      const after = roll(started, 5, 0)
+      expect((after.dogDist - started.dogDist) / 5).toBeCloseTo(1)
+    })
   })
 
   it('being ahead of the Rival without a Pass is not a race win', () => {
     const slowRival = createChallenge({ ...base, rivalPace: 0.1 })
-    const result = finishChallenge(ride(slowRival, 60, (t) => t % 2 < 1))
+    const result = finishChallenge(ride(slowRival, 60, true), false)
     expect(result.dogAhead).toBe(true)
     expect(result.raceWon).toBe(false)
+  })
+
+  describe('the race is as close in a long Challenge as in a short one', () => {
+    const atPlan = (config: Partial<typeof base>, shortcut: boolean) => {
+      let s = createChallenge({ ...base, shortcuts: shortcut ? [spot] : [], ...config })
+      while (s.t < s.durationS) {
+        if (shortcut && s.t > 3) s = takeShortcut(s)
+        s = stepChallenge(s, 0.1, { watts: targetWatts(s), cadence: 90 })
+      }
+      return s
+    }
+
+    it.each([60, 510])('a Rival 3%% faster leads by 1.8 after %i s at the Plan', (durationS) => {
+      const end = atPlan({ durationS, rivalPace: 1.03 }, false)
+      expect(end.rivalDist - end.dogDist).toBeCloseTo(1.8, 1)
+    })
+
+    it('a held Shortcut is worth the same ground', () => {
+      const [short, long] = [60, 510].map((durationS) => atPlan({ durationS }, true))
+      expect(short!.dogDist - short!.rivalDist).toBeGreaterThan(2)
+      // Only the watts' share of the gain shrinks with length; the Shortcut's own gain must not.
+      expect(long!.dogDist - long!.rivalDist).toBeGreaterThan(2)
+      expect(long!.shortcutGain).toBeCloseTo(short!.shortcutGain, 1)
+    })
   })
 })

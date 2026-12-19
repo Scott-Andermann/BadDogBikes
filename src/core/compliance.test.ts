@@ -1,85 +1,90 @@
-import { judgeCompliance } from './compliance'
+import { judgeCompliance, type ComplianceInput } from './compliance'
 
-test.each([
-  [17, 'pass'],
-  [16, 'loss'],
-])('judges %i of 20 samples in the inclusive power band', (inBand, outcome) => {
-  const samples = Array.from({ length: 20 }, (_, index) => ({
-    timestampMs: 2000 + index * 1000,
-    powerWatts: index < inBand ? (index % 2 === 0 ? 190 : 210) : 211,
-    cadenceRpm: 60,
-    targetWatts: 200,
+const floorWatts = 200
+type Reading = { watts?: number; rpm?: number }
+const at = (readings: readonly Reading[]) =>
+  readings.map(({ watts = 200, rpm = 90 }, index) => ({
+    timestampMs: index * 1000,
+    powerWatts: watts,
+    cadenceRpm: rpm,
   }))
-
-  expect(judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [] })).toEqual({
-    outcome,
-    compliance: inBand / 20,
+/** Judges a Challenge that ends one second after its last sample. */
+const judge = (samples: ComplianceInput['samples'], excluded: ComplianceInput['excluded'] = []) =>
+  judgeCompliance({
+    samples,
+    floorWatts,
+    excluded,
+    startMs: 0,
+    endMs: (samples.at(-1)?.timestampMs ?? 0) + 1000,
   })
-})
+const twenty = (off: number, reading: Reading) =>
+  at(Array.from({ length: 20 }, (_, index) => (index < off ? reading : {})))
 
-test('loses on one eligible cadence collapse even when power stays on target', () => {
-  const samples = [
-    { timestampMs: 2000, powerWatts: 200, cadenceRpm: 80, targetWatts: 200 },
-    { timestampMs: 3000, powerWatts: 200, cadenceRpm: 59, targetWatts: 200 },
-  ]
-
-  expect(judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [] })).toEqual({
-    outcome: 'loss',
-    compliance: 1,
-  })
+test.each([
+  [4, 'pass', 0.8],
+  [5, 'loss', 0.75],
+])('with %i of 20 samples too easy, the Challenge is a %s', (off, outcome, compliance) => {
+  const samples = twenty(off, { watts: 100 })
+  expect(judge(samples)).toEqual({ outcome, compliance })
 })
 
 test.each([
-  [0, 200],
-  [10000, 250],
-  [20000, 200],
-])('excludes settling telemetry after the transition at %i ms', (transitionMs, targetWatts) => {
-  const samples = [
-    { timestampMs: transitionMs, powerWatts: 0, cadenceRpm: 0, targetWatts },
-    { timestampMs: transitionMs + 1999, powerWatts: 0, cadenceRpm: 0, targetWatts },
-    { timestampMs: transitionMs + 2000, powerWatts: targetWatts, cadenceRpm: 80, targetWatts },
-  ]
-
-  expect(
-    judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [10000, 20000] }),
-  ).toEqual({ outcome: 'pass', compliance: 1 })
+  [179.9, 'loss'],
+  [180, 'pass'],
+  [400, 'pass'],
+])('riding %d W against a 200 W Plan is a %s: the Plan is a floor', (watts, outcome) => {
+  const samples = at([{ watts }])
+  expect(judge(samples).outcome).toBe(outcome)
 })
 
 test.each([
-  { scenario: 'no telemetry', samples: [] },
-  {
-    scenario: 'only settling telemetry',
-    samples: [{ timestampMs: 500, powerWatts: 200, cadenceRpm: 80, targetWatts: 200 }],
-  },
-])('leaves a Challenge unscored with $scenario', ({ samples }) => {
-  expect(judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [] })).toEqual({
+  [1, 59, 'pass'],
+  [5, 59, 'loss'],
+  [5, 60, 'pass'],
+])('%i of 20 samples at %i rpm is a %s', (off, rpm, outcome) => {
+  const samples = twenty(off, { rpm })
+  expect(judge(samples).outcome).toBe(outcome)
+})
+
+test('an excluded window counts neither way, up to but not including its end', () => {
+  const samples = at([{}, { watts: 0 }, { watts: 0 }, {}])
+  const until = (endMs: number) => judge(samples, [{ startMs: 1000, endMs }])
+  expect(until(3000)).toEqual({ outcome: 'pass', compliance: 1 })
+  expect(until(2000)).toEqual({ outcome: 'loss', compliance: 2 / 3 })
+})
+
+test.each([
+  ['no telemetry', []],
+  ['only excluded telemetry', at([{}])],
+])('leaves a Challenge unscored with %s', (_, samples) => {
+  expect(judge(samples, [{ startMs: 0, endMs: 2000 }])).toEqual({
     outcome: 'unscored',
     compliance: null,
   })
 })
 
-test.each([
-  [239.39999999999998, 'loss', 0],
-  [239.4, 'pass', 1],
-  [264.6, 'pass', 1],
-  [264.6000000000001, 'loss', 0],
-])('judges %d W against a 252 W target', (powerWatts, outcome, compliance) => {
-  const samples = [{ timestampMs: 2000, powerWatts, cadenceRpm: 80, targetWatts: 252 }]
+describe('when the trainer falls silent', () => {
+  const hundred = { floorWatts, excluded: [], startMs: 0, endMs: 100_000 }
+  const seconds = (count: number, watts = 200) =>
+    at(Array.from({ length: count }, () => ({ watts })))
 
-  expect(judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [] })).toEqual({
-    outcome,
-    compliance,
+  test.each([
+    [78, 'pass'], // silent from 80 s: exactly a fifth is missing
+    [77, 'unscored'],
+  ])('%i s of data in a 100 s Challenge is a %s', (count, outcome) => {
+    expect(judgeCompliance({ ...hundred, samples: seconds(count) }).outcome).toBe(outcome)
   })
-})
 
-test('judges each ridden sample against the target active at that time', () => {
-  const samples = [
-    { timestampMs: 2000, powerWatts: 200, cadenceRpm: 80, targetWatts: 200 },
-    { timestampMs: 12000, powerWatts: 250, cadenceRpm: 80, targetWatts: 250 },
-    { timestampMs: 22000, powerWatts: 200, cadenceRpm: 80, targetWatts: 200 },
-  ]
+  test('a few weak seconds are not a loss either', () => {
+    expect(judgeCompliance({ ...hundred, samples: seconds(5, 50) }).outcome).toBe('unscored')
+  })
 
-  expect(
-    judgeCompliance({ samples, challengeStartMs: 0, targetChangeTimesMs: [10000, 20000] }),
-  ).toEqual({ outcome: 'pass', compliance: 1 })
+  test('silence during an excluded window does not count, even where windows overlap', () => {
+    const excluded = [
+      { startMs: 50_000, endMs: 90_000 },
+      { startMs: 60_000, endMs: 100_000 },
+    ]
+    const samples = seconds(48)
+    expect(judgeCompliance({ ...hundred, samples, excluded }).outcome).toBe('pass')
+  })
 })

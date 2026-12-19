@@ -8,8 +8,8 @@ export const glass = '#180F24D9' // panels over the scene
 
 export type Cell = { label: string; value: string; tint: string; icon?: number }
 
-/** The one data row on top of the race, with a quit button and an optional progress bar under it. */
-export function DataRow({ cells, onQuit, children }: { cells: Cell[]; onQuit: () => void; children?: ReactNode }) {
+/** The one data row on top of the race, with quit and (for Rides) pause buttons and an optional progress bar under it. */
+export function DataRow({ cells, onQuit, onPause, children }: { cells: Cell[]; onQuit: () => void; onPause?: () => void; children?: ReactNode }) {
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
@@ -22,6 +22,12 @@ export function DataRow({ cells, onQuit, children }: { cells: Cell[]; onQuit: ()
             <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
           </View>
         ))}
+        {onPause && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Pause Ride" onPress={onPause} style={{ width: 40, height: 48, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 5, height: 18, borderRadius: 1, backgroundColor: color.text }} />
+            <View style={{ width: 5, height: 18, borderRadius: 1, backgroundColor: color.text }} />
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" accessibilityLabel="Quit Ride (Forfeit)" onPress={onQuit} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
         </Pressable>
