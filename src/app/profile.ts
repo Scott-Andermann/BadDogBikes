@@ -2,7 +2,7 @@ import type { RideRecording } from '../core/ride-fit'
 import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
 import { updateChain, type Chain } from '../progression/chain'
 import { makeOffer, ranksCrossed } from '../progression/club'
-import { calculateRep, type RepBreakdown } from '../progression/rep'
+import { calculateRep, type RepBreakdown, type RepInput } from '../progression/rep'
 import { rigEffects, rigStats, type Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
@@ -28,6 +28,8 @@ export type Profile = {
   dayOffset: number
   ftp: number
   ftpSource: FtpSource | null
+  riderKg: number
+  routeBests: Record<string, number>
 }
 
 export const newProfile = (): Profile => ({
@@ -42,13 +44,34 @@ export const newProfile = (): Profile => ({
   dayOffset: 0,
   ftp: 250,
   ftpSource: null,
+  riderKg: 75,
+  routeBests: {},
 })
+
+export const riderKgRange = { min: 35, max: 180 } as const
+
+export const setRiderKg = (profile: Profile, kg: number): Profile =>
+  Number.isFinite(kg) ? { ...profile, riderKg: Math.min(riderKgRange.max, Math.max(riderKgRange.min, kg)) } : profile
+
+const usableBests = (saved: unknown): Record<string, number> =>
+  typeof saved === 'object' && saved !== null && !Array.isArray(saved)
+    ? Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0))
+    : {}
 
 /** Reads a saved profile. Saves from before Regions had one Depth, earned in Threshold Rides; later ones lack newer Regions. */
 export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth?: number; depths?: Partial<Profile['depths']> }): Profile {
   const { depth, ...rest } = saved
   const fresh = newProfile()
-  return { ...fresh, ...rest, depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths } }
+  const riderKg = typeof rest.riderKg === 'number' && Number.isFinite(rest.riderKg)
+    ? setRiderKg(fresh, rest.riderKg).riderKg
+    : fresh.riderKg
+  return {
+    ...fresh,
+    ...rest,
+    riderKg,
+    routeBests: usableBests(rest.routeBests),
+    depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths },
+  }
 }
 
 /** The Saint Bernard earns more for the minutes themselves. */
@@ -81,7 +104,7 @@ export type RideReport = Earnings & { depthBefore: number; depthAfter: number; b
 
 function earn(
   profile: Profile,
-  ride: { records: ChallengeResult[]; minutesRidden: number; bossDepth: number | null; qualifying: boolean },
+  ride: { records: ChallengeResult[]; minutesRidden: number; bossDepth: number | null; qualifying: boolean; route?: RepInput['route'] },
   rideDay: string,
 ): { profile: Profile; earnings: Earnings } {
   const perk = item(profile.rig.dog).perk
@@ -98,6 +121,7 @@ function earn(
     chainBonusEligible: chainUpdate.bonusEligible,
     chainMultiplier: perk === 'chainRepDouble' ? 2 : 1,
     hustleMultiplier: effects.hustleMultiplier,
+    route: ride.route,
   })
 
   const repAfter = profile.rep + rep.total
@@ -138,6 +162,31 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
   return {
     profile: { ...next, depths: { ...next.depths, [ride.type]: depthAfter } },
     report: { ...earnings, depthBefore, depthAfter, bossWon },
+  }
+}
+
+/** A Route Ride: no Challenges or Boss. `finishSeconds` includes penalties; null is a Forfeit. */
+export type RouteResult = { routeId: string; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
+
+export type RouteReport = Earnings & { previousBest: number | null; isBest: boolean }
+
+export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: string): { profile: Profile; report: RouteReport } {
+  const previousBest = profile.routeBests[ride.routeId] ?? null
+  const finish = ride.finishSeconds
+  const isBest = finish !== null && (previousBest === null || finish < previousBest)
+  const route = finish !== null
+    ? { km: ride.lengthMeters / 1000, climbMeters: ride.climbMeters, beatBest: isBest && previousBest !== null }
+    : undefined
+  const { profile: next, earnings } = earn(profile, {
+    records: [],
+    minutesRidden: ride.minutesRidden,
+    bossDepth: null,
+    qualifying: ride.minutesRidden >= tuning.chainQualifyingMinutes,
+    route,
+  }, rideDay)
+  return {
+    profile: isBest ? { ...next, routeBests: { ...next.routeBests, [ride.routeId]: finish } } : next,
+    report: { ...earnings, previousBest, isBest },
   }
 }
 

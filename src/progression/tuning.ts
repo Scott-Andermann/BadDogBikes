@@ -19,6 +19,9 @@ export const tuning = {
   bossRepPerDepth: 200,
   chainRepPerDay: 25,
   chainRepCap: 250,
+  routeRepPerKm: 5,
+  routeRepPerClimbMeter: 0.5,
+  routeBestRep: 50,
 
   chainQualifyingMinutes: 20,
   chainRestDaysAllowed: 1,

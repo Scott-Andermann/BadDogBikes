@@ -41,6 +41,12 @@ public class RaceDirector : MonoBehaviour
         });
     }
 
+    public RaceTrack Track => track;
+    public string TrackName => trackName;
+
+    /// For screenshots: puts the attract ride at `meters`.
+    public void Seek(float meters) => attractMeters = meters;
+
     void OnDestroy() => RaceMessages.RigReceived -= OnRig;
 
     /// `-raceTrack <name>` picks the preview's track and `-raceTrail <id>` its Trail; React Native picks it otherwise.
@@ -92,14 +98,14 @@ public class RaceDirector : MonoBehaviour
         trackName = name;
         if (world) { world.SetActive(false); Destroy(world); }
         world = new GameObject("World " + name);
-        var theme = RaceTheme.For(name);
 
         var solid = RaceLook.Make(outline: 0f);
         solid.SetColor("_RimColor", Color.black); // rim light is for riders; on flat road it bands at grazing angles
         var glow = RaceLook.Make(emission: 2.5f, outline: 0f);
         var model = Instantiate(Resources.Load<GameObject>($"Tracks/{name}/track"), world.transform);
         RaceLook.Apply(model, solid, glow);
-        track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text);
+        track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
+        var theme = RaceTheme.For(track.Theme);
 
         var backdrop = RaceLook.Make(emission: 1f, outline: 0f);
         backdrop.SetFloat("_FogAmount", 0f);
@@ -123,7 +129,7 @@ public class RaceDirector : MonoBehaviour
         sun.color = theme.sun;
         cam.GetComponent<Camera>().backgroundColor = theme.fog;
         bloom.intensity.Override(theme.bloom);
-        attractMeters = track.ShortcutEntry[0] - 70f;
+        attractMeters = track.AttractStart;
         snapCamera = true;
     }
 
@@ -148,11 +154,12 @@ public class RaceDirector : MonoBehaviour
     RaceFrame Current()
     {
         if (Time.time - lastFrameAt < 2f && frames.HasFrame) return frames.Sample(Time.time);
-        // Attract loop: ride at a steady pace with a rival nearby, taking the first Shortcut each lap.
-        attractMeters += 15f * Time.deltaTime;
-        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1, hasRival = true };
-        var here = Mathf.Repeat(attractMeters, track.Main.Length);
-        if (here > track.ShortcutEntry[0] - 60f && here < track.ShortcutExit[0]) { f.shortcut = "riding"; f.shortcutIndex = 0; }
+        // Attract loop: ride at a steady pace, taking the first Shortcut each lap, with a rival nearby on a closed track.
+        // A route is ridden start to finish, then starts over.
+        attractMeters = track.AttractLoop(attractMeters + 15f * Time.deltaTime);
+        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1, hasRival = track.Closed };
+        var cut = track.AttractShortcut(attractMeters);
+        if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;
         f.rivalMeters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f);
         return f;

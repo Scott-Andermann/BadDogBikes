@@ -2,15 +2,21 @@ using System;
 using System.Linq;
 using UnityEngine;
 
-/// The Furnace District track: model plus the main racing line and Shortcut paths from racing-line.json.
+/// A track's racing line and Shortcut paths from racing-line.json. Closed tracks are laps; open ones (routes) run from start to finish.
 public class RaceTrack
 {
-    [Serializable] class Line { public float lengthMeters; public Vec[] points; public Cut[] shortcuts; }
+    [Serializable] class Line { public float lengthMeters; public string theme; public Vec[] points; public Cut[] shortcuts; }
     [Serializable] class Cut { public string id; public float entryMeters; public float exitMeters; public float lengthMeters; public float gateMeters; public Vec[] points; }
     // JsonUtility can't read nested arrays, so points are re-shaped to objects before parsing.
     [Serializable] class Vec { public float x, y, z; }
 
     public SplinePath Main { get; }
+    /// False for a route: the Dog rides to the finish and stops there.
+    public bool Closed { get; }
+    /// The look of the track (see RaceTheme). Files written before themes existed use the track's name.
+    public string Theme { get; }
+    /// The length the file declares; the app and Unity both measure 3D meters along the line.
+    public float LengthMeters { get; }
     public SplinePath[] Shortcuts { get; }
     public float[] ShortcutEntry { get; }
     public float[] ShortcutExit { get; }
@@ -19,21 +25,42 @@ public class RaceTrack
     /// The Dog's line, in meters right of the road's centre. Shortcuts start and end on it.
     public const float DogLane = 1.4f;
 
-    public RaceTrack(string json)
+    /// How long an attract loop rests at an open route's finish before starting over.
+    const float AttractHold = 20f;
+
+    public RaceTrack(string json, string name = null)
     {
         var line = JsonUtility.FromJson<Line>(Reshape(json));
-        Main = new SplinePath(line.points.Select(ToUnity).ToArray(), closed: true);
-        Shortcuts = line.shortcuts.Select(c => new SplinePath(c.points.Select(ToUnity).ToArray(), closed: false)).ToArray();
-        ShortcutEntry = line.shortcuts.Select(c => c.entryMeters).ToArray();
-        ShortcutExit = line.shortcuts.Select(c => c.exitMeters).ToArray();
-        ShortcutGate = line.shortcuts.Select(c => c.gateMeters).ToArray();
+        var cuts = line.shortcuts ?? new Cut[0];
+        Closed = !System.Text.RegularExpressions.Regex.IsMatch(json, "\"closed\"\\s*:\\s*false");
+        Theme = string.IsNullOrEmpty(line.theme) ? name : line.theme;
+        LengthMeters = line.lengthMeters;
+        Main = new SplinePath(line.points.Select(ToUnity).ToArray(), Closed);
+        Shortcuts = cuts.Select(c => new SplinePath(c.points.Select(ToUnity).ToArray(), closed: false)).ToArray();
+        ShortcutEntry = cuts.Select(c => c.entryMeters).ToArray();
+        ShortcutExit = cuts.Select(c => c.exitMeters).ToArray();
+        ShortcutGate = cuts.Select(c => c.gateMeters).ToArray();
+    }
+
+    /// Where the attract loop starts: just before the first Shortcut if there is one, else the start line.
+    public float AttractStart => Shortcuts.Length > 0 ? ShortcutEntry[0] - 70f : 0f;
+
+    /// An open route's attract ride starts over after a short rest at the finish; laps just keep counting.
+    public float AttractLoop(float meters) => !Closed && meters > Main.Length + AttractHold ? AttractStart : meters;
+
+    /// The Shortcut the attract Dog takes at `meters` (always the first, if any), or -1.
+    public int AttractShortcut(float meters)
+    {
+        if (Shortcuts.Length == 0) return -1;
+        var here = Closed ? Mathf.Repeat(meters, Main.Length) : meters;
+        return here > ShortcutEntry[0] - 60f && here < ShortcutExit[0] ? 0 : -1;
     }
 
     /// How far along Shortcut `index` a Dog riding it is, or -1 while it is still on the main road.
     public float LaneMeters(int index, float dogMeters)
     {
         if (index < 0 || index >= Shortcuts.Length) return -1f;
-        var k = (Mathf.Repeat(dogMeters, Main.Length) - ShortcutEntry[index]) / (ShortcutExit[index] - ShortcutEntry[index]);
+        var k = ((Closed ? Mathf.Repeat(dogMeters, Main.Length) : dogMeters) - ShortcutEntry[index]) / (ShortcutExit[index] - ShortcutEntry[index]);
         return k >= 0f && k <= 1f ? k * Shortcuts[index].Length : -1f;
     }
 

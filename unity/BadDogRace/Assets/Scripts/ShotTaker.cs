@@ -26,13 +26,30 @@ public class ShotTaker : MonoBehaviour
         QualitySettings.vSyncCount = 0;
         Time.captureFramerate = 60;
         var start = Time.time;
-        for (var n = 0; n < Times.Length; n++)
+        var director = FindAnyObjectByType<RaceDirector>();
+        yield return null;
+        if (director && director.Track is { Closed: false } route)
         {
-            while (Time.time - start < Times[n]) yield return null;
-            var cam = Camera.main;
-            Save(cam, 645, 1350, Path.Combine(dir, $"shot-{n}.png"));
-            Debug.Log($"[ShotTaker] shot {n} at {Time.time - start:F1}s");
+            // A route is long: visit its climb, hairpin and Speed Trap board instead of waiting for the attract ride to get there.
+            var n = 0;
+            foreach (var (what, meters) in Highlights(route, director.TrackName))
+            {
+                director.Seek(meters - 7.5f);
+                var until = Time.time + 0.5f;
+                while (Time.time < until) yield return null;
+                Save(Camera.main, 645, 1350, Path.Combine(dir, $"shot-{n}.png"));
+                Debug.Log($"[ShotTaker] shot {n}: {what} at {meters:F0} m");
+                n++;
+            }
         }
+        else
+            for (var n = 0; n < Times.Length; n++)
+            {
+                while (Time.time - start < Times[n]) yield return null;
+                var cam = Camera.main;
+                Save(cam, 645, 1350, Path.Combine(dir, $"shot-{n}.png"));
+                Debug.Log($"[ShotTaker] shot {n} at {Time.time - start:F1}s");
+            }
         // Each rider up close, from the front and from behind.
         foreach (var rider in FindObjectsByType<Rider>())
             foreach (var (view, offset) in new[] { ("front", new Vector3(1.9f, 1.6f, 2.2f)), ("back", new Vector3(1.6f, 1.9f, -2.4f)) })
@@ -48,6 +65,31 @@ public class ShotTaker : MonoBehaviour
             }
         yield return new WaitForSeconds(1f);
         Application.Quit();
+    }
+
+    [Serializable] class Trap { public float brakeMeters, cornerMeters; }
+    [Serializable] class Layout { public Trap[] traps; }
+
+    /// The steepest climb, the sharpest turn and the first Speed Trap board of a route, as meters along it.
+    static (string what, float meters)[] Highlights(RaceTrack route, string trackName)
+    {
+        const float step = 10f, window = 60f;
+        var found = new System.Collections.Generic.List<(string, float)>();
+        float best = 0f, climbAt = -1f, turn = 0f, turnAt = -1f;
+        for (var m = 0f; m + window < route.Main.Length; m += step)
+        {
+            var a = route.Main.PoseAt(m); var b = route.Main.PoseAt(m + window);
+            var rise = b.position.y - a.position.y;
+            if (rise > best) { best = rise; climbAt = m + window / 2f; }
+            var angle = Quaternion.Angle(a.rotation, b.rotation);
+            if (angle > turn) { turn = angle; turnAt = m + window / 2f; }
+        }
+        if (climbAt >= 0f) found.Add(("climb", climbAt));
+        if (turnAt >= 0f) found.Add(("hairpin", turnAt));
+        var layout = Resources.Load<TextAsset>($"Tracks/{trackName}/layout");
+        var traps = layout ? JsonUtility.FromJson<Layout>(layout.text).traps : null;
+        if (traps is { Length: > 0 }) found.Add(("speed trap", traps[0].cornerMeters - 30f));
+        return found.ToArray();
     }
 
     /// Renders into a texture: works even when the window is hidden or occluded.

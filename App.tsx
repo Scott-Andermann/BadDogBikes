@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { TitanOne_400Regular, useFonts } from '@expo-google-fonts/titan-one'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
@@ -10,12 +10,15 @@ import { KennelScreen } from './src/app/KennelScreen'
 import { RampSummaryScreen } from './src/app/RampSummaryScreen'
 import { RampTestScreen } from './src/app/RampTestScreen'
 import { RideScreen, type Rider } from './src/app/RideScreen'
+import { RouteRideScreen, type RouteRideEnd } from './src/app/RouteRideScreen'
+import { RouteSummaryScreen } from './src/app/RouteSummaryScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
-import { applyRampTest, applyRide, grantRep, newProfile, setFtp, type Earnings, type Profile, type RampRide, type RideReport, type RideResult } from './src/app/profile'
+import { applyRampTest, applyRide, applyRouteRide, grantRep, newProfile, setFtp, setRiderKg, type Earnings, type Profile, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
 import type { BuiltRide } from './src/app/ridePlan'
 import type { Slot } from './src/progression/catalog'
 import { RaceHostProvider } from './src/race/RaceHost'
+import { routeById } from './src/race/routes'
 
 type Screen =
   | { name: 'home' }
@@ -25,10 +28,14 @@ type Screen =
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
+  | { name: 'route'; routeId: string; key: number }
+  | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
+  /** The key of the Route Ride already reported, so one Ride is only ever settled once. */
+  const settledRoute = useRef<number | null>(null)
 
   const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
@@ -70,6 +77,8 @@ export default function App() {
             onChange={update}
             onRampTest={rampTest}
             onEditFtp={() => setScreen({ name: 'ftp' })}
+            onRoute={(routeId) => { if (routeById(routeId)) setScreen({ name: 'route', routeId, key: Date.now() }) }}
+            onWeight={(kg) => update(setRiderKg(profile, kg))}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
               if (action === 'skipDays') update({ ...profile, dayOffset: profile.dayOffset + 2 })
@@ -101,6 +110,29 @@ export default function App() {
           <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
             onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} />
         )
+      case 'route': {
+        const layout = routeById(screen.routeId)
+        if (!layout) return null
+        return (
+          <RouteRideScreen
+            key={screen.key}
+            profile={profile}
+            layout={layout}
+            onFinish={(end) => {
+              if (settledRoute.current === screen.key) return
+              settledRoute.current = screen.key
+              const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
+              update(next)
+              setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
+            }}
+          />
+        )
+      }
+      case 'routeSummary': {
+        const layout = routeById(screen.routeId)
+        if (!layout) return null
+        return <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
+      }
       case 'summary':
         return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
     }

@@ -18,6 +18,16 @@ public class ArtSync : AssetPostprocessor
                 .OrderBy(d => int.Parse(Path.GetFileName(d).Substring(1))).Last() + $"/{id}.fbx"))
             .ToArray();
 
+    [System.Serializable] class RouteEntry { public string id, folder; }
+    [System.Serializable] class RouteList { public RouteEntry[] routes; }
+
+    /// Every route in assets/runtime/routes.json (id → folder under assets/runtime). None if the file is missing.
+    static RouteEntry[] Routes()
+    {
+        var path = Path.Combine(Repo, "assets/runtime/routes.json");
+        return File.Exists(path) ? JsonUtility.FromJson<RouteList>("{\"routes\":" + File.ReadAllText(path) + "}").routes : new RouteEntry[0];
+    }
+
     [MenuItem("Race/Sync Art")]
     public static void Sync()
     {
@@ -31,6 +41,16 @@ public class ArtSync : AssetPostprocessor
             foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json" })
                 File.Copy(Path.Combine(Repo, "assets/runtime", folder, file), $"Assets/Resources/Tracks/{name}/{file}", true);
         }
+        var routes = Routes();
+        foreach (var route in routes)
+        {
+            Directory.CreateDirectory($"Assets/Resources/Tracks/{route.id}");
+            foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json", "layout.json" })
+                File.Copy(Path.Combine(Repo, "assets/runtime", route.folder, file), $"Assets/Resources/Tracks/{route.id}/{file}", true);
+        }
+        // A route removed from routes.json must not stay in the build.
+        foreach (var dir in Directory.GetDirectories("Assets/Resources/Tracks", "route-*"))
+            if (!routes.Any(r => r.id == Path.GetFileName(dir))) AssetDatabase.DeleteAsset(dir.Replace('\\', '/'));
         AssetDatabase.Refresh();
     }
 

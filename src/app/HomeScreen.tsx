@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { art, icons } from '../design/art'
 import { color, displayFont, radius, regions, space, touch } from '../design/theme'
+import { routes } from '../race/routes'
 import { RigStage } from '../kennel/RigStage'
 import { signatures } from '../kennel/signatures'
 import { catalog, item, type Slot } from '../progression/catalog'
 import { chainBreaksAfter, currentChain } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { equip, type Profile } from './profile'
+import { RoutesPanel } from './RoutesPanel'
 import { localDay } from './storage'
 import { Bar, Button, H, Icon, IconRow, ItemPicture, P, Panel, s, slotLabel } from './ui'
 import { buildRide, rideDurations, rideTypes, type BuiltRide, type RideType } from './ridePlan'
@@ -20,6 +22,8 @@ type Props = {
   onChange: (profile: Profile) => void
   onRampTest: () => void
   onEditFtp: () => void
+  onRoute: (routeId: string) => void
+  onWeight: (kg: number) => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
 
@@ -27,7 +31,7 @@ const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
 const regionArt = { Threshold: art.regionThreshold, Endurance: art.regionEndurance, 'VO2 Max': art.regionVO2 }
 
-export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, onEditFtp, onDemo }: Props) {
+export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, onEditFtp, onRoute, onWeight, onDemo }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const [type, setType] = useState<RideType>('Threshold')
@@ -135,6 +139,8 @@ export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, o
           </View>
           <P dim>{rideTypes[type].hint}</P>
         </View>
+
+        <RoutesPanel routes={routes} bests={profile.routeBests} riderKg={profile.riderKg} onWeight={onWeight} onRide={onRoute} />
 
         <View style={{ gap: space.md }}>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoOpen }} onPress={() => setDemoOpen(!demoOpen)} style={{ minHeight: touch.minimum, justifyContent: 'center' }}>

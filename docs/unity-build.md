@@ -37,3 +37,16 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
    - build the `UnityFramework` scheme and copy `UnityFramework.framework` to `unity/builds/ios/`.
    - For the iOS Simulator, build device and simulator frameworks and combine them into an XCFramework (see the `@azesmway/react-native-unity` README).
 3. `npx expo prebuild`, then `npx expo run:ios` / `npx expo run:android`. Expo Go cannot run the race.
+
+## Imported Routes
+
+From the repo root, check and import a GPX with elevation.
+
+```sh
+python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name" --check
+python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name"
+```
+
+Routes are limited to 20 km. Use `--from-km` and `--to-km` on both commands to select a section. The importer writes the app catalog and Unity's source assets. `ArtSync.Sync` reads every entry in `assets/runtime/routes.json` and syncs or removes its Unity resource folder. Run it before rebuilding a player. The importer prints the track ID for `-raceTrack`. For example, `-raceTrack route-hairpin-hill -raceShots <dir>` checks the included synthetic Route.
+
+See the [import-route skill](../.claude/skills/import-route/SKILL.md) for preview checks, replacing a Route and removing one.
