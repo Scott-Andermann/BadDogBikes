@@ -284,7 +284,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
           </View>
         </View>
       ) : phase.kind === 'recovery' ? (
-        <Sheet>
+        <Sheet tall>
           {last && (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               <P style={{ fontWeight: '700', flex: 1 }}>
@@ -296,7 +296,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
           <UpgradeHand offer={phase.offer} owned={owned} preview={phase.preview} choice={phase.choice}
             seconds={Math.ceil(Math.min(phase.confirmAt ?? Infinity, demo.recoverySeconds) - phase.t)}
             onPick={choose} />
-          {redrawsLeft > 0 && <Button kind="secondary" label="Redraw these cards · once per Run" onPress={redraw} />}
+          {redrawsLeft > 0 && <Button kind="secondary" label="Redraw cards · once a Run" onPress={redraw} />}
           <Button label={`${phase.choice ? 'Ready' : 'Pick an Upgrade'} · next: ${plan[phase.index + 1]!.name}`} disabled={!phase.choice} onPress={() => setPhase(endRecovery(phase))} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <View>

@@ -78,7 +78,7 @@ const s = StyleSheet.create({
   hand: { height: 210 },
   slot: { position: 'absolute', width: 128, marginLeft: -64 },
   narrow: { width: 100, marginLeft: -50 },
-  narrowName: { fontSize: 13, lineHeight: 15 },
+  narrowName: { fontSize: 12, lineHeight: 14, letterSpacing: -0.6 },
   card: {
     borderWidth: 3, borderRadius: radius.control, padding: 3,
     borderColor: color.outline, backgroundColor: color.background,
