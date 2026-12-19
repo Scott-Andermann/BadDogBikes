@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import type { TrainerDevice } from '../core/trainer-link'
 import { newProfile, restoreProfile, type Profile } from './profile'
 
 const key = 'badDogBikes.profile.v1'
@@ -22,3 +23,21 @@ export function localDay(offsetDays: number): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+
+const trainerKey = 'badDogBikes.trainer.v1'
+
+export async function loadRememberedTrainer(): Promise<TrainerDevice | undefined> {
+  try {
+    const raw = await AsyncStorage.getItem(trainerKey)
+    if (!raw) return
+    const value = JSON.parse(raw) as Partial<TrainerDevice> | null
+    if (typeof value?.id === 'string' && value.id && typeof value.name === 'string') {
+      return { id: value.id, name: value.name }
+    }
+  } catch {
+    return undefined
+  }
+}
+
+export const rememberTrainer = (device: TrainerDevice): Promise<void> =>
+  AsyncStorage.setItem(trainerKey, JSON.stringify(device))

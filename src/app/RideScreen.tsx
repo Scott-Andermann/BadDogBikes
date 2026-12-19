@@ -16,6 +16,7 @@ import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep
 import { rigEffects, rigStats } from '../progression/rig'
 import { ridingMultiplier, type Profile, type RideResult } from './profile'
 import { rideTypes, type BuiltRide } from './ridePlan'
+import type { PairedTrainer } from './PairingScreen'
 import { driveRideClock } from './rideClock'
 import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
 import { UpgradeHand } from './UpgradeCard'
@@ -25,7 +26,6 @@ import { RaceView } from '../race/RaceView'
 import { rigMessage, type FrameMsg, type RacePhase } from '../race/protocol'
 import { lapOf, rivalMeters, shortcutView, slopeAt } from '../race/trackProgress'
 
-/** Who pedals until a Bluetooth trainer does (#8): the on-screen pads, or a scripted rider. */
 export type Rider = 'pads' | SimulatedTrainerProfile
 
 const phaseNames = { warmUp: 'Warm-up', challenge: 'Challenge', recovery: 'Recovery', coolDown: 'Cool-down' } as const
@@ -37,7 +37,7 @@ const clockText = (ms: number) => {
   return seconds < 90 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-type Props = { profile: Profile; ride: BuiltRide; rider: Rider; onFinish: (r: RideResult) => void }
+type Props = { profile: Profile; ride: BuiltRide; rider: Rider | PairedTrainer; onFinish: (r: RideResult) => void }
 
 export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   useKeepAwake()
@@ -87,7 +87,10 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
     host.send(rigMessage(trackId, profile.rig, null))
-    const trainer = pads ?? createSimulatedTrainer(clock, rider === 'pads' ? 'perfect' : rider)
+    const hardware = typeof rider === 'object' ? rider : null
+    const trainer = typeof rider === 'object'
+      ? rider.link
+      : pads ?? createSimulatedTrainer(clock, rider === 'pads' ? 'perfect' : rider)
     let gone = false
     let finished = false
     let racing = -1
@@ -107,8 +110,11 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       } else redrawScreen()
     }
     void (async () => {
-      const [device] = await trainer.scan()
-      await trainer.connect(device!.id)
+      if (hardware) hardware.link.useClock(clock.nowMs)
+      else {
+        const [device] = await trainer.scan()
+        await trainer.connect(device!.id)
+      }
       if (gone) return
       sessionRef.current = createRideSession({ ride, rig: profile.rig, ftp: profile.ftp, trainer, clock, random: Math.random, now: Date.now })
       stopClock = driveRideClock(clock, 1, onTick)
@@ -120,7 +126,8 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       gone = true
       stopClock()
       appState.remove()
-      void trainer.disconnect()
+      if (hardware) void hardware.disconnect()
+      else void trainer.disconnect()
     }
   }, [])
 
@@ -163,7 +170,6 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   const cadence = telemetry?.cadenceRpm ?? 0
   const offTarget = s !== null && watts < target * (1 - tolerance)
 
-  // The only data row. Everything else on the screen is the race.
   const cells: Cell[] = [
     s && c
       ? { label: c.isBoss ? c.name : `vs ${c.name}`, icon: c.isBoss ? icons.boss : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning }
@@ -172,6 +178,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     { label: 'Cadence', value: telemetry ? `${Math.round(cadence)}` : '—', tint: !s || cadence >= cadenceFloorRpm || onAutopilot(s) ? color.text : color.error },
     { label: `${Math.round(view.minutes)} min in`, value: clockText(phase?.remainingMs ?? 0), tint: color.text },
   ]
+  const heartRateBpm = typeof rider === 'object' ? rider.link.getHeartRate() : undefined
   // Nothing judged yet reads as full, not as failing.
   const comp = view.compliance?.compliance ?? 1
   const openIndex = s ? openShortcut(s) : null
@@ -197,7 +204,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       </DataRow>
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 68, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km</Chip>
+        <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km{heartRateBpm === undefined ? '' : ` · ${heartRateBpm} bpm`}</Chip>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: glass, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
           <Icon source={icons.streak} />
           <Text style={chipText}>{streak} ×{streakMultiplier(streak, streakCap).toFixed(1)}</Text>
@@ -211,7 +218,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           <H>{ending ? 'End this Ride?' : view.connected ? 'Paused' : 'Trainer disconnected'}</H>
           <P dim>
             {ending ? 'You keep the Rep you earned, but the Ride ends here and adds no Depth.'
-              : view.connected ? 'The clock and the race wait for you.' : 'Your Ride is safe. Resume when the trainer is back.'}
+              : view.connected ? 'The clock and the race wait for you.' : (typeof rider === 'object' && rider.link.getError()) || 'Your Ride is safe. Resume when the trainer is back.'}
           </P>
           <Button label={ending ? 'Keep riding' : 'Resume'} disabled={!view.connected} onPress={resume} />
           <Button kind="secondary" label="End Ride" onPress={() => (ending ? act((x) => x.forfeit()) : setEnding(true))} />

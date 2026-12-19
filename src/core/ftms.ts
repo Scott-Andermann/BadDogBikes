@@ -80,6 +80,7 @@ export function parseControlPointIndication(bytes: Uint8Array): ControlPointIndi
 export type ControlPointCommand =
   | { type: 'requestControl' | 'reset' | 'startOrResume' | 'stop' | 'pause' }
   | { type: 'setTargetPower'; watts: number }
+  | { type: 'setSimulationGrade'; slope: number }
 
 // FTMS 1.0.1 §4.16.1–2. Reset restores control defaults and ends control permission.
 export function encodeControlPointCommand(command: ControlPointCommand): Uint8Array {
@@ -94,6 +95,12 @@ export function encodeControlPointCommand(command: ControlPointCommand): Uint8Ar
       return Uint8Array.of(0x08, 0x01)
     case 'pause':
       return Uint8Array.of(0x08, 0x02)
+    case 'setSimulationGrade': {
+      // No wind, with wattsUp's rolling resistance (0.004) and wind resistance (0.4).
+      const bytes = Uint8Array.of(0x11, 0, 0, 0, 0, 40, 40)
+      new DataView(bytes.buffer).setInt16(3, Math.round(command.slope * 10000), true)
+      return bytes
+    }
     case 'setTargetPower': {
       const { watts } = command
       if (!Number.isInteger(watts) || watts < -32768 || watts > 32767) {

@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar'
 import { color } from './src/design/theme'
 import { FtpScreen } from './src/app/FtpScreen'
 import { HomeScreen } from './src/app/HomeScreen'
+import { PairingScreen, type PairedTrainer } from './src/app/PairingScreen'
 import { KennelScreen } from './src/app/KennelScreen'
 import { RampSummaryScreen } from './src/app/RampSummaryScreen'
 import { RampTestScreen } from './src/app/RampTestScreen'
@@ -23,7 +24,8 @@ import { routeById } from './src/race/routes'
 type Screen =
   | { name: 'home' }
   | { name: 'kennel'; slot: Slot }
-  | { name: 'ride'; ride: BuiltRide; rider: Rider; key: number }
+  | { name: 'pair'; ride: BuiltRide }
+  | { name: 'ride'; ride: BuiltRide; key: number; rider: Rider | PairedTrainer }
   | { name: 'ftp' }
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
@@ -72,6 +74,7 @@ export default function App() {
         return (
           <HomeScreen
             profile={profile}
+            onPair={(ride) => setScreen({ name: 'pair', ride })}
             onStart={(ride, rider) => setScreen({ name: 'ride', ride, rider, key: Date.now() })}
             onKennel={(slot) => setScreen({ name: 'kennel', slot })}
             onChange={update}
@@ -89,6 +92,8 @@ export default function App() {
         )
       case 'kennel':
         return <KennelScreen profile={profile} startSlot={screen.slot} onChange={update} onBack={home} />
+      case 'pair':
+        return <PairingScreen onBack={home} onStart={(rider) => setScreen({ name: 'ride', ride: screen.ride, rider, key: Date.now() })} />
       case 'ride':
         return (
           <RideScreen
