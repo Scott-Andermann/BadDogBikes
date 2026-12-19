@@ -29,7 +29,11 @@ public class FrameBuffer
         var k = Mathf.Clamp01((t - ta) / (tb - ta));
         var f = b;
         f.dogMeters = Mathf.Lerp(a.dogMeters, b.dogMeters, k);
-        f.rivalMeters = a.hasRival && b.hasRival ? Mathf.Lerp(a.rivalMeters, b.rivalMeters, k) : b.rivalMeters;
+        if (b.rivals != null && a.rivals != null && a.rivals.Length == b.rivals.Length)
+        {
+            f.rivals = (RivalFrame[])b.rivals.Clone(); // the buffered frame must stay as it was sent
+            for (var i = 0; i < f.rivals.Length; i++) f.rivals[i].meters = Mathf.Lerp(a.rivals[i].meters, b.rivals[i].meters, k);
+        }
         f.cadence = Mathf.Lerp(a.cadence, b.cadence, k);
         f.effort = Mathf.Lerp(a.effort, b.effort, k);
         return f;

@@ -7,6 +7,7 @@ import { rigEffects, rigStats, type Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
+import type { TrackId } from '../race/layouts'
 import type { RideType } from './ridePlan'
 
 export type Offer = { rank: number; itemIds: string[] }
@@ -104,7 +105,7 @@ export type RideReport = Earnings & { depthBefore: number; depthAfter: number; b
 
 function earn(
   profile: Profile,
-  ride: { records: ChallengeResult[]; minutesRidden: number; bossDepth: number | null; qualifying: boolean; route?: RepInput['route'] },
+  ride: { records: ChallengeResult[]; minutesRidden: number; bossDepth: number | null; qualifying: boolean; route?: RepInput['route']; raceRep?: number },
   rideDay: string,
 ): { profile: Profile; earnings: Earnings } {
   const perk = item(profile.rig.dog).perk
@@ -122,6 +123,7 @@ function earn(
     chainMultiplier: perk === 'chainRepDouble' ? 2 : 1,
     hustleMultiplier: effects.hustleMultiplier,
     route: ride.route,
+    raceRep: ride.raceRep,
   })
 
   const repAfter = profile.rep + rep.total
@@ -188,6 +190,28 @@ export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: str
     profile: isBest ? { ...next, routeBests: { ...next.routeBests, [ride.routeId]: finish } } : next,
     report: { ...earnings, previousBest, isBest },
   }
+}
+
+export type RaceResult = {
+  track: TrackId
+  laps: number
+  /** False if the rider quit before the finish line. */
+  finished: boolean
+  place: number
+  seconds: number
+  cardsPlayed: number
+  /** In finishing order. `seconds` is null for riders still on the road. */
+  standings: { name: string; you: boolean; seconds: number | null; meters: number }[]
+}
+
+/** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */
+export function applyRace(profile: Profile, race: RaceResult, rideDay: string): { profile: Profile; report: Earnings } {
+  const minutesRidden = race.seconds / 60
+  const { profile: next, earnings } = earn(profile, {
+    records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
+    raceRep: race.finished ? tuning.raceRepPerLap[race.place - 1]! * race.laps : 0,
+  }, rideDay)
+  return { profile: next, report: earnings }
 }
 
 /** Earns Rep and Chain for a Ramp Test. FTP stays as it was until the rider accepts the new one (`setFtp`). */

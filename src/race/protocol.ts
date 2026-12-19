@@ -6,14 +6,15 @@ import type { Rig } from '../progression/rig'
 import type { RouteState } from '../route/routeSim'
 import type { TrackId } from './layouts'
 
-export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown'
+export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown' | 'race'
+export type RivalRig = { dog: string; bike: string; head: string | null; tint: string }
 export type RigPart = { id: string; color: string } | null
 
 /** A Region track, or a Route by its id. */
 export type RaceTrackId = TrackId | `route-${string}`
 
 export type RigMsg = {
-  v: 1
+  v: 2
   type: 'rig'
   track: RaceTrackId
   dog: RigPart
@@ -21,16 +22,23 @@ export type RigMsg = {
   head: RigPart
   neck: RigPart
   trail: RigPart
-  rival: { dog: RigPart; bike: RigPart; head: RigPart; tint: string } | null
+  /** Everyone else on the road, in the same order as each frame's rivals. */
+  rivals: { dog: RigPart; bike: RigPart; head: RigPart; tint: string }[]
 }
 
+export type RivalFrame = { meters: number; cadence: number; wide: boolean }
+
 export type FrameMsg = {
-  v: 1
+  v: 2
   type: 'frame'
   phase: RacePhase
   /** Main-road distance since the Ride began; Unity works out where that falls on a Shortcut being ridden. */
   dogMeters: number
-  rivalMeters: number | null
+  rivals: RivalFrame[]
+  /** Race mode: everyone shares the Dog's line at their true distance. Otherwise the one Rival rides beside it. */
+  inLine: boolean
+  /** Out of the line and passing, in Race mode. */
+  wide: boolean
   cadence: number
   /** Power relative to the Plan; 1 = on target. */
   effort: number
@@ -42,7 +50,7 @@ export type FrameMsg = {
 
 /** Shows the Rig on the menu stage, until the next rig or frame message starts a race. */
 export type StageMsg = {
-  v: 1
+  v: 2
   type: 'stage'
   dog: RigPart
   bike: RigPart
@@ -70,7 +78,7 @@ const part = (id: string | null): RigPart => (id === null ? null : { id, color: 
 export type Opponent = PlannedRival | 'pacer'
 export const pacerTint = '#F5F0FA'
 
-export function rivalRig(c: Opponent): { dog: string; bike: string; head: string | null; tint: string } {
+export function rivalRig(c: Opponent): RivalRig {
   if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', head: null, tint: pacerTint }
   return c.isBoss
     ? { ...bosses[c.bossType], tint: c.tint }
@@ -82,23 +90,26 @@ const rigParts = (rig: Rig) => ({
 })
 
 export const stageMessage = (rig: Rig, view: Pick<StageMsg, 'focus' | 'yaw' | 'top' | 'bottom' | 'move' | 'reducedMotion'>): StageMsg =>
-  ({ v: 1, type: 'stage', ...rigParts(rig), ...view })
+  ({ v: 2, type: 'stage', ...rigParts(rig), ...view })
 
-export function rigMessage(track: RaceTrackId, rig: Rig, rival: Opponent | null): RigMsg {
-  const r = rival && rivalRig(rival)
+export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[]): RigMsg {
   return {
-    v: 1,
+    v: 2,
     type: 'rig',
     track,
     ...rigParts(rig),
-    rival: r ? { dog: part(r.dog), bike: part(r.bike), head: part(r.head), tint: r.tint } : null,
+    rivals: rivals.map((r) => ({ dog: part(r.dog), bike: part(r.bike), head: part(r.head), tint: r.tint })),
   }
 }
 
+/** The one Rival beside the Dog in a Ride, or nobody. */
+export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'inLine' | 'wide'> =>
+  ({ rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }], inLine: false, wide: false })
+
 /** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
 export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
-  v: 1, type: 'frame', phase: 'challenge',
-  dogMeters: s.meters, rivalMeters: null, cadence: s.cadence, effort: s.power / s.ftp,
+  v: 2, type: 'frame', phase: 'challenge',
+  dogMeters: s.meters, ...besideRival(null), cadence: s.cadence, effort: s.power / s.ftp,
   shortcut: 'none', shortcutIndex: -1, reducedMotion,
 })
 
@@ -107,7 +118,7 @@ export const encode = (m: ToUnity): string => JSON.stringify(m)
 export function decode(raw: string): FromUnity | null {
   try {
     const m = JSON.parse(raw)
-    if (!m || m.v !== 1) return null
+    if (!m || m.v !== 2) return null
     if (m.type === 'ready') return { type: 'ready' }
     if (m.type === 'error') return { type: 'error', message: String(m.message ?? '') }
     return null

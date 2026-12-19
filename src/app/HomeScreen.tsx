@@ -9,6 +9,7 @@ import { catalog, item, type Slot } from '../progression/catalog'
 import { chainBreaksAfter, currentChain } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { equip, type Profile } from './profile'
+import { RaceSetup, type RaceChoice } from './RaceSetup'
 import { RoutesPanel } from './RoutesPanel'
 import { localDay } from './storage'
 import { Bar, Button, Icon, IconRow, ItemPicture, P, s, slotLabel } from './ui'
@@ -19,6 +20,7 @@ type Props = {
   profile: Profile
   onPair: (ride: BuiltRide) => void
   onStart: (ride: BuiltRide, rider: Rider) => void
+  onRace: (choice: RaceChoice) => void
   onKennel: (slot: Slot) => void
   onChange: (profile: Profile) => void
   onRampTest: () => void
@@ -32,7 +34,7 @@ const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
 const regionArt = { Threshold: art.regionThreshold, Endurance: art.regionEndurance, 'VO2 Max': art.regionVO2 }
 
-export function HomeScreen({ profile, onPair, onStart, onKennel, onChange, onRampTest, onEditFtp, onRoute, onWeight, onDemo }: Props) {
+export function HomeScreen({ profile, onPair, onStart, onRace, onKennel, onChange, onRampTest, onEditFtp, onRoute, onWeight, onDemo }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const [type, setType] = useState<RideType>('Threshold')
@@ -139,6 +141,8 @@ export function HomeScreen({ profile, onPair, onStart, onKennel, onChange, onRam
           </View>
           <P dim>{rideTypes[type].hint}</P>
         </View>
+
+        <RaceSetup onRace={onRace} />
 
         <RoutesPanel routes={routes} bests={profile.routeBests} riderKg={profile.riderKg} onWeight={onWeight} onRide={onRoute} />
 

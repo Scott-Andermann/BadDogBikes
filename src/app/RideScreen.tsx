@@ -24,7 +24,7 @@ import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, H, Icon, IconRow, P } from './ui'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
-import { rigMessage, type FrameMsg, type RacePhase } from '../race/protocol'
+import { besideRival, rigMessage, rivalRig, type FrameMsg, type RacePhase } from '../race/protocol'
 import { lapOf, rivalMeters, shortcutView, slopeAt } from '../race/trackProgress'
 
 export type Rider = 'pads' | SimulatedTrainerProfile
@@ -75,9 +75,9 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     const view = shortcutView(race, track)
     const moving = status === 'riding'
     return {
-      v: 1, type: 'frame', phase: phase ? racePhases[phase.kind] : 'cooldown',
+      v: 2, type: 'frame', phase: phase ? racePhases[phase.kind] : 'cooldown',
       dogMeters: track.dogMeters,
-      rivalMeters: race ? rivalMeters(track, race) : null,
+      ...besideRival(race ? rivalMeters(track, race) : null),
       cadence: moving ? telemetry?.cadenceRpm ?? 0 : 0,
       effort: moving && telemetry && targetWatts ? telemetry.powerWatts / (race?.planWatts ?? targetWatts) : 0,
       shortcut: view.shortcut, shortcutIndex: view.index,
@@ -87,7 +87,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
-    host.send(rigMessage(trackId, profile.rig, null))
+    host.send(rigMessage(trackId, profile.rig, []))
     const hardware = typeof rider === 'object' ? rider : null
     const trainer = typeof rider === 'object'
       ? rider.link
@@ -101,7 +101,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       const rival = view.race ? view.challengeIndex : -1
       if (rival !== racing) {
         racing = rival
-        host.send(rigMessage(trackId, profile.rig, rival < 0 ? null : ride.rivals[rival]!))
+        host.send(rigMessage(trackId, profile.rig, rival < 0 ? [] : [rivalRig(ride.rivals[rival]!)]))
       }
       host.send(frameFor(view))
       if (view.result && !finished) {
@@ -155,7 +155,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   }, [])
 
   const view = sessionRef.current?.view()
-  if (!view) return <View style={{ flex: 1 }}><RaceView style={{ flex: 1 }} strip={{ dog: 0, rival: null, rivalTint: '#AC8AFF', boosted: false }} /></View>
+  if (!view) return <View style={{ flex: 1 }}><RaceView style={{ flex: 1 }} strip={{ dog: 0, rivals: [], boosted: false }} /></View>
 
   const { race: s, phase, ledger, recovery, telemetry, track } = view
   const { streak, streakCap, shieldsLeft, redrawsLeft, records, upgrades: owned } = ledger
@@ -197,7 +197,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rival: s ? s.rivalDist : null, rivalTint: c?.tint ?? '#AC8AFF', boosted: holding }} />
+      <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rivals: s ? [{ at: s.rivalDist, tint: c?.tint ?? '#AC8AFF' }] : [], boosted: holding }} />
 
       <DataRow cells={cells} onQuit={askToEnd} onPause={paused ? undefined : togglePause}>
         {/* Share of the Challenge on target: green once it is enough for a Pass. */}

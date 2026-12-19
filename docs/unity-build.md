@@ -12,7 +12,7 @@ cd unity/BadDogRace
 | Copy art from `assets/runtime` into the project | `"$U" -batchmode -quit -projectPath . -executeMethod ArtSync.Sync` | `Assets/Resources/{Riders,Tracks,Kennel}` |
 | Web demo (Expo web) | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildWebGL` | `public/unity/` (git-ignored) |
 | Mac preview player | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildMac` | `unity/builds/mac/` |
-| Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` or `-raceTrack violet-heights` for the other tracks |
+| Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` or `-raceTrack violet-heights` for the other tracks, and `-raceInLine` for a Race's line of riders |
 | Pictures of the menu stage | `<the same Mac player> -batchmode -stageShots <dir> <file>` | One PNG per line of the file; each line is `<seconds>\|<stage message JSON>` |
 | Unity tests | `"$U" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults <file>` | NUnit XML |
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |
@@ -26,7 +26,7 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
 
 ## Web
 
-`npx expo start --web`, then start a Ride. The app finds the build through `public/unity/race.json` and shows it in an iframe; without it, the Ride uses the 2D strip.
+`npx expo start --web`, then start a Ride. The app finds the build through `public/unity/race.json` and shows it in an iframe; without it, or if the build speaks an older protocol version, the Ride uses the 2D strip. After a change to `src/race/protocol.ts`, run `BuildWebGL` again.
 
 ## iOS and Android (needs the iOS / Android Build Support modules in Unity Hub)
 
@@ -37,6 +37,8 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
    - build the `UnityFramework` scheme and copy `UnityFramework.framework` to `unity/builds/ios/`.
    - For the iOS Simulator, build device and simulator frameworks and combine them into an XCFramework (see the `@azesmway/react-native-unity` README).
 3. `npx expo prebuild`, then `npx expo run:ios` / `npx expo run:android`. Expo Go cannot run the race.
+
+Voice Cards use `expo-speech-recognition`, a native module, so they also need a fresh `prebuild` and dev build.
 
 ## Imported Routes
 

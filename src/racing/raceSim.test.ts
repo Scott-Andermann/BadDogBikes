@@ -1,0 +1,205 @@
+import { cardTuning, earn, type CardId } from './cards'
+import { speedAt } from './physics'
+import {
+  createRace,
+  dogOf,
+  placeOf,
+  playCard,
+  standings,
+  stepRace,
+  type RaceState,
+} from './raceSim'
+import { rideRace, steady, tactical } from './riders'
+import { styles, tactics } from './tactics'
+
+/** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
+function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
+  const race = createRace(1e6, 1)
+  const npc = race.racers.find((x) => x.style === 'engine')!
+  const speed = speedAt(lead)
+  return {
+    ...race,
+    hand,
+    racers: [
+      { ...dogOf(race), meters: 1000, speed },
+      {
+        ...npc,
+        meters: 1000 + gap,
+        speed,
+        move: {
+          kind: 'pull',
+          effort: lead / styles.engine.threshold,
+          from: 0,
+          least: 1e9,
+          until: 1e9,
+        },
+      },
+    ],
+  }
+}
+const ride = (race: RaceState, seconds: number, effort: number): RaceState => {
+  for (let i = 0; i < seconds * 10; i++) race = stepRace(race, 0.1, effort)
+  return race
+}
+const gapTo = (race: RaceState) => race.racers[1]!.meters - dogOf(race).meters
+
+describe('drafting in a Race', () => {
+  it('holds a wheel at FTP speed with any watts from the draft up to riding alone', () => {
+    for (const effort of [0.78, 0.9, 0.99]) {
+      const gap = gapTo(ride(behindOne(3.4, 1), 60, effort))
+      expect(gap).toBeGreaterThan(2)
+      expect(gap).toBeLessThan(6)
+    }
+  })
+
+  it('drops a rider who cannot pay for the draft', () => {
+    expect(gapTo(ride(behindOne(3.4, 1), 60, 0.65))).toBeGreaterThan(15)
+  })
+
+  it('lets a rider pass who is stronger than the wheel ahead', () => {
+    // The passed NPC then jumps on the Dog's wheel.
+    expect(gapTo(ride(behindOne(3.4, 1), 60, 1.2))).toBeLessThan(-2)
+  })
+})
+
+describe('cards', () => {
+  const first = () => 0
+
+  it('earns a card from 60 seconds above FTP, however they are split up', () => {
+    let m = { hand: [] as CardId[], meter: 0 }
+    for (let i = 0; i < 59; i++) {
+      m = earn(m, 1.1, 1, first)
+      m = earn(m, 1, 1, first)
+    }
+    expect(m.hand).toEqual([])
+    expect(earn(m, 1.1, 1, first)).toEqual({ hand: ['aero'], meter: 0 })
+  })
+
+  it('earns nothing with two cards in hand, and never draws one already held', () => {
+    let m = { hand: ['aero'] as CardId[], meter: 59.5 }
+    m = earn(m, 1.5, 1, first)
+    expect(m.hand).toEqual(['aero', 'slipstream'])
+    for (let i = 0; i < 90; i++) m = earn(m, 1.5, 1, first)
+    expect(m).toEqual({ hand: ['aero', 'slipstream'], meter: 0 })
+  })
+
+  it('plays only a card that is held, and only once', () => {
+    const race = behindOne(50, 0.9, ['aero'])
+    expect(playCard(race, 'rocket-bone')).toBe(race)
+    const played = playCard(race, 'aero')
+    expect(played.hand).toEqual([])
+    expect(playCard(played, 'aero')).toBe(played)
+  })
+
+  it('speeds the Dog up for 60 seconds and then stops', () => {
+    const after = (seconds: number) =>
+      dogOf(ride(playCard(behindOne(5000, 0.5, ['aero']), 'aero'), seconds, 0.9)).speed
+    expect(after(55) / speedAt(0.9)).toBeCloseTo(cardTuning.aeroSpeed, 2)
+    expect(after(90) / speedAt(0.9)).toBeCloseTo(1, 2)
+  })
+
+  it('keeps the Dog moving on Autopilot for 10 seconds at half the watts', () => {
+    const race = playCard(behindOne(5000, 0.5, ['autopilot']), 'autopilot')
+    const speed = dogOf(race).speed
+    expect(dogOf(ride(race, 9.5, 0.3)).speed).toBeCloseTo(speed, 3)
+    expect(dogOf(ride(race, 30, 0.3)).speed).toBeLessThan(speed * 0.9)
+  })
+
+  it('makes Squeaky Toy slow the rival just ahead, and the one behind when the Dog leads', () => {
+    const race = createRace(1e6, 1)
+    const at = (...meters: number[]) => ({
+      ...race,
+      hand: ['squeaky-toy' as const],
+      racers: race.racers.map((x, i) => ({ ...x, meters: meters[i]! })),
+    })
+    const target = (r: RaceState) =>
+      r.racers.findIndex((x) => x.id === playCard(r, 'squeaky-toy').active[0]!.target)
+    expect(target(at(100, 180, 130, 90))).toBe(2)
+    expect(target(at(100, 60, 20, 90))).toBe(3)
+  })
+
+  it('makes a rival work harder to follow an Aero Tuck', () => {
+    const chased = (hand: CardId[]) => {
+      let race: RaceState = behindOne(-3.4, 1, hand)
+      race = {
+        ...race,
+        racers: race.racers.map((x) =>
+          x.style ? { ...x, move: { ...x.move, kind: 'sit', effort: 0.9 } } : x,
+        ),
+      }
+      return ride(hand.length ? playCard(race, 'aero') : race, 40, 1).racers[1]!.effort
+    }
+    expect(chased(['aero'])).toBeGreaterThan(chased([]) + 0.1)
+  })
+})
+
+describe('whole Races', () => {
+  const lap = 8003
+  const seeds = Array.from({ length: 40 }, (_, i) => (i + 1) * 7919)
+
+  it('gives the same Race for the same seed, and a different one otherwise', () => {
+    const once = rideRace(2000, 5, tactical).race
+    expect(rideRace(2000, 5, tactical).race).toEqual(once)
+    expect(rideRace(2000, 6, tactical).race.racers).not.toEqual(once.racers)
+  })
+
+  it('ranks finishers by time at the line, then everyone else by distance', () => {
+    const race = createRace(1000, 1)
+    const set = [
+      { finishedAt: 80.2, meters: 1001 },
+      { finishedAt: 80.1, meters: 1000.5 },
+      { finishedAt: null, meters: 950 },
+      { finishedAt: null, meters: 990 },
+    ]
+    const r = { ...race, racers: race.racers.map((x, i) => ({ ...x, ...set[i]! })) }
+    expect(placeOf(r, 'dog')).toBe(2)
+    expect(standings(r).map((x) => x.meters)).toEqual([1000.5, 1001, 990, 950])
+  })
+
+  it('makes an NPC that empties its legs ease off until they come back', () => {
+    let race = behindOne(400, 1.5)
+    race = {
+      ...race,
+      racers: race.racers.map((x) =>
+        x.style ? { ...x, legs: 0.1, move: { ...x.move, kind: 'attack' } } : x,
+      ),
+    }
+    const most = tactics.tiredCap * styles.engine.threshold + 1e-9
+    race = ride(race, 30, 0)
+    expect(race.racers[1]!.tired).toBe(true)
+    for (let i = 0; i < 600 && race.racers[1]!.tired; i++) {
+      expect(race.racers[1]!.effort).toBeLessThanOrEqual(most)
+      race = ride(race, 1, 0)
+    }
+    expect(race.racers[1]!.tired).toBe(false)
+    expect(race.racers[1]!.legs).toBeGreaterThanOrEqual(0.3)
+  })
+
+  it('rewards drafting and timing over riding alone at the same watts, and lets every style win', () => {
+    const alone = seeds.map((seed) => rideRace(lap, seed, steady(0.95)))
+    const smart = seeds.map((seed) => rideRace(lap, seed, tactical))
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+    const wins = (logs: typeof smart) => logs.filter((l) => placeOf(l.race, 'dog') === 1).length
+    expect(mean(smart.map((l) => l.meanEffort))).toBeLessThan(0.97)
+    expect(wins(alone)).toBeLessThanOrEqual(2)
+    expect(wins(smart)).toBeGreaterThanOrEqual(8)
+    expect(wins(smart)).toBeLessThanOrEqual(28)
+    expect(new Set(smart.map((l) => standings(l.race)[0]!.id))).toEqual(
+      new Set(['dog', 'attacker', 'engine', 'sitter']),
+    )
+  })
+
+  it('has an attack in every Race, but never in the neutral start', () => {
+    for (const seed of seeds) {
+      let attacks = 0
+      rideRace(lap, seed, tactical, (r) => {
+        for (const x of r.racers)
+          if (x.style && x.move.kind === 'attack') {
+            attacks++
+            expect(x.meters).toBeGreaterThan(tactics.neutralMeters)
+          }
+      })
+      expect(attacks).toBeGreaterThan(0)
+    }
+  })
+})

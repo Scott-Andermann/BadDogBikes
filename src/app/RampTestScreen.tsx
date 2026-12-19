@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Platform, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { createRamp, ramp, rampResult, rampStep, rampTarget, stepRamp, type RampState } from '../game/rampTest'
-import { pacerTint, rigMessage } from '../race/protocol'
+import { besideRival, pacerTint, rigMessage, rivalRig } from '../race/protocol'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { advanceTrack, startTrack, track, type TrackState } from '../race/trackProgress'
@@ -45,16 +45,16 @@ export function RampTestScreen({ profile, onFinish }: { profile: Profile; onFini
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
-    host.send(rigMessage(trackId, profile.rig, null))
+    host.send(rigMessage(trackId, profile.rig, []))
     const id = setInterval(() => {
       const p = phase.current
       if (p.kind === 'ramp') {
         test.current = stepRamp(test.current, tick * demo.rampSpeedup, { pedaling: pedal.current })
-        if (test.current.over) { phase.current = { kind: 'cooldown', t: 0 }; host.send(rigMessage(trackId, profile.rig, null)) }
+        if (test.current.over) { phase.current = { kind: 'cooldown', t: 0 }; host.send(rigMessage(trackId, profile.rig, [])) }
       } else {
         const t = p.t + tick
         phase.current = { ...p, t }
-        if (p.kind === 'warmup' && t >= demo.warmupSeconds) { phase.current = { kind: 'ramp' }; host.send(rigMessage(trackId, profile.rig, 'pacer')) }
+        if (p.kind === 'warmup' && t >= demo.warmupSeconds) { phase.current = { kind: 'ramp' }; host.send(rigMessage(trackId, profile.rig, [rivalRig('pacer')])) }
         if (p.kind === 'cooldown' && t >= demo.cooldownSeconds) { leave(); return }
       }
       const s = test.current
@@ -62,9 +62,9 @@ export function RampTestScreen({ profile, onFinish }: { profile: Profile; onFini
       const watts = racing ? s.power : profile.ftp * 0.5
       place.current = advanceTrack(place.current, tick, speedFor(watts, profile.ftp))
       host.send({
-        v: 1, type: 'frame', phase: phase.current.kind === 'ramp' ? 'challenge' : phase.current.kind,
+        v: 2, type: 'frame', phase: phase.current.kind === 'ramp' ? 'challenge' : phase.current.kind,
         dogMeters: place.current.dogMeters,
-        rivalMeters: racing ? place.current.dogMeters + 3 + pacerLead(s) : null,
+        ...besideRival(racing ? place.current.dogMeters + 3 + pacerLead(s) : null),
         cadence: racing ? s.cadence : 80,
         effort: racing ? s.power / rampTarget(s.t) : 0.7,
         shortcut: 'none', shortcutIndex: -1, reducedMotion: reducedMotion.current,
@@ -106,7 +106,7 @@ export function RampTestScreen({ profile, onFinish }: { profile: Profile; onFini
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={{ dog: 60, rival: p.kind === 'ramp' ? 63 + pacerLead(s) : null, rivalTint: pacerTint, boosted: false }} />
+      <RaceView style={{ flex: 1 }} strip={{ dog: 60, rivals: p.kind === 'ramp' ? [{ at: 63 + pacerLead(s), tint: pacerTint }] : [], boosted: false }} />
       <DataRow cells={cells} onQuit={leave}>
         {p.kind === 'ramp' && <Bar value={ramp.stepSeconds - left} max={ramp.stepSeconds} height={4} />}
       </DataRow>

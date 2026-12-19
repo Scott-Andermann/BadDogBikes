@@ -8,6 +8,13 @@
     "plugins": [
       "expo-status-bar",
       "@azesmway/react-native-unity",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "badDogBikes listens for \"play\" and a card's name during a Race, only if you turn Voice cards on.",
+          "speechRecognitionPermission": "badDogBikes recognizes card names on your device during a Race, only if you turn Voice cards on."
+        }
+      ],
       "expo-font",
       "expo-sharing",
       [

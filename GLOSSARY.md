@@ -48,7 +48,7 @@ _Avoid_: Accuracy, score
 
 **Shortcut**:
 An opt-in route that forks off the side of the track and cuts a corner during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
-_Avoid_: Surge, boost, sprint, attack
+_Avoid_: Boost, sprint; Surge and Attack (those belong to a Race)
 
 **Route**:
 An imported GPS road with hills and a finish line. A Route can loop back to its start and still ends after one pass.
@@ -71,6 +71,35 @@ _Avoid_: Grade (that is a Reward's quality)
 
 **Drill**:
 A short in-zone variation (e.g. cadence change) inserted into an Endurance Challenge to keep it interactive without leaving the zone.
+
+### Racing
+
+**Race**:
+A contest against three NPC Dogs over a number of laps on any track, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
+_Avoid_: Free ride, match, event
+
+**Draft**:
+The watts saved by riding close behind another rider.
+_Avoid_: Slipstream (that is a Card), tow
+
+**Wheel**:
+The place right behind a rider, where the Draft is fullest. "Holding a wheel" means staying there.
+
+**Attack**:
+A short, hard move to break away from the others.
+_Avoid_: Sprint (only for the finish), boost
+
+**Surge**:
+A longer rise in pace from the front that makes the others work to stay on.
+_Avoid_: Attack
+
+**Legs**:
+How much riding above threshold an NPC has left before it has to ease off.
+_Avoid_: Stamina, energy, battery
+
+**Card**:
+A one-use advantage in a Race, earned by 60 seconds above FTP. The rider holds at most two and plays them by tap or voice.
+_Avoid_: Upgrade (those belong to a Run), power-up, item
 
 ### Progression
 

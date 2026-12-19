@@ -15,9 +15,11 @@ export type PairedTrainer = {
 export function PairingScreen({
   onBack,
   onStart,
+  startLabel = 'Start Ride',
 }: {
   onBack: () => void
   onStart: (trainer: PairedTrainer) => void
+  startLabel?: string
 }) {
   const [radio] = useState(createTrainerRadio)
   const [link] = useState(() => radio && createBluetoothTrainer(radio))
@@ -253,7 +255,7 @@ export function PairingScreen({
               />
             ))}
           </View>
-          <Button label="Start Ride" disabled={!connected || busy} onPress={start} />
+          <Button label={startLabel} disabled={!connected || busy} onPress={start} />
         </>
       )}
     </ScrollView>
