@@ -20,6 +20,8 @@ def _load(path, name):
     return module
 
 
+sys.path.insert(0, str(SOURCE / 'riders'))
+v3 = _load(SOURCE / 'riders/v3/models.py', 'rider_models_v3')
 m = _load(SOURCE / 'riders/v2/models.py', 'rider_models_v2')
 ball, rod, ring, empty, group, key, pedal, finish = m.ball, m.rod, m.ring, m.empty, m.group, m.key, m.pedal, m.finish
 # Palette: plum, aubergine, cream, lavender, cyan, coral, gold, lilac, then weathering.
@@ -61,7 +63,8 @@ def make(asset_id, build=None):
     path = latest(asset_id)
     if build is None and path.parent.name == 'v2' and asset_id in m.ids:
         return m.build(m.ids.index(asset_id))
-    if build is None:
+    legacy = build is None and path.parent.name == 'v3' and asset_id in v3.BUILDERS
+    if build is None and not legacy:
         build = _load(path, 'part_' + asset_id.replace('-', '_')).build
     m.asset, m.neutral, m.palette = 99, False, set()
     m.rng = __import__('random').Random(zlib.crc32(asset_id.encode()))
@@ -71,7 +74,16 @@ def make(asset_id, build=None):
         m.action = b.data.actions.new('pedal' if role == 'dog' else 'crank')
         m.sc.name = m.action.name
         m.action.use_cyclic = True
-    build(sys.modules[__name__])
+    import smooth
+    for module in (smooth, v3):
+        module.sc, module.mat, module.rng = m.sc, m.mat, m.rng
+        module.action = getattr(m, 'action', None)
+    if legacy:
+        v3.BUILDERS[asset_id]()
+        if v3.loose():
+            v3.finish(asset_id)
+    else:
+        build(sys.modules[__name__])
     if any(o.type == 'MESH' and not o.get('done') for o in objects() - before):
         group(before, asset_id, (0, 0, 0))
     m.sc.frame_set(1)
@@ -159,7 +171,7 @@ def fit(out, rigs):
     m.clear()
     columns = min(4, len(rigs))
     rows = -(-len(rigs) // columns)
-    across = V((3.4, -5, 0)).normalized()
+    across = V((-3.4, 5, 0)).normalized()
     for n, rig in enumerate(rigs):
         col, row = n % columns, n // columns
         offset = across * (col - (columns - 1) / 2) * 2.35 + V((0, 0, 2.4 * ((rows - 1) / 2 - row)))
@@ -173,6 +185,37 @@ def fit(out, rigs):
     _studio(Path(out), (0, 0, 1.05), max(columns * 2.35, rows * 2.4), (unit * columns, unit * rows), False)
 
 
+def pose(out, dogs):
+    """One row per dog. Copy the rest hierarchy before turning each set of joints."""
+    m.clear()
+    across = V((-3.4, 5, 0)).normalized()
+    for row, dog in enumerate(dogs):
+        originals = make(dog)
+        for o in originals:
+            o.animation_data_clear()
+        for col, (pitch, yaw, jaw, ear, tail, arm) in enumerate([
+                (0, 0, 0, 0, 0, 0), (36, 0, 28, 40, 40, 0),
+                (-24, 25, 0, -40, -40, 0), (0, -25, 28, 0, 0, 105)]):
+            copies = {o: o.copy() for o in originals}
+            offset = across * ((col - 1.5) * 2.1) + V((0, 0, 2.35 * ((len(dogs) - 1) / 2 - row)))
+            angles = {'Head': (pitch, 0, -yaw), 'Jaw': (-jaw, 0, 0),
+                      'Ear L': (ear, -.4 * ear, 0), 'Ear R': (ear, .4 * ear, 0),
+                      'Tail': (-tail, 0, 0), 'Arm R': (arm, 0, 0)}
+            for original, o in copies.items():
+                m.sc.collection.objects.link(o)
+                if original.parent:
+                    o.parent = copies[original.parent]
+                else:
+                    o.location += offset
+                name = original.name.split('.')[0]
+                if name in angles:
+                    o.rotation_euler = [a * pi / 180 for a in angles[name]]
+        for o in originals:
+            b.data.objects.remove(o, do_unlink=True)
+    _studio(Path(out), (0, -.08, 1.16), max(8.4, len(dogs) * 2.35),
+            (1680, 470 * len(dogs)), False, direction=(5, 3.4, .65))
+
+
 if __name__ == '__main__' and '--' in sys.argv:
     sys.modules['kit'] = sys.modules[__name__]
     command, *args = sys.argv[sys.argv.index('--') + 1:]
@@ -181,3 +224,5 @@ if __name__ == '__main__' and '--' in sys.argv:
             thumb(part)
     elif command == 'fit':
         fit(args[0], args[1:])
+    elif command == 'pose':
+        pose(args[0], args[1:])

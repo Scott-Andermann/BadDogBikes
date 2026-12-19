@@ -1,0 +1,55 @@
+{
+  "id": "dog-terrier",
+  "revision": "v4",
+  "changes": [
+    "Articulated head, ears, jaw, tail and shoulders",
+    "Tongue and mouth lining"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.7189,
+    1.8871,
+    1.3937
+  ],
+  "triangles": 13560,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#4A355C",
+    "#B9ACC9",
+    "#E3BC98",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
