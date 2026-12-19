@@ -1,0 +1,29 @@
+{
+  "id": "neck-gold-tag",
+  "revision": "v1",
+  "changes": [
+    "bone charm on turquoise ribbon"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.38,
+    0.189,
+    0.42
+  ],
+  "triangles": 464,
+  "sockets": [],
+  "nodes": [
+    "neck-gold-tag"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#2589A7",
+    "#54DDF0",
+    "#BD7535",
+    "#F2CB68",
+    "#FFF6C2"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

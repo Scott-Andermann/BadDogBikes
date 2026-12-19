@@ -1,79 +1,175 @@
 import { useState } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { icons } from '../design/art'
-import { color, space } from '../design/theme'
-import { catalog, item, statNames, type Slot } from '../progression/catalog'
-import { rankName } from '../progression/club'
+import { color, displayFont, radius, space, touch } from '../design/theme'
+import { RigStage } from '../kennel/RigStage'
+import { signatures } from '../kennel/signatures'
+import { catalog, item, type Item, type Slot } from '../progression/catalog'
+import { rankName, unlockRank } from '../progression/club'
 import { describeEffect, rigStats, type Rig } from '../progression/rig'
+import { statNames } from '../progression/catalog'
+import { tuning } from '../progression/tuning'
 import { equip, pickOffer, type Profile } from './profile'
-import { Button, H, IconRow, ItemCard, P, Panel, StatBars, slotLabel, statLabel } from './ui'
+import { Button, H, IconRow, ItemPicture, P, s, slotLabel, StatBars, StatChips, statTint } from './ui'
 
 const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 
-export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; onChange: (p: Profile) => void; onBack: () => void }) {
-  const [slot, setSlot] = useState<Slot>('bike')
-  const [preview, setPreview] = useState<string | null>(null)
-  const stats = rigStats(profile.rig)
-  const owned = catalog.filter((i) => i.slot === slot && profile.owned.includes(i.id))
-  const lockedCount = catalog.filter((i) => i.slot === slot && !profile.owned.includes(i.id)).length
-  const equipped = profile.rig[slot]
-  const previewRig: Rig | null = preview ? { ...profile.rig, [slot]: preview } : null
+/** Owned items first, then what is still to come in the order it unlocks. */
+const shelf = (slot: Slot, owned: readonly string[]): Item[] =>
+  catalog.filter((i) => i.slot === slot).sort((a, b) => Number(owned.includes(b.id)) - Number(owned.includes(a.id)) || a.tier - b.tier)
+
+export function KennelScreen({ profile, startSlot, onChange, onBack }: { profile: Profile; startSlot: Slot; onChange: (p: Profile) => void; onBack: () => void }) {
+  const { width, height } = useWindowDimensions()
+  const wide = width >= 860
+  const offer = profile.pendingOffers[0]
+  const [slot, setSlot] = useState<Slot>(startSlot)
+  /** An item being tried on that the rider doesn't own (yet). */
+  const [trying, setTrying] = useState<string | null>(offer?.itemIds[0] ?? null)
+  /** The Rig before the last change, so the stat bars can show the difference. */
+  const [before, setBefore] = useState<Rig | null>(null)
+
+  const tryItem = trying ? item(trying) : null
+  const shownRig: Rig = tryItem ? { ...profile.rig, [tryItem.slot]: tryItem.id } : profile.rig
+  const shownSlot = tryItem?.slot ?? slot
+  const shownId = shownRig[shownSlot]
+  const shown = shownId ? item(shownId) : null
+  const stats = rigStats(shownRig)
+  const compare = tryItem ? profile.rig : before
+  const offered = offer !== undefined && trying !== null && offer.itemIds.includes(trying)
+
+  const wear = (id: string | null) => {
+    setTrying(null)
+    if (profile.rig[slot] === id) return
+    setBefore(profile.rig)
+    onChange(equip(profile, slot, id))
+  }
+  const select = (entry: Item) => (profile.owned.includes(entry.id) ? wear(entry.id) : setTrying(entry.id))
+  const changeSlot = (next: Slot) => { setSlot(next); setTrying(null); setBefore(null) }
+  const take = () => {
+    if (!offer || !tryItem) return
+    setBefore(profile.rig)
+    const next = equip(pickOffer(profile, offer.rank, tryItem.id), tryItem.slot, tryItem.id)
+    onChange(next)
+    setSlot(tryItem.slot)
+    setTrying(next.pendingOffers[0]?.itemIds[0] ?? null)
+  }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <H size="title">Kennel</H>
-        <Button kind="secondary" label="Done" onPress={onBack} />
-      </View>
-
-      {profile.pendingOffers.map((offer) => (
-        <Panel key={offer.rank} style={{ borderWidth: 2, borderColor: color.warning }}>
-          <IconRow source={icons.offer} size={28}><H size="sub">Rank {offer.rank} · {rankName(offer.rank)}: pick one</H></IconRow>
-          <P dim>The others go back into the pool and can show up in later Offers.</P>
-          {offer.itemIds.map((id) => (
-            <ItemCard key={id} id={id} onPress={() => onChange(pickOffer(profile, offer.rank, id))} note="Tap to take it" />
-          ))}
-        </Panel>
-      ))}
-
-      <Panel>
-        <H size="sub">Rig stats</H>
-        <StatBars stats={previewRig ? rigStats(previewRig) : stats} compare={previewRig ? stats : undefined} />
-        <View style={{ gap: 2 }}>
-          {statNames.map((stat) => (
-            <Text key={stat} style={{ color: color.secondary, fontSize: 13 }}>
-              <Text style={{ color: color.text, fontWeight: '700' }}>{statLabel[stat]}</Text> · {describeEffect(stat, previewRig ? rigStats(previewRig) : stats)}
-            </Text>
-          ))}
-        </View>
-        <P dim style={{ fontSize: 13 }}>Stats change the race, Shortcuts, Streaks and Rep. They never change your watts or what counts as a Pass.</P>
-      </Panel>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {slots.map((s) => (
-          <Button key={s} label={slotLabel[s]} kind={s === slot ? 'primary' : 'secondary'} onPress={() => { setSlot(s); setPreview(null) }} />
-        ))}
-      </View>
-
-      <View style={{ gap: space.sm }}>
-        {owned.map((entry) => (
-          <ItemCard
-            key={entry.id}
-            id={entry.id}
-            selected={equipped === entry.id}
-            note={preview === entry.id && equipped !== entry.id ? 'Previewing · tap again to equip' : undefined}
-            onPress={() => {
-              if (equipped === entry.id) return
-              if (preview === entry.id) { onChange(equip(profile, slot, entry.id)); setPreview(null) }
-              else setPreview(entry.id)
-            }}
-          />
-        ))}
-        {slot !== 'dog' && slot !== 'bike' && equipped && (
-          <Button kind="secondary" label={`Take off ${item(equipped).name}`} onPress={() => onChange(equip(profile, slot, null))} />
+    <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column' }}>
+      <RigStage rig={shownRig} focus={shownSlot} style={wide ? { flex: 1 } : { height: Math.max(260, height * 0.4) }}>
+        <Pressable accessibilityRole="button" onPress={onBack}
+          style={({ pressed }) => ({ position: 'absolute', top: space.md, left: space.md, minHeight: touch.minimum, paddingHorizontal: space.lg, borderRadius: radius.control, backgroundColor: pressed ? color.raised : '#180F24CC', justifyContent: 'center' })}>
+          <Text style={{ color: color.text, fontSize: 17, fontWeight: '700' }}>Done</Text>
+        </Pressable>
+        {tryItem && (
+          <View pointerEvents="none" style={{ position: 'absolute', top: space.md, right: space.md, backgroundColor: color.warning, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.sm }}>
+            <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '800' }}>Trying it on</Text>
+          </View>
         )}
-        <P dim>{lockedCount} more {slotLabel[slot].toLowerCase()} item{lockedCount === 1 ? '' : 's'} unlock through Club Ranks.</P>
+      </RigStage>
+
+      <ScrollView style={[{ backgroundColor: color.background }, wide ? { width: 440, flexGrow: 0 } : { flex: 1 }]} contentContainerStyle={{ paddingVertical: space.lg, gap: space.lg, paddingBottom: 48 }}>
+        {offer && (
+          <View style={{ gap: space.md, paddingHorizontal: space.lg }}>
+            <IconRow source={icons.offer} size={28}><Text style={{ color: color.warning, fontFamily: displayFont, fontSize: 24 }}>Rank {offer.rank} prize: pick one</Text></IconRow>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {offer.itemIds.map((id) => (
+                <Tile key={id} entry={item(id)} chosen={trying === id} onPress={() => setTrying(id)} note={slotLabel[item(id).slot]} style={{ flex: 1, maxWidth: 140 }} />
+              ))}
+            </View>
+            <P dim>The other{offer.itemIds.length > 2 ? 's' : ''} can come back in a later Offer.</P>
+          </View>
+        )}
+
+        {!offered && (
+          <>
+            <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: space.xs, paddingHorizontal: space.lg }}>
+              {slots.map((option) => {
+                const chosen = option === slot
+                return (
+                  <Pressable key={option} accessibilityRole="tab" accessibilityState={{ selected: chosen }} onPress={() => changeSlot(option)}
+                    style={{ flex: 1, minHeight: touch.minimum, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4, borderBottomColor: chosen ? color.primary : color.raised }}>
+                    <Text style={{ color: chosen ? color.text : color.secondary, fontWeight: '800', fontSize: 16 }}>{slotLabel[option]}</Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+            <ScrollView key={slot} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
+              {slot !== 'dog' && slot !== 'bike' && (
+                <Tile entry={null} chosen={shownId === null} onPress={() => wear(null)} note="" />
+              )}
+              {shelf(slot, profile.owned).map((entry) => {
+                const owned = profile.owned.includes(entry.id)
+                return <Tile key={entry.id} entry={entry} locked={!owned} chosen={shownId === entry.id} onPress={() => select(entry)} note={owned ? '' : `Rank ${unlockRank(entry)}`} />
+              })}
+            </ScrollView>
+          </>
+        )}
+
+        <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
+          {shown ? (
+            <>
+              <Text style={s.display}>{shown.name}</Text>
+              <StatChips stats={shown.stats} />
+              {shown.perkText && <P>{shown.perkText}.</P>}
+              {signatures[shown.id] && (
+                <P dim><Text style={{ color: shown.color, fontWeight: '800' }}>{signatures[shown.id]!.name}. </Text>{signatures[shown.id]!.line}</P>
+              )}
+              {offered && <Button label={`Take the ${shown.name}`} onPress={take} />}
+              {offered && <Button kind="secondary" label="Decide later" onPress={() => changeSlot(shown.slot)} />}
+              {tryItem && !offered && (
+                <>
+                  <P dim>{unlockText(shown)}</P>
+                  <Button kind="secondary" label="Back to my Rig" onPress={() => setTrying(null)} />
+                </>
+              )}
+            </>
+          ) : (
+            <P dim>Nothing on. Pick something above.</P>
+          )}
+        </View>
+
+        <View style={{ marginHorizontal: space.lg, padding: space.lg, gap: space.md, backgroundColor: color.panel, borderRadius: radius.panel }}>
+          <H size="sub">{tryItem ? 'Your Rig with this on' : 'Your Rig'}</H>
+          <StatBars stats={stats} compare={compare ? rigStats(compare) : undefined} />
+          <View style={{ gap: space.xs }}>
+            {statNames.filter((stat) => stats[stat] > 0).map((stat) => (
+              <View key={stat} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: statTint[stat] }} />
+                <Text style={{ color: color.secondary, fontSize: 14 }}>{describeEffect(stat, stats)}</Text>
+              </View>
+            ))}
+          </View>
+          <P dim style={{ fontSize: 14 }}>Stats change the race, never your watts or what counts as a Pass.</P>
+        </View>
+      </ScrollView>
+    </View>
+  )
+}
+
+const unlockText = (entry: Item) =>
+  entry.slot === 'dog'
+    ? `New Dogs join at every ${tuning.dogOfferEvery}th Club Rank, up to Rank ${tuning.maxTieredRank}.`
+    : `Can turn up as a prize from Rank ${unlockRank(entry)}, ${rankName(unlockRank(entry))}.`
+
+function Tile({ entry, chosen, locked, note, onPress, style }: { entry: Item | null; chosen: boolean; locked?: boolean; note: string; onPress: () => void; style?: object }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: chosen }}
+      accessibilityLabel={entry ? `${entry.name}${locked ? `, unlocks from ${note}` : ''}` : 'Nothing'}
+      onPress={onPress}
+      style={({ pressed }) => [{
+        width: 108, padding: space.sm, gap: space.xs, alignItems: 'center', borderRadius: radius.panel, borderWidth: 3,
+        borderColor: chosen ? (entry?.color ?? color.text) : 'transparent', backgroundColor: chosen ? color.raised : color.panel,
+        transform: [{ scale: pressed ? 0.94 : 1 }],
+      }, style]}
+    >
+      <View style={{ height: 76, justifyContent: 'center' }}>
+        {entry ? <ItemPicture entry={entry} size={76} dim={locked && !chosen} /> : <Text style={{ color: color.outline, fontSize: 34 }}>∅</Text>}
       </View>
-    </ScrollView>
+      <Text numberOfLines={2} style={{ color: locked ? color.secondary : color.text, fontSize: 14, fontWeight: '700', textAlign: 'center', minHeight: 36 }}>{entry?.name ?? 'Nothing'}</Text>
+      <Text style={{ color: color.secondary, fontSize: 14 }}>{locked ? note : chosen ? '✓' : note || ' '}</Text>
+    </Pressable>
   )
 }

@@ -1,0 +1,32 @@
+{
+  "id": "head-ace-goggles",
+  "revision": "v1",
+  "changes": [
+    "Leather ear flaps and brass flight goggles"
+  ],
+  "role": "head",
+  "bounds": [
+    0.594,
+    0.457,
+    0.5528
+  ],
+  "triangles": 1148,
+  "sockets": [],
+  "nodes": [
+    "head-ace-goggles"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#175379",
+    "#180F24",
+    "#532F38",
+    "#54DDF0",
+    "#824331",
+    "#965039",
+    "#F2CB68",
+    "#F5F0FA"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

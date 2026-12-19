@@ -36,19 +36,21 @@ public class RaceDirector : MonoBehaviour
             dog = new RaceMessages.Part { id = "terrier", color = "#FF786A" },
             bike = new RaceMessages.Part { id = "coral-bmx", color = "#FF786A" },
             neck = new RaceMessages.Part { id = "red-bandana", color = "#FF5A6E" },
-            trail = new RaceMessages.Part { id = "cyan-streak", color = "#54DDF0" },
+            trail = new RaceMessages.Part { id = Argument("-raceTrail", "cyan-streak"), color = "#54DDF0" },
             rival = new RaceMessages.Rival { dog = new RaceMessages.Part { id = "greyhound" }, bike = new RaceMessages.Part { id = "alley-cruiser" }, tint = "#AC8AFF" },
         });
     }
 
     void OnDestroy() => RaceMessages.RigReceived -= OnRig;
 
-    /// `-raceTrack <name>` picks the preview's track; React Native picks it otherwise.
-    static string StartTrack()
+    /// `-raceTrack <name>` picks the preview's track and `-raceTrail <id>` its Trail; React Native picks it otherwise.
+    static string StartTrack() => Argument("-raceTrack", RaceTheme.Default);
+
+    static string Argument(string name, string fallback)
     {
         var args = System.Environment.GetCommandLineArgs();
-        var i = System.Array.IndexOf(args, "-raceTrack");
-        return i >= 0 && i + 1 < args.Length ? args[i + 1] : RaceTheme.Default;
+        var i = System.Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
     }
 
     /// Camera, light and effects, shared by every track.

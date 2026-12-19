@@ -1,0 +1,29 @@
+{
+  "id": "head-crown-helmet",
+  "revision": "v1",
+  "changes": [
+    "Tilted eight-point crown with alternating gems"
+  ],
+  "role": "head",
+  "bounds": [
+    0.4812,
+    0.3999,
+    0.4679
+  ],
+  "triangles": 896,
+  "sockets": [],
+  "nodes": [
+    "head-crown-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#54DDF0",
+    "#823F95",
+    "#F2CB68",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

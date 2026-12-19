@@ -75,6 +75,10 @@ _Avoid_: Coins, gold, credits
 A playable character and the core of a Rig; gives +2 to one Stat and a perk. Unlocked through Club Ranks.
 _Avoid_: Avatar, hero, pup
 
+**Signature move**:
+The stunt a Dog performs in the menu when it is picked or tapped. Only for show.
+_Avoid_: Emote, taunt
+
 **Rig**:
 The rider's build: one Dog, one Bike and up to three Accessories (Head, Neck, Trail). Locked when a Ride starts.
 _Avoid_: Avatar, loadout, build

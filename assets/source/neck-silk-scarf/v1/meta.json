@@ -1,0 +1,28 @@
+{
+  "id": "neck-silk-scarf",
+  "revision": "v1",
+  "changes": [
+    "two rippling lavender tails"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.422,
+    0.4238,
+    0.9828
+  ],
+  "triangles": 628,
+  "sockets": [],
+  "nodes": [
+    "neck-silk-scarf"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#7653CE",
+    "#7750CF",
+    "#AC8AFF",
+    "#E9D8FF"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

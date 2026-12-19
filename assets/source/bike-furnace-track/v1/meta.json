@@ -1,0 +1,46 @@
+{
+  "id": "bike-furnace-track",
+  "revision": "v1",
+  "changes": [
+    "hot deep rims",
+    "finned seat tube"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.64,
+    1.12,
+    1.86
+  ],
+  "triangles": 3324,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-furnace-track",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#413C51",
+    "#93889C",
+    "#FF4823",
+    "#FFA45E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

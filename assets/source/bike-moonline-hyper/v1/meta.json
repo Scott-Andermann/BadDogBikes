@@ -1,0 +1,47 @@
+{
+  "id": "bike-moonline-hyper",
+  "revision": "v1",
+  "changes": [
+    "Hubless neon wheels",
+    "Crescent chassis"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.636,
+    1.119,
+    1.86
+  ],
+  "triangles": 3684,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-moonline-hyper",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#503690",
+    "#54DDF0",
+    "#6552B7",
+    "#AC8AFF",
+    "#BFCFEB",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

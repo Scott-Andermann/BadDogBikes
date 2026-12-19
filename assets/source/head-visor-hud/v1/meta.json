@@ -1,0 +1,29 @@
+{
+  "id": "head-visor-hud",
+  "revision": "v1",
+  "changes": [
+    "Cyan display ticks and aerial"
+  ],
+  "role": "head",
+  "bounds": [
+    0.6023,
+    0.353,
+    0.6126
+  ],
+  "triangles": 776,
+  "sockets": [],
+  "nodes": [
+    "head-visor-hud"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#168FAB",
+    "#180F24",
+    "#54DDF0",
+    "#F5F0FA",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -1,0 +1,46 @@
+{
+  "id": "bike-top-dog-chopper",
+  "revision": "v1",
+  "changes": [
+    "Raked chrome fork",
+    "Flame tank and gold crown"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.636,
+    1.22,
+    2.27
+  ],
+  "triangles": 3188,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-top-dog-chopper",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#BFCFEB",
+    "#E55335",
+    "#F2CB68",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -20,6 +20,8 @@ export type LevelType = keyof typeof regions
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const
 export const radius = { control: 12, panel: 16 } as const
 export const touch = { minimum: 48, recovery: 64 } as const
+/** For names and the main action only; everything else uses the system font. */
+export const displayFont = 'TitanOne_400Regular'
 export const type = {
   caption: { fontSize: 14, fontWeight: '500' },
   body: { fontSize: 17, fontWeight: '400' },
