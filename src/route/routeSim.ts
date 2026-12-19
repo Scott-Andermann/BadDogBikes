@@ -1,8 +1,11 @@
 // Route Ride physics: the TypeScript simulation owns speed, distance and time; Unity draws the distance it is sent.
 import type { RouteLayout } from '../race/routes'
 import { routeTuning as t } from './routeTuning'
+import { routeSlope } from './slope'
+import { brakeDeceleration, judgeTraps, penaltySeconds, startTraps, type TrapState } from './speedTraps'
 
 export { routeTuning } from './routeTuning'
+export { routeSlope }
 
 export type RouteState = {
   layout: RouteLayout
@@ -18,19 +21,15 @@ export type RouteState = {
   /** Simulated rider's freshness, 0–1. */
   legs: number
   finished: boolean
+  traps: TrapState
 }
 
 export const startRoute = (layout: RouteLayout, rider: { ftp: number; riderKg: number }): RouteState => ({
-  layout, ftp: rider.ftp, riderKg: rider.riderKg, meters: 0, speed: 0, seconds: 0, power: 0, cadence: t.idleCadence, legs: 1, finished: false,
+  layout, ftp: rider.ftp, riderKg: rider.riderKg, meters: 0, speed: 0, seconds: 0, power: 0, cadence: t.idleCadence, legs: 1, finished: false, traps: startTraps(),
 })
 
-/** The true slope (rise over run) at a distance. Past the end it holds the last one. */
-export function routeSlope(layout: RouteLayout, meters: number): number {
-  const i = Math.min(layout.slopes.length - 1, Math.max(0, Math.floor(meters / layout.stepMeters)))
-  return layout.slopes[i] ?? 0
-}
-
-export const finishSeconds = (s: RouteState): number => s.seconds
+/** Riding time plus the time penalties from Speed Traps. */
+export const finishSeconds = (s: RouteState): number => s.seconds + penaltySeconds(s)
 
 /** Acceleration in m/s² from the wheel power, gravity, rolling and air. `slope` is the sine of the road's angle. */
 export function acceleration(s: Pick<RouteState, 'speed' | 'power' | 'riderKg'>, slope: number): number {
@@ -52,12 +51,13 @@ function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boole
   const legs = Math.min(1, Math.max(0, s.legs + h * ((1 - effort) / t.pushRecovery - effort / t.pushSeconds)))
 
   const slope = routeSlope(s.layout, s.meters)
-  const speed = Math.min(t.maxKmh / 3.6, Math.max(0, s.speed + acceleration({ ...s, power }, slope) * h))
+  const pushed = { ...s, power }
+  const speed = Math.min(t.maxKmh / 3.6, Math.max(0, s.speed + (acceleration(pushed, slope) - brakeDeceleration(pushed, slope)) * h))
   const length = s.layout.lengthMeters
   const reach = s.meters + speed * h
-  if (reach < length) return { ...s, power, cadence, legs, speed, meters: reach, seconds: s.seconds + h }
+  if (reach < length) return judgeTraps({ ...s, power, cadence, legs, speed, meters: reach, seconds: s.seconds + h })
   const used = speed > 0 ? (length - s.meters) / speed : 0
-  return { ...s, power, cadence, legs, speed, meters: length, seconds: s.seconds + used, finished: true }
+  return judgeTraps({ ...s, power, cadence, legs, speed, meters: length, seconds: s.seconds + used, finished: true })
 }
 
 /** Rides `dt` seconds in slices of at most 0.1 s, so the step size never changes the result. */

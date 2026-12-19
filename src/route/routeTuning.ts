@@ -25,4 +25,20 @@ export const routeTuning = {
   idleCadence: 45,
   /** A longer step is ridden in slices no longer than this. */
   maxSliceSeconds: 0.1,
+
+  /** Speed Traps. The warning comes this many seconds before a zone, and covers at least `warnMinMeters`. */
+  warnSeconds: 5,
+  warnMinMeters: 50,
+  /** Seconds for the trainer's brake to reach full. */
+  brakeRampSeconds: 1.5,
+  /** Extra slowing at full brake, in m/s², on top of cancelling any descent. */
+  brakeDecel: 1.8,
+  /** Pedaling at this share of FTP or more cancels the brake. */
+  brakeFreeFtp: 0.5,
+  /** A result stays on screen at least this long, in seconds. */
+  resultSeconds: 2.5,
+  toleranceKmh: 1,
+  penaltyBase: 2,
+  penaltyPerKmh: 0.5,
+  penaltyMax: 10,
 } as const
