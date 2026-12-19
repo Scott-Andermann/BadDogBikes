@@ -8,6 +8,7 @@
     "plugins": [
       "expo-status-bar",
       "@azesmway/react-native-unity",
+      "./tooling/withUnityFramework",
       [
         "expo-speech-recognition",
         {
@@ -27,12 +28,21 @@
       ]
     ],
     "ios": {
-      "bundleIdentifier": "com.baddogbikes.app"
+      "bundleIdentifier": "com.baddogbikes.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.baddogbikes.app"
     },
     "version": "0.1.0",
-    "scheme": "baddogbikes"
+    "scheme": "baddogbikes",
+    "extra": {
+      "eas": {
+        "projectId": "1306bb74-056c-4863-91df-438174256979"
+      }
+    },
+    "owner": "sandermann7"
   }
 }

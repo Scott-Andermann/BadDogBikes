@@ -31,14 +31,16 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
 ## iOS and Android (needs the iOS / Android Build Support modules in Unity Hub)
 
 1. Android: run `ExportAndroid`. It removes the launcher `<intent-filter>` from `unityLibrary/src/main/AndroidManifest.xml`.
-2. iOS: run `ExportIOS`, open `unity/builds/ios-export/Unity-iPhone.xcodeproj`, then:
-   - select the `Data` folder and tick Target Membership → `UnityFramework`;
-   - set `Libraries/Plugins/iOS/NativeCallProxy.h` to Public in `UnityFramework`;
-   - build the `UnityFramework` scheme and copy `UnityFramework.framework` to `unity/builds/ios/`.
-   - For the iOS Simulator, build device and simulator frameworks and combine them into an XCFramework (see the `@azesmway/react-native-unity` README).
+2. iOS device: run `npm ci` and `npm run unity:ios` on a Mac with Xcode and Unity iOS Build Support. The script copies the native bridge sources from the installed package, exports the Xcode project, and builds the unsigned device framework into `unity/builds/ios/`. For an editor installed outside Unity Hub's default location, set `UNITY_EDITOR` to the editor executable. For the iOS Simulator, build device and simulator frameworks and combine them into an XCFramework (see the `@azesmway/react-native-unity` README).
 3. `npx expo prebuild`, then `npx expo run:ios` / `npx expo run:android`. Expo Go cannot run the race.
 
 Voice Cards use `expo-speech-recognition`, a native module, so they also need a fresh `prebuild` and dev build.
+
+### EAS development build for iPhone
+
+1. Run `npm run unity:ios` to include the current race scene in the build. EAS uploads the generated framework and uses it during iOS prebuild.
+2. Run `eas build --platform ios --profile development`. For the first build, sign in to Apple Developer when prompted and choose the registered iPhone for the ad hoc provisioning profile. Register a new iPhone with `eas device:create` before building for it.
+3. Open the EAS install link on the registered iPhone. Enable Developer Mode if iOS prompts for it, then run `npx expo start --dev-client` and open the project in the installed app.
 
 ## Imported Routes
 

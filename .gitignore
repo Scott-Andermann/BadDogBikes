@@ -8,6 +8,9 @@ dist/
 ios/
 android/
 unity/builds/
+/unity/BadDogRace/Assets/Plugins/iOS/NativeCallProxy.*
+/unity/BadDogRace/Assets/Plugins/iOS.meta
+/unity/BadDogRace/Assets/Plugins.meta
 unity/BadDogRace/Library/
 unity/BadDogRace/Temp/
 unity/BadDogRace/Logs/
