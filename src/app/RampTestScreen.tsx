@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Platform, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { createRamp, ramp, rampResult, rampStep, rampTarget, stepRamp, type RampState } from '../game/rampTest'
-import { layouts } from '../race/layouts'
 import { pacerTint, rigMessage } from '../race/protocol'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
@@ -16,7 +15,6 @@ type Phase = { kind: 'warmup'; t: number } | { kind: 'ramp' } | { kind: 'cooldow
 
 const tick = 0.1
 const trackId = 'blue-hour'
-const layout = layouts[trackId]
 /** The Dog's speed rises with the watts, relative to the rider's current FTP. */
 const speedFor = (watts: number, ftp: number) => Math.min(1.5, Math.max(0.4, watts / ftp))
 

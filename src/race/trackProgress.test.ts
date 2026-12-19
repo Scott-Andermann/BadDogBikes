@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { createChallenge, stepChallenge, takeShortcut, type ChallengeState } from '../game/challengeSim'
 import {
   advanceTrack, challengeSpeed, offerShortcut, rivalMeters, shortcutView, slopeAt, startTrack, takeLane, track,

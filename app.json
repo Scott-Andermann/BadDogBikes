@@ -5,16 +5,14 @@
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#180F24",
-    "plugins": [
-      "expo-status-bar",
-      "@azesmway/react-native-unity",
-      "expo-font"
-    ],
+    "plugins": ["expo-status-bar", "@azesmway/react-native-unity", "expo-font", "expo-sharing"],
     "ios": {
       "bundleIdentifier": "com.baddogbikes.app"
     },
     "android": {
       "package": "com.baddogbikes.app"
-    }
+    },
+    "version": "0.1.0",
+    "scheme": "baddogbikes"
   }
 }

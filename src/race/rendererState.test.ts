@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { nextRenderer, readyTimeoutMs, type Renderer } from './rendererState'
 
 const loading: Renderer = { mode: 'loading', startedAt: 1_000 }

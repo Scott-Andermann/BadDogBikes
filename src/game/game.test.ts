@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { newLedger, resolveChallenge, type Outcome } from './ledger'
 import { compliance, createChallenge, finishChallenge, openShortcut, scheduleShortcuts, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ShortcutSpot } from './challengeSim'
 import { raceBoosts } from './upgrades'

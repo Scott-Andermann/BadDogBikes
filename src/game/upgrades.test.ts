@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import type { Perk } from '../progression/catalog'
 import { challengeRep } from '../progression/rep'
 import {

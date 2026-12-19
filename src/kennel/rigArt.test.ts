@@ -1,11 +1,13 @@
-/// <reference types="vite/client" />
-import { describe, expect, it } from 'vitest'
+/// <reference types="node" />
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { catalog } from '../progression/catalog'
-import itemArtSource from '../design/itemArt.ts?raw'
-import movesSource from '../../unity/BadDogRace/Assets/Race/SignatureMoves.cs?raw'
 import { signatures } from './signatures'
 
-const unityModels = Object.keys(import.meta.glob('../../unity/BadDogRace/Assets/Resources/Riders/*.fbx')).map((p) => p.split('/').pop()!.replace('.fbx', ''))
+const unity = join(__dirname, '../../unity/BadDogRace/Assets')
+const itemArtSource = readFileSync(join(__dirname, '../design/itemArt.ts'), 'utf8')
+const movesSource = readFileSync(join(unity, 'Race/SignatureMoves.cs'), 'utf8')
+const unityModels = readdirSync(join(unity, 'Resources/Riders')).filter((f) => f.endsWith('.fbx')).map((f) => f.replace('.fbx', ''))
 
 // A missing model, picture or move doesn't crash: the rider just sees a grey stand-in or a Dog that does nothing.
 describe('every catalog item can be shown', () => {
@@ -15,9 +17,7 @@ describe('every catalog item can be shown', () => {
   })
 
   it('every Dog has a signature move in the app and in Unity', () => {
-    for (const dog of catalog.filter((i) => i.slot === 'dog')) {
-      expect(signatures[dog.id], dog.id).toBeDefined()
-      expect(movesSource).toContain(`{ "${dog.id}", new Move`)
-    }
+    const missing = catalog.filter((i) => i.slot === 'dog' && !(signatures[i.id] && movesSource.includes(`{ "${i.id}", new Move`)))
+    expect(missing.map((i) => i.id)).toEqual([])
   })
 })

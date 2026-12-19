@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import unityBlueHour from '../../unity/BadDogRace/Assets/Resources/Tracks/blue-hour/racing-line.json'
 import unityFurnace from '../../unity/BadDogRace/Assets/Resources/Tracks/furnace/racing-line.json'
 import unityViolet from '../../unity/BadDogRace/Assets/Resources/Tracks/violet-heights/racing-line.json'
@@ -15,7 +14,7 @@ describe.each([
   // onto a Shortcut where there is none.
   it('is the same track revision Unity draws', () => {
     expect(layout.lapMeters).toBeCloseTo(unityLine.lengthMeters, 1)
-    expect(unityLine.shortcuts).toMatchObject(layout.shortcuts.map(({ slopes, ...corner }) => corner))
+    expect(unityLine.shortcuts).toMatchObject(layout.shortcuts.map(({ id, entryMeters, exitMeters, lengthMeters }) => ({ id, entryMeters, exitMeters, lengthMeters })))
   })
 
   it('has the same hills Unity draws', () => {

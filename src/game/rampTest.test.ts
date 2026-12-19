@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { createRamp, estimateFtp, ftpLimits, rampResult, rampTarget, stepRamp, validFtp, type RampState } from './rampTest'
 
 /** Rides the ramp with the exact watts a rider makes at each moment, until it ends or `minutes` pass. */

@@ -1,0 +1,29 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+package-lock.json
+*.png
+*.jpg
+*.svg
+# Existing documentation — not owned by this scaffold
+assets/
+docs/
+DESIGN_SYSTEM.md
+GLOSSARY.md
+/.expo-shared/
+/web-build/
+/build/
+/evidence/
+App.tsx
+unity/
+public/
+# Not formatted yet: other branches are still changing these files.
+src/app/
+src/design/
+src/game/
+src/kennel/
+src/progression/
+src/race/
+.superpowers/

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { planChallenges } from '../app/ridePlan'
 import { decode, encode, rigMessage, type FrameMsg } from './protocol'
 

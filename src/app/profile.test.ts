@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import type { ChallengeResult } from '../game/ledger'
 import { applyRampTest, applyRide, equip, newProfile, pickOffer, restoreProfile, setFtp } from './profile'
 
