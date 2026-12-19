@@ -9,15 +9,20 @@ cd unity/BadDogRace
 
 | Goal | Command | Output |
 | --- | --- | --- |
-| Copy art from `assets/runtime` into the project | `"$U" -batchmode -quit -projectPath . -executeMethod ArtSync.Sync` | `Assets/Resources/{Riders,Tracks}` |
+| Copy art from `assets/runtime` into the project | `"$U" -batchmode -quit -projectPath . -executeMethod ArtSync.Sync` | `Assets/Resources/{Riders,Tracks,Kennel}` |
 | Web demo (Expo web) | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildWebGL` | `public/unity/` (git-ignored) |
 | Mac preview player | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildMac` | `unity/builds/mac/` |
 | Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` for the other track |
+| Pictures of the menu stage | `<the same Mac player> -batchmode -stageShots <dir> <file>` | One PNG per line of the file; each line is `<seconds>\|<stage message JSON>` |
 | Unity tests | `"$U" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults <file>` | NUnit XML |
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |
 | iOS export | `-executeMethod RaceBuild.ExportIOS` | `unity/builds/ios-export` |
 
-Art revisions are pinned in `ArtSync` (`RiderRevision`, `Tracks`). The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
+`ArtSync` takes every `dog-`, `bike-`, `head-` and `neck-` model in `assets/runtime` at its newest revision, and pins the tracks (`Tracks`). How to model a part: `assets/source/riders/README.md`. A new item also needs a line in `src/design/itemArt.ts`; `src/kennel/rigArt.test.ts` fails when a catalog item has no model or picture. The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
+
+## The menu stage
+
+Home and the Kennel show the Rig live through the same Unity player. The app sends a `stage` message (`src/race/protocol.ts`); `KennelStage.cs` pauses the race, shows the garage, and gives the screen back on the next `rig` or `frame` message. Signature moves are C# poses in `SignatureMoves.cs`, applied to the Dogs' separate joints.
 
 ## Web
 

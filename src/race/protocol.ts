@@ -1,6 +1,6 @@
 // Messages between the Ride screen and the race renderer (Unity), as versioned JSON strings.
 import type { PlannedChallenge } from '../app/ridePlan'
-import { item } from '../progression/catalog'
+import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import type { TrackId } from './layouts'
 
@@ -35,6 +35,28 @@ export type FrameMsg = {
   reducedMotion: boolean
 }
 
+/** Shows the Rig on the menu stage, until the next rig or frame message starts a race. */
+export type StageMsg = {
+  v: 1
+  type: 'stage'
+  dog: RigPart
+  bike: RigPart
+  head: RigPart
+  neck: RigPart
+  trail: RigPart
+  /** The part to look at; 'dog' shows the whole Rig. */
+  focus: Slot
+  /** Degrees the player turned the Dog. */
+  yaw: number
+  /** Share of the view covered by labels at the top and bottom, 0 to 1; the Rig is framed between them. */
+  top: number
+  bottom: number
+  /** Plays the Dog's signature move whenever it changes. */
+  move: number
+  reducedMotion: boolean
+}
+
+export type ToUnity = RigMsg | FrameMsg | StageMsg
 export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
 
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
@@ -45,22 +67,25 @@ export function rivalRig(c: PlannedChallenge): { dog: string; bike: string; tint
     : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
 }
 
+const rigParts = (rig: Rig) => ({
+  dog: part(rig.dog), bike: part(rig.bike), head: part(rig.head), neck: part(rig.neck), trail: part(rig.trail),
+})
+
+export const stageMessage = (rig: Rig, view: Pick<StageMsg, 'focus' | 'yaw' | 'top' | 'bottom' | 'move' | 'reducedMotion'>): StageMsg =>
+  ({ v: 1, type: 'stage', ...rigParts(rig), ...view })
+
 export function rigMessage(track: TrackId, rig: Rig, rival: PlannedChallenge | null): RigMsg {
   const r = rival && rivalRig(rival)
   return {
     v: 1,
     type: 'rig',
     track,
-    dog: part(rig.dog),
-    bike: part(rig.bike),
-    head: part(rig.head),
-    neck: part(rig.neck),
-    trail: part(rig.trail),
+    ...rigParts(rig),
     rival: r ? { dog: part(r.dog), bike: part(r.bike), tint: r.tint } : null,
   }
 }
 
-export const encode = (m: RigMsg | FrameMsg): string => JSON.stringify(m)
+export const encode = (m: ToUnity): string => JSON.stringify(m)
 
 export function decode(raw: string): FromUnity | null {
   try {

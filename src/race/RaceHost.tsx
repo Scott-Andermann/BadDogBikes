@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { decode, encode, type FrameMsg, type RigMsg } from './protocol'
+import { decode, encode, type ToUnity } from './protocol'
 import { nextRenderer, type Renderer } from './rendererState'
 import { UnityLayer } from './UnityLayer'
 import type { Rect } from './UnityLayer.types'
@@ -8,7 +8,7 @@ type RaceHost = {
   renderer: Renderer['mode']
   /** The race view reports where it is on screen, or null when it leaves. */
   setRect: (rect: Rect | null) => void
-  send: (m: RigMsg | FrameMsg) => void
+  send: (m: ToUnity) => void
 }
 
 const Context = createContext<RaceHost>({ renderer: 'fallback', setRect: () => {}, send: () => {} })
@@ -19,7 +19,8 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
   const [renderer, setRenderer] = useState<Renderer>(() => ({ mode: 'loading', startedAt: Date.now() }))
   const [rect, setRect] = useState<Rect | null>(null)
   const post = useRef<((json: string) => void) | null>(null)
-  const lastRig = useRef<string | null>(null)
+  // What Unity should be showing: a race Rig or the menu stage. Replayed if Unity becomes ready after it was sent.
+  const lastScene = useRef<string | null>(null)
 
   useEffect(() => {
     if (renderer.mode !== 'loading') return
@@ -31,7 +32,7 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
     const m = decode(raw)
     if (!m) return
     setRenderer((r) => nextRenderer(r, m.type === 'ready' ? { type: 'ready' } : { type: 'error' }))
-    if (m.type === 'ready' && lastRig.current) post.current?.(lastRig.current)
+    if (m.type === 'ready' && lastScene.current) post.current?.(lastScene.current)
   }, [])
   const onUnavailable = useCallback(() => setRenderer((r) => nextRenderer(r, { type: 'unavailable' })), [])
   const registerSend = useCallback((fn: ((json: string) => void) | null) => { post.current = fn }, [])
@@ -41,7 +42,7 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
     setRect,
     send: (m) => {
       const json = encode(m)
-      if (m.type === 'rig') lastRig.current = json
+      if (m.type !== 'frame') lastScene.current = json
       post.current?.(json)
     },
   }), [renderer.mode])

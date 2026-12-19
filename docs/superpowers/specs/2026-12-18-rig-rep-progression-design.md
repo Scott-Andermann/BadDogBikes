@@ -237,10 +237,10 @@ Following the PRD testing policy and the `write-good-tests` skill: test the logi
 What is playable now (`npx expo start --web`, or the static build in `dist/`):
 
 - **Home:** Rank, Rep bar, Chain with its "ride by" date, Depth, Rig preview, and demo controls (next day, skip 2 days, +5,000 Rep, reset).
-- **Kennel:** owned items per slot, a stat preview with diffs before equipping (tap once to preview, again to equip), pending Offers.
+- **Home and Kennel:** the Rig rides live on rollers in the club garage (Unity). Drag to turn it, tap for the Dog's signature move. In the Kennel, tapping an owned item puts it on at once and shows the stat changes; locked items can be tried on and say which Rank they unlock from; Offers can be tried on before choosing.
 - **Ride:** a Threshold Run of 3, 5 or 7 Challenges, with the Boss last. Hold PEDAL (or Space) to track the ERG target. When a Shortcut sign appears, tap it (or press S / Enter) to ride +10% for 20–30 s. Each Challenge runs 60 s and stands in for 8 minutes, so at most two Shortcuts fit; Lungs above 4 matters only in real-length Challenges. Recovery shows the Grade, Streak and Shields.
 - **Summary:** per-Challenge Grades, a Rep breakdown, Rank-ups and Offers.
 
-Stand-ins, not the real thing: `src/game/challengeSim.ts` replaces the Ride Engine, Simulated Trainer and Compliance Judge. There is no Map branching, Shops, Upgrades or Events yet, so Bones do not appear. Only the Terrier has real art; other items show placeholder swatches.
+Stand-ins, not the real thing: `src/game/challengeSim.ts` replaces the Ride Engine, Simulated Trainer and Compliance Judge. There is no Map branching, Shops, Upgrades or Events yet, so Bones do not appear. Every Dog, Bike, Head and Neck item has a 3D model and a picture, and every Trail has its own effect.
 
 Rival pace (in `src/app/ridePlan.ts`) is tuned so starter Rigs beat the Boss through about Depth 3, while Tier 3 Rigs go further. Checked with a scripted perfect rider.

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
-import { art } from '../design/art'
-import { color, grades, radius, space, touch, type Grade } from '../design/theme'
-import { item, statNames, type Item, type Stat, type StatLine } from '../progression/catalog'
+import { itemArt } from '../design/itemArt'
+import { color, displayFont, grades, radius, space, touch, type Grade } from '../design/theme'
+import { statNames, type Item, type Stat, type StatLine } from '../progression/catalog'
 import type { Stats } from '../progression/rig'
 
 export const statLabel: Record<Stat, string> = { burst: 'Burst', lungs: 'Lungs', grit: 'Grit', nose: 'Nose', hustle: 'Hustle' }
@@ -70,11 +70,6 @@ export const statTint: Record<Stat, string> = {
   burst: '#FF786A', lungs: '#54DDF0', grit: '#B9ACC9', nose: '#F2CB68', hustle: '#F477DC',
 }
 
-export const statLine = (stats: StatLine): string =>
-  (Object.entries(stats) as [Stat, number][])
-    .map(([k, v]) => `${statLabel[k]} ${v > 0 ? '+' : ''}${v}`)
-    .join(' · ')
-
 export function GradeBadge({ grade }: { grade: Grade }) {
   const symbol = { Grey: '○', Cyan: '◆', Magenta: '★', Gold: '♛' }[grade]
   return (
@@ -84,39 +79,21 @@ export function GradeBadge({ grade }: { grade: Grade }) {
   )
 }
 
-export function ItemSwatch({ entry, size = 44 }: { entry: Item; size?: number }) {
-  if (entry.id === 'terrier') {
-    return <Image source={art.portrait} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.raised }} />
-  }
-  const glyph = { dog: entry.name[0], bike: '⚙', head: '◠', neck: '◡', trail: '≈' }[entry.slot]
-  return (
-    <View style={{ width: size, height: size, borderRadius: entry.slot === 'dog' ? size / 2 : 10, borderWidth: 2, borderColor: entry.color, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: entry.color, fontSize: size * 0.45, fontWeight: '800' }}>{glyph}</Text>
-    </View>
-  )
+/** The item's picture on a tile; `dim` is for items not owned yet. */
+export function ItemPicture({ entry, size = 56, dim }: { entry: Item; size?: number; dim?: boolean }) {
+  return <Image source={itemArt[entry.id]} accessibilityIgnoresInvertColors style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }} resizeMode="contain" />
 }
 
-export function ItemCard({ id, selected, onPress, note }: { id: string; selected?: boolean; onPress?: () => void; note?: string }) {
-  const entry = item(id)
+/** Stat changes as colored chips, e.g. "Burst +2". */
+export function StatChips({ stats }: { stats: StatLine }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [s.itemCard, selected && { borderColor: color.primary, borderWidth: 2 }, pressed && { backgroundColor: color.raised }]}
-    >
-      <ItemSwatch entry={entry} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={s.itemName}>
-          {entry.name}
-          <Text style={s.itemTier}>  {slotLabel[entry.slot]}{entry.tier > 0 && entry.slot !== 'dog' ? ` · Tier ${entry.tier}` : ''}</Text>
-        </Text>
-        <Text style={s.itemStats}>{statLine(entry.stats)}</Text>
-        {entry.perkText && <Text style={s.itemPerk}>Perk: {entry.perkText}</Text>}
-        {note && <Text style={s.itemPerk}>{note}</Text>}
-      </View>
-      {selected && <Text style={{ color: color.primary, fontSize: 20, fontWeight: '800' }}>✓</Text>}
-    </Pressable>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {(Object.entries(stats) as [Stat, number][]).map(([stat, value]) => (
+        <View key={stat} style={[s.chip, { borderColor: value > 0 ? statTint[stat] : color.outline }]}>
+          <Text style={{ color: value > 0 ? statTint[stat] : color.secondary, fontWeight: '800', fontSize: 14 }}>{statLabel[stat]} {value > 0 ? `+${value}` : value}</Text>
+        </View>
+      ))}
+    </View>
   )
 }
 
@@ -134,9 +111,6 @@ export const s = StyleSheet.create({
   statValue: { color: color.text, width: 22, textAlign: 'right', fontWeight: '700' },
   statDiff: { width: 26, textAlign: 'right', fontWeight: '700', fontSize: 13 },
   badge: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
-  itemCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.control, borderWidth: 1, borderColor: color.raised, backgroundColor: color.panel },
-  itemName: { color: color.text, fontSize: 16, fontWeight: '700' },
-  itemTier: { color: color.secondary, fontSize: 13, fontWeight: '500' },
-  itemStats: { color: color.secondary, fontSize: 14 },
-  itemPerk: { color: color.warning, fontSize: 13 },
+  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  display: { color: color.text, fontFamily: displayFont, fontSize: 34, lineHeight: 40 },
 })

@@ -168,8 +168,9 @@ public sealed class TrailEffect : MonoBehaviour
         switch (style)
         {
             case "cyan-streak":
-                Strip(p,q,Up*.045f,s,t,bands[1]);
-                Strip(p+Up*.11f,q+Up*.11f,Up*.024f,s,t,RGB(0xA6FAFF));
+                // Two ribbons in a V, so one always faces the side camera and the chase camera.
+                Strip(p-x*.07f,q-x*.07f,(Up-x)*.05f,s,t,bands[1]);
+                Strip(p+x*.07f+Up*.05f,q+x*.07f+Up*.05f,(Up+x)*.036f,s,t,RGB(0xA6FAFF));
                 break;
             case "spark-trail":
                 float bounce = Abs(Sin(u*(8 + 3*noise))) * s;
@@ -190,9 +191,9 @@ public sealed class TrailEffect : MonoBehaviour
                 Gem(scatter,x*.04f*s,Up*.052f*s,z*.045f*s,cream);
                 break;
             case "laser-ribbon":
-                p += Up*Zig(a); q += Up*Zig(b);
+                p += (Up+x)*Zig(a); q += (Up+x)*Zig(b);
                 Strip(p,q,Up*.065f,s,t,RGB(0xFF345D));
-                Strip(p,q,x*.045f,s,t,RGB(0xFFBBCD));
+                Strip(p,q,x*.07f,s,t,RGB(0xFFBBCD));
                 break;
             case "mist-trail":
                 float puff = (.12f+.2f*u)*Sqrt(s);
@@ -201,9 +202,9 @@ public sealed class TrailEffect : MonoBehaviour
                 Gem(center,x*puff,Up*puff,z*puff,i%2==0?RGB(0xA7D6FF):RGB(0xD3E9FF));
                 break;
             case "thunder-trail":
-                p += Up*Bolt(a); q += Up*Bolt(b);
+                p += (Up+x*.8f)*Bolt(a); q += (Up+x*.8f)*Bolt(b);
                 Strip(p,q,Up*.052f,s,t,gold);
-                Strip(p,q,x*.036f,s,t,cream);
+                Strip(p,q,x*.052f,s,t,cream);
                 if (i%4==0) Strip(p,p-z*.26f+Up*.21f*noise,Up*.034f,s,0,gold);
                 break;
             case "glitter-wake":
@@ -213,7 +214,7 @@ public sealed class TrailEffect : MonoBehaviour
                 break;
             case "aurora-trail":
                 p += x*.18f*wave; q += x*.18f*Wave(b);
-                Quad(p,q,q+Up*t*(.46f+.16f*Wave(b)),p+Up*s*(.46f+.16f*wave),bands[2],bands[0]);
+                Quad(p,q,q+(Up+x*.45f)*t*(.46f+.16f*Wave(b)),p+(Up+x*.45f)*s*(.46f+.16f*wave),bands[2],bands[0]);
                 break;
             case "fire-trail":
                 var ember = Color.Lerp(RGB(0xFFA45E),RGB(0x59204B),u);
@@ -229,11 +230,14 @@ public sealed class TrailEffect : MonoBehaviour
             case "rainbow-wake":
                 for (int j=0;j<bands.Length;j++)
                 {
-                    var offset = (Up+x*.4f)*((j-2.5f)*.066f);
-                    Strip(p+offset*s+Up*.06f*wave,q+offset*t+Up*.06f*Wave(b),(Up+x*.4f)*.033f,s,t,bands[j]);
+                    var offset = (Up+x*.9f)*((j-2.5f)*.066f);
+                    Strip(p+offset*s+Up*.06f*wave,q+offset*t+Up*.06f*Wave(b),(Up+x*.9f)*.033f,s,t,bands[j]);
                 }
                 break;
-            default: Strip(p,q,Up*.07f,s,t,tint); break;
+            default:
+                Strip(p,q,Up*.07f,s,t,tint);
+                Strip(p,q,x*.07f,s,t,tint);
+                break;
         }
     }
 }
