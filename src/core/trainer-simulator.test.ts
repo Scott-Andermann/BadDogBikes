@@ -23,9 +23,9 @@ test('streams timestamped telemetry that follows changes to the desired ERG targ
   const samples: TrainerTelemetry[] = []
   const unsubscribe = link.subscribeTelemetry((sample) => samples.push(sample))
   await connect(link)
-  link.setTargetWatts(220)
+  link.setControl({ kind: 'erg', watts: 220 })
   jest.advanceTimersByTime(1000)
-  link.setTargetWatts(140)
+  link.setControl({ kind: 'erg', watts: 140 })
   jest.advanceTimersByTime(1000)
   unsubscribe()
   jest.advanceTimersByTime(1000)
@@ -34,6 +34,20 @@ test('streams timestamped telemetry that follows changes to the desired ERG targ
     { timestampMs: 41_000, powerWatts: 220, cadenceRpm: 90 },
     { timestampMs: 42_000, powerWatts: 140, cadenceRpm: 90 },
   ])
+  await link.disconnect()
+})
+
+test('in slope mode the rider aims for the target on screen, and ERG takes over from it', async () => {
+  const link = createSimulatedTrainer(clock, 'perfect')
+  const watts: number[] = []
+  link.subscribeTelemetry(({ powerWatts }) => watts.push(powerWatts))
+  await connect(link)
+  link.cue({ targetWatts: 200, planWatts: 200 })
+  link.setControl({ kind: 'slope', slope: 0.05 })
+  jest.advanceTimersByTime(1000)
+  link.setControl({ kind: 'erg', watts: 100 })
+  jest.advanceTimersByTime(1000)
+  expect(watts).toEqual([200, 100])
   await link.disconnect()
 })
 
@@ -47,7 +61,7 @@ test.each([
     const samples: TrainerTelemetry[] = []
     link.subscribeTelemetry((sample) => samples.push(sample))
     await connect(link)
-    link.setTargetWatts(200)
+    link.setControl({ kind: 'erg', watts: 200 })
     jest.advanceTimersByTime(15_000)
     expect(samples.at(-1)?.powerWatts).toBe(midwayWatts)
     jest.advanceTimersByTime(15_000)
@@ -64,11 +78,11 @@ test('a scheduled outage suspends samples, then restores the latest target', asy
   link.subscribeConnectionState((state) => states.push(state))
   link.subscribeTelemetry((sample) => samples.push(sample))
   await connect(link)
-  link.setTargetWatts(200)
+  link.setControl({ kind: 'erg', watts: 200 })
   jest.advanceTimersByTime(10_000)
   expect(link.getConnectionState()).toBe('disconnected')
   expect(samples.at(-1)?.timestampMs).toBe(49_000)
-  link.setTargetWatts(240)
+  link.setControl({ kind: 'erg', watts: 240 })
   jest.advanceTimersByTime(5000)
   expect(states).toEqual(['connected', 'disconnected', 'connected'])
   expect(samples).toHaveLength(10)

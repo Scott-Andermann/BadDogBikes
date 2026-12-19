@@ -1,7 +1,10 @@
+import { validControl } from './trainer-link'
 import type {
+  RiderCue,
+  SimulatedLink,
   TrainerClock,
   TrainerConnectionState,
-  TrainerLink,
+  TrainerControl,
   TrainerTelemetry,
 } from './trainer-link'
 
@@ -25,12 +28,13 @@ const outageEndsMs = 15_000
 export function createSimulatedTrainer(
   clock: TrainerClock,
   profile: SimulatedTrainerProfile,
-): TrainerLink {
+): SimulatedLink {
   const stateListeners = new Set<(state: TrainerConnectionState) => void>()
   const telemetryListeners = new Set<(sample: TrainerTelemetry) => void>()
   let state: TrainerConnectionState = 'disconnected'
   let stateVersion = 0
-  let targetWatts = 0
+  let control: TrainerControl = { kind: 'erg', watts: 0 }
+  let cue: RiderCue = { targetWatts: 0, planWatts: 0 }
   let stop: (() => void) | undefined
 
   function changeState(next: TrainerConnectionState) {
@@ -60,6 +64,7 @@ export function createSimulatedTrainer(
         changeState(inOutage ? 'disconnected' : 'connected')
         if (inOutage || stop !== cancel) return
 
+        const targetWatts = control.kind === 'erg' ? control.watts : cue.targetWatts
         const fadeProgress = Math.min(
           1,
           Math.max(0, (elapsedMs - failureStartsMs) / fadeDurationMs),
@@ -92,9 +97,11 @@ export function createSimulatedTrainer(
       telemetryListeners.add(listener)
       return () => telemetryListeners.delete(listener)
     },
-    setTargetWatts(watts) {
-      if (!Number.isFinite(watts) || watts < 0) throw new RangeError('Invalid target watts')
-      targetWatts = watts
+    setControl(next) {
+      control = validControl(next)
+    },
+    cue(next) {
+      cue = next
     },
   }
 }

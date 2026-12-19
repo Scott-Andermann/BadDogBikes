@@ -1,31 +1,16 @@
-import { judgeCompliance } from './compliance'
 import type { Plan } from './plan'
-import type { TrainerClock, TrainerLink, TrainerTelemetry } from './trainer-link'
+import type { TrainerClock, TrainerControl, TrainerLink, TrainerTelemetry } from './trainer-link'
 
-export const surgeBalance = {
-  chargesPerChallenge: 2,
-  boostPercent: 10,
-  durationMs: 30_000,
-  ftpCapPercent: 150,
-  maxSampleCoverageMs: 1000,
-} as const
-
-interface SurgeWindow {
-  readonly startMs: number
-  readonly endMs: number
-  readonly planWatts: number
-}
-
-type ChallengeSample = Pick<TrainerTelemetry, 'timestampMs' | 'powerWatts' | 'cadenceRpm'> & {
-  readonly targetWatts: number
-}
+/** `timestampMs` is ridden time since the Ride began, so pauses leave no gap. */
+export type ChallengeSample = Readonly<
+  Pick<TrainerTelemetry, 'timestampMs' | 'powerWatts' | 'cadenceRpm'>
+>
 
 interface ChallengeSegment {
   startMs: number
   endMs: number
   includesEnd: boolean
   riddenStartMs: number
-  targetWatts: number
   samples: ChallengeSample[]
 }
 
@@ -35,8 +20,6 @@ export interface ChallengeWindow {
   readonly riddenMs: number
   readonly completed: boolean
   readonly samples: readonly ChallengeSample[]
-  readonly targetChangeTimesMs: readonly number[]
-  readonly surgeCompletedWithEffort?: boolean
 }
 
 export interface RideSnapshot {
@@ -45,9 +28,10 @@ export interface RideSnapshot {
   readonly riddenMs: number
   readonly phaseIndex: number | null
   readonly phaseRiddenMs: number
+  /** The Plan's watts for this phase. */
   readonly targetWatts: number | null
-  readonly surgeChargesRemaining: number
-  readonly surgeRemainingMs: number
+  /** The Challenge being ridden, with its samples so far. */
+  readonly currentChallenge: ChallengeWindow | null
   readonly challenges: readonly ChallengeWindow[]
 }
 
@@ -61,10 +45,6 @@ export function startRide(
   const firstPhase = phases[0]
   if (!firstPhase) throw new RangeError('A Ride requires a Plan with phases')
   let phase = firstPhase
-  let targetWatts = phase.targetWatts
-  let surges: SurgeWindow[] = []
-  let activeSurge: SurgeWindow | undefined
-  let targetChangeTimesMs: number[] = []
 
   let status: RideSnapshot['status'] = 'riding'
   let phaseIndex = 0
@@ -73,7 +53,9 @@ export function startRide(
   let lastMs = clock.nowMs()
   let dispatching = false
   let samples: ChallengeSample[] = []
-  const challenges: (ChallengeWindow & { surges: SurgeWindow[] })[] = []
+  const challenges: ChallengeWindow[] = []
+  // Sorted copies, rebuilt only when a late sample joins a finished Challenge.
+  const sorted: ChallengeWindow[] = []
   let terminalConnected: boolean | undefined
   let cancelTimer: (() => void) | undefined
 
@@ -87,7 +69,6 @@ export function startRide(
       endMs: nowMs + phaseStartMs + phase.durationMs - riddenMs,
       includesEnd: false,
       riddenStartMs: riddenMs,
-      targetWatts,
       samples,
     }
     challengeSegments.push(activeSegment)
@@ -108,12 +89,8 @@ export function startRide(
       riddenMs: riddenMs - phaseStartMs,
       completed,
       samples,
-      targetChangeTimesMs,
-      surges,
     })
     samples = []
-    targetChangeTimesMs = []
-    surges = []
   }
 
   function finish(outcome: 'completed' | 'forfeit') {
@@ -129,9 +106,7 @@ export function startRide(
 
   function schedule() {
     cancelTimer?.()
-    const remainingMs =
-      Math.min(phaseStartMs + phase.durationMs, activeSurge?.endMs ?? Infinity) - riddenMs
-    cancelTimer = clock.every(remainingMs, sync)
+    cancelTimer = clock.every(phaseStartMs + phase.durationMs - riddenMs, sync)
   }
 
   function sync() {
@@ -140,17 +115,10 @@ export function startRide(
     const phaseEndMs = phaseStartMs + phase.durationMs
     riddenMs = Math.min(phaseEndMs, riddenMs + nowMs - lastMs)
     lastMs = nowMs
-    if (riddenMs < phaseEndMs) {
-      if (activeSurge && riddenMs >= activeSurge.endMs) {
-        activeSurge = undefined
-        changeChallengeTarget(phase.targetWatts)
-      }
-      return
-    }
+    if (riddenMs < phaseEndMs) return
 
     endSegment(nowMs)
     closeChallenge(true)
-    activeSurge = undefined
     const nextPhase = phases[phaseIndex + 1]
     if (!nextPhase) {
       finish('completed')
@@ -159,8 +127,7 @@ export function startRide(
     phaseIndex++
     phaseStartMs = phaseEndMs
     phase = nextPhase
-    targetWatts = phase.targetWatts
-    dispatchTarget()
+    dispatchPhase()
     if (status !== 'riding') return
     startSegment(lastMs)
     schedule()
@@ -174,30 +141,38 @@ export function startRide(
     cancelTimer?.()
   }
 
-  function dispatchTarget() {
+  /** Challenges don't use ERG: the rider sets the power (ADR 0004). */
+  function dispatchPhase() {
     dispatching = true
     try {
-      trainer.setTargetWatts(targetWatts)
+      trainer.setControl(
+        phase.kind === 'challenge'
+          ? { kind: 'slope', slope: 0 }
+          : { kind: 'erg', watts: phase.targetWatts },
+      )
     } finally {
       lastMs = clock.nowMs()
       dispatching = false
     }
   }
 
-  function changeChallengeTarget(watts: number) {
-    endSegment(lastMs)
-    targetWatts = watts
-    targetChangeTimesMs.push(riddenMs)
-    dispatchTarget()
-    if (status !== 'riding') return
-    startSegment(lastMs)
-    schedule()
+  function finishedChallenges() {
+    return challenges.map((challenge, index) => {
+      const known = sorted[index]
+      if (known?.samples.length === challenge.samples.length) return known
+      const next = {
+        ...challenge,
+        samples: [...challenge.samples].sort((a, b) => a.timestampMs - b.timestampMs),
+      }
+      sorted[index] = next
+      return next
+    })
   }
 
   const unsubscribeConnection = trainer.subscribeConnectionState((state) => {
     if (state !== 'connected') pause()
   })
-  dispatchTarget()
+  dispatchPhase()
   if (status === 'riding' && trainer.getConnectionState() === 'connected') {
     startSegment(lastMs)
     schedule()
@@ -219,7 +194,6 @@ export function startRide(
           timestampMs: segment.riddenStartMs + timestampMs - segment.startMs,
           powerWatts,
           cadenceRpm,
-          targetWatts: segment.targetWatts,
         })
       }
       sync()
@@ -236,60 +210,25 @@ export function startRide(
         riddenMs,
         phaseIndex: active ? phaseIndex : null,
         phaseRiddenMs: riddenMs - phaseStartMs,
-        targetWatts: active ? targetWatts : null,
-        surgeChargesRemaining:
+        targetWatts: active ? phase.targetWatts : null,
+        currentChallenge:
           active && phase.kind === 'challenge'
-            ? surgeBalance.chargesPerChallenge - surges.length
-            : 0,
-        surgeRemainingMs: active && activeSurge ? activeSurge.endMs - riddenMs : 0,
-        challenges: challenges.map(({ surges, ...challenge }) => ({
-          ...(surges.some(
-            ({ startMs, endMs, planWatts }) =>
-              endMs <= challenge.challengeStartMs + challenge.riddenMs &&
-              judgeCompliance(
-                {
-                  challengeStartMs: startMs,
-                  samples: challenge.samples.filter(
-                    ({ timestampMs }) => timestampMs >= startMs && timestampMs < endMs,
-                  ),
-                  targetChangeTimesMs: challenge.targetChangeTimesMs,
-                },
-                { endMs, planWatts, maxSampleCoverageMs: surgeBalance.maxSampleCoverageMs },
-              ).outcome === 'pass',
-          )
-            ? { surgeCompletedWithEffort: true }
-            : {}),
-          ...challenge,
-          samples: [...challenge.samples].sort((a, b) => a.timestampMs - b.timestampMs),
-        })),
+            ? {
+                phaseIndex,
+                challengeStartMs: phaseStartMs,
+                riddenMs: riddenMs - phaseStartMs,
+                completed: false,
+                samples: [...samples],
+              }
+            : null,
+        challenges: finishedChallenges(),
       }
     },
-    surge() {
+    /** Changes the trainer for the rest of this Challenge. False when no Challenge is being ridden. */
+    setChallengeControl(control: TrainerControl): boolean {
       sync()
-      const { ftpWatts } = plan
-      const endMs = riddenMs + surgeBalance.durationMs
-      if (
-        dispatching ||
-        status !== 'riding' ||
-        trainer.getConnectionState() !== 'connected' ||
-        phase.kind !== 'challenge' ||
-        activeSurge ||
-        surges.length >= surgeBalance.chargesPerChallenge ||
-        endMs > phaseStartMs + phase.durationMs ||
-        ftpWatts === undefined ||
-        !Number.isFinite(ftpWatts)
-      ) {
-        return false
-      }
-      const boostedWatts = Math.min(
-        Math.round((phase.targetWatts * (100 + surgeBalance.boostPercent)) / 100),
-        Math.floor((ftpWatts * surgeBalance.ftpCapPercent) / 100),
-      )
-      if (!(boostedWatts > phase.targetWatts)) return false
-
-      activeSurge = { startMs: riddenMs, endMs, planWatts: phase.targetWatts }
-      surges.push(activeSurge)
-      changeChallengeTarget(boostedWatts)
+      if (dispatching || status !== 'riding' || phase.kind !== 'challenge') return false
+      trainer.setControl(control)
       return true
     },
     pause,
