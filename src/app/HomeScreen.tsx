@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Image, Pressable, ScrollView, Text, View } from 'react-native'
-import { art } from '../design/art'
+import { art, icons } from '../design/art'
 import { color, regions, space } from '../design/theme'
 import { item } from '../progression/catalog'
 import { chainBreaksAfter, currentChain } from '../progression/chain'
@@ -8,7 +8,7 @@ import { rankForRep, rankName, repForRank } from '../progression/club'
 import { rigStats } from '../progression/rig'
 import type { Profile } from './profile'
 import { localDay } from './storage'
-import { Bar, Button, H, ItemSwatch, P, Panel, StatBars } from './ui'
+import { Bar, Button, H, Icon, IconRow, ItemSwatch, P, Panel, StatBars } from './ui'
 import { rideLengths, rideMinutes, rideTypes, type RideLength, type RideType } from './ridePlan'
 
 type Props = {
@@ -51,7 +51,7 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
       <View style={{ flexDirection: 'row', gap: space.lg }}>
         <Panel style={{ flex: 1 }}>
           <P dim>Chain</P>
-          <H>🔗 {chain} day{chain === 1 ? '' : 's'}</H>
+          <IconRow source={icons.chain} size={28}><H>{chain} day{chain === 1 ? '' : 's'}</H></IconRow>
           <P dim style={{ fontSize: 13 }}>
             {rodeToday ? 'Ridden today ✓' : chain > 0 && breaks ? `Ride by ${breaks} to keep it` : 'Ride 20+ min to start one'}
           </P>
@@ -67,9 +67,12 @@ export function HomeScreen({ profile, onStart, onKennel, onDemo }: Props) {
         <Panel>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <H size="sub">Your Rig</H>
-            <Text style={{ color: color.primary, fontWeight: '700' }}>
-              {profile.pendingOffers.length > 0 ? `🎁 ${profile.pendingOffers.length} Offer${profile.pendingOffers.length > 1 ? 's' : ''} waiting · ` : ''}Kennel ›
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {profile.pendingOffers.length > 0 && <Icon source={icons.offer} />}
+              <Text style={{ color: color.primary, fontWeight: '700' }}>
+                {profile.pendingOffers.length > 0 ? `${profile.pendingOffers.length} Offer${profile.pendingOffers.length > 1 ? 's' : ''} waiting · ` : ''}Kennel ›
+              </Text>
+            </View>
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {[profile.rig.dog, profile.rig.bike, profile.rig.head, profile.rig.neck, profile.rig.trail].map((id, i) =>

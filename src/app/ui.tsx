@@ -39,6 +39,16 @@ export const P = ({ children, dim, style }: { children: ReactNode; dim?: boolean
   <Text style={[s.body, dim && { color: color.secondary }, style]}>{children}</Text>
 )
 
+/** Decorative: the text beside it must carry the meaning. */
+export const Icon = ({ source, size = 20 }: { source: number; size?: number }) => (
+  <Image source={source} accessible={false} style={{ width: size, height: size, borderRadius: size / 5 }} />
+)
+
+/** An icon in line with the text after it. */
+export const IconRow = ({ source, size, children }: { source: number; size?: number; children: ReactNode }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon source={source} size={size} />{children}</View>
+)
+
 export function Bar({ value, max, tint = color.primary, height = 10 }: { value: number; max: number; tint?: string; height?: number }) {
   const pct = Math.max(0, Math.min(1, max === 0 ? 0 : value / max))
   return (
@@ -88,7 +98,7 @@ export function ItemSwatch({ entry, size = 44 }: { entry: Item; size?: number })
   if (entry.id === 'terrier') {
     return <Image source={art.portrait} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.raised }} />
   }
-  const glyph = { dog: entry.name[0], bike: '⚙', head: '◠', neck: '◡', trail: '≈' }[entry.slot]
+  const glyph = { dog: entry.name[0], bike: '⚙\uFE0E', head: '◠', neck: '◡', trail: '≈' }[entry.slot]
   return (
     <View style={{ width: size, height: size, borderRadius: entry.slot === 'dog' ? size / 2 : 10, borderWidth: 2, borderColor: entry.color, backgroundColor: color.raised, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: entry.color, fontSize: size * 0.45, fontWeight: '800' }}>{glyph}</Text>

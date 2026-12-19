@@ -3,7 +3,7 @@
 
 /** `score` Upgrades add Rep directly; `race` Upgrades help win the race that Rep comes from. */
 export type UpgradeKind = 'score' | 'race'
-export type Upgrade = { id: UpgradeId; name: string; icon: string; text: (copies: number) => string; kind: UpgradeKind; max: number }
+export type Upgrade = { id: UpgradeId; name: string; text: (copies: number) => string; kind: UpgradeKind; max: number }
 
 export const upgradeTuning = {
   biscuitRep: 10,
@@ -32,22 +32,22 @@ export type UpgradeId =
 const pct = (share: number) => `${Math.round(share * 100)}%`
 
 export const upgrades: Upgrade[] = [
-  { id: 'biscuit', name: 'Pocket Biscuit', icon: '🍪', text: (n) => `+${u.biscuitRep * n} Rep every Challenge`, kind: 'score', max: 5 },
-  { id: 'multiplier', name: 'Neon Multiplier', icon: '✖️', text: (n) => `+${pct(u.multiplierStep * n)} Challenge Rep`, kind: 'score', max: 4 },
-  { id: 'clean-paws', name: 'Clean Paws', icon: '🐾', text: (n) => `+${u.passRep * n} Rep per Pass`, kind: 'score', max: 3 },
-  { id: 'bounty', name: 'Rival Bounty', icon: '🎯', text: (n) => `+${u.raceWinRep * n} Rep per race won`, kind: 'score', max: 3 },
-  { id: 'snowball', name: 'Snowball', icon: '❄️', text: (n) => `+${u.snowballRepPerStreak * n} Rep per Streak step, every Challenge`, kind: 'score', max: 3 },
-  { id: 'toll-dodger', name: 'Toll Dodger', icon: '🎟', text: (n) => `+${u.shortcutRep * n} Rep per Shortcut taken`, kind: 'score', max: 3 },
-  { id: 'comeback', name: 'Comeback Kid', icon: '🪃', text: (n) => `+${u.comebackRep * n} Rep for a win after trailing at halfway`, kind: 'score', max: 2 },
-  { id: 'streak-keeper', name: 'Streak Keeper', icon: '🛡', text: (n) => (n === 1 ? 'One missed Challenge keeps your Streak' : `${n} missed Challenges keep your Streak`), kind: 'score', max: 3 },
-  { id: 'polish', name: 'Chrome Polish', icon: '✨', text: (n) => (n === 1 ? 'Your next Pass goes up one Grade' : `Your next ${n} Passes go up one Grade`), kind: 'score', max: 2 },
-  { id: 'heavy-collar', name: 'Heavy Collar', icon: '⛓', text: (n) => `Risk: target +${pct(u.heavyTarget * n)}, Challenge Rep +${pct(u.heavyMultiplier * n)}`, kind: 'score', max: 2 },
-  { id: 'aero', name: 'Aero Tuck', icon: '💨', text: (n) => `+${pct(u.aeroStep * n)} speed`, kind: 'race', max: 3 },
-  { id: 'autopilot', name: 'Autopilot', icon: '🤖', text: (n) => `${n === 1 ? 'Once' : `${n} times`} per Challenge: ${u.autopilotSeconds} s of easy pedaling at full speed`, kind: 'race', max: 2 },
-  { id: 'slipstream', name: 'Slipstream', icon: '🌀', text: (n) => `+${pct(u.draftSpeed * n)} speed while close behind the Rival`, kind: 'race', max: 2 },
-  { id: 'trail-map', name: 'Trail Map', icon: '🗺', text: (n) => `+${n} Shortcut${n === 1 ? '' : 's'} per Challenge`, kind: 'race', max: 2 },
-  { id: 'rocket-bone', name: 'Rocket Bone', icon: '🦴', text: (n) => `Shortcuts gain ${pct(u.burstStep * n)} more ground`, kind: 'race', max: 3 },
-  { id: 'squeaky-toy', name: 'Squeaky Toy', icon: '🧸', text: (n) => `The Rival is distracted at the start${n === 1 ? '' : ', for longer'}`, kind: 'race', max: 2 },
+  { id: 'biscuit', name: 'Pocket Biscuit', text: (n) => `+${u.biscuitRep * n} Rep every Challenge`, kind: 'score', max: 5 },
+  { id: 'multiplier', name: 'Neon Multiplier', text: (n) => `+${pct(u.multiplierStep * n)} Challenge Rep`, kind: 'score', max: 4 },
+  { id: 'clean-paws', name: 'Clean Paws', text: (n) => `+${u.passRep * n} Rep per Pass`, kind: 'score', max: 3 },
+  { id: 'bounty', name: 'Rival Bounty', text: (n) => `+${u.raceWinRep * n} Rep per race won`, kind: 'score', max: 3 },
+  { id: 'snowball', name: 'Snowball', text: (n) => `+${u.snowballRepPerStreak * n} Rep per Streak step, every Challenge`, kind: 'score', max: 3 },
+  { id: 'toll-dodger', name: 'Toll Dodger', text: (n) => `+${u.shortcutRep * n} Rep per Shortcut taken`, kind: 'score', max: 3 },
+  { id: 'comeback', name: 'Comeback Kid', text: (n) => `+${u.comebackRep * n} Rep for a win after trailing at halfway`, kind: 'score', max: 2 },
+  { id: 'streak-keeper', name: 'Streak Keeper', text: (n) => (n === 1 ? 'One missed Challenge keeps your Streak' : `${n} missed Challenges keep your Streak`), kind: 'score', max: 3 },
+  { id: 'polish', name: 'Chrome Polish', text: (n) => (n === 1 ? 'Your next Pass goes up one Grade' : `Your next ${n} Passes go up one Grade`), kind: 'score', max: 2 },
+  { id: 'heavy-collar', name: 'Heavy Collar', text: (n) => `Risk: target +${pct(u.heavyTarget * n)}, Challenge Rep +${pct(u.heavyMultiplier * n)}`, kind: 'score', max: 2 },
+  { id: 'aero', name: 'Aero Tuck', text: (n) => `+${pct(u.aeroStep * n)} speed`, kind: 'race', max: 3 },
+  { id: 'autopilot', name: 'Autopilot', text: (n) => `${n === 1 ? 'Once' : `${n} times`} per Challenge: ${u.autopilotSeconds} s of easy pedaling at full speed`, kind: 'race', max: 2 },
+  { id: 'slipstream', name: 'Slipstream', text: (n) => `+${pct(u.draftSpeed * n)} speed while close behind the Rival`, kind: 'race', max: 2 },
+  { id: 'trail-map', name: 'Trail Map', text: (n) => `+${n} Shortcut${n === 1 ? '' : 's'} per Challenge`, kind: 'race', max: 2 },
+  { id: 'rocket-bone', name: 'Rocket Bone', text: (n) => `Shortcuts gain ${pct(u.burstStep * n)} more ground`, kind: 'race', max: 3 },
+  { id: 'squeaky-toy', name: 'Squeaky Toy', text: (n) => `The Rival is distracted at the start${n === 1 ? '' : ', for longer'}`, kind: 'race', max: 2 },
 ]
 
 export const upgrade = (id: UpgradeId): Upgrade => upgrades.find((x) => x.id === id)!

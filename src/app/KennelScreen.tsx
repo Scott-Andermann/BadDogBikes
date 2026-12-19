@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
+import { icons } from '../design/art'
 import { color, space } from '../design/theme'
 import { catalog, item, statNames, type Slot } from '../progression/catalog'
 import { rankName } from '../progression/club'
 import { describeEffect, rigStats, type Rig } from '../progression/rig'
 import { equip, pickOffer, type Profile } from './profile'
-import { Button, H, ItemCard, P, Panel, StatBars, slotLabel, statLabel } from './ui'
+import { Button, H, IconRow, ItemCard, P, Panel, StatBars, slotLabel, statLabel } from './ui'
 
 const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 
@@ -27,7 +28,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
 
       {profile.pendingOffers.map((offer) => (
         <Panel key={offer.rank} style={{ borderWidth: 2, borderColor: color.warning }}>
-          <H size="sub">🎁 Rank {offer.rank} · {rankName(offer.rank)}: pick one</H>
+          <IconRow source={icons.offer} size={28}><H size="sub">Rank {offer.rank} · {rankName(offer.rank)}: pick one</H></IconRow>
           <P dim>The others go back into the pool and can show up in later Offers.</P>
           {offer.itemIds.map((id) => (
             <ItemCard key={id} id={id} onPress={() => onChange(pickOffer(profile, offer.rank, id))} note="Tap to take it" />

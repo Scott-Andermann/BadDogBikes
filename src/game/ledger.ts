@@ -37,7 +37,7 @@ export const pickUpgrade = (ledger: Ledger, id: UpgradeId): Ledger => ({
   passBumps: ledger.passBumps + (id === 'polish' ? 1 : 0),
 })
 
-export type Bonus = { icon: string; text: string }
+export type Bonus = { id: UpgradeId; text: string }
 
 /** Every bonus still working for the rider: copies added up, used one-time bonuses left out, the Rig's saves included. */
 export function activeBonuses(ledger: Ledger): Bonus[] {
@@ -45,7 +45,7 @@ export function activeBonuses(ledger: Ledger): Bonus[] {
   for (const id of ledger.upgrades) copies.set(id, (copies.get(id) ?? 0) + 1)
   copies.set('streak-keeper', ledger.shieldsLeft)
   copies.set('polish', ledger.passBumps)
-  return [...copies].filter(([, n]) => n > 0).map(([id, n]) => ({ icon: upgrade(id).icon, text: upgrade(id).text(n) }))
+  return [...copies].filter(([, n]) => n > 0).map(([id, n]) => ({ id, text: upgrade(id).text(n) }))
 }
 
 /** `luck.roll` is a uniform 0–1 draw; the Pass is raised one Grade when roll < chance. */

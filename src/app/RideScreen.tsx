@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
+import { icons } from '../design/art'
+import { upgradeArt } from '../design/upgradeArt'
 import { compliance, createChallenge, finishChallenge, holdingShortcut, onAutopilot, onShortcut, openShortcut, sim, slopeSpeed, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from '../game/challengeSim'
 import { activeBonuses, newLedger, pickUpgrade, resolveChallenge, type Ledger } from '../game/ledger'
-import { offerUpgrades, raceBoosts, upgrade, type UpgradeId } from '../game/upgrades'
+import { offerUpgrades, raceBoosts, type UpgradeId } from '../game/upgrades'
 import { item } from '../progression/catalog'
 import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep'
 import { rigEffects, rigStats } from '../progression/rig'
 import type { Profile, RideResult } from './profile'
 import { demo, planChallenges, rideTypes, type RideLength, type RideType } from './ridePlan'
 import { UpgradeHand } from './UpgradeCard'
-import { Bar, Button, GradeBadge, P } from './ui'
+import { Bar, Button, GradeBadge, Icon, IconRow, P } from './ui'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, type FrameMsg, type RacePhase } from '../race/protocol'
@@ -206,7 +208,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
 
   // The only data row. Everything else on the screen is the race.
   const cells = s && c ? [
-    { label: `${c.isBoss ? '👑 ' : ''}vs ${c.name}`, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning },
+    { label: `vs ${c.name}`, icon: c.isBoss ? icons.boss : undefined, value: `${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(1)}`, tint: gap >= 0 ? color.connected : color.warning },
     { label: `Power / ${target} W`, value: `${Math.round(s.power)}`, tint: s.power >= target * (1 - sim.tolerance) ? color.connected : color.warning },
     { label: 'Cadence', value: `${Math.round(s.cadence)}`, tint: s.cadence >= sim.cadenceFloor || onAutopilot(s) ? color.text : color.error },
     { label: `${Math.round(minutes.current)} min ridden`, value: `${Math.ceil(s.durationS - s.t)}s`, tint: color.text },
@@ -235,7 +237,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
           {cells.map((cell, i) => (
             <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-              <Text numberOfLines={1} style={{ color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' }}>
+                {'icon' in cell && cell.icon && <Icon source={cell.icon} size={14} />}
+                <Text numberOfLines={1} style={{ flexShrink: 1, color: color.secondary, fontSize: 12, fontWeight: '600' }}>{cell.label}</Text>
+              </View>
               <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
             </View>
           ))}
@@ -249,20 +254,25 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 68, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Chip>Lap {lapOf(dogMeters, layout)} · {((dogMeters % layout.lapMeters) / 1000).toFixed(1)} km</Chip>
-        <Chip>🔥 {streak} ×{streakMultiplier(streak).toFixed(1)}{shieldsLeft > 0 ? `  🛡 ${shieldsLeft}` : ''}{owned.length > 0 ? `  ${owned.map((id) => upgrade(id).icon).join('')}` : ''}</Chip>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: glass, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+          <Icon source={icons.streak} />
+          <Text style={chipText}>{streak} ×{streakMultiplier(streak).toFixed(1)}</Text>
+          {shieldsLeft > 0 && <><Icon source={upgradeArt['streak-keeper']} /><Text style={chipText}>{shieldsLeft}</Text></>}
+          {owned.filter((id) => id !== 'streak-keeper').map((id, i) => <Icon key={i} source={upgradeArt[id]} />)}
+        </View>
       </View>
 
       {s ? (
         <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
           {open ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Take the Shortcut" onPress={doShortcut} style={{ backgroundColor: color.primary, borderRadius: 16, minHeight: 76, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: color.onPrimary, fontSize: 24, fontWeight: '900' }}>⤴ TAKE SHORTCUT</Text>
+              <Text style={{ color: color.onPrimary, fontSize: 24, fontWeight: '900' }}>{'⤴\uFE0E'} TAKE SHORTCUT</Text>
               <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>+10% watts for {Math.round(open.duration)} s · {Math.ceil(open.closesAt - s.t)} s to decide</Text>
             </Pressable>
           ) : onShortcut(s) ? (
             <Banner tint={holding ? color.connected : color.warning}>{holding ? `Shortcut: holding ${target} W, gaining` : `Shortcut: hold ${target} W to gain`}{hill} · {Math.ceil(s.active!.until - s.t)}s</Banner>
           ) : onAutopilot(s) ? (
-            <Banner tint={color.connected}>🤖 Autopilot: pedal easy · {Math.ceil(s.autopilot!.until - s.t)}s</Banner>
+            <Banner tint={color.connected} icon={upgradeArt.autopilot}>Autopilot: pedal easy · {Math.ceil(s.autopilot!.until - s.t)}s</Banner>
           ) : null}
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Pad label="PEDAL" hint="ride the target · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
@@ -270,7 +280,7 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
             {s.boosts.autopilots > 0 && (
               <Pressable accessibilityRole="button" accessibilityLabel="Autopilot" disabled={s.autopilotsLeft === 0 || onShortcut(s)} onPress={doAutopilot}
                 style={{ width: 76, borderRadius: 16, backgroundColor: glass, borderWidth: 2, borderColor: color.warning, alignItems: 'center', justifyContent: 'center', opacity: s.autopilotsLeft === 0 || onShortcut(s) ? 0.35 : 1 }}>
-                <Text style={{ fontSize: 24 }}>🤖</Text>
+                <Icon source={upgradeArt.autopilot} size={32} />
                 <Text style={{ color: color.warning, fontSize: 12, fontWeight: '700' }}>×{s.autopilotsLeft} · A</Text>
               </Pressable>
             )}
@@ -296,8 +306,14 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
               <Text style={{ color: color.secondary, fontSize: 13, fontWeight: '700' }}>Rep this Ride</Text>
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: color.text, fontSize: 14, fontWeight: '700' }}>🔥 Streak {streak} · ×{streakMultiplier(streak).toFixed(1)} Challenge Rep</Text>
-              {bonuses.map((b) => <Text key={b.icon} style={{ color: color.text, fontSize: 14 }}>{b.icon} {b.text}</Text>)}
+              <IconRow source={icons.streak}>
+                <Text style={{ flex: 1, color: color.text, fontSize: 14, fontWeight: '700' }}>Streak {streak} · ×{streakMultiplier(streak).toFixed(1)} Challenge Rep</Text>
+              </IconRow>
+              {bonuses.map((b) => (
+                <IconRow key={b.id} source={upgradeArt[b.id]}>
+                  <Text style={{ flex: 1, color: color.text, fontSize: 14 }}>{b.text}</Text>
+                </IconRow>
+              ))}
             </View>
           </View>
         </Sheet>
@@ -305,7 +321,10 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
         <Sheet>
           {plan.map((entry, i) => (
             <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <P style={{ color: entry.isBoss ? color.warning : color.text, fontWeight: '700' }}>{i + 1}. {entry.isBoss ? '👑 ' : ''}{entry.name}</P>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <P style={{ color: entry.isBoss ? color.warning : color.text, fontWeight: '700' }}>{i + 1}. {entry.name}</P>
+                {entry.isBoss && <Icon source={icons.boss} />}
+              </View>
               <P dim>{Math.round(entry.pctFtp * 100)}% FTP</P>
             </View>
           ))}
@@ -316,12 +335,17 @@ export function RideScreen({ profile, type, length, onFinish }: { profile: Profi
   )
 }
 
+const chipText = { color: color.text, fontWeight: '800', fontSize: 13 } as const
+
 const Chip = ({ children }: { children: ReactNode }) => (
-  <Text style={{ color: color.text, fontWeight: '800', fontSize: 13, backgroundColor: glass, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3 }}>{children}</Text>
+  <Text style={{ ...chipText, backgroundColor: glass, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3 }}>{children}</Text>
 )
 
-const Banner = ({ tint, children }: { tint: string; children: ReactNode }) => (
-  <Text style={{ color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center', backgroundColor: glass, borderRadius: 12, overflow: 'hidden', padding: space.sm }}>{children}</Text>
+const Banner = ({ tint, icon, children }: { tint: string; icon?: number; children: ReactNode }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: glass, borderRadius: 12, padding: space.sm }}>
+    {icon !== undefined && <Icon source={icon} size={24} />}
+    <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
+  </View>
 )
 
 /** A panel over the bottom of the scene that never hides more than half of it. */

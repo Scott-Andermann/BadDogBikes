@@ -76,7 +76,7 @@ describe('active bonuses shown in Recovery', () => {
     const held = holding('streak-keeper', 'polish')
     expect(activeBonuses(held)).toHaveLength(2)
     const passed = resolveChallenge(held, pass, noLuck) // spends Chrome Polish
-    expect(activeBonuses(passed).map((b) => b.icon)).toEqual([upgrade('streak-keeper').icon])
+    expect(activeBonuses(passed).map((b) => b.id)).toEqual(['streak-keeper'])
     expect(activeBonuses(resolveChallenge(passed, loss, noLuck))).toEqual([]) // spends the Streak Keeper
   })
 

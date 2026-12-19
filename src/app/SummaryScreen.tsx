@@ -1,10 +1,14 @@
 import { ScrollView, Text, View } from 'react-native'
+import { icons } from '../design/art'
 import { color, space } from '../design/theme'
+import { upgradeArt } from '../design/upgradeArt'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { streakMultiplier } from '../progression/rep'
 import { tuning } from '../progression/tuning'
 import type { RideReport, RideResult } from './profile'
-import { Bar, Button, GradeBadge, H, P, Panel } from './ui'
+import { Bar, Button, GradeBadge, H, IconRow, P, Panel } from './ui'
+
+const note = { color: color.secondary, fontSize: 13 } as const
 
 type Props = { ride: RideResult; report: RideReport; onKennel: () => void; onHome: () => void }
 
@@ -28,7 +32,7 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
 
       {rank > rankBefore && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
-          <H>⬆ Rank {rank} · {rankName(rank)}</H>
+          <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
           <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: pick your new gear in the Kennel.` : 'Nothing left to unlock. Legend status!'}</P>
           {report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
         </Panel>
@@ -38,12 +42,14 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
         <H size="sub">Challenges</H>
         {ride.records.map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <P>
-              {i + 1}. {r.isBoss ? '👑 Boss · ' : ''}{r.passed ? 'Pass' : 'Missed'}{r.raceWon ? ' · race won' : ''}
-              <Text style={{ color: color.secondary, fontSize: 13 }}>
-                {r.shieldUsed ? '  🛡 shielded' : ''}{r.bumped ? '  👃 +1 Grade' : ''}  ×{streakMultiplier(r.streak).toFixed(1)}
-              </Text>
-            </P>
+            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm }}>
+              <P>{i + 1}.</P>
+              {r.isBoss && <IconRow source={icons.boss}><P>Boss ·</P></IconRow>}
+              <P>{r.passed ? 'Pass' : 'Missed'}{r.raceWon ? ' · race won' : ''}</P>
+              {r.shieldUsed && <IconRow source={upgradeArt['streak-keeper']}><Text style={note}>shielded</Text></IconRow>}
+              {r.bumped && <IconRow source={icons.nose}><Text style={note}>+1 Grade</Text></IconRow>}
+              <Text style={note}>×{streakMultiplier(r.streak).toFixed(1)}</Text>
+            </View>
             <GradeBadge grade={r.grade} />
           </View>
         ))}
@@ -70,11 +76,11 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
       <View style={{ flexDirection: 'row', gap: space.lg }}>
         <Panel style={{ flex: 1 }}>
           <P dim>Chain</P>
-          <H>🔗 {report.chainAfter}</H>
+          <IconRow source={icons.chain} size={28}><H>{report.chainAfter}</H></IconRow>
         </Panel>
         <Panel style={{ flex: 1 }}>
           <P dim>Depth</P>
-          <H>{report.depthAfter}{report.depthAfter > report.depthBefore ? ' ⬆' : ''}</H>
+          <H>{report.depthAfter}{report.depthAfter > report.depthBefore ? ' ⬆\uFE0E' : ''}</H>
         </Panel>
       </View>
 
