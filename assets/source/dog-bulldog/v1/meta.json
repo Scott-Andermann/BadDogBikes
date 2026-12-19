@@ -1,0 +1,56 @@
+{
+  "id": "dog-bulldog",
+  "revision": "v1",
+  "changes": [
+    "Broad shoulders and folded rose ears",
+    "Heavy jowls and two-tooth underbite"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.6809,
+    1.5884,
+    1.007
+  ],
+  "triangles": 13602,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#975239",
+    "#B9ACC9",
+    "#D79456",
+    "#E5BB94",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FF786A",
+    "#FFE3BB",
+    "#FFF0D9"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

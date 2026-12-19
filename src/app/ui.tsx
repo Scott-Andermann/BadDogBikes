@@ -1,0 +1,126 @@
+import type { ReactNode } from 'react'
+import { Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { itemArt } from '../design/itemArt'
+import { color, displayFont, grades, radius, space, touch, type Grade } from '../design/theme'
+import { statNames, type Item, type Stat, type StatLine } from '../progression/catalog'
+import type { Stats } from '../progression/rig'
+
+export const statLabel: Record<Stat, string> = { burst: 'Burst', lungs: 'Lungs', grit: 'Grit', nose: 'Nose', hustle: 'Hustle' }
+export const slotLabel = { dog: 'Dog', bike: 'Bike', head: 'Head', neck: 'Neck', trail: 'Trail' } as const
+
+export function Panel({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  return <View style={[s.panel, style]}>{children}</View>
+}
+
+export function Button({ label, onPress, kind = 'primary', disabled, style }: {
+  label: string; onPress: () => void; kind?: 'primary' | 'secondary'; disabled?: boolean; style?: ViewStyle
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.button,
+        kind === 'primary' ? { backgroundColor: pressed ? color.pressed : color.primary } : { borderColor: color.outline, borderWidth: 1.5, backgroundColor: pressed ? color.raised : 'transparent' },
+        disabled && { opacity: 0.4 },
+        style,
+      ]}
+    >
+      <Text style={[s.buttonText, { color: kind === 'primary' ? color.onPrimary : color.text }]}>{label}</Text>
+    </Pressable>
+  )
+}
+
+export const H = ({ children, size = 'heading' }: { children: ReactNode; size?: 'title' | 'heading' | 'sub' }) => (
+  <Text style={size === 'title' ? s.title : size === 'heading' ? s.heading : s.sub}>{children}</Text>
+)
+export const P = ({ children, dim, style }: { children: ReactNode; dim?: boolean; style?: object }) => (
+  <Text style={[s.body, dim && { color: color.secondary }, style]}>{children}</Text>
+)
+
+/** Decorative: the text beside it must carry the meaning. */
+export const Icon = ({ source, size = 20 }: { source: number; size?: number }) => (
+  <Image source={source} accessible={false} style={{ width: size, height: size, borderRadius: size / 5 }} />
+)
+
+/** An icon in line with the text after it. */
+export const IconRow = ({ source, size, children }: { source: number; size?: number; children: ReactNode }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon source={source} size={size} />{children}</View>
+)
+
+export function Bar({ value, max, tint = color.primary, height = 10 }: { value: number; max: number; tint?: string; height?: number }) {
+  const pct = Math.max(0, Math.min(1, max === 0 ? 0 : value / max))
+  return (
+    <View style={[s.barTrack, { height }]}>
+      <View style={{ width: `${pct * 100}%`, height, backgroundColor: tint, borderRadius: height / 2 }} />
+    </View>
+  )
+}
+
+export function StatBars({ stats, compare }: { stats: Stats; compare?: Stats }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {statNames.map((stat) => {
+        const diff = compare ? stats[stat] - compare[stat] : 0
+        return (
+          <View key={stat} style={s.statRow}>
+            <Text style={s.statName}>{statLabel[stat]}</Text>
+            <View style={{ flex: 1 }}><Bar value={stats[stat]} max={10} tint={statTint[stat]} /></View>
+            <Text style={s.statValue}>{stats[stat]}</Text>
+            {compare && <Text style={[s.statDiff, { color: diff > 0 ? color.connected : diff < 0 ? color.error : color.secondary }]}>{diff > 0 ? `+${diff}` : diff < 0 ? `${diff}` : '·'}</Text>}
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
+export const statTint: Record<Stat, string> = {
+  burst: '#FF786A', lungs: '#54DDF0', grit: '#B9ACC9', nose: '#F2CB68', hustle: '#F477DC',
+}
+
+export function GradeBadge({ grade }: { grade: Grade }) {
+  const symbol = { Grey: '○', Cyan: '◆', Magenta: '★', Gold: '♛' }[grade]
+  return (
+    <View style={[s.badge, { borderColor: grades[grade] }]}>
+      <Text style={{ color: grades[grade], fontWeight: '800', fontSize: 13 }}>{symbol} {grade}</Text>
+    </View>
+  )
+}
+
+/** The item's picture on a tile; `dim` is for items not owned yet. */
+export function ItemPicture({ entry, size = 56, dim }: { entry: Item; size?: number; dim?: boolean }) {
+  return <Image source={itemArt[entry.id]} accessibilityIgnoresInvertColors style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }} resizeMode="contain" />
+}
+
+/** Stat changes as colored chips, e.g. "Burst +2". */
+export function StatChips({ stats }: { stats: StatLine }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {(Object.entries(stats) as [Stat, number][]).map(([stat, value]) => (
+        <View key={stat} style={[s.chip, { borderColor: value > 0 ? statTint[stat] : color.outline }]}>
+          <Text style={{ color: value > 0 ? statTint[stat] : color.secondary, fontWeight: '800', fontSize: 14 }}>{statLabel[stat]} {value > 0 ? `+${value}` : value}</Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+export const s = StyleSheet.create({
+  panel: { backgroundColor: color.panel, borderRadius: radius.panel, padding: space.lg, gap: space.md },
+  button: { minHeight: touch.minimum, borderRadius: radius.control, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 17, fontWeight: '700' },
+  title: { color: color.text, fontSize: 32, fontWeight: '800', letterSpacing: -1 },
+  heading: { color: color.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
+  sub: { color: color.text, fontSize: 18, fontWeight: '700' },
+  body: { color: color.text, fontSize: 16 },
+  barTrack: { backgroundColor: color.raised, borderRadius: 6, overflow: 'hidden', width: '100%' },
+  statRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  statName: { color: color.secondary, width: 56, fontSize: 14, fontWeight: '600' },
+  statValue: { color: color.text, width: 22, textAlign: 'right', fontWeight: '700' },
+  statDiff: { width: 26, textAlign: 'right', fontWeight: '700', fontSize: 13 },
+  badge: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  display: { color: color.text, fontFamily: displayFont, fontSize: 34, lineHeight: 40 },
+})

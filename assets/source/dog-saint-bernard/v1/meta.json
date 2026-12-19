@@ -1,0 +1,56 @@
+{
+  "id": "dog-saint-bernard",
+  "revision": "v1",
+  "changes": [
+    "Rust saddle and dark mask",
+    "Hanging jowls and ears",
+    "Feathered tail",
+    "Articulated rider"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.8259,
+    1.5884,
+    1.6842
+  ],
+  "triangles": 13692,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Saddle patch",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#442438",
+    "#B74B2D",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFD394"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

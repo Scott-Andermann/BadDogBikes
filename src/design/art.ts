@@ -3,4 +3,16 @@ export const art = {
   bike: require('../../assets/source/neon-alley-v1/bike.png'),
   rider: require('../../assets/source/neon-alley-v1/ride.png'),
   blueHour: require('../../assets/source/neon-alley-v1/scene-canal.png'),
+  regionThreshold: require('../../assets/runtime/regions/threshold.jpg'),
+  regionEndurance: require('../../assets/runtime/regions/endurance.jpg'),
+  regionVO2: require('../../assets/runtime/regions/vo2-max.jpg'),
+} as const
+
+/** Small icons with transparent backgrounds. */
+export const icons = {
+  streak: require('../../assets/runtime/icon-streak/v1/streak.png'),
+  boss: require('../../assets/runtime/icon-boss/v1/boss.png'),
+  chain: require('../../assets/runtime/icon-chain/v1/chain.png'),
+  offer: require('../../assets/runtime/icon-offer/v1/offer.png'),
+  nose: require('../../assets/runtime/icon-nose/v1/nose.png'),
 } as const

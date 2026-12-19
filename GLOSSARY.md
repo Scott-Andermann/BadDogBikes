@@ -26,7 +26,7 @@ A special Ride that measures FTP.
 _Avoid_: FTP test, assessment
 
 **ERG**:
-Trainer control mode where the app sets a target wattage and the trainer holds it regardless of cadence. Used for all structured work.
+Trainer control mode where the app sets a target wattage and the trainer holds it regardless of cadence. Used outside Challenges; in a Challenge the rider sets the power ([ADR 0004](docs/adr/0004-challenges-do-not-use-erg.md)).
 
 ### Game
 
@@ -43,12 +43,16 @@ The easy period between Challenges; the only phase where the rider makes game ch
 _Avoid_: Rest, break
 
 **Compliance**:
-How closely the rider's actual power tracked the Plan during a Challenge, with cadence staying above a collapse floor. Decides Pass or loss.
+How much of a Challenge the rider's actual power stayed at or above the Plan, with cadence staying above a collapse floor. Decides Pass or loss.
 _Avoid_: Accuracy, score
 
-**Surge**:
-An opt-in, short above-target burst the rider triggers during a Challenge to gain on the NPC, raising Reward grade at a cost later.
-_Avoid_: Boost, sprint, attack
+**Shortcut**:
+An opt-in route that forks off the side of the track and cuts a corner during a Challenge. Taken with one tap, it raises the target +10% for 20–30 seconds and gains ground on the NPC for every second the rider holds it.
+_Avoid_: Surge, boost, sprint, attack
+
+**Slope**:
+The simulated steepness of the road under the Dog. With the rider's watts, it sets the Dog's speed; cadence never does ([ADR 0006](docs/adr/0006-speed-from-watts-and-slope.md)).
+_Avoid_: Grade (that is a Reward's quality)
 
 **Drill**:
 A short in-zone variation (e.g. cadence change) inserted into an Endurance Challenge to keep it interactive without leaving the zone.
@@ -64,12 +68,45 @@ How far the rider has progressed into a Region. Deeper means both tougher NPCs a
 _Avoid_: Tier, rank
 
 **Bones**:
-The single currency; spent on Upgrades within a Run and on Dogs and cosmetics across Runs.
+The Run currency; earned from Rewards and spent on Upgrades in Shops. Discarded when the Ride ends.
 _Avoid_: Coins, gold, credits
 
 **Dog**:
-A playable character; unlocked across Runs, each with different starting perks.
+A playable character and the core of a Rig; gives +2 to one Stat and a perk. Unlocked through Club Ranks.
 _Avoid_: Avatar, hero, pup
+
+**Signature move**:
+The stunt a Dog performs in the menu when it is picked or tapped. Only for show.
+_Avoid_: Emote, taunt
+
+**Rig**:
+The rider's build: one Dog, one Bike and up to three Accessories (Head, Neck, Trail). Locked when a Ride starts.
+_Avoid_: Avatar, loadout, build
+
+**Bike**:
+The Rig item carrying the largest Stats.
+
+**Accessory**:
+A Rig item for the Head, Neck or Trail slot, with smaller Stats.
+_Avoid_: Cosmetic, gear (alone)
+
+**Stat**:
+One of Burst, Lungs, Grit, Nose and Hustle; changes race, Shortcut, Streak, Reward luck or Rep, never the Plan or Compliance.
+
+**Rep**:
+Lifetime points earned by riding; never spent or lost.
+_Avoid_: XP, score, points
+
+**Chain**:
+Consecutive riding days; survives one rest day and breaks after two.
+_Avoid_: Daily streak (Streak means consecutive Passes)
+
+**Club Rank**:
+A Rep milestone; each grants an Offer.
+_Avoid_: Level
+
+**Offer**:
+A choice of one item from three, granted by a Club Rank.
 
 **Map**:
 The branching path of Nodes generated for a Run. Branches change the game (Rival, Reward type, Events), never the Plan.
@@ -100,7 +137,7 @@ A Run ended early because the rider quit the Ride. Earned Rewards are kept; no D
 _Avoid_: Abandon, death, fail
 
 **Upgrade**:
-A Run-scoped game modifier earned during a Ride. Affects race and Reward mechanics only; never lowers the Plan or loosens Compliance.
+A Run-scoped game modifier: the rider picks one of three in each Recovery. Adds Rep or helps win the race; only Autopilot eases the workout, for 10 seconds ([ADR 0005](docs/adr/0005-upgrades-and-autopilot.md)).
 _Avoid_: Power-up, perk, buff
 
 **Pass**:

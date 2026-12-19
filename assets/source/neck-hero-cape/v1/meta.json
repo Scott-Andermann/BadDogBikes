@@ -1,0 +1,30 @@
+{
+  "id": "neck-hero-cape",
+  "revision": "v1",
+  "changes": [
+    "scalloped torn hem and round clasp"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.572,
+    0.268,
+    0.934
+  ],
+  "triangles": 456,
+  "sockets": [],
+  "nodes": [
+    "neck-hero-cape"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#A31E48",
+    "#B32B52",
+    "#D93151",
+    "#F2CB68",
+    "#FF5A6E",
+    "#FF8076"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -10,7 +10,7 @@ Structured indoor training is effective but boring. Riders staring at an ERG wor
 
 ## Solution
 
-A mobile app that controls the rider's smart trainer in ERG mode through a real training Plan, while playing a roguelike game on top of it. The rider picks a Level Type (Endurance, Threshold, VO2 Max), a duration and a Depth; the app builds the Plan and generates a Run: a branching Map of Nodes where every hard interval is a Challenge, a race against an NPC Rival Dog, ending in a Region Boss. Compliance with the Plan decides each Pass; opt-in Surges are how the rider plays for higher-Grade Rewards. Between Challenges, during Recovery, the rider picks Upgrades, visits Shops and resolves Events. Beating a Boss pushes the rider one Depth deeper into that Level Type's Region, which brings tougher NPCs and harder Plans: progressive overload, delivered as game progression. The game can make the ride harder by opt-in, but never easier than the Plan, and a Run never ends before the Ride does. Everything is styled in a retro neon, Tron-like 2.5D look with Dogs as characters.
+A mobile app that controls the rider's smart trainer in ERG mode through a real training Plan, while playing a roguelike game on top of it. The rider picks a Level Type (Endurance, Threshold, VO2 Max), a duration and a Depth; the app builds the Plan and generates a Run: a branching Map of Nodes where every hard interval is a Challenge, a race against an NPC Rival Dog, ending in a Region Boss. Compliance with the Plan decides each Pass; opt-in Shortcuts are how the rider plays for higher-Grade Rewards. Between Challenges, during Recovery, the rider picks Upgrades, visits Shops and resolves Events. Beating a Boss pushes the rider one Depth deeper into that Level Type's Region, which brings tougher NPCs and harder Plans: progressive overload, delivered as game progression. The game can make the ride harder by opt-in, but never easier than the Plan, and a Run never ends before the Ride does. Everything is styled in a retro neon, Tron-like 2.5D look with Dogs as characters.
 
 ## User Stories
 
@@ -32,26 +32,26 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 11. As a rider, I want to pick a target duration from the options for that Level Type (Endurance 45/60/90/120 min; Threshold and VO2 Max 30/45/60/75 min), so that the Ride fits my schedule.
 12. As a rider, I want to pick a Depth up to the deepest I've reached in that Region, so that I can choose an easier day when I'm tired.
 13. As a rider, I want to see a summary of the Plan (Challenge count, target zones, total time) before starting, so that I know what I'm committing to.
-14. As a rider, I want to pick which Dog I ride as, so that I can use the starting perks I prefer.
+14. As a rider, I want to pick my Rig (Dog, Bike and Accessories), so that I ride with the stats and perks I prefer.
 
 ### During the Ride
 
-15. As a rider, I want the trainer to hold my target watts in ERG for all structured work, so that I just pedal and the Plan is enforced.
+15. As a rider, I want to set my own power during a Challenge, with the Plan as the floor, so that I can always ride harder to catch my Rival. ERG is used outside Challenges ([ADR 0004](adr/0004-challenges-do-not-use-erg.md)).
 16. As a rider, I want a warm-up before the first Challenge, so that I'm ready for hard efforts.
 17. As a rider, I want the Map preview shown during the warm-up, so that I can plan my route without wasting Recovery time.
 18. As a rider, I want each Challenge shown as a neon race between my Dog and a Rival, so that a hard interval feels like a contest instead of a countdown.
 19. As a rider, I want the race visuals to reflect how well I'm tracking the target, so that I get instant feedback on my effort.
-20. As a rider, I want a large, full-screen tap target to trigger a Surge during a Challenge, so that I can use it at VO2 effort without fine motor control.
-21. As a rider, I want a Surge to raise my target by +10% for about 30 seconds, so that gaining on the Rival costs real effort.
-22. As a rider, I want a limited number of Surge charges per Challenge, so that Surges are a tactical decision.
-23. As a rider, I want Surge targets capped at about 150% of FTP, so that combining a Surge with a VO2 target can't produce an unsafe load.
-24. As a rider, I want to see my current Grade outlook during a Challenge, so that I know whether a Surge is worth it.
+20. As a rider, I want Shortcuts to appear at random moments during a Challenge and be taken with one tap on a large target, so that I can use them at VO2 effort without fine motor control.
+21. As a rider, I want a Shortcut to raise my target by +10% for 20–30 seconds and gain me ground for every second I hold it, so that gaining on the Rival costs real effort.
+22. As a rider, I want each Shortcut to stay open only briefly and to be optional, so that taking one is a tactical decision. Missing the raised target never costs me the Pass while I stay on the Plan.
+23. As a rider, I want Shortcut targets capped at about 150% of FTP, so that combining a Shortcut with a VO2 target can't produce an unsafe load.
+24. As a rider, I want to see my current Grade outlook during a Challenge, so that I know whether a Shortcut is worth it.
 25. As a rider, I want Recovery to be the only phase that asks me for choices, so that I'm never asked to make decisions mid-effort.
 26. As a rider, I want at most three large options in Recovery, so that I can choose while breathing hard.
 27. As a rider, I want a visible countdown on Recovery choices that ends 30 seconds before the next Challenge, so that I'm settled before the effort starts.
 28. As a rider, I want the game to auto-pick the most-picked option when I don't choose, so that not choosing never costs me much.
 29. As a rider, I want a cool-down after the final Challenge, so that the Ride ends properly.
-30. As a rider, I want my Endurance Ride split into steady zone 2 Challenges with occasional in-zone Drills, so that long rides stay interactive without leaving the zone.
+30. As a rider, I want my Endurance Ride split into steady zone 2 Challenges with occasional in-zone Drills, so that long rides stay interactive without leaving the zone. Speed there comes from watts and slope, as in every Region ([ADR 0006](adr/0006-speed-from-watts-and-slope.md)).
 31. As a rider, I want to see elapsed time, time remaining in the current phase, target watts, actual watts and cadence at all times, so that the game never hides the training data.
 
 ### Challenges, Compliance and Rewards
@@ -60,10 +60,10 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 33. As a rider, I want Upgrades never to loosen Compliance, so that a Pass always reflects real effort.
 34. As a rider, I want a Grey Reward when I lose a Challenge, so that a loss still gives me something and I keep riding.
 35. As a rider, I want a Cyan Reward for a Pass, so that completing the work is rewarded.
-36. As a rider, I want a Magenta Reward for a Pass on a 3+ Streak or a Surge win, so that consistency and risk pay off.
+36. As a rider, I want a Magenta Reward for a Pass on a 3+ Streak or a Shortcut win, so that consistency and risk pay off.
 37. As a rider, I want a Gold Reward for beating the Boss or a 5+ Streak, so that the best performances feel special.
 38. As a rider, I want my Streak shown prominently, so that I'm motivated to keep it alive.
-39. As a rider, I want Rewards to include Upgrades, Bones and Dog unlock progress, so that every Challenge feeds both the Run and my long-term progress.
+39. As a rider, I want Rewards to include Upgrades, Bones (Run-scoped) and Rep, so that every Challenge feeds both the Run and my long-term progress.
 
 ### Run, Map and game content
 
@@ -74,7 +74,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 44. As a rider, I want the final Challenge to be a named Region Boss with signature mechanics, so that each Run builds to a climax.
 45. As a rider, I want Bosses to get tougher at deeper Depths, so that progress feels earned.
 46. As a rider, I want to spend Bones at Shop Nodes on Upgrades, so that I can shape my build during the Run.
-47. As a rider, I want Upgrades that affect Surge strength, Rival slowdowns, Reward multipliers and Streak protection, so that I can build a strategy.
+47. As a rider, I want Upgrades that affect Shortcut ground, Rival slowdowns, Reward multipliers and Streak protection, so that I can build a strategy.
 48. As a rider, I want Upgrades to reset at the end of each Run, so that every Run starts fresh, roguelike-style.
 49. As a rider, I want opt-in "risk" Upgrades that raise my targets for bigger Rewards, so that I can choose to push harder on good days.
 50. As a rider, I want Events resolved during Recovery, so that the Run has surprises without interrupting efforts.
@@ -85,9 +85,9 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 52. As a rider, I want to go one Depth deeper in a Region when I beat its Boss, so that I have a clear goal for each Ride.
 53. As a rider, I want deeper Depths to bring longer or harder Plans, so that the game delivers real progressive overload.
 54. As a rider, I want to retry a lost Boss on my next Ride at the same Depth, so that a bad day doesn't set me back.
-55. As a rider, I want to spend Bones on new Dogs and cosmetics (neon trails, collars), so that I have long-term goals across Runs.
+55. As a rider, I want each Club Rank to offer me a choice of new Dogs, Bikes or Accessories, so that I have long-term goals across Runs.
 56. As a rider, I want new Dogs to come with different starting perks, so that unlocking them changes how I play.
-57. As a rider, I want no permanent stat boosts, so that NPC difficulty stays meaningful and progression comes from fitness and choices.
+57. As a rider, I want Rig stats to change only race, Shortcut, Streak, Reward-luck and Rep mechanics, never the Plan or Compliance, so that better gear never means less work.
 58. As a rider, I want a Region screen showing my Depth and the next Boss, so that I see where I'm headed.
 59. As a rider, I want a Ride history showing past Rides, Passes and Rewards, so that I can see my training consistency.
 
@@ -119,6 +119,14 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 74. As a developer, I want a Simulated Trainer that behaves like an FTMS trainer, so that I can build, test and demo without a bike.
 75. As a developer, I want the Simulated Trainer to support scripted riders (perfect, fading, cadence collapse, disconnect), so that I can exercise edge cases on demand.
 
+### Rig, Rep and Club Ranks
+
+76. As a rider, I want to build a Rig from a starting selection of Dogs, Bikes and Accessories, so that the character is mine from the first Ride.
+77. As a rider, I want each Bike and Accessory to carry stats with a clear strength and weakness, so that building a Rig is a real choice.
+78. As a rider, I want every Ride to earn Rep, more for Passes, Streaks and Boss wins, so that riding always moves me forward.
+79. As a rider, I want a daily Chain that survives one rest day, so that I'm rewarded for consistency without being pushed to overtrain.
+80. As a rider, I want each Club Rank to let me pick 1 of 3 new items, with unpicked items coming back later, so that I'm never punished for a choice.
+
 ## Implementation Decisions
 
 ### Stack
@@ -134,9 +142,9 @@ Core logic modules are pure TypeScript with no React, Skia or BLE dependencies, 
 
 1. **Plan Builder** (deep, pure). Input: Level Type, duration, Depth, FTP. Output: a Plan, an ordered list of phases (warm-up, Challenge, Recovery, cool-down) each with duration and absolute target watts, plus Drill markers for Endurance. Encodes zone definitions and Depth-based progression. Invariant: deeper Depth never yields an easier Plan for the same Level Type and duration.
 2. **Run Generator** (deep, pure, seeded). Input: Plan, Region, Depth, seed, unlocked content. Output: a Map of Nodes: each Challenge gets a Node with branches assigning Rival, Reward type, optional Shop/Event. Invariants: the Map never alters the Plan; the final Node is always the Region Boss; same inputs and seed produce the same Map.
-3. **Ride Engine** (deep, state machine). Input: a Plan, a clock, a telemetry stream and rider intents (Surge, pause, quit, Recovery choice). Output: current phase, current ERG target, Challenge sample windows, and Ride events. Owns: Surge application (+10% for ~30s, limited charges, capped at ~150% FTP), the rule that the target never drops below the Plan, auto-pause on disconnect, manual pause freezing the Challenge clock, and Forfeit. Time is injected so it runs identically on a fake clock.
+3. **Ride Engine** (deep, state machine). Input: a Plan, a clock, a telemetry stream and rider intents (take Shortcut, pause, quit, Recovery choice). Output: current phase, current ERG target, Challenge sample windows, and Ride events. Owns: Shortcut scheduling and application (random openings, +10% for 20–30 s, capped at ~150% FTP), the rule that the target never drops below the Plan, auto-pause on disconnect, manual pause freezing the Challenge clock, and Forfeit. Time is injected so it runs identically on a fake clock.
 4. **Compliance Judge** (pure). Input: power and cadence samples for the ridden portion of a Challenge plus its targets. Output: Pass or loss, plus a Compliance measure. Tolerance and cadence-collapse floor are fixed constants that no Upgrade can modify.
-5. **Run Ledger** (pure reducer). Input: Challenge results, Surge outcomes, Recovery choices, Shop purchases. Output: Streak, Grade per Reward, Bones balance, Upgrades held, and auto-pick when a Recovery choice times out. Encodes the Grade rules (loss → Grey; Pass → Cyan; Pass on 3+ Streak or Surge win → Magenta; Boss win or 5+ Streak → Gold).
+5. **Run Ledger** (pure reducer). Input: Challenge results, Shortcut outcomes, Recovery choices, Shop purchases. Output: Streak, Grade per Reward, Bones balance, Upgrades held, and auto-pick when a Recovery choice times out. Encodes the Grade rules (loss → Grey; Pass → Cyan; Pass on 3+ Streak or Shortcut win → Magenta; Boss win or 5+ Streak → Gold).
 6. **Trainer Link** (interface + two implementations). Interface: scan, connect, disconnect, telemetry stream (power, cadence, HR), set target watts, connection state. Implementations: **FTMS BLE** and **Simulated Trainer** (scripted rider profiles, including disconnect).
 7. **FTMS Codec** (pure). Parses FTMS Indoor Bike Data and Heart Rate Measurement characteristics into telemetry; encodes Fitness Machine Control Point commands (request control, set target power, start/stop).
 8. **Ramp Test Scorer** (pure). Produces the Ramp Test step schedule and computes FTP from the result using a standard ramp protocol (e.g. a fixed fraction of best one-minute power).
@@ -145,18 +153,19 @@ Core logic modules are pure TypeScript with no React, Skia or BLE dependencies, 
 
 ### UI
 
-- Ride screen (Skia): race lane with my Dog and the Rival/Boss/Pacer, neon perspective grid, training data overlay, full-screen Surge target during Challenges.
+- Ride screen (Skia): race lane with my Dog and the Rival/Boss/Pacer, neon perspective grid, training data overlay, full-screen Shortcut target while a Shortcut is open.
 - Recovery overlay: up to three large options with countdown; auto-pick on timeout.
 - Map preview during warm-up.
 - Home / Ride setup (Level Type, duration, Depth, Dog), Region screens, Dog kennel and cosmetics, Ride history, end-of-Ride summary, trainer pairing, FTP onboarding.
 
 ### Interactions and rules
 
-- ERG is used for all structured work.
-- The Plan is the floor ([ADR 0001](adr/0001-game-never-compromises-the-workout.md)): the game may raise targets (Surges, risk Upgrades) but never lowers them or loosens Compliance.
-- Choices happen only in Recovery; Challenges allow at most the Surge tap.
+- ERG is used outside Challenges. In a Challenge the rider sets the power ([ADR 0004](adr/0004-challenges-do-not-use-erg.md)).
+- The Plan is the floor ([ADR 0001](adr/0001-game-never-compromises-the-workout.md)): the game may raise targets (Shortcuts, risk Upgrades) but never lowers them or loosens Compliance.
+- Choices happen only in Recovery; Challenges allow at most the Shortcut and Autopilot taps.
+- Each Recovery offers three Upgrades to pick one from, free ([ADR 0005](adr/0005-upgrades-and-autopilot.md)).
 - Losing a Challenge never ends the Run; quitting the Ride is the only way a Run ends early (Forfeit).
-- One currency, Bones, used within Runs (Shops) and across Runs (Dogs, cosmetics).
+- Bones are spent within a Run (Shops) and discarded at Ride end. Rep is the lifetime measure: it is never spent, and Club Ranks grant Offers of new items. See [Rigs, stats, Rep and Club Ranks](superpowers/specs/2026-12-18-rig-rep-progression-design.md).
 
 ## Testing Decisions
 
@@ -166,7 +175,7 @@ A good test catches a plausible bug by asserting observable behavior at a module
 
 - **Plan Builder**: targets scale with FTP; phase durations sum to the chosen duration; deeper Depth never produces an easier Plan.
 - **Run Generator**: the Map never changes the Plan; the Boss is always the final Node; same seed gives the same Map.
-- **Ride Engine** (driven by the Simulated Trainer on a fake clock): Surge targets stop at the ~150% FTP cap; the ERG target never drops below the Plan; manual pause freezes the Challenge clock; disconnect auto-pauses and an interrupted Challenge is judged only on ridden time; Forfeit yields no Depth.
+- **Ride Engine** (driven by the Simulated Trainer on a fake clock): Shortcut targets stop at the ~150% FTP cap; the ERG target never drops below the Plan; manual pause freezes the Challenge clock; disconnect auto-pauses and an interrupted Challenge is judged only on ridden time; Forfeit yields no Depth.
 - **Compliance Judge**: Pass/loss at the edges of the power tolerance and cadence-collapse floor.
 - **Run Ledger**: Grade transitions (Grey/Cyan/Magenta/Gold), Streak reset on loss, auto-pick on Recovery timeout, Bones balance after Shop purchases.
 - **Ramp Test Scorer**: FTP computed correctly from a known ramp result.
@@ -189,11 +198,10 @@ A good test catches a plausible bug by asserting observable behavior at a module
 - Heart-rate-driven game effects (HR is display-only).
 - Resistance/sim mode for Endurance.
 - Level Types beyond Endurance, Threshold, VO2 Max and the Ramp Test.
-- True 3D graphics.
 
 ## Further Notes
 
 - Bluetooth: iOS Safari has no Web Bluetooth, which is why this is a native app rather than a web app.
 - The Simulated Trainer is a first-class deliverable, not a test helper: it unblocks UI work, demos and Ride Engine tests without hardware.
 - Deferred decisions to revisit before launch: monetization (affects the Bones economy) and PvP shape.
-- Balance numbers (Compliance tolerance, Surge charges, Rival quirks, Depth progression curves) are tuning constants expected to change after playtesting; keep them in one place.
+- Balance numbers (Compliance tolerance, Shortcut frequency and ground, Rival quirks, Depth progression curves) are tuning constants expected to change after playtesting; keep them in one place.

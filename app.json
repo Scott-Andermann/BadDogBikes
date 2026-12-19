@@ -2,21 +2,17 @@
   "expo": {
     "name": "badDogBikes",
     "slug": "bad-dog-bikes",
-    "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#180F24",
-    "scheme": "baddogbikes",
+    "plugins": ["expo-status-bar", "@azesmway/react-native-unity", "expo-font", "expo-sharing"],
     "ios": {
-      "supportsTablet": true,
       "bundleIdentifier": "com.baddogbikes.app"
     },
     "android": {
-      "package": "com.baddogbikes.app",
-      "adaptiveIcon": {
-        "backgroundColor": "#180F24"
-      }
+      "package": "com.baddogbikes.app"
     },
-    "plugins": ["expo-sharing"]
+    "version": "0.1.0",
+    "scheme": "baddogbikes"
   }
 }

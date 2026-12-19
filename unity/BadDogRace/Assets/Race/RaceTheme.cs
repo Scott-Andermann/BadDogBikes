@@ -1,0 +1,31 @@
+using UnityEngine;
+
+/// Light and haze for each track. Names match src/race/layouts.ts.
+public struct RaceTheme
+{
+    public Color fog, ambient, sun, gate;
+    public float fogStart, fogEnd, bloom;
+
+    public const string Default = "furnace";
+
+    public static RaceTheme For(string track) => track switch
+    {
+        "blue-hour" => new RaceTheme // matches the skyline's lowest band, so the far shore melts into it
+        {
+            fog = Hex("#2E45B4"), ambient = new Color(0.36f, 0.4f, 0.68f), sun = new Color(0.78f, 0.82f, 1f),
+            gate = Hex("#54DDF0"), fogStart = 70f, fogEnd = 360f, bloom = 1.7f,
+        },
+        "violet-heights" => new RaceTheme // sharper light than the other two: clear air, hard white moon
+        {
+            fog = Hex("#4A2F9A"), ambient = new Color(0.4f, 0.34f, 0.66f), sun = new Color(0.94f, 0.88f, 1f),
+            gate = Hex("#F477DC"), fogStart = 100f, fogEnd = 380f, bloom = 1.5f,
+        },
+        _ => new RaceTheme
+        {
+            fog = Hex("#36224A"), ambient = new Color(0.35f, 0.3f, 0.5f), sun = new Color(1f, 0.78f, 0.62f),
+            gate = new Color(1f, 0.64f, 0.37f), fogStart = 90f, fogEnd = 360f, bloom = 1.4f,
+        },
+    };
+
+    static Color Hex(string s) => ColorUtility.TryParseHtmlString(s, out var c) ? c : Color.black;
+}

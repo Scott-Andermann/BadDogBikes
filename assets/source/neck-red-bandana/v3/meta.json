@@ -1,0 +1,20 @@
+{
+  "id": "neck-red-bandana",
+  "revision": "v3",
+  "changes": [
+    "draped front with folds",
+    "knot",
+    "two streaming tails"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.3936,
+    0.4743,
+    0.9216
+  ],
+  "triangles": 2036,
+  "sockets": [],
+  "actions": [],
+  "fitConvention": "Same as v2: meters, Blender XYZ, +Y travel, Z up. Gear origin at its socket. Pedal frames 1-25 at 24 fps.",
+  "provenance": "Blender script by Claude Opus 5.5"
+}

@@ -1,0 +1,48 @@
+{
+  "id": "bike-lantern-gravel",
+  "revision": "v1",
+  "changes": [
+    "paper lanterns",
+    "frame bag"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.668,
+    1.12,
+    1.86
+  ],
+  "triangles": 3396,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-lantern-gravel",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#392747",
+    "#A04247",
+    "#A52E45",
+    "#EB593D",
+    "#FA4A43",
+    "#FF8050",
+    "#FFD394",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "dog-greyhound",
+  "revision": "v3",
+  "changes": [
+    "one smooth coat skin",
+    "long muzzle, closed smirk and lowered lids",
+    "deep chest and narrow waist",
+    "swept-back blue ears",
+    "whip tail"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.617,
+    1.6889,
+    1.5644
+  ],
+  "triangles": 11096,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "fitConvention": "Same as v2: meters, Blender XYZ, +Y travel, Z up. Gear origin at its socket. Pedal frames 1-25 at 24 fps.",
+  "provenance": "Blender script by Claude Opus 5.5"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "dog-corgi",
+  "revision": "v1",
+  "changes": [
+    "articulated riding pose",
+    "oversized ears and bobtail"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.7994,
+    1.8761,
+    1.0817
+  ],
+  "triangles": 3516,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail",
+    "dog-corgi"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#B9ACC9",
+    "#EB8037",
+    "#F5F0FA",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

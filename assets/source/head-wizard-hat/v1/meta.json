@@ -1,0 +1,29 @@
+{
+  "id": "head-wizard-hat",
+  "revision": "v1",
+  "changes": [
+    "Sky-blue bent cone with celestial gold appliqu\u00e9s and a cyan tip"
+  ],
+  "role": "head",
+  "bounds": [
+    0.589,
+    0.3609,
+    0.5821
+  ],
+  "triangles": 3280,
+  "sockets": [],
+  "nodes": [
+    "head-wizard-hat"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#51529D",
+    "#54DDF0",
+    "#5554A6",
+    "#72B8FF",
+    "#F2CB68"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

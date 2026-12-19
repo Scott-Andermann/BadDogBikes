@@ -16,3 +16,14 @@ GLOSSARY.md
 /web-build/
 /build/
 /evidence/
+App.tsx
+unity/
+public/
+# Not formatted yet: other branches are still changing these files.
+src/app/
+src/design/
+src/game/
+src/kennel/
+src/progression/
+src/race/
+.superpowers/

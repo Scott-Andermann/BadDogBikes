@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// Smooths 10 Hz frames into per-render-frame state by sampling slightly in the past. The delay is longer
+/// than one frame gap, so a late message doesn't stall the Dog.
+public class FrameBuffer
+{
+    readonly float delay;
+    readonly List<(float at, RaceFrame frame)> frames = new();
+
+    public FrameBuffer(float delay) { this.delay = delay; }
+
+    public bool HasFrame => frames.Count > 0;
+
+    public void Push(RaceFrame frame, float receivedAt)
+    {
+        frames.Add((receivedAt, frame));
+        if (frames.Count > 16) frames.RemoveAt(0);
+    }
+
+    public RaceFrame Sample(float now)
+    {
+        var t = now - delay;
+        var next = frames.FindIndex(x => x.at > t);
+        if (next < 0) return frames[frames.Count - 1].frame;
+        if (next == 0) return frames[0].frame;
+        var (ta, a) = frames[next - 1];
+        var (tb, b) = frames[next];
+        var k = Mathf.Clamp01((t - ta) / (tb - ta));
+        var f = b;
+        f.dogMeters = Mathf.Lerp(a.dogMeters, b.dogMeters, k);
+        f.rivalMeters = a.hasRival && b.hasRival ? Mathf.Lerp(a.rivalMeters, b.rivalMeters, k) : b.rivalMeters;
+        f.cadence = Mathf.Lerp(a.cadence, b.cadence, k);
+        f.effort = Mathf.Lerp(a.effort, b.effort, k);
+        return f;
+    }
+}

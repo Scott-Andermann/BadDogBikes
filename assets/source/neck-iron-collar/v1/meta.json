@@ -1,0 +1,30 @@
+{
+  "id": "neck-iron-collar",
+  "revision": "v1",
+  "changes": [
+    "riveted armor and cyan core"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.45,
+    0.164,
+    0.48
+  ],
+  "triangles": 1052,
+  "sockets": [],
+  "nodes": [
+    "neck-iron-collar"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#326097",
+    "#54DDF0",
+    "#565071",
+    "#B9ACC9",
+    "#DBFFFF"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

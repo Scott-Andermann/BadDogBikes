@@ -1,0 +1,46 @@
+{
+  "id": "bike-tangerine-trials",
+  "revision": "v1",
+  "changes": [
+    "citrus rims",
+    "block tread",
+    "low bent frame"
+  ],
+  "role": "bike",
+  "bounds": [
+    0.64,
+    1.1189,
+    1.8578
+  ],
+  "triangles": 3596,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "nodes": [
+    "Crank arms",
+    "Pedal",
+    "Pedal.001",
+    "bike-tangerine-trials",
+    "front wheel",
+    "rear wheel"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#372B42",
+    "#392747",
+    "#FF5C24",
+    "#FFA45E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

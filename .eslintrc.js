@@ -67,5 +67,8 @@ module.exports = {
     '/android/',
     '/ios/',
     '/evidence/',
+    '/public/',
+    '/unity/',
+    '/.superpowers/',
   ],
 }

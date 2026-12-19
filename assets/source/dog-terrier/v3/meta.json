@@ -1,0 +1,31 @@
+{
+  "id": "dog-terrier",
+  "revision": "v3",
+  "changes": [
+    "one smooth coat skin",
+    "closed smirk",
+    "brows, beard and blaze from the portrait",
+    "fingers and toes",
+    "cupped ears",
+    "shaped legs and tail"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.7189,
+    1.8871,
+    1.3937
+  ],
+  "triangles": 12612,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "fitConvention": "Same as v2: meters, Blender XYZ, +Y travel, Z up. Gear origin at its socket. Pedal frames 1-25 at 24 fps.",
+  "provenance": "Blender script by Claude Opus 5.5"
+}

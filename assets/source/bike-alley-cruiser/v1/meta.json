@@ -1,0 +1,30 @@
+{
+  "id": "bike-alley-cruiser",
+  "revision": "v1",
+  "role": "bike",
+  "bounds": [
+    0.636,
+    1.117,
+    1.86
+  ],
+  "triangles": 3472,
+  "sockets": [
+    "bars",
+    "crank_center",
+    "saddle",
+    "socket_trail",
+    "wheel_front",
+    "wheel_rear"
+  ],
+  "actions": [
+    "crank"
+  ],
+  "paletteRoles": {
+    "plum": "#180F24",
+    "aubergine": "#392747",
+    "mint": "#75E6BF",
+    "gold": "#F2CB68"
+  },
+  "fitConvention": "Meters, Blender XYZ, +Y travel, Z up. Identity assembly. seat_anchor=saddle (0,-.24,.79), bars (0,.39,1.08), grips X \u00b1.225, crank (0,-.06,.35), pedals X \u00b1.195 radius .15, positive X starts high. Frames 1\u201325 including duplicate endpoint at 24 fps. Gear origin at corresponding socket.",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

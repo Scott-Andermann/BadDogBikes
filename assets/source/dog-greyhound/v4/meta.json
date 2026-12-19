@@ -1,0 +1,54 @@
+{
+  "id": "dog-greyhound",
+  "revision": "v4",
+  "changes": [
+    "Articulated head, ears, jaw, tail and shoulders",
+    "Tongue and mouth lining"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.617,
+    1.6889,
+    1.5644
+  ],
+  "triangles": 11896,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#59668E",
+    "#72B8FF",
+    "#B9ACC9",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

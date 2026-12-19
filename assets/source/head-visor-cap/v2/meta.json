@@ -1,0 +1,25 @@
+{
+  "id": "head-visor-cap",
+  "revision": "v2",
+  "changes": [
+    "dented crown",
+    "bleached and scraped visor"
+  ],
+  "role": "head",
+  "bounds": [
+    0.4729,
+    0.224,
+    0.6116
+  ],
+  "triangles": 472,
+  "sockets": [],
+  "actions": [],
+  "paletteRoles": {
+    "mud": "#865038",
+    "coral": "#FF786A",
+    "peach": "#FFD394",
+    "cream": "#FFE3BB"
+  },
+  "fitConvention": "Meters, Blender XYZ, +Y travel, Z up. Identity assembly. seat_anchor=saddle (0,-.24,.79), bars (0,.39,1.08), grips X \u00b1.225, crank (0,-.06,.35), pedals X \u00b1.195 radius .15, positive X starts high. Frames 1\u201325 including duplicate endpoint at 24 fps. Gear origin at corresponding socket.",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -1,0 +1,186 @@
+import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
+import { updateChain, type Chain } from '../progression/chain'
+import { makeOffer, ranksCrossed } from '../progression/club'
+import { calculateRep, type RepBreakdown } from '../progression/rep'
+import { rigEffects, rigStats, type Rig } from '../progression/rig'
+import { tuning } from '../progression/tuning'
+import type { ChallengeResult } from '../game/ledger'
+import { validFtp } from '../game/rampTest'
+import type { RideType } from './ridePlan'
+
+export type Offer = { rank: number; itemIds: string[] }
+
+/** Where the rider's FTP came from; null until they set one on first launch. */
+export type FtpSource = 'entered' | 'estimated' | 'tested'
+
+export type Profile = {
+  version: 1
+  rep: number
+  owned: string[]
+  rig: Rig
+  chain: Chain
+  pendingOffers: Offer[]
+  /** Deepest Depth reached in each Region. */
+  depths: Record<RideType, number>
+  rideCount: number
+  /** Demo control: days added to the real date. */
+  dayOffset: number
+  ftp: number
+  ftpSource: FtpSource | null
+}
+
+export const newProfile = (): Profile => ({
+  version: 1,
+  rep: 0,
+  owned: [...starterIds],
+  rig: { dog: 'terrier', bike: 'coral-bmx', head: null, neck: 'red-bandana', trail: null },
+  chain: { length: 0, lastRideDay: null },
+  pendingOffers: [],
+  depths: { Threshold: 1, Endurance: 1, 'VO2 Max': 1 },
+  rideCount: 0,
+  dayOffset: 0,
+  ftp: 250,
+  ftpSource: null,
+})
+
+/** Reads a saved profile. Saves from before Regions had one Depth, earned in Threshold Rides; later ones lack newer Regions. */
+export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth?: number; depths?: Partial<Profile['depths']> }): Profile {
+  const { depth, ...rest } = saved
+  const fresh = newProfile()
+  return { ...fresh, ...rest, depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths } }
+}
+
+/** The Saint Bernard earns more for the minutes themselves. */
+export const ridingMultiplier = (perk?: Perk): number => (perk === 'ridingRepBonus' ? tuning.ridingRepPerk : 1)
+
+export type RideResult = {
+  type: RideType
+  records: ChallengeResult[]
+  minutesRidden: number
+  forfeited: boolean
+}
+
+/** A finished Ramp Test. `ftp` is the measured value, or null if the rider never finished a minute. */
+export type RampRide = { minutesRidden: number; ftp: number | null; bestMinuteWatts: number | null }
+
+/** What any Ride earns: Rep, Chain and Offers. */
+export type Earnings = {
+  rep: RepBreakdown
+  repBefore: number
+  repAfter: number
+  chainBefore: number
+  chainAfter: number
+  chainBonusEligible: boolean
+  qualifying: boolean
+  newOffers: Offer[]
+}
+export type RideReport = Earnings & { depthBefore: number; depthAfter: number; bossWon: boolean }
+
+function earn(
+  profile: Profile,
+  ride: { records: ChallengeResult[]; minutesRidden: number; bossDepth: number | null; qualifying: boolean },
+  rideDay: string,
+): { profile: Profile; earnings: Earnings } {
+  const perk = item(profile.rig.dog).perk
+  const effects = rigEffects(rigStats(profile.rig))
+  const chainUpdate = updateChain(profile.chain, rideDay, ride.qualifying)
+
+  const rep = calculateRep({
+    challenges: ride.records,
+    minutesRidden: ride.minutesRidden,
+    ridingMultiplier: ridingMultiplier(perk),
+    bossDepth: ride.bossDepth,
+    bossMultiplier: perk === 'bossRepBonus' ? 1.5 : 1,
+    chainLength: chainUpdate.chain.length,
+    chainBonusEligible: chainUpdate.bonusEligible,
+    chainMultiplier: perk === 'chainRepDouble' ? 2 : 1,
+    hustleMultiplier: effects.hustleMultiplier,
+  })
+
+  const repAfter = profile.rep + rep.total
+  const rideCount = profile.rideCount + 1
+  const newOffers = offersFor(profile, repAfter, rideCount)
+
+  return {
+    profile: {
+      ...profile,
+      rep: repAfter,
+      chain: chainUpdate.chain,
+      pendingOffers: [...profile.pendingOffers, ...newOffers],
+      rideCount,
+    },
+    earnings: {
+      rep,
+      repBefore: profile.rep,
+      repAfter,
+      chainBefore: profile.chain.length,
+      chainAfter: chainUpdate.chain.length,
+      chainBonusEligible: chainUpdate.bonusEligible,
+      qualifying: ride.qualifying,
+      newOffers,
+    },
+  }
+}
+
+export function applyRide(profile: Profile, ride: RideResult, rideDay: string): { profile: Profile; report: RideReport } {
+  const depthBefore = profile.depths[ride.type]
+  const bossWon = !ride.forfeited && ride.records.some((r) => r.isBoss && r.raceWon)
+  const { profile: next, earnings } = earn(profile, {
+    records: ride.records,
+    minutesRidden: ride.minutesRidden,
+    bossDepth: bossWon ? depthBefore : null,
+    qualifying: ride.minutesRidden >= tuning.chainQualifyingMinutes,
+  }, rideDay)
+  const depthAfter = bossWon ? depthBefore + 1 : depthBefore
+  return {
+    profile: { ...next, depths: { ...next.depths, [ride.type]: depthAfter } },
+    report: { ...earnings, depthBefore, depthAfter, bossWon },
+  }
+}
+
+/** Earns Rep and Chain for a Ramp Test. FTP stays as it was until the rider accepts the new one (`setFtp`). */
+export function applyRampTest(profile: Profile, ride: RampRide, rideDay: string): { profile: Profile; earnings: Earnings } {
+  // A finished Ramp Test keeps the Chain however short it was.
+  const qualifying = ride.ftp !== null || ride.minutesRidden >= tuning.chainQualifyingMinutes
+  return earn(profile, { records: [], minutesRidden: ride.minutesRidden, bossDepth: null, qualifying }, rideDay)
+}
+
+export const setFtp = (profile: Profile, ftp: number, ftpSource: FtpSource): Profile =>
+  validFtp(ftp) ? { ...profile, ftp: Math.round(ftp), ftpSource } : profile
+
+function offersFor(profile: Profile, repAfter: number, seed: number): Offer[] {
+  const newOffers: Offer[] = []
+  for (const rank of ranksCrossed(profile.rep, repAfter)) {
+    // Items already offered and still pending are held out so two Offers never show the same item.
+    const reserved = [...profile.owned, ...profile.pendingOffers.flatMap((o) => o.itemIds), ...newOffers.flatMap((o) => o.itemIds)]
+    const itemIds = makeOffer(rank, reserved, seed)
+    if (itemIds.length > 0) newOffers.push({ rank, itemIds })
+  }
+  return newOffers
+}
+
+/** Demo shortcut: add Rep outside a Ride, granting Offers for any Ranks crossed. */
+export function grantRep(profile: Profile, amount: number): Profile {
+  const repAfter = profile.rep + amount
+  const seed = profile.rideCount + 1000
+  return { ...profile, rep: repAfter, pendingOffers: [...profile.pendingOffers, ...offersFor(profile, repAfter, seed)] }
+}
+
+export function pickOffer(profile: Profile, rank: number, itemId: string): Profile {
+  const offer = profile.pendingOffers.find((o) => o.rank === rank)
+  if (!offer || !offer.itemIds.includes(itemId)) return profile
+  return {
+    ...profile,
+    owned: [...profile.owned, itemId],
+    pendingOffers: profile.pendingOffers.filter((o) => o !== offer),
+  }
+}
+
+export function equip(profile: Profile, slot: Slot, itemId: string | null): Profile {
+  if (itemId === null) {
+    if (slot === 'dog' || slot === 'bike') return profile
+    return { ...profile, rig: { ...profile.rig, [slot]: null } }
+  }
+  if (!profile.owned.includes(itemId) || item(itemId).slot !== slot) return profile
+  return { ...profile, rig: { ...profile.rig, [slot]: itemId } }
+}
