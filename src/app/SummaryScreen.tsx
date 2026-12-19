@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { icons } from '../design/art'
 import { color, space } from '../design/theme'
@@ -5,6 +6,7 @@ import { upgradeArt } from '../design/upgradeArt'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { streakMultiplier } from '../progression/rep'
 import { tuning } from '../progression/tuning'
+import { exportRideFit } from './exportRideFit'
 import type { RideReport, RideResult } from './profile'
 import { Bar, Button, GradeBadge, H, IconRow, P, Panel } from './ui'
 
@@ -13,6 +15,16 @@ const note = { color: color.secondary, fontSize: 13 } as const
 type Props = { ride: RideResult; report: RideReport; onKennel: () => void; onHome: () => void }
 
 export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const { startedAtMs, samples } = ride
+  const exportFit = async () => {
+    setExporting(true)
+    setExportError(null)
+    const outcome = await exportRideFit({ startedAtMs: startedAtMs!, samples: samples! })
+    setExportError(outcome === 'shared' ? null : outcome)
+    setExporting(false)
+  }
   const rankBefore = rankForRep(report.repBefore)
   const rank = rankForRep(report.repAfter)
   const floor = repForRank(rank)
@@ -83,6 +95,13 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
           <H>{report.depthAfter}{report.depthAfter > report.depthBefore ? ' ⬆\uFE0E' : ''}</H>
         </Panel>
       </View>
+
+      {startedAtMs !== undefined && samples && (
+        <View style={{ gap: space.sm }}>
+          <Button kind="secondary" label={exporting ? 'Exporting…' : 'Export FIT'} disabled={exporting} onPress={exportFit} />
+          {exportError && <P dim>{exportError}</P>}
+        </View>
+      )}
 
       <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
     </ScrollView>

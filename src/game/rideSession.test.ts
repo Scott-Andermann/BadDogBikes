@@ -1,5 +1,7 @@
+import FitParser from 'fit-file-parser'
 import { buildRide } from '../app/ridePlan'
 import { newProfile } from '../app/profile'
+import { buildRideFit } from '../core/ride-fit'
 import { createSimulatedClock } from '../core/simulated-clock'
 import type { TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
 import { createSimulatedTrainer, type SimulatedTrainerProfile } from '../core/trainer-simulator'
@@ -215,4 +217,24 @@ it('a Forfeit keeps finished Challenges and the samples ridden, and only happens
   session.forfeit()
   ride(10)
   expect(session.view().result).toBe(result)
+})
+
+it('a Forfeited Ride exports to a FIT file that holds its watts, and nothing from the pause', async () => {
+  const s = await start()
+  s.ride(10)
+  s.session.pause()
+  s.ride(60)
+  s.session.resume()
+  s.ride(10)
+  s.session.forfeit()
+  const result = s.session.view().result!
+
+  const { bytes } = buildRideFit(result.startedAtMs!, result.samples!)
+  const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(Uint8Array.from(bytes).buffer)
+  const records = fit.records ?? []
+  expect(records.map((r) => r.power)).toEqual(result.samples!.map((sample) => Math.round(sample.powerWatts)))
+  const seconds = records.map((r) => (new Date(r.timestamp!).getTime() - startedAtMs) / 1000)
+  expect(seconds[0]).toBe(0)
+  expect(seconds.filter((at) => at > 11 && at < 69)).toEqual([])
+  expect(seconds.length).toBeGreaterThanOrEqual(18)
 })
