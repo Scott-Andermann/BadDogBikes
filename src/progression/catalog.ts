@@ -13,6 +13,12 @@ export type Perk =
   | 'bossRepBonus'
   | 'chainRepDouble'
   | 'bossExtraShortcut'
+  | 'lastChallengeDouble'
+  | 'lossRepDouble'
+  | 'fourthUpgrade'
+  | 'upgradeRedraw'
+  | 'ridingRepBonus'
+  | 'streakCapRaised'
 
 export type Item = {
   id: string
@@ -48,6 +54,12 @@ export const catalog: readonly Item[] = [
   dog('husky', 'Husky', 10, { grit: 2 }, '#B9ACC9', 'bossRepBonus', 'Boss Rep ×1.5'),
   dog('dalmatian', 'Dalmatian', 15, { hustle: 2 }, '#F5F0FA', 'chainRepDouble', 'Chain Rep doubled'),
   dog('whippet', 'Whippet', 20, { lungs: 2 }, '#AC8AFF', 'bossExtraShortcut', '+1 Shortcut against the Boss'),
+  dog('dachshund', 'Dachshund', 5, { burst: 2 }, '#E0A066', 'lastChallengeDouble', 'Shortcuts in the last Challenge gain double ground'),
+  dog('pug', 'Pug', 5, { nose: 2 }, '#FFD394', 'upgradeRedraw', 'Redraw one Upgrade Offer each Run'),
+  dog('border-collie', 'Border Collie', 10, { hustle: 2 }, '#75E6BF', 'fourthUpgrade', 'Pick from 4 Upgrades instead of 3'),
+  dog('bulldog', 'Bulldog', 15, { grit: 2 }, '#FF98AA', 'lossRepDouble', 'Lost Challenges pay double Rep'),
+  dog('shiba', 'Shiba', 15, { hustle: 2 }, '#F477DC', 'streakCapRaised', 'Streak multiplier climbs to ×2.5 instead of ×2'),
+  dog('saint-bernard', 'Saint Bernard', 20, { grit: 2 }, '#FF5A6E', 'ridingRepBonus', '+50% Rep for minutes ridden'),
 
   // Starter gear
   gear('coral-bmx', 'Coral BMX', 'bike', 0, { burst: 3, grit: 1 }, '#FF786A'),
@@ -65,6 +77,8 @@ export const catalog: readonly Item[] = [
   gear('canal-tourer', 'Canal Tourer', 'bike', 1, { grit: 2, nose: 2, hustle: 1 }, '#72B8FF'),
   gear('cat-ear-helmet', 'Cat-Ear Helmet', 'head', 1, { nose: 2 }, '#F477DC'),
   gear('racing-cap', 'Racing Cap', 'head', 1, { burst: 1, lungs: 1 }, '#FF786A'),
+  gear('beanie', 'Beanie', 'head', 1, { lungs: 2 }, '#AC8AFF'),
+  gear('propeller-cap', 'Propeller Cap', 'head', 1, { hustle: 1, burst: 1 }, '#72B8FF'),
   gear('studded-collar', 'Studded Collar', 'neck', 1, { grit: 2 }, '#B9ACC9'),
   gear('silk-scarf', 'Silk Scarf', 'neck', 1, { hustle: 1, nose: 1 }, '#AC8AFF'),
   gear('bubble-trail', 'Bubble Trail', 'trail', 1, { lungs: 2 }, '#54DDF0'),
@@ -75,6 +89,8 @@ export const catalog: readonly Item[] = [
   gear('lantern-gravel', 'Lantern Gravel', 'bike', 2, { grit: 3, nose: 3, hustle: 1, burst: -1 }, '#FFD394'),
   gear('mirror-shades', 'Mirror Shades', 'head', 2, { burst: 2, nose: 1, grit: -1 }, '#F5F0FA'),
   gear('bucket-hat', 'Bucket Hat', 'head', 2, { hustle: 2, grit: 1, burst: -1 }, '#75E6BF'),
+  gear('cowboy-hat', 'Cowboy Hat', 'head', 2, { grit: 2, nose: 1, lungs: -1 }, '#E0A066'),
+  gear('chef-hat', 'Chef Hat', 'head', 2, { nose: 2, hustle: 1, burst: -1 }, '#F5F0FA'),
   gear('chain-collar', 'Chain Collar', 'neck', 2, { grit: 3, lungs: -1 }, '#B9ACC9'),
   gear('gold-tag', 'Gold Tag', 'neck', 2, { hustle: 2, nose: 1, lungs: -1 }, '#F2CB68'),
   gear('laser-ribbon', 'Laser Ribbon', 'trail', 2, { burst: 3, nose: -1 }, '#FF5A6E'),
@@ -85,6 +101,8 @@ export const catalog: readonly Item[] = [
   gear('night-market-cargo', 'Night Market Cargo', 'bike', 3, { grit: 3, nose: 3, hustle: 3, lungs: -2 }, '#FFA45E'),
   gear('visor-hud', 'Visor HUD', 'head', 3, { nose: 3, burst: 1, hustle: -1 }, '#54DDF0'),
   gear('mohawk-helmet', 'Mohawk Helmet', 'head', 3, { burst: 2, lungs: 2, nose: -1 }, '#F477DC'),
+  gear('pirate-hat', 'Pirate Hat', 'head', 3, { hustle: 3, burst: 1, nose: -1 }, '#B9ACC9'),
+  gear('viking-helmet', 'Viking Helmet', 'head', 3, { grit: 3, burst: 1, lungs: -1 }, '#F2CB68'),
   gear('spiked-collar', 'Spiked Collar', 'neck', 3, { grit: 3, burst: 1, hustle: -1 }, '#B9ACC9'),
   gear('neon-bowtie', 'Neon Bowtie', 'neck', 3, { hustle: 3, nose: 1, grit: -1 }, '#F477DC'),
   gear('thunder-trail', 'Thunder Trail', 'trail', 3, { burst: 2, lungs: 2, grit: -1 }, '#FFD394'),
@@ -95,6 +113,8 @@ export const catalog: readonly Item[] = [
   gear('harbor-tandem', 'Harbor Tandem', 'bike', 4, { grit: 4, nose: 4, hustle: 3, burst: -2 }, '#75E6BF'),
   gear('crown-helmet', 'Crown Helmet', 'head', 4, { hustle: 3, nose: 2, lungs: -1 }, '#F2CB68'),
   gear('jet-visor', 'Jet Visor', 'head', 4, { burst: 3, lungs: 2, grit: -1 }, '#FF786A'),
+  gear('top-hat', 'Top Hat', 'head', 4, { hustle: 3, lungs: 2, burst: -1 }, '#AC8AFF'),
+  gear('wizard-hat', 'Wizard Hat', 'head', 4, { nose: 4, lungs: 1, grit: -1 }, '#72B8FF'),
   gear('medal', 'Club Medal', 'neck', 4, { hustle: 3, grit: 2, burst: -1 }, '#F2CB68'),
   gear('hero-cape', 'Hero Cape', 'neck', 4, { burst: 3, grit: 2, nose: -1 }, '#FF5A6E'),
   gear('aurora-trail', 'Aurora Trail', 'trail', 4, { lungs: 3, nose: 2, hustle: -1 }, '#75E6BF'),
@@ -105,6 +125,8 @@ export const catalog: readonly Item[] = [
   gear('top-dog-chopper', 'Top Dog Chopper', 'bike', 5, { grit: 5, nose: 4, hustle: 4, lungs: -3 }, '#F2CB68'),
   gear('halo-helmet', 'Halo Helmet', 'head', 5, { nose: 4, grit: 2, burst: -2 }, '#F5F0FA'),
   gear('ace-goggles', 'Ace Goggles', 'head', 5, { burst: 4, lungs: 2, hustle: -2 }, '#54DDF0'),
+  gear('astronaut-helmet', 'Astronaut Helmet', 'head', 5, { lungs: 4, nose: 2, burst: -2 }, '#F5F0FA'),
+  gear('samurai-helmet', 'Samurai Helmet', 'head', 5, { burst: 3, grit: 3, nose: -2 }, '#FF5A6E'),
   gear('champion-sash', 'Champion Sash', 'neck', 5, { hustle: 4, nose: 2, grit: -2 }, '#F477DC'),
   gear('iron-collar', 'Iron Collar', 'neck', 5, { grit: 4, lungs: 2, nose: -2 }, '#B9ACC9'),
   gear('supernova-trail', 'Supernova Trail', 'trail', 5, { burst: 3, lungs: 3, hustle: -2 }, '#FF786A'),

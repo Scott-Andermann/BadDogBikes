@@ -1,0 +1,55 @@
+{
+  "id": "dog-corgi",
+  "revision": "v2",
+  "changes": [
+    "Rounded coral ears",
+    "Cream blaze and grin",
+    "Barrel body and nub tail",
+    "Articulated rider"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.9052,
+    1.8417,
+    1.0842
+  ],
+  "triangles": 12582,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#B9ACC9",
+    "#EB8037",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FF786A",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

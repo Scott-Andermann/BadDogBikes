@@ -1,0 +1,28 @@
+{
+  "id": "head-viking-helmet",
+  "revision": "v1",
+  "changes": [
+    "Gilt riveted steel and upswept ivory horns"
+  ],
+  "role": "head",
+  "bounds": [
+    0.5787,
+    0.307,
+    0.4693
+  ],
+  "triangles": 2552,
+  "sockets": [],
+  "nodes": [
+    "head-viking-helmet"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#392747",
+    "#7280A8",
+    "#F2CB68",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

@@ -1,0 +1,56 @@
+{
+  "id": "dog-pug",
+  "revision": "v1",
+  "changes": [
+    "Dark mask, button ears and worried eyes",
+    "Double spiral tail"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.6321,
+    1.5884,
+    1.0693
+  ],
+  "triangles": 12826,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#302438",
+    "#493340",
+    "#B9ACC9",
+    "#BC814F",
+    "#EDBE80",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFD394",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

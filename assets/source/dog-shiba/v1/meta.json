@@ -1,0 +1,53 @@
+{
+  "id": "dog-shiba",
+  "revision": "v1",
+  "changes": [
+    "Red coat and cream cheeks",
+    "Sharp ears, sly eyes and curled brush"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.617,
+    1.7415,
+    1.2274
+  ],
+  "triangles": 13344,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#772F38",
+    "#B9ACC9",
+    "#CE5028",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}

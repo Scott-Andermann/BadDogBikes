@@ -86,7 +86,7 @@ public class RaceTests
 
     /// Jointed heads once tipped every hat and collar 90° forward.
     [Test]
-    public void Accessories_SitUprightOnEveryDog([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet")] string dog)
+    public void Accessories_SitUprightOnEveryDog([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)
     {
         RaceMessages.Part Part(string id) => new() { id = id, color = "#FFFFFF" };
         var rider = Rider.Build("test", Part(dog), Part("coral-bmx"), Part("bucket-hat"), Part("bell-collar"), null, Color.white);
@@ -100,7 +100,7 @@ public class RaceTests
     }
 
     [Test]
-    public void SignatureMoves_StartAndEndAtRest([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet")] string dog)
+    public void SignatureMoves_StartAndEndAtRest([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)
     {
         foreach (var t in new[] { 0f, SignatureMoves.Seconds(dog) })
         {

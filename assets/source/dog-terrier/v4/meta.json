@@ -8,10 +8,10 @@
   "role": "dog",
   "bounds": [
     0.7189,
-    1.8871,
+    1.8845,
     1.3937
   ],
-  "triangles": 13560,
+  "triangles": 13512,
   "sockets": [
     "paw_left",
     "paw_right",

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Perk } from '../progression/catalog'
 import { challengeRep } from '../progression/rep'
 import {
   compliance, createChallenge, finishChallenge, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState,
@@ -25,6 +26,38 @@ describe('Upgrade offers', () => {
   it('stops offering an Upgrade at its limit', () => {
     const maxed = upgrades.filter((x) => x.id !== 'aero' && x.id !== 'biscuit').flatMap((x) => Array<UpgradeId>(x.max).fill(x.id))
     expect(offerUpgrades(maxed, () => 0.5).sort()).toEqual(['aero', 'biscuit'])
+  })
+})
+
+describe('Dog perks in a Run', () => {
+  const ledgerFor = (perk: Perk) => newLedger({ shields: 0, perk })
+
+  it('the Border Collie sees four different Upgrades', () => {
+    expect(new Set(offerUpgrades([], () => 0.5, { size: ledgerFor('fourthUpgrade').offerSize })).size).toBe(4)
+  })
+
+  it('a redraw shows none of the refused cards, unless too few others are left', () => {
+    const refused = offerUpgrades([], () => 0.1)
+    const next = offerUpgrades([], () => 0.1, { refused })
+    expect(next).toHaveLength(3)
+    expect(next.filter((id) => refused.includes(id))).toEqual([])
+
+    const nearlyMaxed = upgrades.filter((x) => !['aero', 'biscuit', 'bounty', 'polish'].includes(x.id)).flatMap((x) => Array<UpgradeId>(x.max).fill(x.id))
+    const tight = offerUpgrades(nearlyMaxed, () => 0.1, { refused: ['aero', 'biscuit', 'bounty'] })
+    expect(tight).toHaveLength(3)
+    expect(tight).toContain('polish')
+  })
+
+  it('the Bulldog doubles Rep, Upgrades included, only when a Challenge is lost', () => {
+    const held = pickUpgrade(ledgerFor('lossRepDouble'), 'biscuit')
+    expect(challengeRep(resolveChallenge(held, loss, noLuck).records[0]!)).toBe(40) // (10 + 10) × 2
+    expect(challengeRep(resolveChallenge(held, pass, noLuck).records[0]!)).toBe(38) // 25 × 1.1 + 10
+  })
+
+  it('the Shiba keeps raising the Streak multiplier to ×2.5; other Dogs stop at ×2', () => {
+    const rideOn = (perk?: Perk) => Array.from({ length: 20 }).reduce<ReturnType<typeof newLedger>>((l) => resolveChallenge(l, pass, noLuck), newLedger({ shields: 0, perk }))
+    expect(challengeRep(rideOn('streakCapRaised').records[19]!)).toBe(250) // Gold 100
+    expect(challengeRep(rideOn().records[19]!)).toBe(200)
   })
 })
 
@@ -81,7 +114,7 @@ describe('active bonuses shown in Recovery', () => {
   })
 
   it('shows saves that came with the Rig', () => {
-    expect(activeBonuses(newLedger({ shields: 2, firstPassBump: true }))).toHaveLength(2)
+    expect(activeBonuses(newLedger({ shields: 2, perk: 'firstPassBump' }))).toHaveLength(2)
   })
 })
 

@@ -48,7 +48,7 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
               <P>{r.passed ? 'Pass' : 'Missed'}{r.raceWon ? ' · race won' : ''}</P>
               {r.shieldUsed && <IconRow source={upgradeArt['streak-keeper']}><Text style={note}>shielded</Text></IconRow>}
               {r.bumped && <IconRow source={icons.nose}><Text style={note}>+1 Grade</Text></IconRow>}
-              <Text style={note}>×{streakMultiplier(r.streak).toFixed(1)}</Text>
+              <Text style={note}>×{streakMultiplier(r.streak, r.streakCap).toFixed(1)}</Text>
             </View>
             <GradeBadge grade={r.grade} />
           </View>
@@ -59,8 +59,8 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
       <Panel>
         <H size="sub">Rep earned</H>
         {row('Challenges', report.rep.challengeRep, 'Grade × Streak')}
-        {report.rep.upgradeRep > 0 && row('Upgrades', report.rep.upgradeRep)}
-        {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
+        {report.rep.upgradeRep > 0 && row('Bonuses', report.rep.upgradeRep)}
+        {row('Riding', report.rep.ridingRep, `${ride.minutesRidden} min`)}
         {report.rep.bossRep > 0 && row('Boss', report.rep.bossRep, `Depth ${report.depthBefore}`)}
         {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `day ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
         {report.rep.hustleRep > 0 && row('Hustle', report.rep.hustleRep)}

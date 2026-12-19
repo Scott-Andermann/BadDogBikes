@@ -1,0 +1,29 @@
+{
+  "id": "head-propeller-cap",
+  "revision": "v1",
+  "changes": [
+    "Four-color panels and twin rotor blades"
+  ],
+  "role": "head",
+  "bounds": [
+    0.436,
+    0.27,
+    0.436
+  ],
+  "triangles": 1744,
+  "sockets": [],
+  "nodes": [
+    "head-propeller-cap"
+  ],
+  "actions": [],
+  "paletteRoles": {},
+  "colors": [
+    "#392747",
+    "#65E3BE",
+    "#72B8FF",
+    "#F2CB68",
+    "#FF786A"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender script by GPT 6.3 Astra"
+}
