@@ -1,0 +1,69 @@
+// Route Ride physics: the TypeScript simulation owns speed, distance and time; Unity draws the distance it is sent.
+import type { RouteLayout } from '../race/routes'
+import { routeTuning as t } from './routeTuning'
+
+export { routeTuning } from './routeTuning'
+
+export type RouteState = {
+  layout: RouteLayout
+  ftp: number
+  riderKg: number
+  meters: number
+  /** Meters per second. */
+  speed: number
+  /** Riding time. Penalties are added by `finishSeconds`. */
+  seconds: number
+  power: number
+  cadence: number
+  /** Simulated rider's freshness, 0–1. */
+  legs: number
+  finished: boolean
+}
+
+export const startRoute = (layout: RouteLayout, rider: { ftp: number; riderKg: number }): RouteState => ({
+  layout, ftp: rider.ftp, riderKg: rider.riderKg, meters: 0, speed: 0, seconds: 0, power: 0, cadence: t.idleCadence, legs: 1, finished: false,
+})
+
+/** The true slope (rise over run) at a distance. Past the end it holds the last one. */
+export function routeSlope(layout: RouteLayout, meters: number): number {
+  const i = Math.min(layout.slopes.length - 1, Math.max(0, Math.floor(meters / layout.stepMeters)))
+  return layout.slopes[i] ?? 0
+}
+
+export const finishSeconds = (s: RouteState): number => s.seconds
+
+/** Acceleration in m/s² from the wheel power, gravity, rolling and air. `slope` is the sine of the road's angle. */
+export function acceleration(s: Pick<RouteState, 'speed' | 'power' | 'riderKg'>, slope: number): number {
+  const mass = s.riderKg + t.bikeKg
+  const drive = (s.power * t.efficiency) / Math.max(s.speed, t.minPowerSpeed)
+  const gravity = mass * t.gravity * slope
+  const rolling = t.rollingResistance * mass * t.gravity * Math.sqrt(1 - slope * slope)
+  const air = 0.5 * t.airDensity * t.dragArea * s.speed * s.speed
+  return (drive - gravity - rolling - air) / mass
+}
+
+function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boolean }): RouteState {
+  const effort = input.push ? Math.min(1, s.legs / t.pushFullLegs) : 0
+  const goal = input.pedaling || input.push ? s.ftp * (t.pedalFtp + (t.pushFtp - t.pedalFtp) * effort) : 0
+  const cadenceGoal = input.push ? t.pushCadence : input.pedaling ? t.pedalCadence : t.idleCadence
+  const k = Math.min(1, h / t.responseSeconds)
+  const power = s.power + (goal - s.power) * k
+  const cadence = s.cadence + (cadenceGoal - s.cadence) * k
+  const legs = Math.min(1, Math.max(0, s.legs + h * ((1 - effort) / t.pushRecovery - effort / t.pushSeconds)))
+
+  const slope = routeSlope(s.layout, s.meters)
+  const speed = Math.min(t.maxKmh / 3.6, Math.max(0, s.speed + acceleration({ ...s, power }, slope) * h))
+  const length = s.layout.lengthMeters
+  const reach = s.meters + speed * h
+  if (reach < length) return { ...s, power, cadence, legs, speed, meters: reach, seconds: s.seconds + h }
+  const used = speed > 0 ? (length - s.meters) / speed : 0
+  return { ...s, power, cadence, legs, speed, meters: length, seconds: s.seconds + used, finished: true }
+}
+
+/** Rides `dt` seconds in slices of at most 0.1 s, so the step size never changes the result. */
+export function stepRoute(s: RouteState, dt: number, input: { pedaling: boolean; push: boolean }): RouteState {
+  if (s.finished || dt <= 0) return s
+  const slices = Math.ceil(dt / t.maxSliceSeconds - 1e-9)
+  for (let i = 0; i < slices && !s.finished; i++) s = slice(s, dt / slices, input)
+  return s
+}

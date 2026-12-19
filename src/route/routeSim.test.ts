@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import type { RouteLayout } from '../race/routes'
+import { finishSeconds, routeSlope, startRoute, stepRoute, type RouteState } from './routeSim'
+
+const kmh = (mps: number) => mps * 3.6
+
+/** A road of constant slope, long enough that no test finishes it unless it means to. */
+const road = (slope: number, lengthMeters = 20_000): RouteLayout => ({
+  id: 'route-test', name: 'Test', lengthMeters, climbMeters: Math.max(0, slope) * lengthMeters, stepMeters: 10,
+  slopes: Array.from({ length: Math.ceil(lengthMeters / 10) }, () => slope), traps: [],
+})
+
+type Input = { pedaling: boolean; push: boolean }
+const pedal: Input = { pedaling: true, push: false }
+const coast: Input = { pedaling: false, push: false }
+
+function ride(s: RouteState, seconds: number, input: Input, dt = 0.25, watch?: (s: RouteState) => void): RouteState {
+  for (let t = 0; t < seconds; t += dt) {
+    s = stepRoute(s, dt, input)
+    watch?.(s)
+  }
+  return s
+}
+
+// 200 W is 75% of this FTP.
+const ftp200 = 200 / 0.75
+
+describe('route speed', () => {
+  it('settles at a believable speed for the watts and the slope', () => {
+    const flat = ride(startRoute(road(0), { ftp: ftp200, riderKg: 75 }), 180, pedal)
+    expect(kmh(flat.speed)).toBeGreaterThan(33)
+    expect(kmh(flat.speed)).toBeLessThan(37)
+
+    const climb = ride(startRoute(road(0.08), { ftp: ftp200, riderKg: 75 }), 120, pedal)
+    expect(kmh(climb.speed)).toBeGreaterThan(9)
+    expect(kmh(climb.speed)).toBeLessThan(11)
+  })
+
+  it('coasting down a 10% hill tops out well under the 80 km/h limit', () => {
+    let top = 0
+    const s = ride(startRoute(road(-0.1), { ftp: 250, riderKg: 75 }), 400, coast, 0.25, (x) => (top = Math.max(top, x.speed)))
+    expect(kmh(s.speed)).toBeGreaterThan(60)
+    expect(kmh(s.speed)).toBeLessThan(80)
+    expect(kmh(top)).toBeLessThanOrEqual(80)
+  })
+
+  it('coasting up a 10% hill stops the Dog, never backwards, and pedaling goes on from the stop', () => {
+    const start = { ...startRoute(road(0.1), { ftp: 250, riderKg: 75 }), speed: 40 / 3.6 }
+    let lowest = Infinity
+    let stopped = ride(start, 60, coast, 0.25, (x) => (lowest = Math.min(lowest, x.speed)))
+    expect(lowest).toBe(0)
+    expect(stopped.speed).toBe(0)
+    expect(Number.isNaN(stopped.meters)).toBe(false)
+    const meters = stopped.meters
+    expect(ride(stopped, 60, coast).meters).toBe(meters)
+    stopped = ride(stopped, 10, pedal)
+    expect(stopped.speed).toBeGreaterThan(0)
+    expect(stopped.meters).toBeGreaterThan(meters)
+  })
+
+  it('a heavier rider is slower uphill', () => {
+    const at = (riderKg: number) => ride(startRoute(road(0.08), { ftp: 250, riderKg }), 90, pedal).meters
+    expect(at(120)).toBeLessThan(at(60))
+  })
+
+  it('push goes harder than pedal until the legs tire', () => {
+    const push: Input = { pedaling: true, push: true }
+    const s = startRoute(road(0.04), { ftp: 250, riderKg: 75 })
+    const fresh = ride(s, 10, push)
+    expect(fresh.power).toBeGreaterThan(ride(s, 10, pedal).power)
+    expect(fresh.legs).toBeLessThan(1)
+    const spent = ride(s, 60, push)
+    expect(spent.legs).toBeLessThan(0.1)
+    expect(spent.power).toBeLessThan(fresh.power)
+  })
+
+  it('takes the same time to ride whatever the step size', () => {
+    const hilly: RouteLayout = { ...road(0), lengthMeters: 1500, slopes: Array.from({ length: 150 }, (_, i) => (i % 40 < 20 ? 0.06 : -0.05)) }
+    const time = (dt: number) => finishSeconds(ride(startRoute(hilly, { ftp: 250, riderKg: 75 }), 600, pedal, dt))
+    const base = time(0.1)
+    expect(time(0.5)).toBeCloseTo(base, 0)
+    expect(Math.abs(time(0.37) - base) / base).toBeLessThan(0.005)
+    expect(Math.abs(time(2) - base) / base).toBeLessThan(0.005)
+  })
+})
+
+describe('finishing', () => {
+  it('stops at the length and records the moment the line was crossed, not the end of the step', () => {
+    const layout = road(0, 100)
+    const near = { ...startRoute(layout, { ftp: 250, riderKg: 75 }), meters: 95, speed: 20 }
+    const done = stepRoute(near, 5, coast)
+    expect(done.finished).toBe(true)
+    expect(done.meters).toBe(100)
+    expect(done.seconds).toBeGreaterThan(0.24)
+    expect(done.seconds).toBeLessThan(0.26)
+    expect(stepRoute(done, 5, pedal)).toEqual(done)
+  })
+
+  it('looks up the slope under the Dog, holding the last one past the end', () => {
+    const layout: RouteLayout = { ...road(0, 30), slopes: [0.01, 0.02, -0.03] }
+    expect(routeSlope(layout, 0)).toBe(0.01)
+    expect(routeSlope(layout, 19.9)).toBe(0.02)
+    expect(routeSlope(layout, 25)).toBe(-0.03)
+    expect(routeSlope(layout, 30)).toBe(-0.03)
+  })
+})

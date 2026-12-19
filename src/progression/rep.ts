@@ -13,6 +13,8 @@ export type RepInput = {
   chainBonusEligible: boolean
   chainMultiplier?: number
   hustleMultiplier: number
+  /** A finished Route Ride. `beatBest` is true only when it beat an earlier best, not on a first finish. */
+  route?: { km: number; climbMeters: number; beatBest: boolean }
 }
 
 export type RepBreakdown = {
@@ -22,6 +24,8 @@ export type RepBreakdown = {
   ridingRep: number
   bossRep: number
   chainRep: number
+  /** Rep for finishing a Route Ride; 0 for every other Ride. */
+  routeRep: number
   hustleRep: number
   total: number
 }
@@ -43,7 +47,10 @@ export function calculateRep(input: RepInput): RepBreakdown {
   const chainRep = input.chainBonusEligible
     ? Math.round(Math.min(tuning.chainRepCap, tuning.chainRepPerDay * input.chainLength) * (input.chainMultiplier ?? 1))
     : 0
-  const subtotal = gradeRep + upgradeRep + ridingRep + bossRep + chainRep
+  const routeRep = input.route
+    ? Math.round(input.route.km * tuning.routeRepPerKm + input.route.climbMeters * tuning.routeRepPerClimbMeter + (input.route.beatBest ? tuning.routeBestRep : 0))
+    : 0
+  const subtotal = gradeRep + upgradeRep + ridingRep + bossRep + chainRep + routeRep
   const total = Math.round(subtotal * input.hustleMultiplier)
-  return { challengeRep: gradeRep, upgradeRep, ridingRep, bossRep, chainRep, hustleRep: total - subtotal, total }
+  return { challengeRep: gradeRep, upgradeRep, ridingRep, bossRep, chainRep, routeRep, hustleRep: total - subtotal, total }
 }

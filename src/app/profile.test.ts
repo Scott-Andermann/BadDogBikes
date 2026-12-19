@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChallengeResult } from '../game/ledger'
-import { applyRide, equip, newProfile, pickOffer, restoreProfile } from './profile'
+import { applyRide, applyRouteRide, equip, newProfile, pickOffer, restoreProfile, setRiderKg, type RouteResult } from './profile'
 
 const rec = (over: Partial<ChallengeResult>): ChallengeResult => ({
   grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, bonusRep: 0, repMultiplier: 1, ...over,
@@ -76,5 +76,68 @@ describe('offers and equipping', () => {
     expect(equip(p, 'head', 'paper-fixie')).toBe(p)
     expect(equip(p, 'bike', null)).toBe(p)
     expect(equip(p, 'neck', null).rig.neck).toBeNull()
+  })
+})
+
+describe('Route Rides', () => {
+  const ride = (over: Partial<RouteResult> = {}): RouteResult => ({ routeId: 'route-hill', minutesRidden: 12, finishSeconds: 600, lengthMeters: 4000, climbMeters: 150, ...over })
+  const day = '2026-12-14'
+
+  it('an old save loads with default weight and no best times; unusable saved values fall back', () => {
+    expect(restoreProfile({ rep: 10 })).toMatchObject({ riderKg: 75, routeBests: {} })
+    expect(restoreProfile({ riderKg: 'heavy', routeBests: [] } as never)).toMatchObject({ riderKg: 75, routeBests: {} })
+    expect(restoreProfile({ riderKg: 82, routeBests: { good: 600, zero: 0, text: 'fast', nan: NaN } as never })).toMatchObject({ riderKg: 82, routeBests: { good: 600 } })
+  })
+
+  it('keeps rider weight between 35 and 180 kg', () => {
+    expect(setRiderKg(newProfile(), 20).riderKg).toBe(35)
+    expect(setRiderKg(newProfile(), 500).riderKg).toBe(180)
+    expect(setRiderKg(newProfile(), 82).riderKg).toBe(82)
+    const p = newProfile()
+    expect(setRiderKg(p, NaN)).toBe(p)
+  })
+
+  it('a first finish sets the best without the best-time bonus', () => {
+    const { profile, report } = applyRouteRide(newProfile(), ride(), day)
+    expect(profile.routeBests).toEqual({ 'route-hill': 600 })
+    expect(report).toMatchObject({ previousBest: null, isBest: true })
+    expect(report.rep.routeRep).toBe(4 * 5 + 150 * 0.5)
+  })
+
+  it('a faster finish earns the 50 Rep bonus; a slower one keeps the old best', () => {
+    const first = applyRouteRide(newProfile(), ride(), day).profile
+    const faster = applyRouteRide(first, ride({ finishSeconds: 590 }), day)
+    expect(faster.profile.routeBests['route-hill']).toBe(590)
+    expect(faster.report).toMatchObject({ previousBest: 600, isBest: true })
+    expect(faster.report.rep.routeRep).toBe(95 + 50)
+
+    const slower = applyRouteRide(first, ride({ finishSeconds: 650 }), day)
+    expect(slower.profile.routeBests['route-hill']).toBe(600)
+    expect(slower.report).toMatchObject({ previousBest: 600, isBest: false })
+    expect(slower.report.rep.routeRep).toBe(95)
+
+    expect(applyRouteRide(first, ride({ finishSeconds: 600 }), day).report.isBest).toBe(false)
+  })
+
+  it('a Forfeit changes no best and earns no route Rep, but keeps riding Rep', () => {
+    const first = applyRouteRide(newProfile(), ride(), day).profile
+    const { profile, report } = applyRouteRide(first, ride({ finishSeconds: null, minutesRidden: 12 }), day)
+    expect(profile.routeBests).toEqual({ 'route-hill': 600 })
+    expect(report.rep.routeRep).toBe(0)
+    expect(report.rep.ridingRep).toBe(24)
+    expect(report.isBest).toBe(false)
+    expect(profile.rep).toBe(first.rep + report.rep.total)
+  })
+
+  it('counts the Ride, extends the Chain and grants Offers like any Ride, and leaves Depths alone', () => {
+    const start = { ...newProfile(), rep: 450 }
+    const { profile, report } = applyRouteRide(start, ride({ minutesRidden: 25 }), day)
+    expect(profile.rideCount).toBe(1)
+    expect(profile.chain).toEqual({ length: 1, lastRideDay: day })
+    expect(report).toMatchObject({ chainAfter: 1, chainBonusEligible: true, qualifying: true, repBefore: 450 })
+    expect(report.rep.chainRep).toBe(25)
+    expect(report.newOffers.map((o) => o.rank)).toEqual([2])
+    expect(profile.pendingOffers).toEqual(report.newOffers)
+    expect(profile.depths).toEqual(start.depths)
   })
 })
