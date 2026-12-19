@@ -17,6 +17,7 @@ import type { Rider } from './RideScreen'
 
 type Props = {
   profile: Profile
+  onPair: (ride: BuiltRide) => void
   onStart: (ride: BuiltRide, rider: Rider) => void
   onKennel: (slot: Slot) => void
   onChange: (profile: Profile) => void
@@ -31,7 +32,7 @@ const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
 const regionArt = { Threshold: art.regionThreshold, Endurance: art.regionEndurance, 'VO2 Max': art.regionVO2 }
 
-export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, onEditFtp, onRoute, onWeight, onDemo }: Props) {
+export function HomeScreen({ profile, onPair, onStart, onKennel, onChange, onRampTest, onEditFtp, onRoute, onWeight, onDemo }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const [type, setType] = useState<RideType>('Threshold')
@@ -42,7 +43,8 @@ export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, o
   const [demoOpen, setDemoOpen] = useState(false)
   const today = localDay(profile.dayOffset)
   const offers = profile.pendingOffers.length
-  const ride = buildRide({ type, minutes: rideDurations[type][length]!, depth: profile.depths[type], ftp: profile.ftp, seed: profile.rideCount, demo: demoRide })
+  const rideOptions = { type, minutes: rideDurations[type][length]!, depth: profile.depths[type], ftp: profile.ftp, seed: profile.rideCount }
+  const ride = buildRide({ ...rideOptions, demo: demoRide })
   const tested = profile.ftpSource === 'tested'
 
   const dogs = catalog.filter((i) => i.slot === 'dog' && profile.owned.includes(i.id))
@@ -167,7 +169,8 @@ export function HomeScreen({ profile, onStart, onKennel, onChange, onRampTest, o
         </View>
       </ScrollView>
 
-      <View style={{ padding: space.lg, paddingTop: space.md, backgroundColor: color.background }}>
+      <View style={{ padding: space.lg, paddingTop: space.md, gap: space.sm, backgroundColor: color.background }}>
+        <Button kind="secondary" label="Ride with Bluetooth trainer" onPress={() => onPair(buildRide({ ...rideOptions, demo: false }))} />
         <Pressable accessibilityRole="button" onPress={() => onStart(ride, rider)}
           style={({ pressed }) => ({ minHeight: 68, borderRadius: 20, backgroundColor: pressed ? color.pressed : color.primary, alignItems: 'center', justifyContent: 'center', borderBottomWidth: pressed ? 2 : 6, borderBottomColor: '#B84A45' })}>
           <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 28 }}>Ride</Text>
