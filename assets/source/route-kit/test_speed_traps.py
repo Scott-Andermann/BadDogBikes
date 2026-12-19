@@ -40,6 +40,13 @@ class SpeedTraps(unittest.TestCase):
         self.assertEqual(st.find_traps(build(('s', 200), ('a', 100, 90), ('s', 200))), [])
         self.assertEqual(st.find_traps(build(('s', 200), ('a', 20, 30), ('s', 200))), [])
 
+    def test_an_s_bend_is_not_cancelled_by_its_other_half(self):
+        for turn in (50, 60, 90):
+            with self.subTest(turn=turn):
+                [t] = st.find_traps(build(('s', 200), ('a', 20, turn), ('a', 20, -turn), ('s', 200)))
+                self.assertAlmostEqual(t['cornerMeters'], 200, delta=8)
+                self.assertAlmostEqual(t['exitMeters'], 200 + 2 * math.radians(turn) * 20, delta=8)
+
     def test_a_turnaround_in_one_step_is_a_trap_at_the_floor_speed(self):
         pts = [(float(x), 0.0, 0.0) for x in range(0, 301, 2)]
         pts += [(298.0 - x, 0.0, 0.0) for x in range(0, 300, 2)]

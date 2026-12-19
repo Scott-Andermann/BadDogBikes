@@ -25,18 +25,19 @@ def _corners(line):
     pos = [_at(line.points, line.stations, m) for m in marks]
     way = [_heading(a, b) for a, b in zip(pos, pos[1:])]
     turn = [0.0] + [_wrap(b - a) for a, b in zip(way, way[1:])] + [0.0]   # at each mark
-    half, tight = WINDOW / 2, []
+    half, tight, bend = WINDOW / 2, [], []  # bend: which way the road turns, 1 is left
     for m in marks:
         a, b, c = (_at(line.points, line.stations, s) for s in (m - half, m, m + half))
-        angle = abs(_wrap(_heading(b, c) - _heading(a, b))) if half <= m <= line.length - half else 0.0
-        tight.append(half / angle if angle else math.inf)  # the chords' midpoints are `half` apart
+        angle = _wrap(_heading(b, c) - _heading(a, b)) if half <= m <= line.length - half else 0.0
+        bend.append(1 if angle > 0 else -1)
+        tight.append(half / abs(angle) if angle else math.inf)  # the chords' midpoints are `half` apart
     out, i = [], 0
     while i < len(marks):
         if tight[i] > TIGHT: i += 1; continue
         j = i
-        while j + 1 < len(marks) and tight[j + 1] <= TIGHT: j += 1
+        while j + 1 < len(marks) and tight[j + 1] <= TIGHT and bend[j + 1] == bend[i]: j += 1  # an S-bend is two corners
         near = round(half / STEP)
-        out.append(dict(start=marks[i], end=marks[j], radius=min(tight[i:j + 1]), turn=sum(turn[max(0, i - near):j + near + 1])))
+        out.append(dict(start=marks[i], end=marks[j], radius=min(tight[i:j + 1]), turn=sum(t for t in turn[max(0, i - near):j + near + 1] if t * bend[i] > 0)))
         i = j + 1
     return [c for c in out if abs(c['turn']) >= MIN_TURN]
 
@@ -52,13 +53,13 @@ def find_traps(line):
         last = groups[-1][-1] if groups else None
         if last and (c['start'] - last['end'] < APART or c['start'] - last['end'] < _slow(last['target'], c['target'])): groups[-1].append(c)
         else: groups.append([c])
-    traps, exit = [], 0.0
+    traps, done = [], 0.0
     for g in groups:
         first, slowest = g[0], min(g, key=lambda c: c['target'])
         target = slowest['target']
         approach = min(FASTEST, FAST + PER_DESCENT * max(0.0, -_slope(line, first['start'] - DESCENT_LOOK, first['start'])) * 100)
-        brake = max(exit, first['start'] - _slow(approach, target) - REACTION * approach / 3.6, 0.0)
-        exit = g[-1]['end']
-        traps.append(dict(id=f'trap-{len(traps) + 1}', brakeMeters=round(brake, 1), cornerMeters=round(first['start'], 1), exitMeters=round(exit, 1),
+        brake = max(done, first['start'] - _slow(approach, target) - REACTION * approach / 3.6, 0.0)
+        done = g[-1]['end']
+        traps.append(dict(id=f'trap-{len(traps) + 1}', brakeMeters=round(brake, 1), cornerMeters=round(first['start'], 1), exitMeters=round(done, 1),
                           targetKmh=target, side=1 if slowest['turn'] > 0 else -1))
     return traps
