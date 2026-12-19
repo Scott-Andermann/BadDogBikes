@@ -1,0 +1,20 @@
+{
+  "id": "head-visor-cap",
+  "revision": "v3",
+  "changes": [
+    "six stitched panels",
+    "curved two-tone brim",
+    "paw badge"
+  ],
+  "role": "head",
+  "bounds": [
+    0.4818,
+    0.2067,
+    0.6119
+  ],
+  "triangles": 1900,
+  "sockets": [],
+  "actions": [],
+  "fitConvention": "Same as v2: meters, Blender XYZ, +Y travel, Z up. Gear origin at its socket. Pedal frames 1-25 at 24 fps.",
+  "provenance": "Blender script by Claude Opus 5.5"
+}

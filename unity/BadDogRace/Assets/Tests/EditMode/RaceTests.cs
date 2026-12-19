@@ -92,4 +92,26 @@ public class RaceTests
         Assert.AreEqual(((string)null, false), RigManifest.Resolve("head", null, known));
         Assert.AreEqual(((string)null, false), RigManifest.Resolve("head", "", known));
     }
+
+    [Test]
+    public void Build_Accessories_FaceTheSameWayAsTheDog()
+    {
+        static RaceMessages.Part Part(string id) => new RaceMessages.Part { id = id, color = "#FFFFFF" };
+        var rider = Rider.Build("Test", Part("terrier"), Part("coral-bmx"), Part("visor-cap"), Part("red-bandana"), null, Color.cyan);
+        try
+        {
+            Bounds BoundsOf(string name) => System.Linq.Enumerable.First(rider.GetComponentsInChildren<Transform>(), t => t.name == name)
+                .GetComponentInChildren<Renderer>().bounds;
+            Vector3 Socket(string name) => System.Linq.Enumerable.First(rider.GetComponentsInChildren<Transform>(), t => t.name == name).position;
+
+            // The rider faces +Z: bandana tails stream behind the neck, and the cap's brim sticks out ahead of a crown above the socket.
+            var tails = BoundsOf("neck-red-bandana"); var neck = Socket("socket_neck");
+            Assert.Greater(neck.z - tails.min.z, 0.5f, "tails behind");
+            Assert.Less(tails.max.y - neck.y, 0.4f, "tails below the top of the head");
+            var cap = BoundsOf("head-visor-cap"); var head = Socket("socket_head");
+            Assert.Greater(cap.max.y - head.y, 0.2f, "crown on top");
+            Assert.Greater(cap.max.z - head.z, head.z - cap.min.z, "brim in front");
+        }
+        finally { Object.DestroyImmediate(rider.gameObject); }
+    }
 }

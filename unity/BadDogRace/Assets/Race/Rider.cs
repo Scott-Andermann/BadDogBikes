@@ -70,8 +70,9 @@ public class Rider : MonoBehaviour
     static void Attach(GameObject item, Transform socket)
     {
         if (!item || !socket) return;
-        item.transform.SetParent(socket, false);
-        item.transform.localPosition = Vector3.zero;
+        // Keep the spawned orientation: FBX import leaves the socket itself rotated.
+        item.transform.SetParent(socket, true);
+        item.transform.position = socket.position;
     }
 
     static Transform Find(GameObject go, string name) => go.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == name);

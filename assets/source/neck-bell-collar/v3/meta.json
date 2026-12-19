@@ -1,0 +1,20 @@
+{
+  "id": "neck-bell-collar",
+  "revision": "v3",
+  "changes": [
+    "studded two-tone band",
+    "buckle",
+    "jingle bell with a slot"
+  ],
+  "role": "neck",
+  "bounds": [
+    0.3478,
+    0.26,
+    0.4453
+  ],
+  "triangles": 2012,
+  "sockets": [],
+  "actions": [],
+  "fitConvention": "Same as v2: meters, Blender XYZ, +Y travel, Z up. Gear origin at its socket. Pedal frames 1-25 at 24 fps.",
+  "provenance": "Blender script by Claude Opus 5.5"
+}

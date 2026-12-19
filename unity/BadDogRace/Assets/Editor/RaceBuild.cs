@@ -40,6 +40,8 @@ public static class RaceBuild
             pipeline = UniversalRenderPipelineAsset.Create(renderer);
             AssetDatabase.CreateAsset(pipeline, PipelinePath);
         }
+        pipeline.msaaSampleCount = 4; // smooths the toon outlines
+        EditorUtility.SetDirty(pipeline);
         GraphicsSettings.defaultRenderPipeline = pipeline;
         for (var i = 0; i < QualitySettings.names.Length; i++)
         {

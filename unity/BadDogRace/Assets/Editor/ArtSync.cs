@@ -7,22 +7,23 @@ using UnityEngine;
 public class ArtSync : AssetPostprocessor
 {
     static readonly string Repo = Path.GetFullPath("../..");
-    public const string RiderRevision = "v1";
     /// Track name in the app (src/race/layouts.ts) → its folder under assets/runtime.
     static readonly (string name, string folder)[] Tracks = { ("furnace", "track-furnace/v4"), ("blue-hour", "track-blue-hour/v1") };
-    static readonly string[] Riders =
+    /// Rider model → its revision under assets/runtime. Every revision shares the same sockets, so they mix.
+    static readonly (string id, string revision)[] Riders =
     {
-        "dog-terrier", "dog-greyhound", "bike-coral-bmx", "bike-alley-cruiser", "bike-paper-fixie",
-        "head-visor-cap", "head-neon-goggles", "neck-red-bandana", "neck-bell-collar",
-        "placeholder-bike", "placeholder-head", "placeholder-neck",
+        ("dog-terrier", "v3"), ("dog-greyhound", "v3"),
+        ("bike-coral-bmx", "v1"), ("bike-alley-cruiser", "v1"), ("bike-paper-fixie", "v1"),
+        ("head-visor-cap", "v3"), ("head-neon-goggles", "v3"), ("neck-red-bandana", "v3"), ("neck-bell-collar", "v3"),
+        ("placeholder-bike", "v1"), ("placeholder-head", "v1"), ("placeholder-neck", "v1"),
     };
 
     [MenuItem("Race/Sync Art")]
     public static void Sync()
     {
         Directory.CreateDirectory("Assets/Resources/Riders");
-        foreach (var id in Riders)
-            File.Copy(Path.Combine(Repo, $"assets/runtime/{id}/{RiderRevision}/{id}.fbx"), $"Assets/Resources/Riders/{id}.fbx", true);
+        foreach (var (id, revision) in Riders)
+            File.Copy(Path.Combine(Repo, $"assets/runtime/{id}/{revision}/{id}.fbx"), $"Assets/Resources/Riders/{id}.fbx", true);
         foreach (var (name, folder) in Tracks)
         {
             Directory.CreateDirectory($"Assets/Resources/Tracks/{name}");
@@ -54,7 +55,7 @@ public class ArtSync : AssetPostprocessor
             Debug.Log($"[Inspect] {t.name} {t.position.x:F3} {t.position.y:F3} {t.position.z:F3}");
         foreach (var r in track.GetComponentsInChildren<Renderer>().Take(5))
             Debug.Log($"[Inspect] track renderer {r.name}: {string.Join(",", r.sharedMaterials.Select(m => m ? m.name : "null"))}");
-        foreach (var id in Riders)
+        foreach (var (id, _) in Riders)
         {
             var go = Resources.Load<GameObject>("Riders/" + id);
             var names = string.Join(",", go.GetComponentsInChildren<Transform>().Select(t => t.name));

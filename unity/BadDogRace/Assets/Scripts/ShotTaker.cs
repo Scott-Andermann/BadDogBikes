@@ -29,21 +29,39 @@ public class ShotTaker : MonoBehaviour
         for (var n = 0; n < Times.Length; n++)
         {
             while (Time.time - start < Times[n]) yield return null;
-            // Render the main camera into a texture: works even when the window is hidden or occluded.
             var cam = Camera.main;
-            var rt = RenderTexture.GetTemporary(645, 1350, 24);
-            cam.targetTexture = rt;
-            cam.Render();
-            cam.targetTexture = null;
-            RenderTexture.active = rt;
-            var tex = new Texture2D(645, 1350, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 645, 1350), 0, 0);
-            RenderTexture.active = null;
-            RenderTexture.ReleaseTemporary(rt);
-            File.WriteAllBytes(Path.Combine(dir, $"shot-{n}.png"), tex.EncodeToPNG());
+            Save(cam, 645, 1350, Path.Combine(dir, $"shot-{n}.png"));
             Debug.Log($"[ShotTaker] shot {n} at {Time.time - start:F1}s");
         }
+        // Each rider up close, from the front and from behind.
+        foreach (var rider in FindObjectsByType<Rider>())
+            foreach (var (view, offset) in new[] { ("front", new Vector3(1.9f, 1.6f, 2.2f)), ("back", new Vector3(1.6f, 1.9f, -2.4f)) })
+            {
+                var cam = Camera.main;
+                var (pos, rot, fov) = (cam.transform.position, cam.transform.rotation, cam.fieldOfView);
+                cam.transform.position = rider.transform.TransformPoint(offset);
+                cam.transform.LookAt(rider.transform.TransformPoint(new Vector3(0, 1.05f, 0)));
+                cam.fieldOfView = 42f;
+                Save(cam, 1000, 1000, Path.Combine(dir, $"{rider.name}-{view}.png"));
+                cam.transform.SetPositionAndRotation(pos, rot);
+                cam.fieldOfView = fov;
+            }
         yield return new WaitForSeconds(1f);
         Application.Quit();
+    }
+
+    /// Renders into a texture: works even when the window is hidden or occluded.
+    static void Save(Camera cam, int width, int height, string path)
+    {
+        var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.Default, RenderTextureReadWrite.Default, 4);
+        cam.targetTexture = rt;
+        cam.Render();
+        cam.targetTexture = null;
+        RenderTexture.active = rt;
+        var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+        RenderTexture.active = null;
+        RenderTexture.ReleaseTemporary(rt);
+        File.WriteAllBytes(path, tex.EncodeToPNG());
     }
 }
