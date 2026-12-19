@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { icons } from '../design/art'
+import type { RideRecording } from '../core/ride-fit'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { rankForRep, rankName, repForRank } from '../progression/club'
@@ -17,11 +18,10 @@ type Props = { ride: RideResult; report: RideReport; onKennel: () => void; onHom
 export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
-  const { startedAtMs, samples } = ride
-  const exportFit = async () => {
+  const exportFit = async (recording: RideRecording) => {
     setExporting(true)
     setExportError(null)
-    const outcome = await exportRideFit({ startedAtMs: startedAtMs!, samples: samples! })
+    const outcome = await exportRideFit(recording)
     setExportError(outcome === 'shared' ? null : outcome)
     setExporting(false)
   }
@@ -96,9 +96,9 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
         </Panel>
       </View>
 
-      {startedAtMs !== undefined && samples && (
+      {ride.recording && (
         <View style={{ gap: space.sm }}>
-          <Button kind="secondary" label={exporting ? 'Exporting…' : 'Export FIT'} disabled={exporting} onPress={exportFit} />
+          <Button kind="secondary" label={exporting ? 'Exporting…' : 'Export FIT'} disabled={exporting} onPress={() => exportFit(ride.recording!)} />
           {exportError && <P dim>{exportError}</P>}
         </View>
       )}

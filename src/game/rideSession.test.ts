@@ -11,8 +11,10 @@ import type { UpgradeId } from './upgrades'
 const { rig } = newProfile()
 const startedAtMs = Date.UTC(2026, 11, 19, 8)
 
-async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn = rig }: {
+async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn = rig, asleepMs = () => 0 }: {
   rider?: SimulatedTrainerProfile; demo?: boolean; trainer?: TrainerLink; rig?: typeof rig
+  /** How long the phone has been suspended: real time that the Ride's clock never saw. */
+  asleepMs?: () => number
 } = {}) {
   const clock = createSimulatedClock()
   const trainer = given ?? createSimulatedTrainer(clock, rider)
@@ -23,7 +25,7 @@ async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn
   trainer.setControl = (c) => { controls.push(c); send(c) }
   const session = createRideSession({
     ride: buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo }),
-    rig: worn, ftp: 200, trainer, clock, random: () => 0.99, startedAtMs,
+    rig: worn, ftp: 200, trainer, clock, random: () => 0.99, now: () => startedAtMs + clock.nowMs() + asleepMs(),
   })
   return {
     session, controls, trainer,
@@ -54,7 +56,7 @@ it('rides a demo to the end: both Passes, the second against the Boss, and the f
   expect(ride(141).result).toBeNull()
   const { result, status } = ride(1)
   expect(status).toBe('completed')
-  expect(result).toMatchObject({ type: 'Threshold', minutesRidden: 30, forfeited: false, startedAtMs })
+  expect(result).toMatchObject({ type: 'Threshold', minutesRidden: 30, forfeited: false, recording: { startedAtMs } })
   expect(result!.records).toMatchObject([{ passed: true, isBoss: false, streak: 1 }, { passed: true, isBoss: true, streak: 2 }])
 })
 
@@ -150,13 +152,13 @@ it('tilts the trainer on a Shortcut\'s hills', async () => {
 
 describe('a trainer that is connected but silent', () => {
   const silent = () => {
-    let listener: (s: TrainerTelemetry) => void = () => {}
+    const listeners = new Set<(s: TrainerTelemetry) => void>()
     const trainer: TrainerLink = {
       scan: async () => [{ id: 'x', name: 'x' }], connect: async () => {}, disconnect: async () => {},
       getConnectionState: () => 'connected', subscribeConnectionState: () => () => {},
-      subscribeTelemetry: (l) => { listener = l; return () => {} }, setControl: () => {},
+      subscribeTelemetry: (l) => { listeners.add(l); return () => listeners.delete(l) }, setControl: () => {},
     }
-    return { trainer, send: (s: TrainerTelemetry) => listener(s) }
+    return { trainer, send: (s: TrainerTelemetry) => listeners.forEach((listen) => listen(s)) }
   }
 
   it('stops the Dog after 3 s without data', async () => {
@@ -165,7 +167,26 @@ describe('a trainer that is connected but silent', () => {
     ride(5)
     send({ timestampMs: 5000, powerWatts: 190, cadenceRpm: 90 })
     expect(ride(2.5).race!.groundSpeed).toBeCloseTo(1)
-    expect(ride(1).race!.groundSpeed).toBe(0)
+    const silentView = ride(1)
+    expect(silentView.race!.groundSpeed).toBe(0)
+    expect(silentView).toMatchObject({ telemetry: null, trainerSilent: true })
+  })
+
+  it('a Challenge that is mostly silent is not a Pass, and keeps the Streak', async () => {
+    const { trainer, send } = silent()
+    const s = await start({ trainer })
+    const pedalTo = (end: number) => {
+      for (let at = end - 60; at < end; at++) { s.ride(1); send({ timestampMs: at * 1000 + 500, powerWatts: 200, cadenceRpm: 90 }) }
+    }
+    s.ride(4)
+    pedalTo(64) // all of Challenge 1
+    expect(s.ride(1).ledger).toMatchObject({ streak: 1, records: [{ passed: true }] })
+    s.ride(20)
+    send({ timestampMs: 84_500, powerWatts: 200, cadenceRpm: 90 }) // past the settling time, then nothing
+    const { ledger, lastUnscored } = s.ride(60)
+    expect(lastUnscored).toBe(true)
+    expect(ledger.streak).toBe(1)
+    expect(ledger.records).toHaveLength(1)
   })
 
   it('leaves a Challenge with no data unscored, with no record', async () => {
@@ -212,29 +233,33 @@ it('a Forfeit keeps finished Challenges and the samples ridden, and only happens
   expect(status).toBe('forfeit')
   expect(result!.forfeited).toBe(true)
   expect(result!.records).toHaveLength(1)
-  expect(result!.samples!.length).toBeGreaterThanOrEqual(89)
-  expect(result!.samples!.length).toBeLessThanOrEqual(90)
+  expect(result!.recording!.samples.length).toBeGreaterThanOrEqual(89)
+  expect(result!.recording!.samples.length).toBeLessThanOrEqual(90)
   session.forfeit()
   ride(10)
   expect(session.view().result).toBe(result)
 })
 
-it('a Forfeited Ride exports to a FIT file that holds its watts, and nothing from the pause', async () => {
-  const s = await start()
+it('a Forfeited Ride exports to a FIT file in real time, with the pause left out, even if the phone slept', async () => {
+  let asleep = 0
+  const s = await start({ asleepMs: () => asleep })
   s.ride(10)
   s.session.pause()
   s.ride(60)
+  asleep = 540_000
   s.session.resume()
   s.ride(10)
   s.session.forfeit()
-  const result = s.session.view().result!
+  const { startedAtMs: from, samples, pauses } = s.session.view().result!.recording!
 
-  const { bytes } = buildRideFit(result.startedAtMs!, result.samples!)
+  const { bytes } = buildRideFit(from, samples, pauses)
   const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(Uint8Array.from(bytes).buffer)
   const records = fit.records ?? []
-  expect(records.map((r) => r.power)).toEqual(result.samples!.map((sample) => Math.round(sample.powerWatts)))
+  expect(records.map((r) => r.power)).toEqual(samples.map((sample) => Math.round(sample.powerWatts)))
   const seconds = records.map((r) => (new Date(r.timestamp!).getTime() - startedAtMs) / 1000)
   expect(seconds[0]).toBe(0)
-  expect(seconds.filter((at) => at > 11 && at < 69)).toEqual([])
-  expect(seconds.length).toBeGreaterThanOrEqual(18)
+  expect(seconds.filter((at) => at > 11 && at < 608)).toEqual([])
+  expect(seconds.at(-1)).toBeGreaterThan(615)
+  expect(fit.sessions![0]!.total_timer_time).toBeGreaterThan(18)
+  expect(fit.sessions![0]!.total_timer_time).toBeLessThan(21)
 })

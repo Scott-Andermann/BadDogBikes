@@ -17,8 +17,6 @@ import { offerUpgrades, raceBoosts, type UpgradeId } from './upgrades'
 const stepMs = 100
 /** The Dog's speed outside Challenges, where 1 is riding the Plan. */
 const cruiseSpeed = 0.75
-/** A connected trainer that says nothing for this long counts as 0 W. */
-const silentMs = 3000
 /** A looked-at Upgrade is chosen by itself after this long. */
 const autoConfirmMs = 5000
 /** Smallest slope change worth sending to the trainer. */
@@ -33,7 +31,10 @@ export type RideView = {
   /** The Challenge being ridden, or the next one. */
   challengeIndex: number
   targetWatts: number | null
+  /** Null until the trainer speaks, and once it has fallen silent. */
   telemetry: TrainerTelemetry | null
+  /** Riding, but a connected trainer has stopped sending: it counts as 0 W. */
+  trainerSilent: boolean
   race: ChallengeState | null
   compliance: ComplianceResult | null
   /** Null once the choice has closed. `confirmInMs` counts down to choosing the previewed card. */
@@ -49,14 +50,15 @@ export type RideView = {
 export type RideSession = ReturnType<typeof createRideSession>
 
 /** Starts the Ride at once, on a trainer that is already connected. It steps itself with the clock. */
-export function createRideSession({ ride: built, rig, ftp, trainer, clock, random, startedAtMs }: {
+export function createRideSession({ ride: built, rig, ftp, trainer, clock, random, now }: {
   ride: BuiltRide
   rig: Rig
   ftp: number
   trainer: TrainerLink & Partial<Pick<SimulatedLink, 'cue'>>
   clock: TrainerClock
   random: () => number
-  startedAtMs: number
+  /** Real time, which goes on while the app is suspended and `clock` stands still. */
+  now: () => number
 }) {
   const { layout } = rideTypes[built.type]
   const { phases } = built.plan
@@ -80,16 +82,22 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   let latest: TrainerTelemetry | null = null
   /** When the trainer last spoke, or riding last resumed: a pause is not the trainer's silence. */
   let heardAtMs = clock.nowMs()
+  // The recording is in real time, so a Ride exports with its true times.
+  const startedAtMs = now()
+  let toRealMs = startedAtMs - clock.nowMs()
   const samples: TrainerTelemetry[] = []
+  const pauses: { startMs: number; endMs: number }[] = []
+  let pausedAtMs: number | null = null
   let result: RideResult | null = null
 
   const engine = startRide(built.plan, trainer, clock)
   let snapshot = engine.getSnapshot()
 
-  const unsubscribe = trainer.subscribeTelemetry((sample) => {
-    latest = sample
-    heardAtMs = Math.max(heardAtMs, sample.timestampMs)
+  const unsubscribe = trainer.subscribeTelemetry((heard) => {
+    latest = heard
+    heardAtMs = Math.max(heardAtMs, heard.timestampMs)
     if (snapshot.status !== 'riding') return
+    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs }
     // One per second is all a FIT file holds.
     const last = samples[samples.length - 1]
     if (!last || Math.floor(sample.timestampMs / 1000) > Math.floor(last.timestampMs / 1000)) samples.push(sample)
@@ -140,7 +148,10 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   }
 
   const judge = (window: ChallengeWindow, s: ChallengeState) =>
-    judgeCompliance({ samples: window.samples, floorWatts: s.planWatts, excluded })
+    judgeCompliance({ samples: window.samples, floorWatts: s.planWatts, excluded, startMs: window.challengeStartMs, endMs: window.challengeStartMs + window.riddenMs })
+
+  const silent = () => clock.nowMs() - heardAtMs > complianceRules.silentMs
+  const heard = () => (silent() ? null : latest)
 
   /** The race, track and Recovery over `ms` of riding inside the current phase. */
   function advance(ms: number) {
@@ -148,8 +159,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       const slice = Math.min(left, stepMs)
       const seconds = slice / 1000
       if (race) {
-        const heard = latest && clock.nowMs() - heardAtMs <= silentMs ? latest : null
-        race = stepChallenge(race, seconds, { watts: heard?.powerWatts ?? 0, cadence: heard?.cadenceRpm ?? 0, slope: slopeAt(track, layout) })
+        const sample = heard()
+        race = stepChallenge(race, seconds, { watts: sample?.powerWatts ?? 0, cadence: sample?.cadenceRpm ?? 0, slope: slopeAt(track, layout) })
         track = advanceTrack(track, seconds, race.groundSpeed)
         ;({ s: race, state: track } = offerShortcut(race, track, layout, budget))
       } else {
@@ -194,7 +205,14 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     if (result) return
     const wasRiding = snapshot.status === 'riding'
     snapshot = engine.getSnapshot()
-    if (!wasRiding && snapshot.status === 'riding') heardAtMs = clock.nowMs()
+    if (wasRiding && snapshot.status === 'paused') pausedAtMs = clock.nowMs() + toRealMs
+    if (!wasRiding && snapshot.status === 'riding') {
+      heardAtMs = clock.nowMs()
+      // Never backwards, or samples from before the pause could land after it.
+      toRealMs = Math.max(toRealMs, now() - clock.nowMs())
+      if (pausedAtMs !== null) pauses.push({ startMs: pausedAtMs, endMs: clock.nowMs() + toRealMs })
+      pausedAtMs = null
+    }
     for (;;) {
       const phaseEndMs = phaseStartMs + phases[phaseIndex]!.durationMs
       advance(Math.min(snapshot.riddenMs, phaseEndMs) - riddenMs)
@@ -215,8 +233,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       records: ledger.records,
       minutesRidden: Math.round(creditedMinutes(built, riddenMs)),
       forfeited: snapshot.status === 'forfeit',
-      startedAtMs,
-      samples,
+      recording: { startedAtMs, samples, pauses },
     }
   }
 
@@ -232,7 +249,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
         phase: phase && { kind: phase.kind, remainingMs: phaseStartMs + phase.durationMs - riddenMs },
         challengeIndex,
         targetWatts: race ? targetWatts(race) : snapshot.targetWatts,
-        telemetry: latest,
+        telemetry: heard(),
+        trainerSilent: riding() && silent(),
         race,
         compliance: race && current ? judge(current, race) : null,
         recovery: recovery && { ...recovery, closesInMs: closesInMs() },

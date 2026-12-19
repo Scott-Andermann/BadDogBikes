@@ -110,7 +110,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       const [device] = await trainer.scan()
       await trainer.connect(device!.id)
       if (gone) return
-      sessionRef.current = createRideSession({ ride, rig: profile.rig, ftp: profile.ftp, trainer, clock, random: Math.random, startedAtMs: Date.now() })
+      sessionRef.current = createRideSession({ ride, rig: profile.rig, ftp: profile.ftp, trainer, clock, random: Math.random, now: Date.now })
       stopClock = driveRideClock(clock, 1, onTick)
       redrawScreen()
     })()
@@ -228,6 +228,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           ) : onAutopilot(s) ? (
             <Banner tint={color.connected} icon={upgradeArt.autopilot}>Autopilot: pedal easy · {Math.ceil(s.autopilot!.until - s.t)}s</Banner>
           ) : null}
+          {view.trainerSilent && <Banner tint={color.warning}>No data from your trainer. Your Dog has stopped.</Banner>}
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {pads && <Pad label="PEDAL" hint="ride the target · Space" on={held.current.pedaling} tint={color.connected} onHold={(on) => hold('pedaling', on)} />}
             {pads && <Pad label="PUSH" hint={`legs ${Math.round(pads.legs() * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />}

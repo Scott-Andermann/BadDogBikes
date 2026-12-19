@@ -1,4 +1,4 @@
-import type { TrainerTelemetry } from '../core/trainer-link'
+import type { RideRecording } from '../core/ride-fit'
 import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
 import { updateChain, type Chain } from '../progression/chain'
 import { makeOffer, ranksCrossed } from '../progression/club'
@@ -60,8 +60,7 @@ export type RideResult = {
   minutesRidden: number
   forfeited: boolean
   /** For the FIT file only; never saved with the Profile. */
-  startedAtMs?: number
-  samples?: readonly TrainerTelemetry[]
+  recording?: RideRecording
 }
 
 /** A finished Ramp Test. `ftp` is the measured value, or null if the rider never finished a minute. */
