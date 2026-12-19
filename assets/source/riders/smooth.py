@@ -33,6 +33,34 @@ def paint(o, color):
     return o
 
 
+def face_outward(bm):
+    """Blender guesses wrong on shells with an open end, and Unity draws inside-out faces as holes.
+    Measure each connected piece's volume with its open ends capped, and flip the negative ones."""
+    def walk(start, step):
+        found, todo = {start}, [start]
+        while todo:
+            for x in step(todo.pop()):
+                if x not in found:
+                    found.add(x)
+                    todo.append(x)
+        return found
+    left = set(bm.faces)
+    while left:
+        piece = walk(next(iter(left)), lambda f: [g for e in f.edges for g in e.link_faces])
+        left -= piece
+        volume = sum(a.co.dot(b.co.cross(c.co)) for f in piece for a, b, c in zip([f.verts[0]] * len(f.verts), f.verts[1:], f.verts[2:]))
+        rims = {e for f in piece for e in f.edges if e.is_boundary}
+        while rims:
+            rim = walk(next(iter(rims)), lambda e: [x for v in e.verts for x in v.link_edges if x.is_boundary])
+            rims -= rim
+            middle = sum((v.co for e in rim for v in e.verts), V()) / (2 * len(rim))
+            for e in rim:
+                loop = e.link_loops[0]
+                volume += middle.dot(loop.link_loop_next.vert.co.cross(loop.vert.co))
+        if volume < 0:
+            bmesh.ops.reverse_faces(bm, faces=list(piece))
+
+
 def mesh(verts, faces, color):
     m = bpy.data.meshes.new('part')
     m.from_pydata([tuple(v) for v in verts], [], faces)
@@ -40,6 +68,7 @@ def mesh(verts, faces, color):
     bm.from_mesh(m)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    face_outward(bm)
     bm.to_mesh(m)
     bm.free()
     m.shade_smooth()
@@ -203,7 +232,8 @@ def ear(pts, side, coat, inner, n=8):
                 for j in range(cols):
                     v = 2 * j / (cols - 1) - 1
                     w = max(q[3], 0) * grow
-                    verts.append(base + u * v * w + front * (w * .42 * v * v + push + face * thick * (1 - v * v) ** .5))
+                    thin = thick * min(1, w / (grow * .05))  # come to a point at the tip
+                    verts.append(base + u * v * w + front * (w * .42 * v * v + push + face * thin * (1 - v * v) ** .5))
         row = cols * 2
         for i in range(n):
             for f in (0, cols):

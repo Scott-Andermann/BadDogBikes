@@ -81,9 +81,18 @@ Start with `../dog-greyhound/v4/build.py`. Keep the same skull at socket_head an
 3. Add beard details before `jaw(head)`. Build and finish each ear separately, including its fur. Keep ear roots inside the skull. Every finish consumes all loose meshes.
 4. Call `arms(coat, lit)` and `legs(coat, lit, False)`. Check the entire pose sheet and a fit with gear before shipping.
 
+### Surfaces and hats
+
+- Unity draws only the outside of a surface, but Blender's renders show both sides. Close any sheet that can be seen from behind. `mesh` turns open shells the right way out, but it can't fix rings that fold through each other: sweep a bend with `tube`.
+- Make hats full and round, with the ears coming through them. A hat cut away around the ears looks like a strap from behind.
+
+### Shared coats and hats
+
+`rider_coats.py`, `heavy_dogs.py` and `compact_dogs.py` hold parts shared by Dogs of a similar build. `prize_heads.py` builds the ten hats from the first catalog; `millinery.py` has the crown, brim, peak and band for the newer ten.
+
 ### Helper reference
 
-- `mesh(verts, faces, color)` welds coincident vertices, fixes normals and shades smoothly.
+- `mesh(verts, faces, color)` welds coincident vertices, turns every piece to face outward and shades smoothly.
 - `rgb(hex)` converts a palette color to an RGB vector.
 - `paint(obj, color)` adds vertex colors from a hex string or position function.
 - `ball(center, radii, color, n, r, rot)` makes a rotated ellipsoid with n segments and r rings.

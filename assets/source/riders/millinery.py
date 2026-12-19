@@ -16,11 +16,7 @@ def crown(rows, color, n=32, shape=None, arc=(0, tau)):
             if i and j:
                 p = len(verts) - 1
                 faces.append((p - n - 2, p - n - 1, p, p - 1))
-    shell = mesh(verts, faces, color)
-    # An open shell can come out inside out, which Unity draws as hollow.
-    if sum(p.area * p.normal.dot((p.center.x, p.center.y, p.center.z - 0.15)) for p in shell.data.polygons) < 0:
-        shell.data.flip_normals()
-    return shell
+    return mesh(verts, faces, color)
 
 
 def band(r, z, h, color, **kw):

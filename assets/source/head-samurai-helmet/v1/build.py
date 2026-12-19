@@ -18,7 +18,7 @@ def build(k):
     for j in range(3):
         r, z = 0.227 + 0.019 * j, 0.21 - 0.045 * j
         arc = (pi + 0.6, tau - 0.6)
-        crown([(r - 0.026, z + 0.041), (r, z), (r, z - 0.025), (r - 0.014, z - 0.025)], s.COAT, 18, arc=arc)
+        crown([(r - 0.026, z + 0.041), (r, z), (r, z - 0.025), (r - 0.014, z - 0.025), (r - 0.026, z + 0.041)], s.COAT, 18, arc=arc)
         band(r, z - 0.024, 0.014, s.RED_LO, n=18, arc=arc)
     peak(s.COAT, s.PLUM, 0.067)
     band(0.218, 0.187, 0.041, s.RED_LO)
