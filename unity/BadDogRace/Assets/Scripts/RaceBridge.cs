@@ -17,7 +17,7 @@ public static class NativeAPI
 /// GameObject "RaceBridge", method "OnMessage". Unity never decides race state (ADR 0001).
 public class RaceBridge : MonoBehaviour
 {
-    [System.Serializable] class Error { public int v = 1; public string type = "error"; public string message; }
+    [System.Serializable] class Error { public int v = RaceMessages.Version; public string type = "error"; public string message; }
 
     void Awake()
     {
@@ -35,7 +35,7 @@ public class RaceBridge : MonoBehaviour
 
     bool failed;
 
-    void Start() { if (!failed) Send("{\"v\":1,\"type\":\"ready\"}"); }
+    void Start() { if (!failed) Send($"{{\"v\":{RaceMessages.Version},\"type\":\"ready\"}}"); }
 
     public void OnMessage(string json) => RaceMessages.Receive(json);
 

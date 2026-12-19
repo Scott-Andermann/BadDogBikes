@@ -7,7 +7,10 @@ import { HomeScreen } from './src/app/HomeScreen'
 import { KennelScreen } from './src/app/KennelScreen'
 import { RideScreen } from './src/app/RideScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
-import { applyRide, grantRep, newProfile, type Profile, type RideReport, type RideResult } from './src/app/profile'
+import { RaceScreen } from './src/app/RaceScreen'
+import type { RaceChoice } from './src/app/RaceSetup'
+import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
+import { applyRace, applyRide, grantRep, newProfile, type Profile, type RaceResult, type RepReport, type RideReport, type RideResult } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
 import type { RideLength, RideType } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
@@ -16,6 +19,8 @@ type Screen =
   | { name: 'home' }
   | { name: 'kennel' }
   | { name: 'ride'; type: RideType; length: RideLength; key: number }
+  | { name: 'race'; choice: RaceChoice; key: number }
+  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: RepReport }
   | { name: 'summary'; ride: RideResult; report: RideReport }
 
 export default function App() {
@@ -30,6 +35,8 @@ export default function App() {
     return <View style={{ flex: 1, backgroundColor: color.background, justifyContent: 'center' }}><ActivityIndicator color={color.primary} /></View>
   }
 
+  const startRace = (choice: RaceChoice) => setScreen({ name: 'race', choice, key: Date.now() })
+
   const body = (() => {
     switch (screen.name) {
       case 'home':
@@ -37,6 +44,7 @@ export default function App() {
           <HomeScreen
             profile={profile}
             onStart={(type, length) => setScreen({ name: 'ride', type, length, key: Date.now() })}
+            onRace={startRace}
             onKennel={() => setScreen({ name: 'kennel' })}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
@@ -62,6 +70,21 @@ export default function App() {
             }}
           />
         )
+      case 'race':
+        return (
+          <RaceScreen
+            key={screen.key}
+            profile={profile}
+            choice={screen.choice}
+            onFinish={(race) => {
+              const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
+              update(next)
+              setScreen({ name: 'raceSummary', choice: screen.choice, race, report })
+            }}
+          />
+        )
+      case 'raceSummary':
+        return <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={() => setScreen({ name: 'home' })} onAgain={() => startRace(screen.choice)} />
       case 'summary':
         return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={() => setScreen({ name: 'home' })} />
     }

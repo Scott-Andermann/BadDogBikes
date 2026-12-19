@@ -20,7 +20,7 @@
       else queue.push(e.data.message);
     });
     function fail(message) {
-      if (window.parent !== window) window.parent.postMessage({ source: 'race-unity', message: JSON.stringify({ v: 1, type: 'error', message: String(message) }) }, '*');
+      if (window.parent !== window) window.parent.postMessage({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: String(message) }) }, '*');
     }
     var script = document.createElement('script');
     script.src = 'Build/{{{ LOADER_FILENAME }}}';

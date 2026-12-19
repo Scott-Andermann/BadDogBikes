@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -7,6 +9,13 @@ using UnityEngine.Rendering.Universal;
 public class RaceDirector : MonoBehaviour
 {
     const float RivalLane = -2.2f, RiderScale = 1.4f;
+    /// How far a passing rider swings out of the line, and how fast, in meters and meters per second.
+    const float WideSwing = -1.7f, SwingSpeed = 2.2f;
+
+    /// A rider on the Dog's wheel sits this far to the curb side, so the camera behind still sees the Dog.
+    const float WheelOffset = 1.1f;
+
+    class Rival { public Rider rider; public float fade, side; public Pose pose; }
 
     RaceTrack track;
     string trackName;
@@ -15,12 +24,12 @@ public class RaceDirector : MonoBehaviour
     Bloom bloom;
     Light sun;
     ShortcutGate[] gates;
-    Rider dog, rival;
+    Rider dog;
+    readonly List<Rival> rivals = new();
     ChaseCamera cam;
     readonly FrameBuffer frames = new(delay: 0.15f);
-    float lastFrameAt = -99f, attractMeters = 230f, rivalFade, lastDogMain;
+    float lastFrameAt = -99f, attractMeters = 230f, dogSide, lastDogMain;
     Vector3 lastDogPos;
-    Pose lastRivalPose;
     bool snapCamera = true;
     string rigKey;
 
@@ -37,9 +46,16 @@ public class RaceDirector : MonoBehaviour
             bike = new RaceMessages.Part { id = "coral-bmx", color = "#FF786A" },
             neck = new RaceMessages.Part { id = "red-bandana", color = "#FF5A6E" },
             trail = new RaceMessages.Part { id = "cyan-streak", color = "#54DDF0" },
-            rival = new RaceMessages.Rival { dog = new RaceMessages.Part { id = "greyhound" }, bike = new RaceMessages.Part { id = "alley-cruiser" }, tint = "#AC8AFF" },
+            rivals = new[] { Npc("greyhound", "alley-cruiser", "#AC8AFF"), Npc("terrier", "paper-fixie", "#FF786A"), Npc("greyhound", "coral-bmx", "#F2CB68") }
+                .Take(InLinePreview ? 3 : 1).ToArray(),
         });
     }
+
+    static RaceMessages.Rival Npc(string dog, string bike, string tint) =>
+        new RaceMessages.Rival { dog = new RaceMessages.Part { id = dog }, bike = new RaceMessages.Part { id = bike }, tint = tint };
+
+    /// `-raceInLine` previews Race mode: a line of riders instead of one Rival.
+    static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
 
     void OnDestroy() => RaceMessages.RigReceived -= OnRig;
 
@@ -134,12 +150,14 @@ public class RaceDirector : MonoBehaviour
         if (dog) Destroy(dog.gameObject);
         dog = Rider.Build("Dog", rig.dog, rig.bike, rig.head, rig.neck, rig.trail, new Color(0.33f, 0.87f, 0.94f));
         dog.transform.localScale = Vector3.one * RiderScale;
-        var hasRival = rig.rival != null && RaceMessages.IsSet(rig.rival.dog);
-        if (rival && hasRival) Destroy(rival.gameObject);
-        if (hasRival)
+        // With no rivals in the message, the last one stays and fades out.
+        if (rig.rivals == null || rig.rivals.Length == 0) return;
+        foreach (var old in rivals) Destroy(old.rider.gameObject);
+        rivals.Clear();
+        foreach (var r in rig.rivals)
         {
-            var rim = ColorUtility.TryParseHtmlString(rig.rival.tint, out var c) ? c : new Color(0.67f, 0.54f, 1f);
-            rival = Rider.Build("Rival", rig.rival.dog, rig.rival.bike, null, null, null, rim);
+            var rim = ColorUtility.TryParseHtmlString(r.tint, out var c) ? c : new Color(0.67f, 0.54f, 1f);
+            rivals.Add(new Rival { rider = Rider.Build("Rival" + (rivals.Count == 0 ? "" : rivals.Count + 1), r.dog, r.bike, null, null, null, rim) });
         }
     }
 
@@ -148,11 +166,18 @@ public class RaceDirector : MonoBehaviour
         if (Time.time - lastFrameAt < 2f && frames.HasFrame) return frames.Sample(Time.time);
         // Attract loop: ride at a steady pace with a rival nearby, taking the first Shortcut each lap.
         attractMeters += 15f * Time.deltaTime;
-        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1, hasRival = true };
+        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1 };
         var here = Mathf.Repeat(attractMeters, track.Main.Length);
         if (here > track.ShortcutEntry[0] - 60f && here < track.ShortcutExit[0]) { f.shortcut = "riding"; f.shortcutIndex = 0; }
         f.dogMeters = attractMeters;
-        f.rivalMeters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f);
+        if (InLinePreview)
+        {
+            // One rider ahead, one on the Dog's wheel, and one swinging out to pass.
+            var passing = Mathf.PingPong(Time.time * 0.9f, 14f) - 7f;
+            f.shortcut = "none"; f.shortcutIndex = -1; f.inLine = true;
+            f.rivals = new[] { new RivalFrame { meters = attractMeters + 3.4f, cadence = 88 }, new RivalFrame { meters = attractMeters - 3.4f, cadence = 85 }, new RivalFrame { meters = attractMeters + passing, cadence = 100, wide = true } };
+        }
+        else f.rivals = new[] { new RivalFrame { meters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f), cadence = 88 } };
         return f;
     }
 
@@ -161,7 +186,8 @@ public class RaceDirector : MonoBehaviour
         if (!dog) return;
         var f = Current();
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
-        var pose = track.DogPose(f);
+        dogSide = Mathf.MoveTowards(dogSide, f.inLine && f.wide ? WideSwing : 0f, SwingSpeed * Time.deltaTime);
+        var pose = RaceTrack.Offset(track.DogPose(f), dogSide);
         var ahead = track.DogPose(f, 10f);
 
         var speed = Time.deltaTime > 0 ? Vector3.Distance(pose.position, lastDogPos) / Time.deltaTime : 0f;
@@ -173,27 +199,37 @@ public class RaceDirector : MonoBehaviour
 
         for (var i = 0; i < gates.Length; i++) gates[i].SetOpen(f.shortcutIndex == i && f.shortcut != "none");
 
-        if (rival)
+        var ridersBehind = false;
+        for (var i = 0; i < rivals.Count; i++)
         {
-            if (f.hasRival)
+            var r = rivals[i];
+            var racing = f.rivals != null && i < f.rivals.Length;
+            if (racing)
             {
-                rivalFade = Mathf.MoveTowards(rivalFade, 1f, Time.deltaTime);
-                var main = RivalPlacement.Clamp(f.dogMeters, f.rivalMeters);
-                lastRivalPose = RaceTrack.Offset(track.Main.PoseAt(main), RivalLane);
-                rival.Animate(88f, speed, f.reducedMotion);
+                var state = f.rivals[i];
+                var gap = state.meters - f.dogMeters;
+                ridersBehind |= f.inLine && gap < -1f && gap > -11f;
+                r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
+                r.side = Mathf.MoveTowards(r.side, !f.inLine ? 0f : state.wide ? WideSwing : WheelOffset * Mathf.InverseLerp(-1f, -3f, gap), SwingSpeed * Time.deltaTime);
+                r.pose = f.inLine
+                    ? RaceTrack.Offset(track.Main.PoseAt(state.meters), RaceTrack.DogLane + r.side)
+                    : RaceTrack.Offset(track.Main.PoseAt(RivalPlacement.Clamp(f.dogMeters, state.meters)), RivalLane);
+                r.rider.Animate(state.cadence, speed, f.reducedMotion);
             }
             else
             {
-                rivalFade = Mathf.MoveTowards(rivalFade, 0f, Time.deltaTime);
-                lastRivalPose = RaceTrack.Offset(lastRivalPose, -3f * Time.deltaTime);
+                r.fade = Mathf.MoveTowards(r.fade, 0f, Time.deltaTime);
+                r.pose = RaceTrack.Offset(r.pose, -3f * Time.deltaTime);
             }
-            rival.gameObject.SetActive(rivalFade > 0.01f);
-            rival.transform.SetPositionAndRotation(lastRivalPose.position, lastRivalPose.rotation);
-            rival.transform.localScale = Vector3.one * RiderScale * rivalFade;
+            // A rider right in front of the lens would hide the race.
+            var blocking = f.inLine && Vector3.Distance(r.pose.position + Vector3.up * 1.5f, cam.transform.position) < 2.6f;
+            r.rider.gameObject.SetActive(r.fade > 0.01f && !blocking);
+            r.rider.transform.SetPositionAndRotation(r.pose.position, r.pose.rotation);
+            r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
         if (Mathf.Abs(f.dogMeters - lastDogMain) > 30f) snapCamera = true;
-        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snapCamera);
+        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snapCamera, ridersBehind);
         sky.position = cam.transform.position;
         snapCamera = false;
         lastDogMain = f.dogMeters;

@@ -2,23 +2,30 @@ import { Image, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color } from '../design/theme'
 
-/** The original flat race strip: the fallback whenever Unity is unavailable. */
-export function RaceStrip2D({ width, dog, rival, rivalTint, boosted }: {
-  width: number
-  /** Positions in race units since the Challenge began; rival null outside Challenges. */
+export type Strip = {
+  /** Positions along the race, in any one unit. */
   dog: number
-  rival: number | null
-  rivalTint: string
+  rivals: { at: number; tint: string }[]
   boosted: boolean
-}) {
-  const span = Math.max(1, Math.max(dog, rival ?? 0) * 1.25, 60)
-  const x = (d: number) => Math.min(width - 70, (d / span) * (width - 70))
+  /** Keep the Dog in the middle and show this far either side. Without it, the strip grows with the race. */
+  window?: number
+}
+
+const size = 64
+
+/** The flat race strip: the fallback whenever Unity is unavailable. */
+export function RaceStrip2D({ width, dog, rivals, boosted, window }: Strip & { width: number }) {
+  const room = width - size - 6
+  const span = Math.max(60, ...[dog, ...rivals.map((r) => r.at)].map((d) => d * 1.25))
+  const x = (d: number) => Math.max(0, Math.min(room, window ? ((d - dog) / window + 1) * (room / 2) : (d / span) * room))
+  // Everyone rides on the waterfront road, the Dog nearest.
+  const lane = (i: number) => `${62 - (rivals.length - i) * 4}%` as const
   return (
     <View style={{ flex: 1, backgroundColor: '#120A1C', justifyContent: 'center' }}>
       <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.5 }} resizeMode="cover" />
-      {rival !== null && <Image source={art.rider} style={{ position: 'absolute', left: x(rival), top: 8, width: 62, height: 62, tintColor: rivalTint, opacity: 0.85 }} />}
-      <Image source={art.rider} style={{ position: 'absolute', left: rival === null ? (width - 66) / 2 : x(dog), bottom: 8, width: 66, height: 66 }} />
-      {boosted && <Text style={{ position: 'absolute', left: Math.max(0, x(dog) - 26), bottom: 26, color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}
+      {rivals.map((r, i) => <Image key={i} source={art.rider} style={{ position: 'absolute', left: x(r.at), top: lane(i), width: size, height: size, tintColor: r.tint, opacity: 0.85 }} />)}
+      <Image source={art.rider} style={{ position: 'absolute', left: rivals.length === 0 ? room / 2 : x(dog), top: lane(rivals.length), width: size, height: size }} />
+      {boosted && <Text style={{ position: 'absolute', left: Math.max(0, x(dog) - 26), top: lane(rivals.length), color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}
     </View>
   )
 }

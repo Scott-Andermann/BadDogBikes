@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { View, type ViewStyle } from 'react-native'
 import { useRaceHost } from './RaceHost'
-import { RaceStrip2D } from './RaceStrip2D'
-
-type Strip = { dog: number; rival: number | null; rivalTint: string; boosted: boolean }
+import { RaceStrip2D, type Strip } from './RaceStrip2D'
 
 /**
  * The race area. With Unity running it is a transparent window onto the Unity layer behind the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChallengeResult } from '../game/ledger'
-import { applyRide, equip, newProfile, pickOffer, restoreProfile } from './profile'
+import { applyRace, applyRide, equip, newProfile, pickOffer, restoreProfile } from './profile'
 
 const rec = (over: Partial<ChallengeResult>): ChallengeResult => ({
   grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, bonusRep: 0, repMultiplier: 1, ...over,
@@ -76,5 +76,22 @@ describe('offers and equipping', () => {
     expect(equip(p, 'head', 'paper-fixie')).toBe(p)
     expect(equip(p, 'bike', null)).toBe(p)
     expect(equip(p, 'neck', null).rig.neck).toBeNull()
+  })
+})
+
+describe('applying a Race', () => {
+  const race = { track: 'furnace' as const, laps: 3, finished: true, place: 2, seconds: 25 * 60, cardsPlayed: 0, standings: [] }
+
+  it('pays the place per lap, the minutes and the Chain, and leaves Depth alone', () => {
+    const { profile, report } = applyRace(newProfile(), race, '2026-12-14')
+    expect(report.rep).toMatchObject({ raceRep: 120, ridingRep: 50, chainRep: 25 })
+    expect(profile.rep).toBe(report.rep.total)
+    expect(profile.chain).toEqual({ length: 1, lastRideDay: '2026-12-14' })
+    expect(profile.depths).toEqual(newProfile().depths)
+  })
+
+  it('pays only for riding after quitting, even from the front', () => {
+    const { report } = applyRace(newProfile(), { ...race, finished: false, place: 1, seconds: 10 * 60 }, '2026-12-14')
+    expect(report.rep).toMatchObject({ raceRep: 0, ridingRep: 20, chainRep: 0 })
   })
 })

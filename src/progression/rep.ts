@@ -13,6 +13,8 @@ export type RepInput = {
   chainBonusEligible: boolean
   chainMultiplier?: number
   hustleMultiplier: number
+  /** Rep for a Race's finishing place. */
+  raceRep?: number
 }
 
 export type RepBreakdown = {
@@ -22,6 +24,7 @@ export type RepBreakdown = {
   ridingRep: number
   bossRep: number
   chainRep: number
+  raceRep: number
   hustleRep: number
   total: number
 }
@@ -43,7 +46,8 @@ export function calculateRep(input: RepInput): RepBreakdown {
   const chainRep = input.chainBonusEligible
     ? Math.round(Math.min(tuning.chainRepCap, tuning.chainRepPerDay * input.chainLength) * (input.chainMultiplier ?? 1))
     : 0
-  const subtotal = gradeRep + upgradeRep + ridingRep + bossRep + chainRep
+  const raceRep = input.raceRep ?? 0
+  const subtotal = gradeRep + upgradeRep + ridingRep + bossRep + chainRep + raceRep
   const total = Math.round(subtotal * input.hustleMultiplier)
-  return { challengeRep: gradeRep, upgradeRep, ridingRep, bossRep, chainRep, hustleRep: total - subtotal, total }
+  return { challengeRep: gradeRep, upgradeRep, ridingRep, bossRep, chainRep, raceRep, hustleRep: total - subtotal, total }
 }

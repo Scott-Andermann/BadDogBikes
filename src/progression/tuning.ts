@@ -13,6 +13,8 @@ export const tuning = {
   streakMultiplierCap: 2,
   repPerMinute: 2,
   bossRepPerDepth: 200,
+  /** Race Rep per lap for 1st, 2nd, 3rd and 4th. */
+  raceRepPerLap: [60, 40, 25, 10],
   chainRepPerDay: 25,
   chainRepCap: 250,
 

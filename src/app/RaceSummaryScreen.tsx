@@ -1,0 +1,39 @@
+import { ScrollView, View } from 'react-native'
+import { color, space } from '../design/theme'
+import { clock, ordinal } from '../racing/raceDisplay'
+import type { RaceResult, RepReport } from './profile'
+import { trackLook } from './RaceSetup'
+import { RankUp, RepPanel } from './repPanels'
+import { Button, H, P, Panel } from './ui'
+
+type Props = { race: RaceResult; report: RepReport; onKennel: () => void; onHome: () => void; onAgain: () => void }
+
+export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain }: Props) {
+  const best = race.standings[0]!
+  const me = race.standings.find((x) => x.you)!
+  const result = (x: RaceResult['standings'][number]) =>
+    x === best && x.seconds !== null ? clock(x.seconds)
+    : x.seconds !== null && best.seconds !== null ? `+${(x.seconds - best.seconds).toFixed(1)} s`
+    : `${Math.abs(Math.round(x.meters - me.meters))} m ${x.meters >= me.meters ? 'ahead' : 'behind'}`
+  return (
+    <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
+      <H size="title">{!race.finished ? 'Race left early' : race.place === 1 ? 'You won!' : `You finished ${ordinal(race.place)}`}</H>
+      <P dim>{trackLook[race.track].name} · {race.laps} lap{race.laps === 1 ? '' : 's'} · {clock(race.seconds)} · {race.cardsPlayed} card{race.cardsPlayed === 1 ? '' : 's'} played{race.finished ? '' : ' · riding Rep kept'}</P>
+      <RankUp report={report} onKennel={onKennel} />
+      {race.finished && (
+        <Panel>
+          <H size="sub">Result</H>
+          {race.standings.map((x, i) => (
+            <View key={x.name} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P style={{ fontWeight: x.you ? '800' : '500', color: x.you ? color.primary : color.text }}>{i + 1}. {x.name}</P>
+              <P dim>{result(x)}</P>
+            </View>
+          ))}
+        </Panel>
+      )}
+      <RepPanel report={report} />
+      <Button label="Race again" onPress={onAgain} />
+      <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind="secondary" onPress={onHome} />
+    </ScrollView>
+  )
+}

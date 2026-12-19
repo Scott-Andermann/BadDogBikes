@@ -5,6 +5,7 @@ import { calculateRep, type RepBreakdown } from '../progression/rep'
 import { rigEffects, rigStats, type Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
+import type { TrackId } from '../race/layouts'
 import type { RideType } from './ridePlan'
 
 export type Offer = { rank: number; itemIds: string[] }
@@ -51,7 +52,7 @@ export type RideResult = {
   forfeited: boolean
 }
 
-export type RideReport = {
+export type RepReport = {
   rep: RepBreakdown
   repBefore: number
   repAfter: number
@@ -59,10 +60,13 @@ export type RideReport = {
   chainAfter: number
   chainBonusEligible: boolean
   qualifying: boolean
+  newOffers: Offer[]
+}
+
+export type RideReport = RepReport & {
   depthBefore: number
   depthAfter: number
   bossWon: boolean
-  newOffers: Offer[]
 }
 
 export function applyRide(profile: Profile, ride: RideResult, rideDay: string): { profile: Profile; report: RideReport } {
@@ -84,32 +88,54 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
     hustleMultiplier: effects.hustleMultiplier,
   })
 
+  const depthAfter = bossWon ? depthBefore + 1 : depthBefore
+  const earned = earnRep(profile, rep, chainUpdate, qualifying)
+  return {
+    profile: { ...earned.profile, depths: { ...profile.depths, [ride.type]: depthAfter } },
+    report: { ...earned.report, depthBefore, depthAfter, bossWon },
+  }
+}
+
+export type RaceResult = {
+  track: TrackId
+  laps: number
+  /** False if the rider quit before the finish line. */
+  finished: boolean
+  place: number
+  seconds: number
+  cardsPlayed: number
+  /** In finishing order. `seconds` is null for riders still on the road. */
+  standings: { name: string; you: boolean; seconds: number | null; meters: number }[]
+}
+
+/** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */
+export function applyRace(profile: Profile, race: RaceResult, rideDay: string): { profile: Profile; report: RepReport } {
+  const minutes = race.seconds / 60
+  const qualifying = minutes >= tuning.chainQualifyingMinutes
+  const chainUpdate = updateChain(profile.chain, rideDay, qualifying)
+  const rep = calculateRep({
+    challenges: [],
+    minutesRidden: minutes,
+    bossDepth: null,
+    raceRep: race.finished ? tuning.raceRepPerLap[race.place - 1]! * race.laps : 0,
+    chainLength: chainUpdate.chain.length,
+    chainBonusEligible: chainUpdate.bonusEligible,
+    chainMultiplier: item(profile.rig.dog).perk === 'chainRepDouble' ? 2 : 1,
+    hustleMultiplier: rigEffects(rigStats(profile.rig)).hustleMultiplier,
+  })
+  return earnRep(profile, rep, chainUpdate, qualifying)
+}
+
+/** Banks a finished Ride's Rep, Chain and any new Offers. */
+function earnRep(profile: Profile, rep: RepBreakdown, chainUpdate: ReturnType<typeof updateChain>, qualifying: boolean): { profile: Profile; report: RepReport } {
   const repAfter = profile.rep + rep.total
   const rideCount = profile.rideCount + 1
   const newOffers = offersFor(profile, repAfter, rideCount)
-
-  const depthAfter = bossWon ? depthBefore + 1 : depthBefore
   return {
-    profile: {
-      ...profile,
-      rep: repAfter,
-      chain: chainUpdate.chain,
-      pendingOffers: [...profile.pendingOffers, ...newOffers],
-      depths: { ...profile.depths, [ride.type]: depthAfter },
-      rideCount,
-    },
+    profile: { ...profile, rep: repAfter, chain: chainUpdate.chain, pendingOffers: [...profile.pendingOffers, ...newOffers], rideCount },
     report: {
-      rep,
-      repBefore: profile.rep,
-      repAfter,
-      chainBefore: profile.chain.length,
-      chainAfter: chainUpdate.chain.length,
-      chainBonusEligible: chainUpdate.bonusEligible,
-      qualifying,
-      depthBefore,
-      depthAfter,
-      bossWon,
-      newOffers,
+      rep, repBefore: profile.rep, repAfter, chainBefore: profile.chain.length, chainAfter: chainUpdate.chain.length,
+      chainBonusEligible: chainUpdate.bonusEligible, qualifying, newOffers,
     },
   }
 }

@@ -82,6 +82,39 @@ public class RaceTests
         Assert.AreEqual(4f, buffer.Sample(9f).dogMeters, 1e-4f);
     }
 
+    /// The real message, parsed by the real parser: a renamed field would silently put every rider at 0 m.
+    [Test]
+    public void Receive_ReadsEveryRivalInAFrame()
+    {
+        RaceFrame got = default;
+        void Keep(RaceFrame f) => got = f;
+        RaceMessages.FrameReceived += Keep;
+        try
+        {
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"phase\":\"race\",\"dogMeters\":812.5,\"inLine\":true,\"wide\":true,\"rivals\":[{\"meters\":815.9,\"cadence\":91,\"wide\":false},{\"meters\":700,\"cadence\":80,\"wide\":true}],\"shortcut\":\"none\",\"shortcutIndex\":-1}");
+        }
+        finally { RaceMessages.FrameReceived -= Keep; }
+        Assert.AreEqual(812.5f, got.dogMeters);
+        Assert.IsTrue(got.inLine && got.wide);
+        Assert.AreEqual(2, got.rivals.Length);
+        Assert.AreEqual(815.9f, got.rivals[0].meters, 1e-3f);
+        Assert.IsTrue(got.rivals[1].wide);
+    }
+
+    [Test]
+    public void Sample_MovesEachRivalWithoutChangingTheSentFrames()
+    {
+        var buffer = new FrameBuffer(delay: 0.1f);
+        var first = new[] { new RivalFrame { meters = 0f }, new RivalFrame { meters = 100f } };
+        var second = new[] { new RivalFrame { meters = 10f }, new RivalFrame { meters = 120f } };
+        buffer.Push(new RaceFrame { rivals = first }, 0f);
+        buffer.Push(new RaceFrame { rivals = second }, 0.1f);
+        var sampled = buffer.Sample(0.15f).rivals;
+        Assert.AreEqual(5f, sampled[0].meters, 1e-3f);
+        Assert.AreEqual(110f, sampled[1].meters, 1e-3f);
+        Assert.AreEqual(120f, second[1].meters);
+    }
+
     [Test]
     public void Resolve_UnmodeledItems_UsePlaceholders()
     {
