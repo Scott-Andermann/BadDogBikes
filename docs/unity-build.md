@@ -12,7 +12,7 @@ cd unity/BadDogRace
 | Copy art from `assets/runtime` into the project | `"$U" -batchmode -quit -projectPath . -executeMethod ArtSync.Sync` | `Assets/Resources/{Riders,Tracks}` |
 | Web demo (Expo web) | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildWebGL` | `public/unity/` (git-ignored) |
 | Mac preview player | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildMac` | `unity/builds/mac/` |
-| Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` for the other track |
+| Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` or `-raceTrack violet-heights` for the other tracks |
 | Unity tests | `"$U" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults <file>` | NUnit XML |
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |
 | iOS export | `-executeMethod RaceBuild.ExportIOS` | `unity/builds/ios-export` |

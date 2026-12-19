@@ -39,13 +39,18 @@ export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
 
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
-export function rivalRig(c: PlannedChallenge): { dog: string; bike: string; tint: string } {
+/** Who the Dog races: a Challenge's Rival or Boss, or the Ramp Test's Pacer. */
+export type Opponent = Pick<PlannedChallenge, 'isBoss' | 'tint'> | 'pacer'
+export const pacerTint = '#F5F0FA'
+
+export function rivalRig(c: Opponent): { dog: string; bike: string; tint: string } {
+  if (c === 'pacer') return { dog: 'greyhound', bike: 'paper-fixie', tint: pacerTint }
   return c.isBoss
     ? { dog: 'husky', bike: 'furnace-track', tint: c.tint }
     : { dog: 'greyhound', bike: 'alley-cruiser', tint: c.tint }
 }
 
-export function rigMessage(track: TrackId, rig: Rig, rival: PlannedChallenge | null): RigMsg {
+export function rigMessage(track: TrackId, rig: Rig, rival: Opponent | null): RigMsg {
   const r = rival && rivalRig(rival)
   return {
     v: 1,

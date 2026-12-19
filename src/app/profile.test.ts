@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChallengeResult } from '../game/ledger'
-import { applyRide, equip, newProfile, pickOffer, restoreProfile } from './profile'
+import { applyRampTest, applyRide, equip, newProfile, pickOffer, restoreProfile, setFtp } from './profile'
 
 const rec = (over: Partial<ChallengeResult>): ChallengeResult => ({
   grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, bonusRep: 0, repMultiplier: 1, ...over,
@@ -52,12 +52,40 @@ describe('applying a finished Ride', () => {
 describe('Depth per Region', () => {
   it('a Blue Hour Boss win deepens only Blue Hour', () => {
     const { profile } = applyRide(newProfile(), { type: 'Endurance', records: [bossWin], minutesRidden: 60, forfeited: false }, '2026-12-14')
-    expect(profile.depths).toEqual({ Threshold: 1, Endurance: 2 })
+    expect(profile.depths).toEqual({ Threshold: 1, Endurance: 2, 'VO2 Max': 1 })
   })
 
   it('keeps the Depth from a save made before Regions, and from one made after', () => {
     expect(restoreProfile({ rep: 900, depth: 4 })).toMatchObject({ rep: 900, depths: { Threshold: 4, Endurance: 1 } })
-    expect(restoreProfile({ depths: { Threshold: 2, Endurance: 3 } }).depths).toEqual({ Threshold: 2, Endurance: 3 })
+    expect(restoreProfile({ depths: { Threshold: 2, Endurance: 3 } }).depths).toEqual({ Threshold: 2, Endurance: 3, 'VO2 Max': 1 })
+  })
+})
+
+describe('Ramp Test and FTP', () => {
+  const test = { minutesRidden: 12, ftp: 280, bestMinuteWatts: 373 }
+
+  it('a finished Ramp Test keeps the Chain under 20 minutes, but leaves FTP for the rider to accept', () => {
+    const { profile, earnings } = applyRampTest(newProfile(), test, '2026-12-14')
+    expect(profile).toMatchObject({ ftp: 250, ftpSource: null, chain: { length: 1 } })
+    expect(earnings.rep).toMatchObject({ ridingRep: 24, chainRep: 25 })
+  })
+
+  it('a Ramp Test stopped before a full minute earns only its minutes', () => {
+    const { profile, earnings } = applyRampTest(newProfile(), { minutesRidden: 5, ftp: null, bestMinuteWatts: null }, '2026-12-14')
+    expect(profile.chain.length).toBe(0)
+    expect(earnings.rep.total).toBe(10)
+  })
+
+  it('saves a new FTP with its source, and refuses one no rider has', () => {
+    expect(setFtp(newProfile(), 279.6, 'tested')).toMatchObject({ ftp: 280, ftpSource: 'tested' })
+    const p = newProfile()
+    expect(setFtp(p, 0, 'entered')).toBe(p)
+    expect(setFtp(p, NaN, 'entered')).toBe(p)
+  })
+
+  it('asks riders with older saves for their FTP, once', () => {
+    expect(restoreProfile({ rep: 900, ftp: 250 }).ftpSource).toBeNull()
+    expect(restoreProfile({ ftp: 230, ftpSource: 'entered' })).toMatchObject({ ftp: 230, ftpSource: 'entered' })
   })
 })
 
