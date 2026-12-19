@@ -48,7 +48,8 @@ The whole file is never copied into the repo. Outputs hold meters from the start
 - Project to local meters, remove duplicates and single-point spikes, resample every 2 m, smooth position (about 6 m) and elevation (about 30 m) to remove GPS noise. *(call)*
 - Keep true slopes. Anything steeper than 25% after smoothing is treated as bad data, limited to 25% and reported. *(call)* The trainer simulates at most 15% (`sim.maxSlope`); the road and the speed still use the true slope.
 - All routes run one way, start to finish, including loops. The path is open.
-- **Roads ridden twice** (out-and-back, laps, crossings): GPS puts the second pass a few meters off the first. Where a later stretch runs within 12 m of an earlier one, parallel or opposite, and within 5 m of height, it moves onto the earlier line, blending over 40 m, and the road is drawn once. At a crossing within 5 m of height, only the height is matched. Larger height differences are bridges and stay separate. *(call)*
+- **Roads ridden twice** (out-and-back, laps, crossings): GPS puts the second pass a few meters off the first. Where a later stretch runs within 12 m of an earlier one, parallel or opposite, and within 5 m of height, it moves onto the earlier line, blending over 40 m, and the road is drawn once. At a crossing within 5 m of height, only the height is matched. Larger height differences are bridges and stay separate. Position always comes from distance, so two passes over one road never get confused. *(call)*
+- Climb is the sum of all rises on the final line, after smoothing and limiting.
 - All distances are 3D meters along the final line. Unity measures the path the same way, so the app and Unity agree.
 
 ### World
@@ -73,16 +74,16 @@ A synthetic demo route, **Hairpin Hill** (about 4 km, a climb, a fast descent wi
 ## Part 2: Route Ride
 
 - Home gets a **Routes** panel: name, km, climb, best time, and a Ride button per route.
-- **Speed is physical:** power, total mass, slope, rolling and air resistance, with momentum. It is `m·dv/dt = P·η/v − m·g·sinθ − Crr·m·g·cosθ − ½·ρ·CdA·v²`. Values: η 0.97, Crr 0.005, ρ 1.225, CdA 0.32, bike 8 kg. Speed stays between 0 and 80 km/h. *(call)* Rider weight is a profile setting, 75 kg by default, 35–180.
+- **Speed is physical:** power, total mass, slope, rolling and air resistance, with momentum. It is `m·dv/dt = P·η/v − m·g·sinθ − Crr·m·g·cosθ − ½·ρ·CdA·v²`. Values: η 0.97, Crr 0.005, ρ 1.225, CdA 0.32, bike 8 kg. Speed stays between 0 and 80 km/h, starts at 0, and the power term divides by at least 2 m/s so a standing start works. *(call)* The TypeScript simulation owns distance, speed and time; Unity only draws the distance it is sent. Rider weight is a profile setting, 75 kg by default, 35–180.
 - No warm-up, Plan, Challenges, Recovery, Rival, Shortcuts or Upgrades. Quitting is a Forfeit: riding and Chain Rep are kept, with no finish or best time.
 - HUD: speed, watts, slope, distance left, elapsed time including penalties.
 - Finish time = riding time + time penalties. The best finish time per route is saved.
-- Rep *(call)*: the usual 2 per minute, Chain and Hustle, plus for finishing 5 per km and 0.5 per meter climbed, and 50 for beating an earlier best.
-- Simulated rider: PEDAL rides 75% FTP, PUSH 115% while the legs last, and letting go coasts at 0 W. An "×5" demo button fast-forwards, and drops to ×1 from 5 s before a braking zone until the corner's end. *(call)*
+- Rep *(call)*: the usual 2 per minute, Chain and Hustle, plus for finishing 5 per km and 0.5 per meter climbed, and 50 for beating an earlier best (not for a first finish). A Forfeit gets none of the finishing Rep. Best times include penalties.
+- Simulated rider: PEDAL rides 75% FTP, PUSH 115% while the legs last, and letting go coasts at 0 W, which is how the demo rider brakes. An "×5" demo button fast-forwards, and drops to ×1 from 5 s before a braking zone until the corner's end. *(call)*
 
 ## Part 3: Speed Traps
 
-**Where:** a corner that turns at least 45° with a safe speed of 40 km/h or less, where safe speed = √(3.4 m/s² × radius), rounded down to a whole km/h, never under 12. Corners less than 30 m apart become one trap with the lower speed. Corners approached up a climb steeper than 4% get none, since nobody arrives fast. *(call)*
+**Where:** a corner is an unbroken stretch where the line's radius, measured over 12 m, is 60 m or less. It starts and ends at that stretch's ends, and its radius is the tightest one in it. It gets a trap if it turns at least 45° and has a safe speed of 40 km/h or less, where safe speed = √(3.4 m/s² × radius), rounded down to a whole km/h, never under 12. Two corners become one trap with the lower speed if they are less than 30 m apart, or if the road between them is too short to slow from the first target to the second. Corners approached up a climb steeper than 4% get none, since nobody arrives fast. *(call)*
 
 **Braking zone:** ends where the corner starts. Its length is enough to slow from the fastest likely approach (45 km/h, plus 5 per 1% of descent, at most 80) at 1.0 m/s², plus 1.5 s. It is cut short by the previous corner's end. *(call)*
 
@@ -95,7 +96,7 @@ A synthetic demo route, **Hairpin Hill** (about 4 km, a climb, a fast descent wi
 ```
 
 - A trap judges once. After CLEARED it never brakes or penalizes again on that pass, even if the rider speeds up. A rider already at or under the target when entering is cleared without feeling any resistance.
-- Easing off is what slows the Dog. In the zone, above target speed, an extra deceleration of `1.8 m/s² × (1 − watts / (50% FTP))` applies, never below 0. Coasting brakes fully; pushing on at half of FTP or more cancels it. *(call)* Without this, max resistance would raise watts and make the Dog faster.
+- Easing off is what slows the Dog. In the zone, above target speed, an extra deceleration of `level × (1.8 m/s² + g × downhill slope) × (1 − watts / (50% FTP))` applies, never below 0. The downhill part cancels gravity, so every trap can be cleared by coasting, however steep the descent. `level` is the 1.5 s ramp. Coasting brakes fully; pushing on at half of FTP or more cancels it. *(call)* Without this, max resistance would raise watts and make the Dog faster.
 - Penalty: 2 s plus 0.5 s per km/h over, at most 10 s, with 1 km/h of tolerance. *(call)*
 - Resistance is one pure function's output: simulate a slope, or brake at level 0–1. The Trainer Link can send it later. Brake level drops to 0 the moment the trap is judged.
 - The ride screen shows the target speed and a clear result. Color is never the only signal.
