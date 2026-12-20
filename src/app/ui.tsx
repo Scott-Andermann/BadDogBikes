@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { itemArt } from '../design/itemArt'
 import { color, displayFont, grades, radius, space, touch, type Grade } from '../design/theme'
@@ -32,6 +32,47 @@ export function Button({ label, accessibilityLabel, onPress, kind = 'primary', d
     </Pressable>
   )
 }
+
+export function ScreenHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.sm }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack}
+        style={({ pressed }) => ({ width: touch.minimum, height: touch.minimum, borderRadius: radius.control, backgroundColor: pressed ? color.raised : color.panel, alignItems: 'center', justifyContent: 'center' })}>
+        <Text style={{ color: color.text, fontSize: 28, lineHeight: 32 }}>‹</Text>
+      </Pressable>
+      <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, color: color.text, fontFamily: displayFont, fontSize: 26 }}>{title}</Text>
+    </View>
+  )
+}
+
+/** A square − or + button. Holding it down repeats it. */
+export function Step({ label, glyph, disabled, onPress }: { label: string; glyph: string; disabled: boolean; onPress: () => void }) {
+  const latest = useRef(onPress)
+  latest.current = onPress
+  const repeat = useRef<ReturnType<typeof setInterval>>(undefined)
+  const stop = () => clearInterval(repeat.current)
+  useEffect(() => { if (disabled) stop() }, [disabled])
+  useEffect(() => stop, [])
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
+      delayLongPress={400} onLongPress={() => { stop(); repeat.current = setInterval(() => latest.current(), 90) }} onPressOut={stop}
+      style={({ pressed }) => ({ width: 48, height: 48, borderRadius: radius.control, borderWidth: 1.5, borderColor: color.outline, backgroundColor: pressed ? color.raised : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 })}>
+      <Text style={{ color: color.text, fontSize: 24, fontWeight: '700' }}>{glyph}</Text>
+    </Pressable>
+  )
+}
+
+export const Toggle = ({ label, note, on, onPress }: { label: string; note: string; on: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.minimum }}>
+    <View style={{ flex: 1 }}>
+      <P style={{ fontWeight: '700' }}>{label}</P>
+      <P dim style={{ fontSize: 14 }}>{note}</P>
+    </View>
+    <View style={{ width: 54, height: 32, borderRadius: 16, padding: 3, backgroundColor: on ? color.connected : color.raised, alignItems: on ? 'flex-end' : 'flex-start' }}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: on ? color.onPrimary : color.text }} />
+    </View>
+  </Pressable>
+)
 
 export const H = ({ children, size = 'heading' }: { children: ReactNode; size?: 'title' | 'heading' | 'sub' }) => (
   <Text style={size === 'title' ? s.title : size === 'heading' ? s.heading : s.sub}>{children}</Text>
@@ -109,6 +150,7 @@ export function StatChips({ stats }: { stats: StatLine }) {
 }
 
 export const s = StyleSheet.create({
+  page: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: space.lg, gap: space.md },
   panel: { backgroundColor: color.panel, borderRadius: radius.panel, padding: space.lg, gap: space.md },
   button: { minHeight: touch.minimum, borderRadius: radius.control, paddingHorizontal: space.xl, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 17, fontWeight: '700' },

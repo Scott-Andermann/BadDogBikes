@@ -36,7 +36,7 @@ export function SummaryScreen({ ride, report, testDue, onRampTest, onKennel, onH
       {report.newOffers.some((o) => o.bonus) && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
           <H>Depth {report.depthAfter} reached</H>
-          <P>You earned a bonus prize: pick new gear in the Kennel.</P>
+          <P>You earned a bonus prize: pick new gear in the Garage.</P>
           <Button label="Choose now" onPress={onKennel} />
         </Panel>
       )}

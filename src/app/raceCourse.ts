@@ -1,8 +1,9 @@
 // Every road a Race can be held on: the Region tracks, and the imported Routes with their hills and Speed Traps.
+import { art } from '../design/art'
 import { color, regions } from '../design/theme'
 import { layouts, type TrackId } from '../race/layouts'
 import type { RaceTrackId } from '../race/protocol'
-import { maxLaps, routeById, routes, type RouteLayout } from '../race/routes'
+import { routeById, routes, type RouteLayout } from '../race/routes'
 import { track } from '../race/trackProgress'
 import { lapSeconds } from '../racing/routeRace'
 
@@ -10,28 +11,41 @@ export type RaceCourse = {
   id: RaceTrackId
   name: string
   accent: string
+  /** What its scenery looks like. */
+  art: number
   lapMeters: number
-  lapChoices: number[]
+  /** Meters climbed in one lap. */
+  climbMeters: number
+  /** One on a Route that isn't a loop. */
+  maxLaps: number
   /** Null on a Region track. */
   route: RouteLayout | null
 }
 
-const looks: Record<TrackId, { name: string; accent: string }> = { furnace: regions.Threshold, 'blue-hour': regions.Endurance, 'violet-heights': regions['VO2 Max'] }
+const looks: Record<TrackId, { name: string; accent: string; art: number }> = {
+  furnace: { ...regions.Threshold, art: art.regionThreshold },
+  'blue-hour': { ...regions.Endurance, art: art.regionEndurance },
+  'violet-heights': { ...regions['VO2 Max'], art: art.regionVO2 },
+}
 
 const routeCourse = (route: RouteLayout): RaceCourse => ({
   id: route.id as RaceTrackId,
   name: route.name,
   accent: color.text,
+  // Every imported Route is built in the Blue Hour theme.
+  art: art.regionEndurance,
   lapMeters: route.lengthMeters,
-  // Loops are often shorter than a Region track's 8 km lap, so they offer more of them.
-  lapChoices: [1, 3, 5, 10].filter((laps) => laps <= maxLaps(route)),
+  climbMeters: route.climbMeters,
+  maxLaps: route.loop ? Number.MAX_SAFE_INTEGER : 1,
   route,
 })
 
-export const trackCourses: RaceCourse[] = (Object.keys(looks) as TrackId[]).map((id) => ({
-  id, ...looks[id], lapMeters: layouts[id].lapMeters, lapChoices: [1, 2, 3, 5], route: null,
+const trackCourses: RaceCourse[] = (Object.keys(looks) as TrackId[]).map((id) => ({
+  id, ...looks[id], lapMeters: layouts[id].lapMeters,
+  climbMeters: 0, // only their Shortcuts have hills, and a Race doesn't use those
+  maxLaps: Number.MAX_SAFE_INTEGER, route: null,
 }))
-export const routeCourses: RaceCourse[] = routes.map(routeCourse)
+export const raceCourses: RaceCourse[] = [...trackCourses, ...routes.map(routeCourse)]
 
 export function raceCourse(id: RaceTrackId): RaceCourse {
   const route = routeById(id)
@@ -41,3 +55,9 @@ export function raceCourse(id: RaceTrackId): RaceCourse {
 /** About how long a Race takes, in minutes. */
 export const raceMinutes = (course: RaceCourse, laps: number, rider: { ftp: number; riderKg: number }): number =>
   (laps * (course.route ? lapSeconds({ layout: course.route, ...rider }) : course.lapMeters / track.metersPerSecond)) / 60
+
+export function raceLaps(course: RaceCourse, text: string): number | null {
+  const laps = Number(text)
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(laps) || laps < 1) return null
+  return Math.min(laps, course.maxLaps)
+}

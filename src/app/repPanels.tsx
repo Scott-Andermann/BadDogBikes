@@ -14,7 +14,7 @@ export function RankUp({ report, onKennel }: { report: Earnings; onKennel: () =>
   return (
     <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
       <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: pick your new gear in the Kennel.` : 'Nothing left to unlock. Legend status!'}</P>
+      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: pick your new gear in the Garage.` : 'Nothing left to unlock. Legend status!'}</P>
       {offers > 0 && <Button label="Choose now" onPress={onKennel} />}
     </Panel>
   )

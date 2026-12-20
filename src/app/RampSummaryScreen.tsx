@@ -54,7 +54,7 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
         <Panel>
           <H size="sub">Every Depth starts again at 1</H>
           <P dim>Reach Depth {tuning.depthGoal} in a Region for a bonus prize.</P>
-          {bonus && <P>FTP test bonus earned. Pick it in the Kennel.</P>}
+          {bonus && <P>FTP test bonus earned. Pick it in the Garage.</P>}
         </Panel>
       )}
 
@@ -63,7 +63,7 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
         <P dim>{ride.minutesRidden} min ridden{earnings.rep.chainRep > 0 ? ` · +${earnings.rep.chainRep} for the Chain` : ''}</P>
         <IconRow source={icons.chain}><P>Chain {earnings.chainAfter}</P></IconRow>
         {rank > rankForRep(earnings.repBefore) && (
-          <P>Rank {rank} · {rankName(rank)}{offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Kennel.` : ''}</P>
+          <P>Rank {rank} · {rankName(rank)}{offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Garage.` : ''}</P>
         )}
       </Panel>
     </ScrollView>

@@ -32,7 +32,11 @@ export type Profile = {
   dayOffset: number
   ftp: number
   ftpSource: FtpSource | null
+  /** Has finished a Ramp Test, whatever FTP they ride with now. */
+  ftpTested: boolean
   riderKg: number
+  /** Play cards in a Race by voice. */
+  voiceCards: boolean
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
 }
@@ -52,9 +56,14 @@ export const newProfile = (): Profile => ({
   dayOffset: 0,
   ftp: 250,
   ftpSource: null,
+  ftpTested: false,
   riderKg: 75,
+  voiceCards: false,
   routeBests: {},
 })
+
+export const ftpNote = ({ ftpTested, ftpSource }: Pick<Profile, 'ftpTested' | 'ftpSource'>): string =>
+  ftpSource === 'tested' ? 'From your FTP Test' : `${ftpSource === 'estimated' ? 'Estimated from weight' : 'Entered by hand'}${ftpTested ? '' : ', not tested yet'}`
 
 export const riderKgRange = { min: 35, max: 180 } as const
 
@@ -79,6 +88,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
     riderKg,
     chain: rest.chain ? restoreChain(rest.chain) : fresh.chain,
     chainGoal: validChainGoal(rest.chainGoal) ? rest.chainGoal : fresh.chainGoal,
+    ftpTested: rest.ftpTested === true || rest.ftpSource === 'tested',
     routeBests: usableBests(rest.routeBests),
     depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths },
   }
@@ -234,6 +244,8 @@ export type RaceResult = {
   finished: boolean
   place: number
   seconds: number
+  /** Ridden alone before the start. Not part of the Race's time. */
+  warmupSeconds: number
   cardsPlayed: number
   /** In finishing order. `seconds` includes Time Penalties, and is null for riders still on the road. */
   standings: { name: string; you: boolean; seconds: number | null; penaltySeconds: number; meters: number }[]
@@ -241,7 +253,7 @@ export type RaceResult = {
 
 /** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */
 export function applyRace(profile: Profile, race: RaceResult, rideDay: string): { profile: Profile; report: Earnings } {
-  const minutesRidden = race.seconds / 60
+  const minutesRidden = (race.warmupSeconds + race.seconds) / 60
   const { profile: next, earnings } = earn(profile, {
     records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
     raceRep: race.finished ? Math.round(tuning.raceRepPerLap[race.place - 1]! * race.laps * Math.min(1, race.lapMeters / tuning.raceLapMeters)) : 0,
@@ -256,7 +268,7 @@ export function applyRampTest(profile: Profile, ride: RampRide, rideDay: string)
   const qualifying = finished || ride.minutesRidden >= tuning.chainQualifyingMinutes
   const earned = earn(profile, { records: [], minutesRidden: ride.minutesRidden, bossDepth: null, qualifying }, rideDay)
   if (!finished) return earned
-  const reset = { ...earned.profile, depths: freshDepths() }
+  const reset = { ...earned.profile, ftpTested: true, depths: freshDepths() }
   return ftpTestDue(profile) ? grantBonus(reset, earned.earnings, 'ftpTest') : { profile: reset, earnings: earned.earnings }
 }
 

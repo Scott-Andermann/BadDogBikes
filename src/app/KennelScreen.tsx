@@ -18,11 +18,11 @@ const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 const shelf = (slot: Slot, owned: readonly string[]): Item[] =>
   catalog.filter((i) => i.slot === slot).sort((a, b) => Number(owned.includes(b.id)) - Number(owned.includes(a.id)) || a.tier - b.tier)
 
-export function KennelScreen({ profile, startSlot, onChange, onBack }: { profile: Profile; startSlot: Slot; onChange: (p: Profile) => void; onBack: () => void }) {
+export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; onChange: (p: Profile) => void; onBack: () => void }) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const offer = profile.pendingOffers[0]
-  const [slot, setSlot] = useState<Slot>(startSlot)
+  const [slot, setSlot] = useState<Slot>('dog')
   /** An item being tried on that the rider doesn't own (yet). */
   const [trying, setTrying] = useState<string | null>(offer?.itemIds[0] ?? null)
   /** The Rig before the last change, so the stat bars can show the difference. */
