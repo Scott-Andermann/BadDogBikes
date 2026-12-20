@@ -12,7 +12,7 @@ export function describeRide(entry: RideEntry): { title: string; outcome: string
   switch (entry.kind) {
     case 'training':
       return {
-        title: `${entry.rideType} Ride`,
+        title: `${entry.rideType} Ride · Depth ${entry.depth}`,
         outcome: entry.forfeited ? 'Forfeited'
           : `${entry.bossWon ? 'Boss beaten · ' : ''}${entry.passes}/${entry.challenges} Passes`,
       }

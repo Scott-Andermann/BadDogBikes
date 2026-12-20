@@ -28,7 +28,7 @@ beforeEach(() => AsyncStorage.clear())
 describe('entry builders', () => {
   it('keeps a Forfeited Ride Forfeited, with the Rep it kept', () => {
     const ride = { type: 'Threshold', records: [{ passed: true }, { passed: false }], minutesRidden: 20, forfeited: true } as RideResult
-    expect(trainingEntry(ride, { ...earnings(300), depthAfter: 4, bossWon: false } as RideReport, 5)).toMatchObject({
+    expect(trainingEntry(ride, { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: false } as RideReport, 5)).toMatchObject({
       kind: 'training', forfeited: true, passes: 1, challenges: 2, depth: 4, rep: 300, minutesRidden: 20, averageWatts: null, fitFile: null,
     })
     expect(routeEntry({ ...route, finishSeconds: null }, routeReport, 5)).toMatchObject({ kind: 'route', finishSeconds: null })
@@ -44,7 +44,7 @@ describe('saveRide and loadRides', () => {
   it('lists Rides newest first and writes the FIT file the entry names', async () => {
     const { files, written } = fakeFiles()
     const older = routeEntry(route, routeReport, Date.UTC(2026, 11, 18, 9))
-    const newer = trainingEntry({ type: 'Endurance', records: [], minutesRidden: 30, forfeited: false } as RideResult, { ...earnings(5), depthAfter: 1, bossWon: false } as RideReport, Date.UTC(2026, 11, 19, 9))
+    const newer = trainingEntry({ type: 'Endurance', records: [], minutesRidden: 30, forfeited: false } as RideResult, { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport, Date.UTC(2026, 11, 19, 9))
     await saveRide(newer, recording([150, 160]), files)
     await saveRide(older, undefined, files)
     const rides = await loadRides()

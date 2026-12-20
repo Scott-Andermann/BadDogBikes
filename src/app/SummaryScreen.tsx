@@ -54,7 +54,6 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
         </Panel>
       </View>
 
-
       {ride.recording && <ExportFitButton onExport={() => exportRideFit(ride.recording!)} />}
 
       <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />

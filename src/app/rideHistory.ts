@@ -25,7 +25,7 @@ type Common = {
 }
 
 export type RideEntry = Common & (
-  | { kind: 'training'; rideType: RideType; depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean }
+  | { kind: 'training'; rideType: RideType; /** The Depth ridden, not the one a Boss win opened. */ depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean }
   | { kind: 'race'; course: RaceTrackId; laps: number; finished: boolean; place: number; fieldSize: number; seconds: number }
   | { kind: 'route'; routeId: string; laps: number; finishSeconds: number | null; isBest: boolean }
   | { kind: 'ramp'; ftp: number | null }
@@ -42,7 +42,7 @@ const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings,
 
 export const trainingEntry = (ride: RideResult, report: RideReport, finishedAtMs: number): RideEntry => ({
   ...common(finishedAtMs, ride.minutesRidden, report, ride.recording),
-  kind: 'training', rideType: ride.type, depth: report.depthAfter, passes: ride.records.filter((r) => r.passed).length,
+  kind: 'training', rideType: ride.type, depth: report.depthBefore, passes: ride.records.filter((r) => r.passed).length,
   challenges: ride.records.length, bossWon: report.bossWon, forfeited: ride.forfeited,
 })
 
@@ -119,19 +119,15 @@ const readable = (value: unknown): value is RideEntry => {
     && kinds.includes(entry.kind as string) && (entry.fitFile === null || typeof entry.fitFile === 'string')
 }
 
-/** Newest first. An entry that cannot be read is left out and does not hide the others. */
+/** Newest first. An entry that cannot be read is left out and does not hide the others. Throws if storage itself fails. */
 export async function loadRides(): Promise<RideEntry[]> {
-  try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(keyPrefix))
-    const pairs = await AsyncStorage.multiGet(keys)
-    return pairs
-      .flatMap(([, raw]) => {
-        try { const entry: unknown = JSON.parse(raw ?? 'null'); return readable(entry) ? [entry] : [] } catch { return [] }
-      })
-      .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
-  } catch {
-    return []
-  }
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(keyPrefix))
+  const pairs = await AsyncStorage.multiGet(keys)
+  return pairs
+    .flatMap(([, raw]) => {
+      try { const entry: unknown = JSON.parse(raw ?? 'null'); return readable(entry) ? [entry] : [] } catch { return [] }
+    })
+    .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
 }
 
 /** Saves a finished Ride as it ends, and says so if it could not be kept. The summary opens either way. */

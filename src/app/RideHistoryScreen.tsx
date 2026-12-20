@@ -26,15 +26,18 @@ function RideRow({ entry }: { entry: RideEntry }) {
 
 export function RideHistoryScreen({ onBack }: { onBack: () => void }) {
   const [rides, setRides] = useState<RideEntry[] | null>(null)
-  useEffect(() => { void loadRides().then(setRides) }, [])
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { loadRides().then(setRides, () => setFailed(true)) }, [])
 
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <View style={{ padding: space.lg, paddingBottom: space.sm }}>
         <H size="title">Ride history</H>
       </View>
-      {rides === null ? (
-        <ActivityIndicator color={color.primary} style={{ margin: space.xl }} />
+      {failed ? (
+        <P dim style={{ flex: 1, padding: space.lg }}>Your Rides could not be read. Go back and try again.</P>
+      ) : rides === null ? (
+        <ActivityIndicator color={color.primary} style={{ flex: 1 }} />
       ) : (
         <FlatList
           style={{ flex: 1 }}
