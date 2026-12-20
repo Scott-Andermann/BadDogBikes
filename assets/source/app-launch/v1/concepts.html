@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>badDogBikes launch concepts</title>
+<style>
+body { margin: 0; color: var(--foreground, #180f24); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 850px; margin: auto; }
+section { padding: 14px 0 18px; border-bottom: 1px solid var(--border, #ddd3e2); }
+section:last-child { border-bottom: 0; }
+h2 { margin: 0 0 3px; font-size: 21px; letter-spacing: -.04em; }
+p { margin: 0 0 12px; color: var(--muted-foreground, inherit); font-size: 13px; }
+.variants { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 12px; }
+figure { display: grid; grid-template-rows: 174px auto; justify-items: center; align-items: center; gap: 5px; margin: 0; min-width: 0; }
+figcaption { font-size: 12px; font-weight: 650; text-align: center; }
+.icon-pair { display: flex; align-items: end; justify-content: center; gap: 8px; width: 100%; }
+.icon { flex: 0 0 auto; display: grid; place-items: center; width: min(64%, 115px); aspect-ratio: 1; border-radius: 23%; overflow: hidden; position: relative; container-type: inline-size; box-shadow: inset 0 0 0 1px #a08aac55; }
+.icon.small { width: min(29%, 44px); }
+.terrier .light { background: #ff786a; }
+.terrier .dark { background: #180f24; }
+.chainring .light { background: #f5f0fa; color: #180f24; }
+.chainring .dark { background: #180f24; color: #ff786a; }
+.blue-hour .light { background: #e7dcf5; }
+.blue-hour .dark { background: #18224a; }
+.portrait { width: 89%; display: block; }
+.terrier .dark .portrait { filter: drop-shadow(0 0 2px #b9acc9); }
+.rider { width: 85%; display: block; position: relative; z-index: 1; }
+.blue-hour .icon::before { content: ""; position: absolute; width: 63%; aspect-ratio: 1; border-radius: 50%; background: #ffae9d; top: 12%; right: 11%; }
+.blue-hour .icon.dark::before { background: #5269a4; }
+.phone { width: 92px; aspect-ratio: 9/16; border-radius: 13px; box-sizing: border-box; border: 2px solid #b9acc9; overflow: hidden; position: relative; display: grid; place-content: center; justify-items: center; gap: 4px; color: #f5f0fa; background: #180f24; isolation: isolate; }
+.phone .portrait { width: 71%; }
+.phone .wordmark { font-size: 12px; font-weight: 900; letter-spacing: -.055em; line-height: 1; z-index: 2; }
+.terrier .phone { background: radial-gradient(circle at 50% 45%, #44213d, #180f24 64%); }
+.terrier .phone::before, .chainring .phone::before { content: ""; width: 15px; height: 2px; border-radius: 4px; background: #ff786a; position: absolute; bottom: 20%; left: calc(50% - 7px); }
+.chainring .phone { background: linear-gradient(155deg, #ffa18c, #ff786a 58%, #f36762); color: #180f24; container-type: inline-size; }
+.chainring .phone::after { content: ""; position: absolute; z-index: -1; width: 155%; height: 34%; top: 32%; left: -25%; transform: rotate(-18deg); background: repeating-linear-gradient(180deg, #180f241f 0 1px, transparent 1px 7px); mask-image: linear-gradient(90deg, #000, transparent 82%); }
+.chainring .phone::before { background: #180f24; }
+.phone .mark { width: 57%; margin-bottom: 5px; }
+.mark { position: relative; width: 71%; aspect-ratio: 1; display: grid; place-items: center; transform: rotate(-13deg); }
+.mark::before { content: ""; position: absolute; inset: 0; background: currentColor; clip-path: polygon(42% 0,58% 0,62% 9%,72% 13%,81% 10%,91% 20%,88% 29%,92% 39%,100% 42%,100% 58%,92% 62%,88% 72%,91% 81%,81% 91%,72% 88%,62% 92%,58% 100%,42% 100%,38% 92%,28% 88%,19% 91%,9% 81%,12% 72%,8% 62%,0 58%,0 42%,8% 38%,12% 28%,9% 19%,19% 9%,28% 12%,38% 8%); }
+.mark::after { content: ""; position: absolute; width: 75%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--cutout) 59%, transparent 60%), conic-gradient(from 16deg, var(--rim) 0 88deg, transparent 89deg 172deg, var(--rim) 173deg 205deg, transparent 206deg); }
+.light .mark { --cutout: #f5f0fa; --rim: #ff786a; }
+.dark .mark { --cutout: #180f24; --rim: #54ddf0; }
+.phone .mark { --cutout: #ff8b76; --rim: #f5f0fa; }
+.paw { position: absolute; inset: 0; z-index: 1; }
+.paw i { display: block; position: absolute; background: currentColor; }
+.paw i:nth-child(1) { width: 31%; height: 23%; left: 34.5%; top: 51%; border-radius: 52% 52% 36% 36%; }
+.paw i:nth-child(2) { width: 11%; height: 15%; left: 27%; top: 37%; border-radius: 50%; transform: rotate(-25deg); }
+.paw i:nth-child(3) { width: 11%; height: 16%; left: 39%; top: 28%; border-radius: 50%; transform: rotate(-9deg); }
+.paw i:nth-child(4) { width: 11%; height: 16%; left: 52%; top: 28%; border-radius: 50%; transform: rotate(9deg); }
+.paw i:nth-child(5) { width: 11%; height: 15%; left: 64%; top: 37%; border-radius: 50%; transform: rotate(25deg); }
+.blue-hour .phone { background: linear-gradient(180deg, #180f24 7%, #180f2444 65%, #180f2400 77%, #180f24 100%), url("../../neon-alley-v1/scene-canal.png") center/auto 100%; }
+.blue-hour .phone .wordmark { position: absolute; top: 21%; }
+.blue-hour .phone .rider { position: absolute; width: 76%; left: 12%; bottom: 19%; }
+@media (max-width: 480px) {
+  .variants { gap: 5px; grid-template-columns: 1fr 1fr 1fr; }
+  .icon-pair { align-items: center; flex-direction: column; gap: 6px; }
+  .icon { width: min(88%, 75px); }
+  .icon.small { width: 34px; }
+  figure { grid-template-rows: 164px auto; }
+  .phone { width: min(92px, 100%); }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="terrier">
+    <h2>Terrier Grin</h2>
+    <p>The club mascot on hot coral and deep plum. A centered portrait carries the splash.</p>
+    <div class="variants">
+      <figure><div class="icon-pair"><div class="icon light"><img class="portrait" src="../../neon-alley-v1/portrait.png" alt="Terrier with a coral bandana"></div><div class="icon small light" aria-hidden="true"><img class="portrait" src="../../neon-alley-v1/portrait.png" alt=""></div></div><figcaption>Light icon</figcaption></figure>
+      <figure><div class="icon-pair"><div class="icon dark"><img class="portrait" src="../../neon-alley-v1/portrait.png" alt="Terrier with a coral bandana"></div><div class="icon small dark" aria-hidden="true"><img class="portrait" src="../../neon-alley-v1/portrait.png" alt=""></div></div><figcaption>Dark icon</figcaption></figure>
+      <figure><div class="phone"><img class="portrait" src="../../neon-alley-v1/portrait.png" alt="Terrier mascot on plum"><div class="wordmark">badDogBikes</div></div><figcaption>Splash screen</figcaption></figure>
+    </div>
+  </section>
+  <section class="chainring">
+    <h2>Club Chainring</h2>
+    <p>A tilted BMX chainring with a two-stripe rim accent. Diagonal track lines carry the badge across the coral splash.</p>
+    <div class="variants">
+      <figure><div class="icon-pair"><div class="icon light" role="img" aria-label="Plum chainring with a paw"></div><div class="icon small light" aria-hidden="true"></div></div><figcaption>Light icon</figcaption></figure>
+      <figure><div class="icon-pair"><div class="icon dark" role="img" aria-label="Coral chainring with a paw"></div><div class="icon small dark" aria-hidden="true"></div></div><figcaption>Dark icon</figcaption></figure>
+      <figure><div class="phone"><div class="wordmark">badDogBikes</div></div><figcaption>Splash screen</figcaption></figure>
+    </div>
+  </section>
+  <section class="blue-hour">
+    <h2>Blue Hour Ride</h2>
+    <p>The terrier and coral BMX against a peach sun or blue moon. The splash opens on the canal.</p>
+    <div class="variants">
+      <figure><div class="icon-pair"><div class="icon light"><img class="rider" src="../../neon-alley-v1/ride.png" alt="Terrier riding a coral BMX in front of a peach sun"></div><div class="icon small light" aria-hidden="true"><img class="rider" src="../../neon-alley-v1/ride.png" alt=""></div></div><figcaption>Light icon</figcaption></figure>
+      <figure><div class="icon-pair"><div class="icon dark"><img class="rider" src="../../neon-alley-v1/ride.png" alt="Terrier riding a coral BMX in front of a blue moon"></div><div class="icon small dark" aria-hidden="true"><img class="rider" src="../../neon-alley-v1/ride.png" alt=""></div></div><figcaption>Dark icon</figcaption></figure>
+      <figure><div class="phone"><div class="wordmark">badDogBikes</div><img class="rider" src="../../neon-alley-v1/ride.png" alt="BMX rider alongside the Blue Hour canal"></div><figcaption>Splash screen</figcaption></figure>
+    </div>
+  </section>
+</main>
+<template id="chainring"><div class="mark" aria-hidden="true"><span class="paw"><i></i><i></i><i></i><i></i><i></i></span></div></template>
+<script>
+const chainring = document.querySelector('#chainring');
+for (const surface of document.querySelectorAll('.chainring .icon, .chainring .phone')) {
+  surface.prepend(chainring.content.cloneNode(true));
+}
+</script>
+</body>
+</html>

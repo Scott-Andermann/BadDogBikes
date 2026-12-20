@@ -5,6 +5,7 @@
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#180F24",
+    "icon": "./assets/runtime/club-chainring/v1/icon-light.png",
     "plugins": [
       "expo-status-bar",
       "@azesmway/react-native-unity",
@@ -19,6 +20,14 @@
       "expo-font",
       "expo-sharing",
       [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FF786A",
+          "image": "./assets/runtime/club-chainring/v1/splash.png",
+          "imageWidth": 248
+        }
+      ],
+      [
         "react-native-ble-plx",
         {
           "isBackgroundEnabled": false,
@@ -31,10 +40,19 @@
       "bundleIdentifier": "com.baddogbikes.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "icon": {
+        "light": "./assets/runtime/club-chainring/v1/icon-light.png",
+        "dark": "./assets/runtime/club-chainring/v1/icon-dark.png"
       }
     },
     "android": {
-      "package": "com.baddogbikes.app"
+      "package": "com.baddogbikes.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/runtime/club-chainring/v1/android-foreground.png",
+        "monochromeImage": "./assets/runtime/club-chainring/v1/android-monochrome.png",
+        "backgroundColor": "#F5F0FA"
+      }
     },
     "version": "0.1.0",
     "scheme": "baddogbikes",
