@@ -1,5 +1,6 @@
 // Every balance number for Rigs, Rep, Chain and Club Ranks lives here.
 export const tuning = {
+  /** Every stat but Hustle stops here. */
   statMax: 10,
   burstPerPoint: 0.05,
   baseShortcuts: 1,
@@ -13,6 +14,8 @@ export const tuning = {
   streakMultiplierCap: 2,
   streakMultiplierCapRaised: 2.5,
   repPerMinute: 2,
+  /** Challenge Rep per Plan minute for a Ride with every Challenge passed, in any Region. */
+  challengeRepPerMinute: 7,
   ridingRepPerk: 1.5,
   lossRepPerk: 2,
   lastChallengePerk: 2,
@@ -28,7 +31,11 @@ export const tuning = {
   routeBestRep: 50,
 
   chainQualifyingMinutes: 20,
-  chainRestDaysAllowed: 1,
+  /** Ride days a week that keep the Chain; the rider picks. */
+  chainGoal: { min: 1, max: 7, initial: 3 },
+
+  /** The Depth that earns a bonus Offer, and in every Region asks for a fresh FTP test. */
+  depthGoal: 8,
 
   rankRepFactor: 250,
   maxTieredRank: 20,

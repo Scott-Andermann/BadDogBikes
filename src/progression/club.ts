@@ -61,14 +61,15 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
   return copy
 }
 
-export function makeOffer(rank: number, ownedIds: readonly string[], seed: number): string[] {
+/** `dogs` decides whether to offer Dogs first; a Rank's own Offer does so every fifth Rank. */
+export function makeOffer(rank: number, ownedIds: readonly string[], seed: number, dogs: boolean = isDogRank(rank)): string[] {
   const owned = new Set(ownedIds)
   const random = seededRandom(seed * 7919 + rank)
   const unowned = catalog.filter((i) => !owned.has(i.id))
 
-  if (isDogRank(rank)) {
-    const dogs = unowned.filter((i) => i.slot === 'dog')
-    if (dogs.length > 0) return shuffled(dogs, random).slice(0, tuning.offerSize).map((i) => i.id)
+  if (dogs) {
+    const pack = unowned.filter((i) => i.slot === 'dog')
+    if (pack.length > 0) return shuffled(pack, random).slice(0, tuning.offerSize).map((i) => i.id)
   }
 
   const legend = rank > tuning.maxTieredRank

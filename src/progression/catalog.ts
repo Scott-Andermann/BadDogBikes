@@ -50,16 +50,16 @@ export const catalog: readonly Item[] = [
   // Dogs
   dog('terrier', 'Terrier', 0, { burst: 2 }, '#FF786A', 'firstShortcutDouble', 'First Shortcut of each Run gains double ground'),
   dog('greyhound', 'Greyhound', 0, { lungs: 2 }, '#72B8FF', 'extraShield', '+1 Streak Shield each Run'),
-  dog('corgi', 'Corgi', 5, { nose: 2 }, '#FFA45E', 'firstPassBump', 'First Pass of each Run is raised one Grade'),
-  dog('husky', 'Husky', 10, { grit: 2 }, '#B9ACC9', 'bossRepBonus', 'Boss Rep ×1.5'),
-  dog('dalmatian', 'Dalmatian', 15, { hustle: 2 }, '#F5F0FA', 'chainRepDouble', 'Chain Rep doubled'),
-  dog('whippet', 'Whippet', 20, { lungs: 2 }, '#AC8AFF', 'bossExtraShortcut', '+1 Shortcut against the Boss'),
-  dog('dachshund', 'Dachshund', 5, { burst: 2 }, '#E0A066', 'lastChallengeDouble', 'Shortcuts in the last Challenge gain double ground'),
-  dog('pug', 'Pug', 5, { nose: 2 }, '#FFD394', 'upgradeRedraw', 'Redraw one Upgrade Offer each Run'),
-  dog('border-collie', 'Border Collie', 10, { hustle: 2 }, '#75E6BF', 'fourthUpgrade', 'Pick from 4 Upgrades instead of 3'),
-  dog('bulldog', 'Bulldog', 15, { grit: 2 }, '#FF98AA', 'lossRepDouble', 'Lost Challenges pay double Rep'),
-  dog('shiba', 'Shiba', 15, { hustle: 2 }, '#F477DC', 'streakCapRaised', 'Streak multiplier climbs to ×2.5 instead of ×2'),
-  dog('saint-bernard', 'Saint Bernard', 20, { grit: 2 }, '#FF5A6E', 'ridingRepBonus', '+50% Rep for minutes ridden'),
+  dog('corgi', 'Corgi', 5, { nose: 2, hustle: 1 }, '#FFA45E', 'firstPassBump', 'First Pass of each Run is raised one Grade'),
+  dog('husky', 'Husky', 10, { grit: 2, hustle: 2 }, '#B9ACC9', 'bossRepBonus', 'Boss Rep ×1.5'),
+  dog('dalmatian', 'Dalmatian', 15, { hustle: 5 }, '#F5F0FA', 'chainRepDouble', 'Chain Rep doubled'),
+  dog('whippet', 'Whippet', 20, { lungs: 2, hustle: 4 }, '#AC8AFF', 'bossExtraShortcut', '+1 Shortcut against the Boss'),
+  dog('dachshund', 'Dachshund', 5, { burst: 2, hustle: 1 }, '#E0A066', 'lastChallengeDouble', 'Shortcuts in the last Challenge gain double ground'),
+  dog('pug', 'Pug', 5, { nose: 2, hustle: 1 }, '#FFD394', 'upgradeRedraw', 'Redraw one Upgrade Offer each Run'),
+  dog('border-collie', 'Border Collie', 10, { hustle: 4 }, '#75E6BF', 'fourthUpgrade', 'Pick from 4 Upgrades instead of 3'),
+  dog('bulldog', 'Bulldog', 15, { grit: 2, hustle: 3 }, '#FF98AA', 'lossRepDouble', 'Lost Challenges pay double Rep'),
+  dog('shiba', 'Shiba', 15, { hustle: 5 }, '#F477DC', 'streakCapRaised', 'Streak multiplier climbs to ×2.5 instead of ×2'),
+  dog('saint-bernard', 'Saint Bernard', 20, { grit: 2, hustle: 4 }, '#FF5A6E', 'ridingRepBonus', '+50% Rep for minutes ridden'),
 
   // Starter gear
   gear('coral-bmx', 'Coral BMX', 'bike', 0, { burst: 3, grit: 1 }, '#FF786A'),
@@ -145,8 +145,9 @@ export const starterIds = catalog.filter((i) => i.tier === 0).map((i) => i.id)
 /** Returns a description of each way the item breaks its tier budget; empty when it fits. */
 export function budgetProblems(entry: Item): string[] {
   if (entry.slot === 'dog') {
-    const values = Object.values(entry.stats)
-    return values.length === 1 && values[0] === 2 ? [] : ['a Dog gives exactly +2 to one stat']
+    const extra = entry.tier / 5
+    const own = statNames.map((stat) => (entry.stats[stat] ?? 0) - (stat === 'hustle' ? extra : 0)).filter((value) => value !== 0)
+    return own.length === 1 && own[0] === 2 ? [] : [`a Dog gives exactly +2 to one stat, and +${extra} Hustle at tier ${entry.tier}`]
   }
   const budget = tierBudgets[entry.tier]
   if (!budget) return [`no budget for tier ${entry.tier}`]

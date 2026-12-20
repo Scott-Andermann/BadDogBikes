@@ -35,7 +35,7 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
       {rank > rankBefore && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
           <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-          <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: ${onKennel ? 'pick your new gear in the Kennel.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
+          <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: ${onKennel ? 'pick your new gear in the Garage.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
           {onKennel && report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
         </Panel>
       )}
@@ -74,7 +74,7 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
         <H size="sub">Rep earned</H>
         {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
         {finished && row('Route', report.rep.routeRep, `${tuning.routeRepPerKm}/km + ${tuning.routeRepPerClimbMeter}/m climbed${report.isBest && report.previousBest !== null ? ` + ${tuning.routeBestRep} new best` : ''}`)}
-        {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `day ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
+        {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `ride ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
         {report.rep.hustleRep > 0 && row('Hustle', report.rep.hustleRep)}
         <View style={{ height: 1, backgroundColor: color.raised }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

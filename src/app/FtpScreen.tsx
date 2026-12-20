@@ -12,7 +12,7 @@ export function FtpScreen({ current, onSave, onCancel }: {
   /** Null on first launch. */
   current: number | null
   /** `test` asks to go straight to the Ramp Test. */
-  onSave: (ftp: number, source: FtpSource, test: boolean) => void
+  onSave: (ftp: number, source: FtpSource, test: boolean, riderKg?: number) => void
   onCancel?: () => void
 }) {
   const [mode, setMode] = useState<'watts' | 'weight'>('watts')
@@ -21,6 +21,7 @@ export function FtpScreen({ current, onSave, onCancel }: {
   const value = mode === 'watts' ? Math.round(number(watts)) : estimateFtp(number(weight))
   const ok = validFtp(value)
   const typed = (mode === 'watts' ? watts : weight).trim() !== ''
+  const save = (test: boolean) => onSave(value, source, test, mode === 'weight' ? Math.round(number(weight)) : undefined)
   const source = mode === 'watts' ? 'entered' : 'estimated'
 
   return (
@@ -49,8 +50,8 @@ export function FtpScreen({ current, onSave, onCancel }: {
       <Panel>
         <H size="sub">Best first Ride: the Ramp Test</H>
         <P dim>Race the Pacer for about 20 minutes and get your real FTP. Every Region is open either way.</P>
-        <Button label="Save and take the Ramp Test" disabled={!ok} onPress={() => onSave(value, source, true)} />
-        <Button label={current === null ? 'Save and look around' : 'Save'} kind="secondary" disabled={!ok} onPress={() => onSave(value, source, false)} />
+        <Button label="Save and take the Ramp Test" disabled={!ok} onPress={() => save(true)} />
+        <Button label={current === null ? 'Save and look around' : 'Save'} kind="secondary" disabled={!ok} onPress={() => save(false)} />
         {onCancel && <Button label="Cancel" kind="secondary" onPress={onCancel} />}
       </Panel>
     </ScrollView>

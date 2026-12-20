@@ -56,7 +56,7 @@ export function trainingEntry({ recording, ...ride }: RideResult, report: RideRe
 
 export function raceEntry({ recording, ...race }: RaceResult, report: Earnings, finishedAtMs: number): RideEntry {
   return {
-    ...common(finishedAtMs, race.seconds / 60, report, recording),
+    ...common(finishedAtMs, (race.warmupSeconds + race.seconds) / 60, report, recording),
     kind: 'race', course: race.track, laps: race.laps, finished: race.finished, place: race.place, fieldSize: race.standings.length, seconds: race.seconds,
     summary: { race, report, courseName: raceCourse(race.track).name },
   }

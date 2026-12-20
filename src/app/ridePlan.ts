@@ -1,6 +1,7 @@
 import { buildPlan, type LevelType as PlanType, type Plan, type PlanPhase } from '../core/plan'
 import { regions, type LevelType } from '../design/theme'
 import type { RivalQuirk } from '../game/challengeSim'
+import { rideRepScale } from '../progression/rep'
 import { layouts, type TrackId } from '../race/layouts'
 import type { TrackLayout } from '../race/trackProgress'
 
@@ -71,6 +72,8 @@ export type BuiltRide = {
   plan: Plan
   /** The full-length Plan, for minutes and Rep. */
   credited: Plan
+  /** Evens out Challenge Rep between Regions. */
+  repScale: number
   /** One per Challenge; the last is the Region Boss. */
   rivals: PlannedRival[]
   /** The Upgrade choice closes this long before the next Challenge. */
@@ -94,7 +97,7 @@ export function buildRide({ type, minutes, depth, ftp, seed, demo: short }: {
     ? { ...credited, drills: [], phases: credited.phases.map((p) => ({ ...p, durationMs: demo.phaseSeconds[p.kind] * 1000 })) }
     : credited
   const count = credited.phases.filter((p) => p.kind === 'challenge').length
-  return { type, depth, plan, credited, rivals: planRivals(type, count, depth, seed), choiceLeadMs: short ? 0 : 30_000 }
+  return { type, depth, plan, credited, repScale: rideRepScale(count, minutes), rivals: planRivals(type, count, depth, seed), choiceLeadMs: short ? 0 : 30_000 }
 }
 
 function planRivals(type: RideType, count: number, depth: number, seed: number): PlannedRival[] {

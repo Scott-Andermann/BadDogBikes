@@ -30,16 +30,16 @@ beforeEach(() => AsyncStorage.clear())
 
 describe('entry builders', () => {
   it('keeps a Forfeited Ride Forfeited, with the Rep it kept', () => {
-    const ride = { type: 'Threshold', records: [{ passed: true }, { passed: false }], minutesRidden: 20, forfeited: true } as RideResult
+    const ride = { type: 'Threshold', records: [{ passed: true }, { passed: false }], minutesRidden: 20, repScale: 1, forfeited: true } as RideResult
     expect(trainingEntry(ride, { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: false } as RideReport, 5)).toMatchObject({
       kind: 'training', forfeited: true, passes: 1, challenges: 2, depth: 4, rep: 300, minutesRidden: 20, averageWatts: null, fitFile: null,
     })
     expect(buildRoute({ ...route, finishSeconds: null }, 5)).toMatchObject({ kind: 'route', finishSeconds: null })
   })
 
-  it('records a Race left early as unfinished, in minutes from its seconds, with the recorded average', () => {
-    const race = { track: 'furnace', laps: 2, finished: false, place: 3, seconds: 90, standings: [{}, {}, {}, {}], recording: recording([100, 200, 300]) } as unknown as RaceResult
-    expect(raceEntry(race, earnings(10), 5)).toMatchObject({ kind: 'race', finished: false, place: 3, fieldSize: 4, minutesRidden: 1.5, averageWatts: 200 })
+  it('records a Race left early as unfinished, with riding time including its warm-up, with the recorded average', () => {
+    const race = { track: 'furnace', laps: 2, finished: false, place: 3, seconds: 90, warmupSeconds: 30, standings: [{}, {}, {}, {}], recording: recording([100, 200, 300]) } as unknown as RaceResult
+    expect(raceEntry(race, earnings(10), 5)).toMatchObject({ kind: 'race', finished: false, place: 3, fieldSize: 4, minutesRidden: 2, averageWatts: 200 })
   })
 })
 
@@ -47,7 +47,7 @@ describe('saveRide and loadRides', () => {
   it('lists Rides newest first and writes the FIT file the entry names', async () => {
     const { files, written } = fakeFiles()
     const older = buildRoute(route, Date.UTC(2026, 11, 18, 9))
-    const newer = trainingEntry({ type: 'Endurance', records: [], minutesRidden: 30, forfeited: false } as RideResult, { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport, Date.UTC(2026, 11, 19, 9))
+    const newer = trainingEntry({ type: 'Endurance', records: [], minutesRidden: 30, repScale: 1, forfeited: false } as RideResult, { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport, Date.UTC(2026, 11, 19, 9))
     await saveRide(newer, recording([150, 160]), files)
     await saveRide(older, undefined, files)
     const rides = await loadRides()
@@ -64,7 +64,7 @@ describe('saveRide and loadRides', () => {
       { ...common, passed: true, grade: 'Cyan', streak: 1 },
       { ...common, passed: false, grade: 'Grey', streak: 0 },
     ]
-    const ride = { type: 'Threshold', records, minutesRidden: 30, forfeited: false, recording: recording([120, 180]) } as RideResult
+    const ride = { type: 'Threshold', records, minutesRidden: 30, repScale: 1, forfeited: false, recording: recording([120, 180]) } as RideResult
     const report = { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: true, chainAfter: 3 } as RideReport
 
     await saveRide(trainingEntry(ride, report, 1_000), ride.recording, fakeFiles().files)

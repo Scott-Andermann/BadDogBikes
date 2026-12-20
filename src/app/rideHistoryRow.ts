@@ -1,12 +1,11 @@
 // Plain words for one Ride history row, apart from the view so they can be tested.
-import { routeById } from '../race/routes'
 import { ordinal } from '../racing/raceDisplay'
-import { trackCourses } from './raceCourse'
+import { raceCourses } from './raceCourse'
 import type { RideEntry } from './rideHistory'
 import { formatLaps, formatTime } from './routeFormat'
 
 /** Names are looked up now, so a Route or track that has since been removed gets a stand-in instead of a crash. */
-const courseName = (id: string): string => routeById(id)?.name ?? trackCourses.find((c) => c.id === id)?.name ?? 'Removed course'
+const courseName = (id: string): string => raceCourses.find((c) => c.id === id)?.name ?? 'Removed course'
 
 export function describeRide(entry: RideEntry): { title: string; outcome: string } {
   switch (entry.kind) {
@@ -18,12 +17,12 @@ export function describeRide(entry: RideEntry): { title: string; outcome: string
       }
     case 'race':
       return {
-        title: `Race · ${courseName(entry.course)} · ${formatLaps(entry.laps)}`,
+        title: `Race · ${entry.summary?.courseName ?? courseName(entry.course)} · ${formatLaps(entry.laps)}`,
         outcome: entry.finished ? `${ordinal(entry.place)} of ${entry.fieldSize}` : 'Left early',
       }
     case 'route':
       return {
-        title: `Route Ride · ${courseName(entry.routeId)} · ${formatLaps(entry.laps)}`,
+        title: `Route Ride · ${entry.summary?.layout.name ?? courseName(entry.routeId)} · ${formatLaps(entry.laps)}`,
         outcome: entry.finishSeconds === null ? 'Forfeited' : `${formatTime(entry.finishSeconds)}${entry.isBest ? ' · best' : ''}`,
       }
     case 'ramp':

@@ -20,7 +20,7 @@ export function rigStats(rig: Rig): Stats {
   for (const id of rigItemIds(rig)) {
     for (const [stat, value] of Object.entries(item(id).stats) as [Stat, number][]) stats[stat] += value
   }
-  for (const stat of statNames) stats[stat] = Math.min(tuning.statMax, Math.max(0, stats[stat]))
+  for (const stat of statNames) stats[stat] = Math.min(stat === 'hustle' ? Infinity : tuning.statMax, Math.max(0, stats[stat]))
   return stats
 }
 

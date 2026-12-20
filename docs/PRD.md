@@ -124,7 +124,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 76. As a rider, I want to build a Rig from a starting selection of Dogs, Bikes and Accessories, so that the character is mine from the first Ride.
 77. As a rider, I want each Bike and Accessory to carry stats with a clear strength and weakness, so that building a Rig is a real choice.
 78. As a rider, I want every Ride to earn Rep, more for Passes, Streaks and Boss wins, so that riding always moves me forward.
-79. As a rider, I want a daily Chain that survives one rest day, so that I'm rewarded for consistency without being pushed to overtrain.
+79. As a rider, I want a Chain kept by a weekly goal I set myself, so that I'm rewarded for consistency without being pushed to overtrain.
 80. As a rider, I want each Club Rank to let me pick 1 of 3 new items, with unpicked items coming back later, so that I'm never punished for a choice.
 
 ### GPS Routes
