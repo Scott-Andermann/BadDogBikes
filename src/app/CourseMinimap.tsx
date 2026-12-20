@@ -2,8 +2,8 @@ import { memo, useMemo, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { buildCourseMap, type MapPoint, type MapSegment } from '../race/courseMap'
-import type { TrackId } from '../race/layouts'
-import type { TrackLayout, TrackState } from '../race/trackProgress'
+import type { RaceTrackId } from '../race/protocol'
+import type { TrackState } from '../race/trackProgress'
 import { chipText, glass } from './RideHud'
 
 const width = 184
@@ -11,12 +11,14 @@ const height = 120
 const profileHeight = 44
 const square = 3
 const finishWidth = square * 6
-type Map = ReturnType<typeof buildCourseMap>
+type Map = NonNullable<ReturnType<typeof buildCourseMap>>
+/** `lane` is the Shortcut a Ride is on. A Race or Route Ride has none, so it leaves it out. */
+type Props = { courseId: RaceTrackId; meters: number; lane?: TrackState['lane']; align?: 'flex-start' | 'flex-end' }
 
-export function CourseMinimap({ trackId, layout, track }: { trackId: TrackId; layout: TrackLayout; track: TrackState }) {
+export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
   const [visible, setVisible] = useState(true)
   return (
-    <View pointerEvents="box-none" style={{ alignItems: 'flex-start' }}>
+    <View pointerEvents="box-none" style={{ alignItems: align }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={visible ? 'Hide course map' : 'Show course map'}
@@ -28,14 +30,16 @@ export function CourseMinimap({ trackId, layout, track }: { trackId: TrackId; la
           {visible ? 'Hide map' : 'Show map'}
         </Text>
       </Pressable>
-      {visible && <CourseMap trackId={trackId} layout={layout} track={track} />}
+      {visible && <CourseMap {...course} />}
     </View>
   )
 }
 
-function CourseMap({ trackId, layout, track }: { trackId: TrackId; layout: TrackLayout; track: TrackState }) {
-  const map = useMemo(() => buildCourseMap(trackId, layout, width, height, profileHeight), [trackId, layout])
-  const rider = map.rider(track)
+function CourseMap({ courseId, meters, lane }: Props) {
+  const withShortcuts = lane !== undefined
+  const map = useMemo(() => buildCourseMap(courseId, withShortcuts, width, height, profileHeight), [courseId, withShortcuts])
+  if (!map) return null
+  const rider = map.rider({ dogMeters: meters, lane: lane ?? null })
   return (
     <View
       pointerEvents="none"
@@ -51,7 +55,12 @@ function CourseMap({ trackId, layout, track }: { trackId: TrackId; layout: Track
         <Text style={{ color: color.secondary, fontSize: 11, fontWeight: '600' }}>Elevation</Text>
       </View>
       <View style={{ width, height: profileHeight }}>
-        <GradeLines segments={map.profile} thickness={2} />
+        <GradeLines segments={map.profile.main} thickness={2} />
+        {map.profile.shortcuts.map((segments, i) => (
+          <View key={i} style={{ position: 'absolute', width, height: profileHeight, opacity: i === rider.shortcut ? 1 : 0.25 }}>
+            <GradeLines segments={segments} thickness={2} />
+          </View>
+        ))}
         <RiderMarker point={rider.profile} size={7} />
       </View>
     </View>
@@ -62,18 +71,20 @@ const CourseLines = memo(function CourseLines({ map }: { map: Map }) {
   return (
     <>
       <GradeLines segments={map.segments} thickness={3} />
-      <View style={{
-        position: 'absolute', left: map.start.x - finishWidth / 2, top: map.start.y - square,
-        width: finishWidth, flexDirection: 'row', flexWrap: 'wrap',
-        transform: [{ rotate: `${map.finishAngle}rad` }],
-      }}>
-        {Array.from({ length: 12 }, (_, i) => (
-          <View key={i} style={{
-            width: square, height: square,
-            backgroundColor: (i + Math.floor(i / 6)) % 2 === 0 ? '#FFFFFF' : '#09060D',
-          }} />
-        ))}
-      </View>
+      {map.checkered.map(({ x, y, angle }, line) => (
+        <View key={line} style={{
+          position: 'absolute', left: x - finishWidth / 2, top: y - square,
+          width: finishWidth, flexDirection: 'row', flexWrap: 'wrap',
+          transform: [{ rotate: `${angle}rad` }],
+        }}>
+          {Array.from({ length: 12 }, (_, i) => (
+            <View key={i} style={{
+              width: square, height: square,
+              backgroundColor: (i + Math.floor(i / 6)) % 2 === 0 ? '#FFFFFF' : '#09060D',
+            }} />
+          ))}
+        </View>
+      ))}
     </>
   )
 })

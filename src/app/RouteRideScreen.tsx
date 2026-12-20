@@ -8,6 +8,7 @@ import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
 import { currentLap, finishSeconds, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
 import { nearTrap, stopCue, trapView, type TrapResult } from '../route/speedTraps'
+import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult } from './profile'
 import { Banner, Chip, DataRow, Pad, StopBlock, glass, type Cell } from './RideHud'
 import { demoStep, demoTick } from './routeDemo'
@@ -127,6 +128,10 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
         <Chip>{best === undefined ? 'No best yet' : `Best ${formatTime(best)}`}</Chip>
       </View>
 
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm }}>
+        <CourseMinimap courseId={trackId} meters={s.meters} />
+      </View>
+
       {/* Read out by a screen reader only when the trap's state changes, not on every tick. */}
       <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(view)}</Text>
 
@@ -156,7 +161,7 @@ function RouteProgress({ layout, meters }: { layout: RouteLayout; meters: number
   const { heights, traps } = useMemo(() => routeProfile(layout, columns), [layout, columns])
   const at = Math.min(1, meters / layout.lengthMeters)
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: space.md, right: space.md, top: 120 }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: space.md, right: space.md, top: 344 }}>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: height + 34, justifyContent: 'flex-end' }}>
         <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: 1 }}>
           {heights.map((h, i) => (

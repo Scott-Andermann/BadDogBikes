@@ -16,6 +16,7 @@ import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeSlope } from '../route/slope'
 import { penaltySeconds, stopCue, trapSigns, trapView, wallUp } from '../route/speedTraps'
+import { CourseMinimap } from './CourseMinimap'
 import type { PairedTrainer } from './PairingScreen'
 import type { Profile, RaceResult } from './profile'
 import type { RaceChoice } from './RaceSetup'
@@ -190,6 +191,10 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
           ))}
         </View>
         <Chip>{clock(race.t)}{penalty > 0 ? ` +${penalty.toFixed(1)} s` : ''}{race.road ? ` · ${Math.round(kmh)} km/h` : ''}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
+      </View>
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm }}>
+        <CourseMinimap courseId={choice.track} meters={dog.meters} align="flex-end" />
       </View>
 
       {cue && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
