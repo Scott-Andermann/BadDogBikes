@@ -34,11 +34,13 @@ describe('race protocol', () => {
     })
   })
 
-  it('accepts only known, current-version messages from Unity', () => {
+  it('accepts only known messages from Unity, and reports another version', () => {
     expect(decode('{"v":2,"type":"ready"}')).toEqual({ type: 'ready' })
     expect(decode('{"v":2,"type":"error","message":"boom"}')).toEqual({ type: 'error', message: 'boom' })
     expect(decode('not json')).toBeNull()
-    expect(decode('{"v":1,"type":"ready"}')).toBeNull()
+    expect(decode('{"v":1,"type":"ready"}')).toEqual({ type: 'mismatch' })
+    expect(decode('{"v":3,"type":"error","message":"boom"}')).toEqual({ type: 'mismatch' })
+    expect(decode('{"type":"ready"}')).toBeNull()
     expect(decode('{"v":2,"type":"dance"}')).toBeNull()
   })
 

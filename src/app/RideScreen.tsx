@@ -19,6 +19,7 @@ import { ridingMultiplier, type Profile, type RideResult } from './profile'
 import { rideTypes, type BuiltRide } from './ridePlan'
 import type { PairedTrainer } from './PairingScreen'
 import { driveRideClock } from './rideClock'
+import { CourseMinimap } from './CourseMinimap'
 import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
 import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, H, Icon, IconRow, P } from './ui'
@@ -31,6 +32,9 @@ export type Rider = 'pads' | SimulatedTrainerProfile
 
 const phaseNames = { warmUp: 'Warm-up', challenge: 'Challenge', recovery: 'Recovery', coolDown: 'Cool-down' } as const
 const racePhases: Record<keyof typeof phaseNames, RacePhase> = { warmUp: 'warmup', challenge: 'challenge', recovery: 'recovery', coolDown: 'cooldown' }
+
+const finishRemaining = ({ phase, race }: RideView) =>
+  phase?.kind === 'challenge' && race ? Math.max(0, Math.min(1, phase.remainingMs / (race.durationS * 1000))) : undefined
 
 /** "45s", or "8:30" from a minute and a half up. */
 const clockText = (ms: number) => {
@@ -71,13 +75,15 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   const resume = () => { setEnding(false); act((s) => s.resume()) }
   const togglePause = () => { if (sessionRef.current?.view().status === 'paused') resume(); else act((s) => s.pause()) }
 
-  const frameFor = ({ phase, race, track, telemetry, targetWatts, status }: RideView): FrameMsg => {
+  const frameFor = (rideView: RideView): FrameMsg => {
+    const { phase, race, track, telemetry, targetWatts, status, finish } = rideView
     const view = shortcutView(race, track)
     const moving = status === 'riding'
     return {
       v: 2, type: 'frame', phase: phase ? racePhases[phase.kind] : 'cooldown',
       dogMeters: track.dogMeters,
       ...besideRival(race ? rivalMeters(track, race) : null),
+      ...(finish && { hasFinish: true, finishMeters: finish.meters, finishShortcutIndex: finish.shortcutIndex }),
       cadence: moving ? telemetry?.cadenceRpm ?? 0 : 0,
       effort: moving && telemetry && targetWatts ? telemetry.powerWatts / (race?.planWatts ?? targetWatts) : 0,
       shortcut: view.shortcut, shortcutIndex: view.index,
@@ -170,6 +176,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   const watts = telemetry?.powerWatts ?? 0
   const cadence = telemetry?.cadenceRpm ?? 0
   const offTarget = s !== null && watts < target * (1 - tolerance)
+  const remaining = finishRemaining(view)
 
   const cells: Cell[] = [
     s && c
@@ -177,7 +184,9 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       : { label: region, value: phase ? phaseNames[phase.kind] : 'Done', tint: color.text },
     { label: `Power / ${target} W`, value: telemetry ? `${Math.round(watts)}` : '—', tint: offTarget ? color.warning : color.connected },
     { label: 'Cadence', value: telemetry ? `${Math.round(cadence)}` : '—', tint: !s || cadence >= cadenceFloorRpm || onAutopilot(s) ? color.text : color.error },
-    { label: `${Math.round(view.minutes)} min in`, value: clockText(phase?.remainingMs ?? 0), tint: color.text },
+    remaining === undefined
+      ? { label: `${Math.round(view.minutes)} min in`, value: clockText(phase?.remainingMs ?? 0), tint: color.text }
+      : { label: 'To finish', value: `${Math.ceil(remaining * 100)}%`, tint: color.text },
   ]
   const heartRateBpm = typeof rider === 'object' ? rider.link.getHeartRate() : undefined
   // Nothing judged yet reads as full, not as failing.
@@ -197,7 +206,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rivals: s ? [{ at: s.rivalDist, tint: c?.tint ?? '#AC8AFF' }] : [], boosted: holding }} />
+      <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rivals: s ? [{ at: s.rivalDist, tint: c?.tint ?? '#AC8AFF' }] : [], boosted: holding, finishLeadMeters: view.finish ? view.finish.meters - dogMeters : undefined }} />
 
       <DataRow cells={cells} onQuit={askToEnd} onPause={paused ? undefined : togglePause}>
         {/* Share of the Challenge on target: green once it is enough for a Pass. */}
@@ -212,6 +221,10 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           {shieldsLeft > 0 && <><Icon source={upgradeArt['streak-keeper']} /><Text style={chipText}>{shieldsLeft}</Text></>}
           {owned.filter((id) => id !== 'streak-keeper').map((id, i) => <Icon key={i} source={upgradeArt[id]} />)}
         </View>
+      </View>
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm }}>
+        <CourseMinimap trackId={trackId} layout={layout} track={track} />
       </View>
 
       {paused ? (

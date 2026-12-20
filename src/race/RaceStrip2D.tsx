@@ -9,20 +9,37 @@ export type Strip = {
   boosted: boolean
   /** Keep the Dog in the middle and show this far either side. Without it, the strip grows with the race. */
   window?: number
+  finishLeadMeters?: number
 }
 
 const size = 64
 
 /** The flat race strip: the fallback whenever Unity is unavailable. */
-export function RaceStrip2D({ width, dog, rivals, boosted, window }: Strip & { width: number }) {
+export function RaceStrip2D({ width, dog, rivals, boosted, window, finishLeadMeters }: Strip & { width: number }) {
   const room = width - size - 6
   const span = Math.max(60, ...[dog, ...rivals.map((r) => r.at)].map((d) => d * 1.25))
-  const x = (d: number) => Math.max(0, Math.min(room, window ? ((d - dog) / window + 1) * (room / 2) : (d / span) * room))
+  const hasFinish = finishLeadMeters !== undefined
+  const dogLeft = width * 0.28 - size / 2
+  const x = (d: number) => {
+    const left = hasFinish ? dogLeft + (d - dog) * 8 : window ? ((d - dog) / window + 1) * (room / 2) : (d / span) * room
+    return Math.max(0, Math.min(room, left))
+  }
   // Everyone rides on the waterfront road, the Dog nearest.
   const lane = (i: number) => `${62 - (rivals.length - i) * 4}%` as const
   return (
     <View style={{ flex: 1, backgroundColor: '#120A1C', justifyContent: 'center' }}>
       <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.5 }} resizeMode="cover" />
+      {hasFinish && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: x(dog) + size / 2 - 7 + width * 0.6 * Math.min(1, finishLeadMeters / 55), top: '50%', bottom: '18%', flexDirection: 'row' }}>
+          {[0, 1].map((column) => (
+            <View key={column} style={{ width: 7 }}>
+              {Array.from({ length: 12 }, (_, row) => (
+                <View key={row} style={{ flex: 1, backgroundColor: (row + column) % 2 ? color.text : '#180F24' }} />
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
       {rivals.map((r, i) => <Image key={i} source={art.rider} style={{ position: 'absolute', left: x(r.at), top: lane(i), width: size, height: size, tintColor: r.tint, opacity: 0.85 }} />)}
       <Image source={art.rider} style={{ position: 'absolute', left: rivals.length === 0 ? room / 2 : x(dog), top: lane(rivals.length), width: size, height: size }} />
       {boosted && <Text style={{ position: 'absolute', left: Math.max(0, x(dog) - 26), top: lane(rivals.length), color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}

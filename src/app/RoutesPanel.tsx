@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { color, radius, space } from '../design/theme'
 import { maxLaps, type RouteLayout } from '../race/routes'
 import { routeBestKey } from './profile'
 import { formatKm, formatLaps, formatTime } from './routeFormat'
-import { Button, H, P, Panel } from './ui'
+import { P, Panel } from './ui'
 
 const kgRange = { min: 35, max: 180 } as const
 
@@ -14,15 +13,18 @@ type Props = {
   bests: Record<string, number>
   riderKg: number
   onWeight: (kg: number) => void
-  onRide: (routeId: string, laps: number) => void
+  selectedId: string | null
+  onSelect: (routeId: string) => void
+  /** Laps of the selected Route. */
+  laps: number
+  onLaps: (laps: number) => void
 }
 
-export function RoutesPanel({ routes, bests, riderKg, onWeight, onRide }: Props) {
-  const [chosen, setChosen] = useState<Record<string, number>>({})
+export function RoutesPanel({ routes, bests, riderKg, onWeight, selectedId, onSelect, laps, onLaps }: Props) {
+  const selected = routes.find((route) => route.id === selectedId)
+  const most = selected ? maxLaps(selected) : 1
   return (
     <Panel>
-      <H size="sub">Routes</H>
-
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <View style={{ flexShrink: 1 }}>
           <P style={{ fontWeight: '700' }}>Rider weight</P>
@@ -35,30 +37,32 @@ export function RoutesPanel({ routes, bests, riderKg, onWeight, onRide }: Props)
       </View>
 
       {routes.length === 0 && <P dim>No Routes yet. They appear here once a GPX file is imported.</P>}
-      {routes.map((route) => {
-        const laps = chosen[route.id] ?? 1
-        const most = maxLaps(route)
-        const choose = (n: number) => setChosen({ ...chosen, [route.id]: n })
-        const best = bests[routeBestKey(route.id, laps)]
-        return (
-          <View key={route.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.raised, borderRadius: radius.control, padding: space.md }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: color.text, fontSize: 17, fontWeight: '800' }}>{route.name}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Routes" style={{ gap: space.sm }}>
+        {routes.map((route) => {
+          const chosen = route.id === selectedId
+          const count = chosen ? laps : 1
+          const best = bests[routeBestKey(route.id, count)]
+          return (
+            <Pressable key={route.id} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => onSelect(route.id)}
+              style={{ gap: space.xs, backgroundColor: color.raised, borderRadius: radius.control, padding: space.md, borderWidth: 2, borderColor: chosen ? color.primary : color.raised }}>
+              <Text style={{ color: color.text, fontSize: 17, fontWeight: '800' }}>{chosen ? '✓ ' : ''}{route.name}</Text>
               {route.id === 'route-hairpin-hill' && <P dim style={{ fontSize: 13 }}>Synthetic demo</P>}
-              <Text style={{ color: color.secondary, fontSize: 14 }}>{formatKm(route.lengthMeters * laps)} · {Math.round(route.climbMeters * laps)} m climb{route.traps.length > 0 ? ` · ${route.traps.length} Speed Trap${route.traps.length > 1 ? 's' : ''}${route.loop ? ' a lap' : ''}` : ''}</Text>
-              <Text style={{ color: best === undefined ? color.secondary : color.warning, fontSize: 14, fontWeight: '700' }}>{best === undefined ? 'No time yet' : `Best ${formatTime(best)}`}{laps > 1 ? ` · ${formatLaps(laps)}` : ''}</Text>
-              {most > 1 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm }}>
-                  <Step label={`One lap fewer of ${route.name}`} glyph="−" disabled={laps <= 1} onPress={() => choose(laps - 1)} />
-                  <Text style={{ color: color.text, fontSize: 17, fontWeight: '800', minWidth: 64, textAlign: 'center' }}>{formatLaps(laps)}</Text>
-                  <Step label={`One lap more of ${route.name}`} glyph="+" disabled={laps >= most} onPress={() => choose(laps + 1)} />
-                </View>
-              )}
-            </View>
-            <Button label="Ride" onPress={() => onRide(route.id, laps)} style={{ paddingHorizontal: space.lg }} />
+              <P dim>{formatKm(route.lengthMeters * count)} · {Math.round(route.climbMeters * count)} m climb{route.traps.length > 0 ? ` · ${route.traps.length} Speed Trap${route.traps.length > 1 ? 's' : ''}${route.loop ? ' a lap' : ''}` : ''}</P>
+              <Text style={{ color: best === undefined ? color.secondary : color.warning, fontSize: 14, fontWeight: '700' }}>{best === undefined ? 'No time yet' : `Best ${formatTime(best)}`}{count > 1 ? ` · ${formatLaps(count)}` : ''}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+      {selected && most > 1 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+          <P style={{ fontWeight: '700' }}>Laps</P>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Step label="One lap fewer" glyph="−" disabled={laps <= 1} onPress={() => onLaps(laps - 1)} />
+            <Text style={{ color: color.text, fontSize: 20, fontWeight: '800', minWidth: 72, textAlign: 'center' }}>{formatLaps(laps)}</Text>
+            <Step label="One lap more" glyph="+" disabled={laps >= most} onPress={() => onLaps(laps + 1)} />
           </View>
-        )
-      })}
+        </View>
+      )}
     </Panel>
   )
 }

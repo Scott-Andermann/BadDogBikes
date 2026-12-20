@@ -4,6 +4,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+#if UNITY_IOS
+using UnityEditor.iOS.Xcode;
+#endif
 
 /// Batch-mode entry points. Run with:
 /// Unity -batchmode -quit -projectPath unity/BadDogRace -executeMethod RaceBuild.<Method>
@@ -98,7 +101,32 @@ public static class RaceBuild
     }
 
     /// Exports the Xcode project to <repo>/unity/builds/ios-export; UnityFramework is built from it (docs/unity-build.md).
-    public static void ExportIOS() => Build(BuildTarget.iOS, Path.GetFullPath("../builds/ios-export"));
+    public static void ExportIOS()
+    {
+#if UNITY_IOS
+        ArtSync.Sync();
+        Setup();
+        var output = Path.GetFullPath("../builds/ios-export");
+        Build(BuildTarget.iOS, output);
+
+        var projectPath = PBXProject.GetPBXProjectPath(output);
+        var project = new PBXProject();
+        project.ReadFromFile(projectPath);
+        var framework = project.GetUnityFrameworkTargetGuid();
+        var data = project.FindFileGuidByProjectPath("Data");
+        var header = project.FindFileGuidByProjectPath("Libraries/Plugins/iOS/NativeCallProxy.h");
+        if (string.IsNullOrEmpty(data) || string.IsNullOrEmpty(header))
+            throw new System.Exception("Unity iOS export is missing Data or NativeCallProxy.h.");
+
+        project.RemoveFileFromBuild(project.GetUnityMainTargetGuid(), data);
+        project.AddFileToBuild(framework, data);
+        project.RemoveFileFromBuild(framework, header);
+        project.AddPublicHeaderToBuild(framework, header);
+        project.WriteToFile(projectPath);
+#else
+        throw new System.Exception("Run the iOS export with -buildTarget iOS.");
+#endif
+    }
 
     static void Build(BuildTarget target, string output)
     {

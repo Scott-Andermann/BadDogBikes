@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar'
 import { color } from './src/design/theme'
 import { FtpScreen } from './src/app/FtpScreen'
 import { HomeScreen } from './src/app/HomeScreen'
+import { RideSetupScreen } from './src/app/RideSetupScreen'
 import { PairingScreen, type PairedTrainer } from './src/app/PairingScreen'
 import { KennelScreen } from './src/app/KennelScreen'
 import { RampSummaryScreen } from './src/app/RampSummaryScreen'
@@ -17,17 +18,18 @@ import { SummaryScreen } from './src/app/SummaryScreen'
 import { RaceScreen } from './src/app/RaceScreen'
 import type { RaceChoice } from './src/app/RaceSetup'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
-import { applyRace, applyRampTest, applyRide, applyRouteRide, grantRep, newProfile, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
+import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
 import type { BuiltRide } from './src/app/ridePlan'
 import type { Slot } from './src/progression/catalog'
 import { RaceHostProvider } from './src/race/RaceHost'
 import { routeById } from './src/race/routes'
+import { SceneNotice } from './src/race/SceneNotice'
 
 type Screen =
   | { name: 'home' }
   | { name: 'kennel'; slot: Slot }
-  | { name: 'pair'; ride: BuiltRide }
+  | { name: 'rideSetup' }
   | { name: 'pairRace'; choice: RaceChoice }
   | { name: 'race'; choice: RaceChoice; key: number; trainer: PairedTrainer | null }
   | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings }
@@ -83,15 +85,10 @@ export default function App() {
         return (
           <HomeScreen
             profile={profile}
-            onRace={startRace}
-            onPair={(ride) => setScreen({ name: 'pair', ride })}
-            onStart={(ride, rider) => setScreen({ name: 'ride', ride, rider, key: Date.now() })}
+            onRide={() => setScreen({ name: 'rideSetup' })}
             onKennel={(slot) => setScreen({ name: 'kennel', slot })}
-            onChange={update}
             onRampTest={rampTest}
             onEditFtp={() => setScreen({ name: 'ftp' })}
-            onRoute={(routeId, laps) => { if (routeById(routeId)) setScreen({ name: 'route', routeId, laps, key: Date.now() }) }}
-            onWeight={(kg) => update(setRiderKg(profile, kg))}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
               if (action === 'skipDays') update({ ...profile, dayOffset: profile.dayOffset + 2 })
@@ -102,8 +99,29 @@ export default function App() {
         )
       case 'kennel':
         return <KennelScreen profile={profile} startSlot={screen.slot} onChange={update} onBack={home} />
-      case 'pair':
-        return <PairingScreen onBack={home} onStart={(rider) => setScreen({ name: 'ride', ride: screen.ride, rider, key: Date.now() })} />
+      case 'rideSetup':
+        return (
+          <RideSetupScreen
+            profile={profile}
+            onBack={home}
+            onWeight={(kg) => update(setRiderKg(profile, kg))}
+            onStart={(start, dogId) => {
+              if (dogId !== profile.rig.dog) update(equip(profile, 'dog', dogId))
+              const key = Date.now()
+              switch (start.mode) {
+                case 'training':
+                  setScreen({ name: 'ride', ride: start.ride, rider: start.rider, key })
+                  break
+                case 'race':
+                  setScreen({ name: 'race', choice: start.choice, trainer: start.trainer, key })
+                  break
+                case 'route':
+                  setScreen({ name: 'route', routeId: start.routeId, laps: start.laps, key })
+                  break
+              }
+            }}
+          />
+        )
       case 'ride':
         return (
           <RideScreen
@@ -178,7 +196,10 @@ export default function App() {
       {/* The race's Unity layer sits behind the screens; the race view leaves a transparent window onto it. */}
       <View style={{ flex: 1, backgroundColor: color.background }}>
         <RaceHostProvider>
-          <SafeAreaView style={{ flex: 1 }}>{body}</SafeAreaView>
+          <SafeAreaView style={{ flex: 1 }}>
+            <SceneNotice />
+            <View style={{ flex: 1 }}>{body}</View>
+          </SafeAreaView>
         </RaceHostProvider>
       </View>
     </SafeAreaProvider>

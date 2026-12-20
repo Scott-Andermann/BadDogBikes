@@ -262,6 +262,24 @@ public class RaceTests
     }
 
     [Test]
+    public void Sample_FinishLineRemainsAtItsAbsolutePositionUntilRecovery()
+    {
+        var buffer = new FrameBuffer(delay: 0.125f);
+        buffer.Push(JsonUtility.FromJson<RaceFrame>("{\"phase\":\"warmup\"}"), 0f);
+        buffer.Push(JsonUtility.FromJson<RaceFrame>("{\"phase\":\"challenge\",\"dogMeters\":96,\"hasFinish\":true,\"finishMeters\":100}"), 0.125f);
+        buffer.Push(JsonUtility.FromJson<RaceFrame>("{\"phase\":\"challenge\",\"dogMeters\":98,\"hasFinish\":true,\"finishMeters\":100}"), 0.25f);
+        buffer.Push(JsonUtility.FromJson<RaceFrame>("{\"phase\":\"recovery\",\"dogMeters\":100}"), 0.375f);
+
+        Assert.IsFalse(buffer.Sample(0.1875f).hasFinish);
+        Assert.AreEqual(100f, buffer.Sample(0.3125f).finishMeters);
+        var crossing = buffer.Sample(0.4375f);
+        Assert.IsTrue(crossing.hasFinish);
+        Assert.AreEqual(99f, crossing.dogMeters);
+        Assert.AreEqual(100f, crossing.finishMeters);
+        Assert.IsFalse(buffer.Sample(0.5f).hasFinish);
+    }
+
+    [Test]
     public void Sample_HoldsTheLatestFrameWhenFramesStop()
     {
         var buffer = new FrameBuffer(delay: 0.1f);
