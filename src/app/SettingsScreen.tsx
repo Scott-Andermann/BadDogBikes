@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import type { Sensors } from '../ble/sensors'
 import { color, space, touch } from '../design/theme'
+import { tuning } from '../progression/tuning'
 import { enableVoice } from '../voice/useVoiceCards'
 import { ftpNote, riderKgRange, type Profile } from './profile'
 import type { Rider } from './RideScreen'
@@ -22,14 +23,16 @@ type Props = {
   onWeight: (kg: number) => void
   onVoice: (on: boolean) => void
   onEditFtp: () => void
+  onChainGoal: (goal: number) => void
   onDemo: (change: Partial<DemoOptions>) => void
   onDemoAction: (action: DemoAction) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoice, onEditFtp, onDemo, onDemoAction }: Props) {
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoice, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
+  const goal = profile.chainGoal
 
   const toggleVoice = async () => {
     if (profile.voiceCards) { onVoice(false); return }
@@ -61,6 +64,18 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoi
             </View>
             <Button kind="secondary" label="Change" accessibilityLabel="Change FTP" style={{ paddingHorizontal: space.lg }} onPress={onEditFtp} />
           </View>
+        </Panel>
+
+        <Panel>
+          <View style={row}>
+            <H size="sub">Chain goal</H>
+            <View style={row}>
+              <Step label="Lower Chain goal" glyph="−" disabled={goal <= tuning.chainGoal.min} onPress={() => onChainGoal(goal - 1)} />
+              <P>{goal} {goal === 1 ? 'day' : 'days'} a week</P>
+              <Step label="Raise Chain goal" glyph="+" disabled={goal >= tuning.chainGoal.max} onPress={() => onChainGoal(goal + 1)} />
+            </View>
+          </View>
+          <P dim>Meet it Monday to Sunday to keep your Chain. The week a Chain starts is free, and a higher goal counts from next week.</P>
         </Panel>
 
         <Panel>

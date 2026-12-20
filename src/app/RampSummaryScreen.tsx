@@ -3,6 +3,7 @@ import { icons } from '../design/art'
 import { color, space } from '../design/theme'
 import { ramp, validFtp } from '../game/rampTest'
 import { rankForRep, rankName } from '../progression/club'
+import { tuning } from '../progression/tuning'
 import type { Earnings, RampRide } from './profile'
 import { Button, H, IconRow, P, Panel } from './ui'
 
@@ -19,7 +20,8 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
   const ftp = ride.ftp !== null && validFtp(ride.ftp) ? ride.ftp : null
   const change = ftp === null ? 0 : ftp - currentFtp
   const rank = rankForRep(earnings.repAfter)
-  const offers = earnings.newOffers.length
+  const offers = earnings.newOffers.filter((o) => !o.bonus).length
+  const bonus = earnings.newOffers.some((o) => o.bonus)
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
@@ -47,6 +49,14 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
           </>
         )}
       </Panel>
+
+      {ftp !== null && (
+        <Panel>
+          <H size="sub">Every Depth starts again at 1</H>
+          <P dim>Reach Depth {tuning.depthGoal} in a Region for a bonus prize.</P>
+          {bonus && <P>FTP test bonus earned. Pick it in the Garage.</P>}
+        </Panel>
+      )}
 
       <Panel>
         <H size="sub">+{earnings.rep.total.toLocaleString()} Rep</H>

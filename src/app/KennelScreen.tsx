@@ -9,7 +9,7 @@ import { rankName, unlockRank } from '../progression/club'
 import { describeEffect, rigStats, type Rig } from '../progression/rig'
 import { statNames } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
-import { equip, pickOffer, type Profile } from './profile'
+import { equip, pickOffer, type Offer, type Profile } from './profile'
 import { Button, H, IconRow, ItemPicture, P, s, slotLabel, StatBars, StatChips, statTint } from './ui'
 
 const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
@@ -48,7 +48,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
   const take = () => {
     if (!offer || !tryItem) return
     setBefore(profile.rig)
-    const next = equip(pickOffer(profile, offer.rank, tryItem.id), tryItem.slot, tryItem.id)
+    const next = equip(pickOffer(profile, tryItem.id), tryItem.slot, tryItem.id)
     onChange(next)
     setSlot(tryItem.slot)
     setTrying(next.pendingOffers[0]?.itemIds[0] ?? null)
@@ -71,7 +71,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
       <ScrollView style={[{ backgroundColor: color.background }, wide ? { width: 440, flexGrow: 0 } : { flex: 1 }]} contentContainerStyle={{ paddingVertical: space.lg, gap: space.lg, paddingBottom: 48 }}>
         {offer && (
           <View style={{ gap: space.md, paddingHorizontal: space.lg }}>
-            <IconRow source={icons.offer} size={28}><Text style={{ color: color.warning, fontFamily: displayFont, fontSize: 24 }}>Rank {offer.rank} prize: pick one</Text></IconRow>
+            <IconRow source={icons.offer} size={28}><Text style={{ color: color.warning, fontFamily: displayFont, fontSize: 24 }}>{offerTitle(offer)}: pick one</Text></IconRow>
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               {offer.itemIds.map((id) => (
                 <Tile key={id} entry={item(id)} chosen={trying === id} onPress={() => setTrying(id)} note={slotLabel[item(id).slot]} style={{ flex: 1, maxWidth: 140 }} />
@@ -147,9 +147,12 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
   )
 }
 
+const offerTitle = (offer: Offer): string =>
+  offer.bonus === 'depth' ? `Depth ${tuning.depthGoal} bonus` : offer.bonus === 'ftpTest' ? 'FTP test bonus' : `Rank ${offer.rank} prize`
+
 const unlockText = (entry: Item) =>
   entry.slot === 'dog'
-    ? `New Dogs join at every ${tuning.dogOfferEvery}th Club Rank, up to Rank ${tuning.maxTieredRank}.`
+    ? `New Dogs join at every ${tuning.dogOfferEvery}th Club Rank, up to Rank ${tuning.maxTieredRank}, and as the FTP test bonus.`
     : `Can turn up as a prize from Rank ${unlockRank(entry)}, ${rankName(unlockRank(entry))}.`
 
 function Tile({ entry, chosen, locked, note, onPress, style }: { entry: Item | null; chosen: boolean; locked?: boolean; note: string; onPress: () => void; style?: object }) {

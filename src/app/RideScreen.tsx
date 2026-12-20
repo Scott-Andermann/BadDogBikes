@@ -198,7 +198,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   const hill = slope === 0 ? '' : ` · ${slope > 0 ? '▲' : '▼'} ${Math.abs(slope)}%`
   // The same sums as the summary, without the Boss and Chain Rep that are only settled at the end.
   const repSoFar = calculateRep({
-    challenges: records, minutesRidden: Math.round(view.minutes), ridingMultiplier: ridingMultiplier(perk), bossDepth: null, chainLength: 0, chainBonusEligible: false,
+    challenges: records, repScale: ride.repScale, minutesRidden: Math.round(view.minutes), ridingMultiplier: ridingMultiplier(perk), bossDepth: null, chainLength: 0, chainBonusEligible: false,
     hustleMultiplier: effects.hustleMultiplier,
   }).total
   const bonuses = activeBonuses(ledger)
@@ -267,7 +267,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           {view.lastUnscored ? <P style={{ fontWeight: '700' }}>No power data · not scored</P> : last && (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               <P style={{ fontWeight: '700', flex: 1 }}>
-                {last.passed ? (last.raceWon ? 'Pass · race won' : 'Pass') : last.shieldUsed ? 'Missed · Streak kept' : 'Missed · Streak reset'}{last.bumped ? ' · Grade up' : ''} · +{challengeRep(last)} Rep
+                {last.passed ? (last.raceWon ? 'Pass · race won' : 'Pass') : last.shieldUsed ? 'Missed · Streak kept' : 'Missed · Streak reset'}{last.bumped ? ' · Grade up' : ''} · +{challengeRep(last, ride.repScale)} Rep
               </P>
               <GradeBadge grade={last.grade} />
             </View>

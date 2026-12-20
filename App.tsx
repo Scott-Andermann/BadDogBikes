@@ -22,7 +22,7 @@ import { RaceScreen } from './src/app/RaceScreen'
 import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
-import { applyRace, applyRampTest, applyRide, applyRouteRide, grantRep, newProfile, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
+import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
 import { buildRide, type BuiltRide } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
@@ -108,6 +108,7 @@ export default function App() {
             sensors={sensors}
             onRide={() => setScreen({ name: 'rideSetup' })}
             onGarage={() => setScreen({ name: 'kennel' })}
+            onRampTest={rampTest}
             onSettings={settings}
           />
         )
@@ -120,6 +121,7 @@ export default function App() {
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
             onVoice={(voiceCards) => update({ ...profile, voiceCards })}
+            onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
             onDemo={(change) => setDemo((current) => ({ ...current, ...change }))}
             onDemoAction={(action) => {
@@ -223,7 +225,7 @@ export default function App() {
         return <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
       }
       case 'summary':
-        return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
+        return <SummaryScreen ride={screen.ride} report={screen.report} testDue={ftpTestDue(profile)} onRampTest={rampTest} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
     }
   })()
 

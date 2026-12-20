@@ -4,9 +4,10 @@ import type { Sensors } from '../ble/sensors'
 import { icons } from '../design/art'
 import { color, displayFont, radius, space } from '../design/theme'
 import { RigStage } from '../kennel/RigStage'
-import { chainBreaksAfter, currentChain } from '../progression/chain'
+import { currentChain, ridesThisWeek } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
-import type { Profile } from './profile'
+import { ftpTestDue, type Profile } from './profile'
+import { TestDuePanel } from './repPanels'
 import { localDay } from './storage'
 import { Bar, IconRow } from './ui'
 import { useSensors } from './useSensors'
@@ -17,9 +18,10 @@ type Props = {
   onRide: () => void
   onGarage: () => void
   onSettings: () => void
+  onRampTest: () => void
 }
 
-export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings }: Props) {
+export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings, onRampTest }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width > height
   const { connection } = useSensors(sensors)
@@ -54,6 +56,7 @@ export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings }: P
             </View>
           )}
         </MenuItem>
+        {ftpTestDue(profile) && <TestDuePanel onRampTest={onRampTest} />}
       </ScrollView>
     </View>
   )
@@ -89,8 +92,8 @@ function RankBadge({ rep }: { rep: number }) {
 
 function ChainBadge({ profile, today }: { profile: Profile; today: string }) {
   const chain = currentChain(profile.chain, today)
-  const breaks = chainBreaksAfter(profile.chain)
-  const note = profile.chain.lastRideDay === today ? 'Ridden today ✓' : chain > 0 && breaks ? `Ride by ${breaks.slice(5)}` : 'Ride to start one'
+  const rides = ridesThisWeek(profile.chain, today)
+  const note = chain === 0 ? 'Ride to start one' : `${rides} of ${profile.chainGoal} this week${rides >= profile.chainGoal ? ' ✓' : ''}`
   return (
     <View style={{ backgroundColor: '#180F24CC', borderRadius: radius.control, padding: space.md, alignItems: 'flex-end' }}>
       <IconRow source={icons.chain}><Text style={{ color: color.text, fontWeight: '800', fontSize: 16 }}>Chain {chain}</Text></IconRow>

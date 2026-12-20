@@ -1,6 +1,6 @@
 import { budgetProblems, catalog, item } from './catalog'
 import { rigEffects, rigStats, type Rig } from './rig'
-import { chainBreaksAfter, currentChain, updateChain } from './chain'
+import { changeChainGoal, currentChain, emptyChain, restoreChain, updateChain, type Chain } from './chain'
 import { calculateRep } from './rep'
 import { makeOffer, rankForRep, ranksCrossed, repForRank, unlockRank } from './club'
 
@@ -24,7 +24,14 @@ describe('rig stats', () => {
     expect(stats).toEqual({ burst: 6, lungs: 0, grit: 1, nose: 0, hustle: 1 })
   })
 
-  it('clamps at 0 and 10', () => {
+  it('keeps adding Hustle past 10', () => {
+    // Shiba 5, Top Dog Chopper 4, Pirate Hat 3, Champion Sash 4, Rainbow Wake 3
+    const stats = rigStats(rig({ dog: 'shiba', bike: 'top-dog-chopper', head: 'pirate-hat', neck: 'champion-sash', trail: 'rainbow-wake' }))
+    expect(stats.hustle).toBe(19)
+    expect(rigEffects(stats).hustleMultiplier).toBeCloseTo(1.38)
+  })
+
+  it('clamps the other stats at 0 and 10', () => {
     // Whippet lungs 2 + Moonline lungs 6 grit -3 + Supernova lungs 3 → lungs 11, grit -3
     const stats = rigStats(rig({ dog: 'whippet', bike: 'moonline-hyper', trail: 'supernova-trail' }))
     expect(stats.lungs).toBe(10)
@@ -45,41 +52,49 @@ describe('rig stats', () => {
 })
 
 describe('chain', () => {
-  const start = { length: 0, lastRideDay: null }
+  const rideOn = (chain: Chain, days: string[], goal: number) => days.reduce((c, day) => updateChain(c, day, true, goal).chain, chain)
+  // 2026-12-14 is a Monday.
 
-  it('one rest day keeps the Chain growing, two rest days reset it', () => {
-    const mon = updateChain(start, '2026-12-14', true).chain
-    const wed = updateChain(mon, '2026-12-16', true).chain
-    expect(wed.length).toBe(2)
-    const sat = updateChain(wed, '2026-12-19', true).chain
-    expect(sat.length).toBe(1)
+  it('riding Monday, Wednesday and Friday keeps a 3-day Chain over the weekend', () => {
+    const chain = rideOn(emptyChain, ['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21', '2026-12-23', '2026-12-25', '2026-12-28'], 3)
+    expect(chain.length).toBe(7)
   })
 
-  it('a second Ride on the same day earns no bonus and no length', () => {
-    const first = updateChain(start, '2026-12-14', true)
-    const second = updateChain(first.chain, '2026-12-14', true)
+  it('breaks once a full week ends below the goal, not before', () => {
+    const short = rideOn(emptyChain, ['2026-12-14', '2026-12-21', '2026-12-22'], 3) // 2 of 3 in the second week
+    expect(currentChain(short, '2026-12-27')).toBe(3)
+    expect(currentChain(short, '2026-12-28')).toBe(0)
+    expect(rideOn(short, ['2026-12-28'], 3).length).toBe(1)
+  })
+
+  it('breaks after a whole week off, even when the week before met the goal', () => {
+    const chain = rideOn(emptyChain, ['2026-12-14'], 1)
+    expect(currentChain(chain, '2026-12-27')).toBe(1)
+    expect(currentChain(chain, '2026-12-28')).toBe(0)
+  })
+
+  it('a Chain started on a Sunday survives its short first week', () => {
+    expect(rideOn(emptyChain, ['2026-12-20', '2026-12-22'], 5).length).toBe(2)
+  })
+
+  it('lowering the goal saves this week but not one already missed; raising it waits a week', () => {
+    const second = rideOn(emptyChain, ['2026-12-14', '2026-12-21'], 3)
+    expect(currentChain(changeChainGoal(second, 1, '2026-12-27'), '2026-12-28')).toBe(2)
+    expect(currentChain(changeChainGoal(second, 1, '2026-12-28'), '2026-12-28')).toBe(0)
+    const easy = rideOn(emptyChain, ['2026-12-14', '2026-12-21'], 1)
+    expect(currentChain(changeChainGoal(easy, 7, '2026-12-27'), '2026-12-28')).toBe(2)
+  })
+
+  it('a second Ride on the same day, or one under 20 minutes, adds nothing', () => {
+    const first = updateChain(emptyChain, '2026-12-14', true, 3)
     expect(first.bonusEligible).toBe(true)
-    expect(second.bonusEligible).toBe(false)
-    expect(second.chain.length).toBe(1)
+    expect(updateChain(first.chain, '2026-12-14', true, 3)).toEqual({ chain: first.chain, bonusEligible: false })
+    expect(updateChain(first.chain, '2026-12-15', false, 3)).toEqual({ chain: first.chain, bonusEligible: false })
   })
 
-  it('a non-qualifying Ride changes nothing', () => {
-    const mon = updateChain(start, '2026-12-14', true).chain
-    const tue = updateChain(mon, '2026-12-15', false)
-    expect(tue.chain).toEqual(mon)
-    expect(tue.bonusEligible).toBe(false)
-  })
-
-  it('reports a broken Chain as 0 and says the last day it can be saved', () => {
-    const mon = updateChain(start, '2026-12-14', true).chain
-    expect(currentChain(mon, '2026-12-16')).toBe(1)
-    expect(currentChain(mon, '2026-12-17')).toBe(0)
-    expect(chainBreaksAfter(mon)).toBe('2026-12-16')
-  })
-
-  it('crosses month boundaries', () => {
-    const nov30 = updateChain(start, '2026-11-30', true).chain
-    expect(updateChain(nov30, '2026-12-02', true).chain.length).toBe(2)
+  it('a Chain saved before weekly goals carries on', () => {
+    const old = restoreChain({ length: 6, lastRideDay: '2026-12-20' })
+    expect(rideOn(old, ['2026-12-21'], 3).length).toBe(7)
   })
 })
 

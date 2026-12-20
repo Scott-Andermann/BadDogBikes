@@ -22,7 +22,7 @@ _Avoid_: Workout, program
 The rider's functional threshold power in watts, used to turn the Plan's zones into absolute targets.
 
 **Ramp Test**:
-A special Ride that measures FTP.
+A special Ride that measures FTP. Finishing one resets every Depth.
 _Avoid_: FTP test, assessment
 
 **ERG**:
@@ -111,7 +111,7 @@ The persistent game area belonging to one Level Type; Rides of that Level Type p
 _Avoid_: World, zone (reserved for training zones), level
 
 **Depth**:
-How far the rider has progressed into a Region. Deeper means both tougher NPCs and longer or harder Plans; the rider may always choose a shallower Depth.
+How far the rider has progressed into a Region. Deeper means both tougher NPCs and longer or harder Plans; the rider may always choose a shallower Depth. Reaching Depth 8 earns a bonus Offer; at Depth 8 in every Region the app asks for a Ramp Test. Every finished Ramp Test resets all Depths to 1.
 _Avoid_: Tier, rank
 
 **Bones**:
@@ -119,7 +119,7 @@ The Run currency; earned from Rewards and spent on Upgrades in Shops. Discarded 
 _Avoid_: Coins, gold, credits
 
 **Dog**:
-A playable character and the core of a Rig; gives +2 to one Stat and a perk. Unlocked through Club Ranks.
+A playable character and the core of a Rig; gives +2 to one Stat and a perk, and higher-tier Dogs add 1 to 4 Hustle. Unlocked through Club Ranks and the FTP test bonus.
 _Avoid_: Avatar, hero, pup
 
 **Signature move**:
@@ -145,7 +145,7 @@ Lifetime points earned by riding; never spent or lost.
 _Avoid_: XP, score, points
 
 **Chain**:
-Consecutive riding days; survives one rest day and breaks after two.
+Riding days in a row without missing the weekly goal, which the rider sets from 1 to 7 days. Weeks run Monday to Sunday; the Chain breaks when a week ends below the goal.
 _Avoid_: Daily streak (Streak means consecutive Passes)
 
 **Club Rank**:
@@ -153,7 +153,7 @@ A Rep milestone; each grants an Offer.
 _Avoid_: Level
 
 **Offer**:
-A choice of one item from three, granted by a Club Rank.
+A choice of one item from three, granted by a Club Rank, by reaching Depth 8 in a Region, or by the FTP test that follows Depth 8 in every Region.
 
 **Map**:
 The branching path of Nodes generated for a Run. Branches change the game (Rival, Reward type, Events), never the Plan.

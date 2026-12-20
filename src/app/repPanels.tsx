@@ -9,12 +9,13 @@ import { Bar, Button, H, P, Panel } from './ui'
 /** Shows only when the Rep crossed a Club Rank. */
 export function RankUp({ report, onKennel }: { report: Earnings; onKennel: () => void }) {
   const rank = rankForRep(report.repAfter)
+  const offers = report.newOffers.filter((o) => !o.bonus).length
   if (rank <= rankForRep(report.repBefore)) return null
   return (
     <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
       <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-      <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: pick your new gear in the Garage.` : 'Nothing left to unlock. Legend status!'}</P>
-      {report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
+      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: pick your new gear in the Garage.` : 'Nothing left to unlock. Legend status!'}</P>
+      {offers > 0 && <Button label="Choose now" onPress={onKennel} />}
     </Panel>
   )
 }
@@ -38,7 +39,7 @@ export function RepPanel({ report, depth }: { report: Earnings; depth?: number }
       {report.rep.upgradeRep > 0 && row('Bonuses', report.rep.upgradeRep)}
       {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
       {report.rep.bossRep > 0 && row('Boss', report.rep.bossRep, `Depth ${depth}`)}
-      {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `day ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
+      {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `ride ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
       {report.rep.hustleRep > 0 && row('Hustle', report.rep.hustleRep)}
       <View style={{ height: 1, backgroundColor: color.raised }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -47,6 +48,17 @@ export function RepPanel({ report, depth }: { report: Earnings; depth?: number }
       </View>
       <Bar value={report.repAfter - floor} max={next - floor} height={12} />
       <P dim>{report.repAfter.toLocaleString()} lifetime Rep · {(next - report.repAfter).toLocaleString()} to Rank {rank + 1}</P>
+    </Panel>
+  )
+}
+
+/** Shows while every Region is at the goal Depth. */
+export function TestDuePanel({ onRampTest }: { onRampTest: () => void }) {
+  return (
+    <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
+      <H>Time for a fresh FTP test</H>
+      <P>Every Region is at Depth {tuning.depthGoal} or deeper. Finish a Ramp Test for a bonus prize. Every Depth then starts again at 1.</P>
+      <Button label="Start Ramp Test" onPress={onRampTest} />
     </Panel>
   )
 }

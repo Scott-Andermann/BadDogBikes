@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native'
 import type { PairedTrainer, Sensors } from '../ble/sensors'
 import { art } from '../design/art'
 import { color, displayFont, radius, regions, space } from '../design/theme'
+import { tuning } from '../progression/tuning'
 import { routeById, routes } from '../race/routes'
 import { raceStart } from '../racing/raceStart'
 import { ConnectScreen } from './ConnectScreen'
@@ -72,6 +73,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
             <P dim={profile.ftpTested} style={profile.ftpTested ? undefined : { color: color.onPrimary }}>
               {profile.ftpTested ? 'Take the Ramp Test again to update your FTP.' : 'Start here. About 20 minutes sets the right watts for every ride.'}
             </P>
+            <P dim={profile.ftpTested} style={profile.ftpTested ? undefined : { color: color.onPrimary }}>Finishing a Ramp Test starts every Depth again at 1.</P>
           </Pressable>
           {modes.map((option) => (
             <Pressable key={option.id} accessibilityRole="button" onPress={() => { setMode(option.id); setStep('track') }}
@@ -105,7 +107,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
                     <Image source={regionArt[option]} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
                     <View style={{ backgroundColor: '#180F24DD', padding: space.sm }}>
                       <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 17 }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
-                      <P>{option} · Depth {profile.depths[option]}</P>
+                      <P>{option} · Depth {profile.depths[option]}{profile.depths[option] >= tuning.depthGoal ? ' ✓' : ` of ${tuning.depthGoal}`}</P>
                     </View>
                   </Pressable>
                 )

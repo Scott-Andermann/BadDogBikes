@@ -1,6 +1,7 @@
 import type { Grade } from '../design/theme'
 import type { Perk } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
+import { streakGrade } from '../progression/rep'
 import { scoreBonus, upgrade, type ScoreBonus, type UpgradeId } from './upgrades'
 
 const gradeOrder: Grade[] = ['Grey', 'Cyan', 'Magenta', 'Gold']
@@ -10,6 +11,8 @@ export type Outcome = { passed: boolean; raceWon: boolean; tookShortcut: boolean
 
 export type ChallengeResult = {
   grade: Grade
+  /** A won Boss race shows Gold but pays its Streak's Grade: Boss Rep is the prize, the same in every Region. */
+  paidGrade?: Grade
   /** Streak after this Challenge resolved. */
   streak: number
   passed: boolean
@@ -88,13 +91,13 @@ export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll:
   }
 
   const streak = ledger.streak + 1
-  let grade: Grade =
-    (outcome.isBoss && raceWon) || streak >= 5 ? 'Gold'
-    : streak >= 3 || (outcome.tookShortcut && raceWon) ? 'Magenta'
-    : 'Cyan'
+  const bossWon = outcome.isBoss && raceWon
+  const fromStreak = streakGrade(streak)
+  const earned: Grade = fromStreak === 'Cyan' && outcome.tookShortcut && raceWon ? 'Magenta' : fromStreak
+  let grade: Grade = bossWon ? 'Gold' : earned
   const usePerk = ledger.passBumps > 0
   const bumped = grade !== 'Gold' && (usePerk || luck.roll < luck.chance)
   if (bumped) grade = raise(grade)
-  const record: ChallengeResult = { grade, streak, passed: true, raceWon, isBoss: outcome.isBoss, shieldUsed: false, bumped, streakCap: ledger.streakCap, ...bonus(streak) }
+  const record: ChallengeResult = { grade, streak, passed: true, raceWon, isBoss: outcome.isBoss, shieldUsed: false, bumped, streakCap: ledger.streakCap, ...(bossWon ? { paidGrade: earned } : {}), ...bonus(streak) }
   return { ...ledger, streak, passBumps: ledger.passBumps - (bumped && usePerk ? 1 : 0), records: [...ledger.records, record] }
 }
