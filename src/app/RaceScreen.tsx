@@ -10,7 +10,8 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { card, cardTuning, type CardId } from '../racing/cards'
 import { freshRider, rideDemo } from '../racing/demoRider'
-import { callout, clock, doingNow, npcLook, ordinal, wattsSaved } from '../racing/raceDisplay'
+import { callout, clock, npcLook, ordinal } from '../racing/raceDisplay'
+import { createRaceGaps } from '../racing/raceGaps'
 import { activeCard, createRace, dogOf, placeOf, playCard, raceOver, standings, stepRace } from '../racing/raceSim'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
@@ -31,6 +32,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const layout = layouts[choice.track]
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
   raceRef.current ??= createRace(layout.lapMeters * choice.laps, Date.now())
+  const gaps = useRef(createRaceGaps()).current
   const riderRef = useRef(freshRider())
   const held = useRef({ pedal: false, push: false })
   const reducedMotion = useRef(false)
@@ -104,6 +106,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
         riderRef.current = rideDemo(riderRef.current, held.current, resting ? cardTuning.autopilotLoad : 1, tick, 0.02 * Math.sin(r.t * 2.3))
       }
       raceRef.current = stepRace(r, tick, riderRef.current.effort)
+      gaps.record(raceRef.current)
     })
     // A real trainer only ever rides in real time.
     const stopClock = driveRideClock(raceClock, trainer ? 1 : choice.clock, () => {
@@ -145,39 +148,31 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   }, [])
 
   const order = standings(race)
+  const behind = gaps.behind(race)
   const place = placeOf(race, 'dog')
   const over = raceOver(race)
-  const saved = wattsSaved(dog)
-  const left = Math.max(0, race.raceMeters - dog.meters)
   const lap = Math.min(choice.laps, Math.max(1, Math.floor(dog.meters / layout.lapMeters) + 1))
   const news = callout(race)
   const aboveFtp = rider.effort > 1
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
   const cells: Cell[] = [
-    { label: `of ${race.racers.length}`, value: ordinal(place), tint: place === 1 ? color.connected : color.text },
-    { label: `Watts / FTP ${profile.ftp}`, value: `${Math.round(rider.effort * profile.ftp)}`, tint: aboveFtp ? color.warning : color.text },
-    { label: 'Draft saves', value: `${Math.round(saved * 100)}%`, tint: saved > 0.15 ? color.connected : color.secondary },
-    { label: `Lap ${lap} of ${choice.laps}`, value: left >= 1000 ? `${(left / 1000).toFixed(1)} km` : `${Math.round(left)} m`, tint: left < 600 ? color.warning : color.text },
+    { label: 'Position', value: `${place} / ${race.racers.length}`, tint: place === 1 ? color.connected : color.text },
+    { label: 'Lap', value: `${lap} / ${choice.laps}`, tint: color.text },
   ]
 
   return (
     <View style={{ flex: 1 }}>
       <RaceView style={{ flex: 1 }} strip={{ dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcLook[x.style!].tint })), boosted: race.active.length > 0, window: 30 }} />
 
-      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause}>
-        <Bar value={dog.meters} max={race.raceMeters} height={4} />
-      </DataRow>
+      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} />
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
-          {order.map((x, i) => {
-            const gap = x.meters - dog.meters
-            return (
-              <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcLook[x.style].tint : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900' }}>
-                {i + 1} {x.name}{x.style ? ` ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(0)} m · ${x.finishedAt !== null ? 'finished' : doingNow(x)}` : ''}
-              </Text>
-            )
-          })}
+          {order.map((x, i) => (
+            <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcLook[x.style].tint : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900', fontVariant: ['tabular-nums'] }}>
+              {i + 1} {x.name}{i > 0 ? ` +${behind[i]!.toFixed(1)} s` : ''}
+            </Text>
+          ))}
         </View>
         <Chip>{clock(race.t)}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
       </View>
