@@ -9,6 +9,14 @@ public struct RivalFrame
     public bool wide;
 }
 
+/// A lit Speed Trap banner: its place in the track's layout, and "slow", "stop", "ready", "cleared" or "busted".
+[Serializable]
+public struct TrapSign
+{
+    public int index;
+    public string state;
+}
+
 /// One frame of race state from React Native (see src/race/protocol.ts FrameMsg).
 [Serializable]
 public struct RaceFrame
@@ -24,5 +32,7 @@ public struct RaceFrame
     public float effort;
     public string shortcut;
     public int shortcutIndex;
+    /// Speed Trap banners to light; the others stay unlit.
+    public TrapSign[] traps;
     public bool reducedMotion;
 }

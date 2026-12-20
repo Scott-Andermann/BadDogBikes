@@ -75,6 +75,21 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertIn('--to-km must be a finite number', result.stderr)
         self.assertFalse(self.calls.exists())
 
+    def test_width_reaches_the_mesh_and_unity(self):
+        self.write_route()
+        result = self.run_import('--width', '3.2')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for path in (self.source / 'route-hill-east/v1/route.json', self.runtime / 'route-hill-east/v1/racing-line.json'):
+            self.assertEqual(json.loads(path.read_text())['widthMeters'], 3.2)
+
+    def test_unbuildable_width_is_rejected_before_building(self):
+        self.write_route()
+        for width in ('0.5', '40', 'nan'):
+            result = self.run_import('--width', width)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn('--width has to be between 3 and 12', result.stderr)
+        self.assertFalse(self.calls.exists())
+
     def test_check_reports_route_without_creating_outputs(self):
         self.write_route()
         result = self.run_import('--check')

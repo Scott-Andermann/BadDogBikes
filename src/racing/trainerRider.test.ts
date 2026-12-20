@@ -51,4 +51,36 @@ describe('racing on a trainer', () => {
       { kind: 'slope', slope: 0 },
     ])
   })
+
+  it('follows the hills of a Route, and comes back from Autopilot to the slope it is on', () => {
+    const { rider, controls, ride } = setup()
+    ride(200)
+    for (const slope of [0.04, 0.041, 0.06]) rider.steer(false, slope)
+    rider.steer(true, 0.06)
+    rider.steer(true, -0.03)
+    rider.steer(false, -0.05)
+    expect(controls.slice(1)).toEqual([
+      { kind: 'slope', slope: 0.04 },
+      { kind: 'slope', slope: 0.06 },
+      { kind: 'erg', watts: 100 },
+      { kind: 'slope', slope: -0.05 },
+    ])
+  })
+
+  it('brakes for a Speed Trap over the road and Autopilot, which then holds what was ridden before it', () => {
+    const { rider, controls, ride } = setup()
+    ride(200)
+    rider.steer(false, -0.04)
+    rider.steer(false, -0.04, true)
+    ride(0) // coasting into the corner, with Autopilot played on the way
+    rider.steer(true, -0.03, true)
+    rider.steer(true, -0.03)
+    rider.steer(false, -0.03)
+    expect(controls.slice(1)).toEqual([
+      { kind: 'slope', slope: -0.04 },
+      { kind: 'slope', slope: 0.15 },
+      { kind: 'erg', watts: 100 },
+      { kind: 'slope', slope: -0.03 },
+    ])
+  })
 })

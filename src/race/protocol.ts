@@ -4,6 +4,7 @@ import type { PlannedRival } from '../app/ridePlan'
 import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import type { RouteState } from '../route/routeSim'
+import { trapSigns, type TrapSign } from '../route/speedTraps'
 import type { TrackId } from './layouts'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown' | 'race'
@@ -45,6 +46,8 @@ export type FrameMsg = {
   shortcut: 'none' | 'open' | 'riding'
   /** Shortcut corner index in the track layout, or -1. */
   shortcutIndex: number
+  /** Lit Speed Trap banners on a Route Ride. The others stay unlit. */
+  traps?: TrapSign[]
   reducedMotion: boolean
 }
 
@@ -110,7 +113,7 @@ export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'i
 export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
   v: 2, type: 'frame', phase: 'challenge',
   dogMeters: s.meters, ...besideRival(null), cadence: s.cadence, effort: s.power / s.ftp,
-  shortcut: 'none', shortcutIndex: -1, reducedMotion,
+  shortcut: 'none', shortcutIndex: -1, traps: trapSigns(s), reducedMotion,
 })
 
 export const encode = (m: ToUnity): string => JSON.stringify(m)

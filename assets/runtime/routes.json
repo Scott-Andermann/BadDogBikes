@@ -4,5 +4,11 @@
     "name": "Hairpin Hill",
     "folder": "route-hairpin-hill/v1",
     "theme": "blue-hour"
+  },
+  {
+    "id": "route-sizzle",
+    "name": "Sizzle",
+    "folder": "route-sizzle/v1",
+    "theme": "blue-hour"
   }
 ]

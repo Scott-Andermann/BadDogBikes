@@ -15,6 +15,10 @@ python3 scripts/import-route.py "/path/to/ride.gpx" --name "Route Name" --check
 
 Expect distance, climb, steepest grade and the Speed Trap targets. A Route needs elevation data and can cover up to 20 km. To select a section of a longer file or cut out a private start or finish, append `--from-km 3 --to-km 19` to both commands. Review any warnings about gaps or elevation with the user before building. If the start or finish appears to be a home, confirm the intended section before building.
 
+Roads are 12 m wide. For a narrow track, append `--width` in meters (3 to 12) to both commands; 3.2 fits two bikes side by side, or three handlebar to handlebar. Stretches closer together than the width become one road, so a twisty trail needs its real width. Sizzle uses `--width 3.2`; pass it again with `--replace`.
+
+A Route that ends within 40 m of its start becomes a loop: its ends are joined, the app offers a number of laps, and a checkered banner hangs over the line. If the start is in a corner, the line moves to the road just before it. `--check` prints `loop` when this happens.
+
 ## Build and inspect
 
 ```sh

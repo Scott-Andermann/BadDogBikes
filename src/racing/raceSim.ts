@@ -1,7 +1,27 @@
 // A Race: the rider and three NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 import { card, cardTuning, earn, type CardId } from './cards'
+import type { RouteLayout } from '../race/routes'
+import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
+import {
+  brakedSpeed,
+  judgeTraps,
+  penaltySeconds,
+  startTraps,
+  upcoming,
+  type TrapRider,
+  type TrapState,
+} from '../route/speedTraps'
 import { drafting, draftSaving, effortFor, speedAt } from './physics'
+import {
+  effortToGain,
+  flatView,
+  lateBrake,
+  pull,
+  raceRoad,
+  steadySpeed,
+  type RaceRoad,
+} from './routeRace'
 import {
   chooseMove,
   rideMove,
@@ -32,8 +52,12 @@ export type Racer = {
   nextThink: number
   frontSince: number | null
   lastAttackEnd: number
-  /** Race time at the finish line. */
+  /** Race time at the finish line, before any Time Penalty. */
   finishedAt: number | null
+  /** Speed Traps taken, on a Route. */
+  traps: TrapState
+  /** Seconds this NPC will brake late into its next corner. */
+  late: number
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -41,6 +65,8 @@ export type ActiveCard = { id: CardId; until: number; target?: string; speed?: n
 export type RaceState = {
   t: number
   raceMeters: number
+  /** The Route being raced, or null on a Region track, which is flat and has no Speed Traps. */
+  road: RaceRoad | null
   /** Index 0 is always the rider. */
   racers: Racer[]
   hand: CardId[]
@@ -82,6 +108,18 @@ function draws(seed: number): { next: () => number; seed: () => number } {
   }
 }
 
+/** A Race on a Route, over its hills and Speed Traps. */
+export const createRouteRace = (
+  layout: RouteLayout,
+  laps: number,
+  rider: { ftp: number; riderKg: number },
+  seed: number,
+  trainer = false,
+): RaceState => ({
+  ...createRace(rideMeters({ layout, laps }), seed),
+  road: { ...raceRoad(layout, laps, rider), trainer },
+})
+
 export function createRace(raceMeters: number, seed: number): RaceState {
   const random = draws(seed)
   const racer = (id: string, name: string, style: Style | null, row: number): Racer => ({
@@ -100,6 +138,8 @@ export function createRace(raceMeters: number, seed: number): RaceState {
     frontSince: null,
     lastAttackEnd: -999,
     finishedAt: null,
+    traps: startTraps(),
+    late: 0,
   })
   const order = (['attacker', 'engine', 'sitter'] as Style[])
     .map((style) => ({ style, at: random.next() }))
@@ -110,6 +150,7 @@ export function createRace(raceMeters: number, seed: number): RaceState {
   return {
     t: 0,
     raceMeters,
+    road: null,
     racers: [racer('dog', 'You', null, 0), ...npcs],
     hand: [],
     meter: 0,
@@ -124,11 +165,45 @@ export const activeCard = (r: RaceState, id: CardId): ActiveCard | undefined =>
   r.active.find((a) => a.id === id && r.t < a.until)
 export const raceOver = (r: RaceState): boolean => dogOf(r).finishedAt !== null
 
-/** Riders in race order: finishers by time, then everyone else by distance. */
-export const standings = (r: RaceState): Racer[] =>
-  [...r.racers].sort(
-    (a, b) => (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity) || b.meters - a.meters,
-  )
+/** Race time at the line plus Time Penalties, or null while still riding. */
+export const raceTime = (x: Racer): number | null =>
+  x.finishedAt === null ? null : x.finishedAt + penaltySeconds(x)
+
+/** Riders in race order: finishers by time, then everyone else by distance. Penalties count as the road they cost. */
+export function standings(r: RaceState): Racer[] {
+  const place = (x: Racer) =>
+    x.meters - (penaltySeconds(x) * Math.max(0, x.meters)) / Math.max(r.t, 1)
+  return [...r.racers].sort((a, b) => {
+    const at = raceTime(a),
+      bt = raceTime(b)
+    if (at !== null && bt !== null) return at - bt
+    if (at !== null || bt !== null) return at !== null ? -1 : 1
+    return place(b) - place(a)
+  })
+}
+
+/** Rides everyone else to the line: with Time Penalties, who won is only known once they are all in. */
+export function settleRace(r: RaceState): RaceState {
+  const limit = r.t + 900
+  while (r.t < limit && r.racers.some((x) => x.finishedAt === null)) r = stepRace(r, 0.1, 0)
+  return r
+}
+
+/** A racer as the Speed Traps see it, or null on a Region track. */
+export const trapRider = (r: RaceState, x: Racer): TrapRider | null =>
+  r.road && {
+    layout: r.road.layout,
+    laps: r.road.laps,
+    ftp: r.road.ftp,
+    riderKg: r.road.riderKg,
+    trainer: r.road.trainer && x.style === null,
+    meters: x.meters,
+    speed: x.speed,
+    seconds: r.t,
+    power: x.effort * r.road.ftp,
+    traps: x.traps,
+  }
+
 export const placeOf = (r: RaceState, id: string): number =>
   standings(r).findIndex((x) => x.id === id) + 1
 
@@ -197,6 +272,96 @@ function around(racers: Racer[], self: Racer): Around {
   }
 }
 
+type RoadStep = {
+  r: RaceState
+  road: RaceRoad
+  x: Racer
+  t: number
+  dt: number
+  near: Around
+  /** Share of FTP this rider means to ride at, and whether it is happy behind the wheel ahead. */
+  want: number
+  follow: boolean
+  saving: number
+  move: Move
+  random: ReturnType<typeof draws>
+}
+
+/**
+ * One rider's step on a Route. Speed comes from watts, mass and slope, as on a Route Ride, and nobody is ever slowed
+ * for a mistake: a Speed Trap taken too fast only adds a Time Penalty.
+ */
+function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, random }: RoadStep) {
+  const isDog = x.style === null
+  const slope = routeSlope(road.layout, x.meters)
+  const me = trapRider(r, x)!
+  const trap = upcoming(me)
+  const ahead = near.ahead
+  const drag = 1 - saving
+
+  // NPCs ease off for a corner like a person does, some of them late, and then hold its target speed.
+  const since = x.traps.brakingSince
+  if (!isDog && trap && since !== null) {
+    const target = trap.targetKmh / 3.6
+    if (t - since < x.late) want = Math.max(want, 0.8)
+    else want = x.speed > target ? 0 : Math.min(want, effortToGain(road, target, 0, slope, drag))
+  }
+
+  // Cards change what the watts are worth here, so a hill is still a hill. Air drag grows with speed cubed.
+  let counted = want
+  if (isDog && activeCard(r, 'rocket-bone') && want > 1)
+    counted = Math.min(want, cardTuning.rocketLimit) * 2 - 1
+  if (isDog && activeCard(r, 'autopilot')) counted = want / cardTuning.autopilotLoad
+  if (isDog && activeCard(r, 'aero')) counted *= cardTuning.aeroSpeed ** 3
+  if (activeCard(r, 'squeaky-toy')?.target === x.id) counted *= cardTuning.toySlow ** 3
+
+  const close = ahead !== null && near.gap < drafting.wheel * 1.6
+  const beside = r.racers.some(
+    (o) => o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
+  )
+  // Compared by effort, not speed: out of a corner everyone is slower than they are about to be.
+  const faster =
+    close &&
+    (isDog || ahead.traps.brakingSince === null) &&
+    steadySpeed(road, counted, slope) >
+      steadySpeed(road, ahead.effort, slope, 1 - ahead.draft) * (x.wide ? 1 : raceTuning.passMargin)
+  const swapping = move.kind === 'swap' && ahead === null && !isDog
+  const wide =
+    swapping ||
+    (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
+    (!follow && faster) ||
+    (x.wide && beside)
+
+  const left = wide ? 1 : drag
+  let used = want
+  let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
+  if (!wide && ahead && near.gap < drafting.wheel * 4) {
+    const onWheel = Math.max(0, ahead.speed + (near.gap - drafting.wheel) * 0.6)
+    if (onWheel < free) {
+      free =
+        onWheel < x.speed
+          ? x.speed + (onWheel - x.speed) * Math.min(1, dt / raceTuning.brake)
+          : onWheel
+      // Soft-pedaling on the wheel: an NPC only spends what the draft needs.
+      if (!isDog)
+        used = Math.min(want, effortToGain(road, x.speed, (free - x.speed) / dt, slope, left))
+    }
+  }
+  const speed = Math.min(
+    routeTuning.maxKmh / 3.6,
+    brakedSpeed({ ...me, power: used * road.ftp }, free, slope, dt),
+  )
+  const meters = x.meters + speed * dt
+  const finishedAt =
+    meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
+  const { traps } = judgeTraps({ ...me, speed, meters, seconds: t })
+  const late =
+    traps.next === x.traps.next || isDog
+      ? x.late
+      : lateBrake(styles[x.style!].aggression, random.next)
+  return { speed, meters, effort: used, draft: wide ? 0 : saving, wide, finishedAt, traps, late }
+}
+
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
   const random = draws(r.seed)
@@ -212,7 +377,8 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     const isDog = x.style === null
 
     if (x.finishedAt !== null) {
-      const speed = x.speed + (speedAt(0.4) - x.speed) * Math.min(1, dt / raceTuning.coast)
+      const roll = r.road ? Math.min(x.speed, 5) : speedAt(0.4)
+      const speed = x.speed + (roll - x.speed) * Math.min(1, dt / raceTuning.coast)
       return { ...x, speed, meters: x.meters + speed * dt, draft: 0, wide: false }
     }
 
@@ -223,12 +389,14 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     const drag = 1 - saving
 
     // What this rider wants to do.
+    const road = r.road
+    const turning = road !== null && x.traps.brakingSince !== null
     const frontSince = near.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd } = x
     let want = effort,
       follow = false
     if (x.style) {
-      const view: View = {
+      const seen: View = {
         t: r.t,
         meters: x.meters,
         left: r.raceMeters - x.meters,
@@ -242,6 +410,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
         speed: x.speed,
         lastAttackEnd,
       }
+      const view = road ? flatView(road, seen) : seen
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
       const done =
         (move.kind === 'chase' && near.gap < drafting.wheel + 1.5) ||
@@ -252,7 +421,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
       if (done) {
         move = { ...move, kind: 'sit', effort: 0.92, least: r.t, until: r.t }
         nextThink = Math.max(nextThink, r.t + 1)
-      } else if (r.t >= nextThink || r.t >= move.until) {
+      } else if (!turning && (r.t >= nextThink || r.t >= move.until)) {
         const next = chooseMove(x.style, view, move, random.next)
         if (
           next.kind !== move.kind &&
@@ -268,6 +437,14 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
       const ridden = rideMove(x.style, view, move, drag)
       want = ridden.effort
       follow = ridden.follow
+    }
+
+    if (road) {
+      const ridden = stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, random })
+      const threshold = x.style ? styles[x.style].threshold : 1
+      const legs = x.style ? tire(x.legs, ridden.effort / threshold, dt) : x.legs
+      const tired = x.style ? (x.tired ? legs < legTuning.recovered : legs <= 0) : false
+      return { ...x, ...ridden, legs, tired, move, nextThink, frontSince, lastAttackEnd }
     }
 
     // What the legs and cards make of it.

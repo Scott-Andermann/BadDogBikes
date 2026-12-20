@@ -25,7 +25,7 @@ type Props = {
   onChange: (profile: Profile) => void
   onRampTest: () => void
   onEditFtp: () => void
-  onRoute: (routeId: string) => void
+  onRoute: (routeId: string, laps: number) => void
   onWeight: (kg: number) => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
@@ -142,7 +142,7 @@ export function HomeScreen({ profile, onPair, onStart, onRace, onKennel, onChang
           <P dim>{rideTypes[type].hint}</P>
         </View>
 
-        <RaceSetup onRace={onRace} />
+        <RaceSetup rider={profile} onRace={onRace} />
 
         <RoutesPanel routes={routes} bests={profile.routeBests} riderKg={profile.riderKg} onWeight={onWeight} onRide={onRoute} />
 

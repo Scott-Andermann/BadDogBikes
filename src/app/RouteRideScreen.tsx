@@ -6,10 +6,10 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
-import { finishSeconds, routeSlope, startRoute, type RouteState } from '../route/routeSim'
-import { nearTrap, trapView, type TrapResult } from '../route/speedTraps'
-import type { Profile, RouteResult } from './profile'
-import { Banner, Chip, DataRow, Pad, glass, type Cell } from './RideHud'
+import { currentLap, finishSeconds, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
+import { nearTrap, stopCue, trapView, type TrapResult } from '../route/speedTraps'
+import { routeBestKey, type Profile, type RouteResult } from './profile'
+import { Banner, Chip, DataRow, Pad, StopBlock, glass, type Cell } from './RideHud'
 import { demoStep, demoTick } from './routeDemo'
 import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
 import { Bar } from './ui'
@@ -19,9 +19,9 @@ export type RouteRideEnd = { result: RouteResult; traps: TrapResult[]; ridingSec
 
 const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
-export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profile; layout: RouteLayout; onFinish: (end: RouteRideEnd) => void }) {
+export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; onFinish: (end: RouteRideEnd) => void }) {
   const host = useRaceHost()
-  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }))
+  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps))
   const [, render] = useState(0)
   const held = useRef({ pedal: false, push: false })
   const [fast, setFastState] = useState(false)
@@ -48,10 +48,11 @@ export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profil
     report.current({
       result: {
         routeId: layout.id,
+        laps: s.laps,
         minutesRidden: Math.round(s.seconds / 60),
         finishSeconds: finished ? finishSeconds(s) : null,
-        lengthMeters: layout.lengthMeters,
-        climbMeters: layout.climbMeters,
+        lengthMeters: rideMeters(s),
+        climbMeters: layout.climbMeters * s.laps,
       },
       traps: s.traps.results,
       ridingSeconds: s.seconds,
@@ -97,8 +98,9 @@ export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profil
   const kmh = s.speed * 3.6
   const slope = Math.round(routeSlope(layout, s.meters) * 100)
   const view = trapView(s)
-  const banner = trapBanner(view, kmh)
-  const best = profile.routeBests[layout.id]
+  const banner = trapBanner(view)
+  const cue = stopCue(s)
+  const best = profile.routeBests[routeBestKey(layout.id, s.laps)]
   const slowed = fast && nearTrap(s)
   const cells: Cell[] = [
     { label: 'km/h', value: `${Math.round(kmh)}`, tint: color.text },
@@ -112,21 +114,23 @@ export function RouteRideScreen({ profile, layout, onFinish }: { profile: Profil
       <RaceView style={{ flex: 1 }} fallback={
         <>
           <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.24 }} resizeMode="cover" />
-          <RouteProgress layout={layout} meters={s.meters} />
+          <RouteProgress layout={layout} meters={s.finished ? layout.lengthMeters : s.meters % layout.lengthMeters} />
         </>
       } />
 
       <DataRow cells={cells} onQuit={() => finish(true)}>
-        <Bar value={s.meters} max={layout.lengthMeters} height={4} />
+        <Bar value={s.meters} max={rideMeters(s)} height={4} />
       </DataRow>
 
       <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
-        <Chip>{layout.name} · {formatKm(Math.max(0, layout.lengthMeters - s.meters))} left</Chip>
+        <Chip>{layout.name}{s.laps > 1 ? ` · Lap ${currentLap(s)}/${s.laps}` : ''} · {formatKm(Math.max(0, rideMeters(s) - s.meters))} left</Chip>
         <Chip>{best === undefined ? 'No best yet' : `Best ${formatTime(best)}`}</Chip>
       </View>
 
       {/* Read out by a screen reader only when the trap's state changes, not on every tick. */}
       <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(view)}</Text>
+
+      {cue && <StopBlock cue={cue} kmh={kmh} />}
 
       <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
         {banner && <Banner tint={toneColor[banner.tone]}>{banner.text}</Banner>}

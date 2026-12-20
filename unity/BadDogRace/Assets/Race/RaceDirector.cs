@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 /// With no frames arriving (editor, standalone preview) it runs a short attract loop.
 public class RaceDirector : MonoBehaviour
 {
-    const float RivalLane = -2.2f, RiderScale = 1.4f;
+    const float RiderScale = 1.4f;
     /// How far a passing rider swings out of the line, and how fast, in meters and meters per second.
     const float WideSwing = -1.7f, SwingSpeed = 2.2f;
 
@@ -24,6 +24,7 @@ public class RaceDirector : MonoBehaviour
     Bloom bloom;
     Light sun;
     ShortcutGate[] gates;
+    TrapBanner[] banners;
     Rider dog;
     readonly List<Rival> rivals = new();
     ChaseCamera cam;
@@ -138,6 +139,9 @@ public class RaceDirector : MonoBehaviour
             gates[i].transform.SetParent(world.transform, true);
         }
 
+        var layout = Resources.Load<TextAsset>($"Tracks/{name}/layout"); // Routes only
+        banners = TrapBanner.BuildAll(track, layout ? layout.text : null, world.transform);
+
         RenderSettings.fogColor = theme.fog;
         RenderSettings.fogStartDistance = theme.fogStart;
         RenderSettings.fogEndDistance = theme.fogEnd;
@@ -179,6 +183,7 @@ public class RaceDirector : MonoBehaviour
         var cut = track.AttractShortcut(attractMeters);
         if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;
+        f.traps = TrapBanner.Preview(banners, track, attractMeters);
         if (InLinePreview)
         {
             // One rider ahead, one on the Dog's wheel, and one swinging out to pass.
@@ -195,7 +200,7 @@ public class RaceDirector : MonoBehaviour
         if (!dog) return;
         var f = Current();
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
-        dogSide = Mathf.MoveTowards(dogSide, f.inLine && f.wide ? WideSwing : 0f, SwingSpeed * Time.deltaTime);
+        dogSide = Mathf.MoveTowards(dogSide, f.inLine && f.wide ? track.OnRoad(WideSwing) : 0f, SwingSpeed * Time.deltaTime);
         var pose = RaceTrack.Offset(track.DogPose(f), dogSide);
         var ahead = track.DogPose(f, 10f);
 
@@ -208,6 +213,13 @@ public class RaceDirector : MonoBehaviour
 
         for (var i = 0; i < gates.Length; i++) gates[i].SetOpen(f.shortcutIndex == i && f.shortcut != "none");
 
+        for (var i = 0; i < banners.Length; i++)
+        {
+            string lit = null;
+            if (f.traps != null) foreach (var sign in f.traps) if (sign.index == i) lit = sign.state;
+            banners[i].Show(lit, f.reducedMotion);
+        }
+
         var ridersBehind = false;
         for (var i = 0; i < rivals.Count; i++)
         {
@@ -219,10 +231,10 @@ public class RaceDirector : MonoBehaviour
                 var gap = state.meters - f.dogMeters;
                 ridersBehind |= f.inLine && gap < -1f && gap > -11f;
                 r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
-                r.side = Mathf.MoveTowards(r.side, !f.inLine ? 0f : state.wide ? WideSwing : WheelOffset * Mathf.InverseLerp(-1f, -3f, gap), SwingSpeed * Time.deltaTime);
+                r.side = Mathf.MoveTowards(r.side, !f.inLine ? 0f : state.wide ? track.OnRoad(WideSwing) : track.OnRoad(WheelOffset) * Mathf.InverseLerp(-1f, -3f, gap), SwingSpeed * Time.deltaTime);
                 r.pose = f.inLine
-                    ? RaceTrack.Offset(track.Main.PoseAt(state.meters), RaceTrack.DogLane + r.side)
-                    : RaceTrack.Offset(track.Main.PoseAt(RivalPlacement.Clamp(f.dogMeters, state.meters)), RivalLane);
+                    ? RaceTrack.Offset(track.Main.PoseAt(state.meters), track.DogLane + r.side)
+                    : RaceTrack.Offset(track.Main.PoseAt(RivalPlacement.Clamp(f.dogMeters, state.meters)), track.RivalLane);
                 r.rider.Animate(state.cadence, speed, f.reducedMotion);
             }
             else

@@ -1,5 +1,12 @@
 import type { RouteLayout } from '../race/routes'
-import { finishSeconds, routeSlope, startRoute, stepRoute, type RouteState } from './routeSim'
+import {
+  currentLap,
+  finishSeconds,
+  routeSlope,
+  startRoute,
+  stepRoute,
+  type RouteState,
+} from './routeSim'
 
 const kmh = (mps: number) => mps * 3.6
 
@@ -110,6 +117,37 @@ describe('route speed', () => {
     expect(time(0.5)).toBeCloseTo(base, 0)
     expect(Math.abs(time(0.37) - base) / base).toBeLessThan(0.005)
     expect(Math.abs(time(2) - base) / base).toBeLessThan(0.005)
+  })
+})
+
+describe('laps', () => {
+  const loop: RouteLayout = {
+    ...road(0, 605),
+    loop: true,
+    slopes: Array.from({ length: 61 }, (_, i) => (i < 10 ? 0.05 : i < 20 ? -0.05 : 0)),
+  }
+  const rider = { ftp: 250, riderKg: 75 }
+
+  it('carries speed over the line, rides the same hills again, and finishes after the last lap', () => {
+    let s = startRoute(loop, rider, 3)
+    let slowest = Infinity
+    const laps = new Set<number>()
+    while (!s.finished && s.seconds < 900) {
+      s = stepRoute(s, 0.1, pedal)
+      laps.add(currentLap(s))
+      if (Math.abs(s.meters - 605) < 5) slowest = Math.min(slowest, kmh(s.speed))
+    }
+    expect(s.meters).toBe(3 * 605)
+    expect(slowest).toBeGreaterThan(20)
+    expect([...laps]).toEqual([1, 2, 3])
+    expect(routeSlope(loop, 605 + 50)).toBe(0.05)
+    expect(routeSlope(loop, 2 * 605 + 150)).toBe(-0.05)
+  })
+
+  it('rides a Route that is not a loop once, and limits a loop to 20 laps or 100 km', () => {
+    expect(startRoute(road(0, 800), rider, 5).laps).toBe(1)
+    expect(startRoute(loop, rider, 500).laps).toBe(20)
+    expect(startRoute({ ...loop, lengthMeters: 18_000 }, rider, 20).laps).toBe(5)
   })
 })
 

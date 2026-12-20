@@ -21,12 +21,16 @@ SPIKE_HEIGHT = 15.0
 SMOOTH_XY, SMOOTH_Z = 6.0, 30.0  # standard deviations of the Gaussian
 
 # Roads ridden twice
-NEAR, NEAR_Z = 12.0, 5.0  # a later stretch this close to an earlier one is the same road
+WIDTH, NARROWEST = 12.0, 3.0  # meters across the road
+NEAR_Z = 5.0              # a later stretch closer than the road's width, and this near in height, is the same road
 IGNORE = 60.0             # road this recent does not count as earlier
 BLEND = 40.0
 PARALLEL = math.cos(math.radians(35))
 MIN_SHARED = 20.0         # shorter parallel stretches are crossings
 MAX_JUMP = 20.0           # the match may slide this far along the earlier road and still be one stretch
+LOOP_GAP = 40.0           # a route that ends this close to its start is a loop
+AROUND = 250              # points of the neighboring laps that smoothing a loop looks at
+OVERLAP = 100.0           # how much of a recording may run on past the start line
 CROSSING = 3.0            # the two lines meet when they come this close
 
 Fix = namedtuple('Fix', 'lat lon ele')
@@ -44,6 +48,7 @@ class Line:
     stations: list[float]
     drawn: list[bool]
     warnings: list[str]
+    loop: bool = False  # the last point is the first one again
     @property
     def length(self): return self.stations[-1]
     @property
@@ -181,6 +186,26 @@ def _smooth(values, sigma):
         out.append((s2 * t0 - s1 * t1) / (s0 * s2 - s1 * s1))
     return out
 
+def _around(values, change):
+    """`change` applied to a loop's values (last == first) as if the lap had neighbors, so both ends still meet."""
+    lap = values[:-1]
+    pad = min(len(lap), AROUND)
+    out = change(lap[-pad:] + lap + lap[:pad])[pad:pad + len(lap)]
+    return out + out[:1]
+
+def _close(points):
+    """A loop that ends exactly where it starts, or None. Riding on past the line is cut off; height drift is spread over the lap."""
+    if _flat(points[0], points[-1]) > LOOP_GAP: return None
+    s = _along(points, _flat)
+    tail = [k for k in range(1, len(points)) if s[-1] - s[k] <= OVERLAP and s[k] > s[-1] / 2]
+    if not tail: return None
+    end = min(tail, key=lambda k: (_flat(points[0], points[k]), k))
+    points, s = points[:end + 1], s[:end + 1]
+    if _flat(points[0], points[-1]) >= SAME:
+        points, s = points + [points[0][:2] + points[-1][2:]], s + [s[-1] + _flat(points[0], points[-1])]
+    drift = points[-1][2] - points[0][2]
+    return [(x, y, z - drift * d / s[-1]) for (x, y, z), d in zip(points, s)][:-1] + [points[0]]
+
 def _steepest(z, run): return max(abs(b - a) / d for a, b, d in zip(z, z[1:], run))
 
 def _limit(z, run, slope):
@@ -193,12 +218,12 @@ def _limit(z, run, slope):
     return [(a + b) / 2 for a, b in zip(above, below)]
 
 # ---------------------------------------------------------------- roads ridden twice
-def _match(pts):
+def _match(pts, near):
     """For each point, the nearest place on earlier road at about the same height, or None."""
     cells, out, back = defaultdict(list), [], math.ceil(IGNORE / STEP) + 1
     last = len(pts) - 1
     way = [(pts[min(i + 2, last)][0] - pts[max(i - 2, 0)][0], pts[min(i + 2, last)][1] - pts[max(i - 2, 0)][1]) for i in range(last + 1)]
-    cell = lambda p: (math.floor(p[0] / NEAR), math.floor(p[1] / NEAR))
+    cell = lambda p: (math.floor(p[0] / (near + STEP)), math.floor(p[1] / (near + STEP)))
     def place(p, j):
         """The spot nearest to p on the two pieces of road around point j."""
         best = None
@@ -211,13 +236,13 @@ def _match(pts):
             t = min(max(t, 0), 1)
             q = _mix(a, b, t)
             d = _flat(p, q)
-            if d < NEAR and abs(p[2] - q[2]) < NEAR_Z and (best is None or d < best[0]): best = (d, k + t)
+            if d < near and abs(p[2] - q[2]) < NEAR_Z and (best is None or d < best[0]): best = (d, k + t)
         return best
     for i, p in enumerate(pts):
         newest = i - back
         if newest > 0: cells[cell(pts[newest - 1])].append(newest - 1)
         def closest(js):
-            js = [j for j in js if _flat(p, pts[j]) < NEAR + STEP and abs(p[2] - pts[j][2]) < NEAR_Z + STEP]
+            js = [j for j in js if _flat(p, pts[j]) < near + STEP and abs(p[2] - pts[j][2]) < NEAR_Z + STEP]
             return min(filter(None, (place(p, j) for j in js)), default=None)
         found, before = None, out[-1] if out else None
         if before:  # stay on the same earlier road while it is near
@@ -296,9 +321,9 @@ def _blend(points, pins, target):
         for i in range(first, last + 1): points[i] = target(frm + (to - frm) * (i - first) / max(1, last - first))
         shift, left = [p - o for p, o in zip(points[last], old)], last
 
-def _join(pts):
+def _join(pts, near):
     """Puts road ridden twice onto its first pass. Returns the points and which of them are new road."""
-    match = _match(pts)
+    match = _match(pts, near)
     shared = _shared(pts, match)
     crossed = [(k, k, at, at) for k, at in _crossings(match, shared)]
     xy, z = [p[:2] for p in pts], [p[2:] for p in pts]
@@ -320,8 +345,28 @@ def _join(pts):
     for first, last, *_ in shared: drawn[first:last + 1] = [False] * (last + 1 - first)
     return [(*p, h) for p, h in zip(xy, z)], drawn
 
+def _meet(pts, drawn):
+    """Brings a loop's ends back together after `_join`, which may have moved one of them."""
+    off, room = [a - b for a, b in zip(pts[0], pts[-1])], round(BLEND / STEP)
+    road = [(a, b) for a, b, d in zip(pts, pts[1:-room], drawn) if d]
+    def onto(p):
+        """The nearest spot on road that is already drawn."""
+        spots = []
+        for a, b in road:
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1)
+            spots.append(_mix(a, b, min(max(t, 0), 1)))
+        return min((q for q in spots if abs(q[2] - p[2]) < NEAR_Z), key=lambda q: _flat(p, q), default=p)
+    few = round(MIN_SHARED / STEP)
+    if not all(drawn[-few:]): drawn[-few:] = [False] * few  # reused road runs up to the line, so use it to the end
+    for k in range(room + 1):
+        share = (1 - k / room) ** 2 * (1 + 2 * k / room)
+        p = tuple(a + b * share for a, b in zip(pts[-1 - k], off))
+        pts[-1 - k] = p if drawn[-1 - k] else onto(p)
+    pts[-1] = pts[0]
+
 # ---------------------------------------------------------------- the line
-def clean_line(stretches, from_km=None, to_km=None):
+def clean_line(stretches, from_km=None, to_km=None, width=WIDTH):
     flat = [f for s in stretches for f in s]
     if not flat: raise RouteError('This route has no points in it.')
     points, warnings = _fill_heights(_project(flat)), []
@@ -359,18 +404,22 @@ def clean_line(stretches, from_km=None, to_km=None):
     short = lambda km: RouteError(f'This route is {math.floor(km * 100) / 100:.2f} km long and needs to be at least {MIN_KM} km.')
     if km < MIN_KM - .001: raise short(km)
 
-    pts = _resample(points)
-    x, y = (_smooth([p[k] for p in pts], SMOOTH_XY) for k in (0, 1))
+    closed = _close(points)
+    loop = closed is not None
+    smooth = (lambda v, sigma: _around(v, lambda w: _smooth(w, sigma))) if loop else _smooth
+    pts = _resample(closed or points)
+    x, y = (smooth([p[k] for p in pts], SMOOTH_XY) for k in (0, 1))
     pts = _resample([(*p, q[2]) for *p, q in zip(x, y, pts)])
-    z, run = _smooth([p[2] for p in pts], SMOOTH_Z), list(map(_flat, pts, pts[1:]))
+    z, run = smooth([p[2] for p in pts], SMOOTH_Z), list(map(_flat, pts, pts[1:]))
     steep = _steepest(z, run)
     if steep > MAX_SLOPE:
-        z = _limit(z, run, MAX_SLOPE)
+        z = _around(z, lambda w: _limit(w, [STEP] * len(w), MAX_SLOPE)) if loop else _limit(z, run, MAX_SLOPE)
         warnings.append(f'Parts of this route were up to {steep:.0%} steep, which looks like bad data, so they were limited to {MAX_SLOPE:.0%}.')
-    pts, drawn = _join([(*p[:2], h) for p, h in zip(pts, z)])
+    pts, drawn = _join([(*p[:2], h) for p, h in zip(pts, z)], width)
+    if loop: _meet(pts, drawn)
     (x0, y0, _), low = pts[0], min(p[2] for p in pts)
     pts = [(x - x0, y - y0, z - low) for x, y, z in pts]
-    line = Line(pts, _along(pts), drawn, warnings)
+    line = Line(pts, _along(pts), drawn, warnings, loop)
     if line.length < .95 * MIN_KM * 1000: raise short(line.length / 1000)  # a parked GPS wanders: long when raw, short when smooth
     return line
 

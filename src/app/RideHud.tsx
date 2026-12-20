@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
+import type { StopCue } from '../route/speedTraps'
+import { stopText } from './routeFormat'
 import { Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -49,6 +51,23 @@ export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; 
     <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
   </View>
 )
+
+/** When to stop pedaling, above the Dog where the eyes already are. The bike holds the phone, so it has to be seen. */
+export function StopBlock({ cue, kmh }: { cue: StopCue; kmh: number }) {
+  const { small, big, note, tone } = stopText(cue, kmh)
+  const now = tone === 'bad'
+  const tint = now ? color.onPrimary : tone === 'good' ? color.connected : color.warning
+  const soon = cue.kind === 'soon'
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: '17%', left: 0, right: 0, alignItems: 'center' }}>
+      <View style={{ minWidth: 220, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: 20, borderWidth: 3, borderColor: now ? color.error : tint, backgroundColor: now ? color.error : glass }}>
+        {small !== '' && <Text style={{ color: tint, fontSize: 18, fontWeight: '800' }}>{small}</Text>}
+        <Text numberOfLines={1} style={{ color: tint, fontSize: soon ? 64 : 34, lineHeight: soon ? 68 : 42, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{big}</Text>
+        <Text style={{ color: now ? color.onPrimary : color.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{note}</Text>
+      </View>
+    </View>
+  )
+}
 
 /** A panel over the bottom of the scene that hides at most half of it. `tall` is for Recovery, whose buttons must show without scrolling. */
 export const Sheet = ({ children, tall }: { children: ReactNode; tall?: boolean }) => (

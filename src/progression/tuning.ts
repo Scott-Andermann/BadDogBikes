@@ -19,6 +19,8 @@ export const tuning = {
   bossRepPerDepth: 200,
   /** Race Rep per lap for 1st, 2nd, 3rd and 4th. */
   raceRepPerLap: [60, 40, 25, 10],
+  /** A shorter lap pays its share of `raceRepPerLap`; every Region track is at least this long. */
+  raceLapMeters: 7900,
   chainRepPerDay: 25,
   chainRepCap: 250,
   routeRepPerKm: 5,

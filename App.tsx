@@ -36,7 +36,7 @@ type Screen =
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
-  | { name: 'route'; routeId: string; key: number }
+  | { name: 'route'; routeId: string; laps: number; key: number }
   | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
 
 export default function App() {
@@ -90,7 +90,7 @@ export default function App() {
             onChange={update}
             onRampTest={rampTest}
             onEditFtp={() => setScreen({ name: 'ftp' })}
-            onRoute={(routeId) => { if (routeById(routeId)) setScreen({ name: 'route', routeId, key: Date.now() }) }}
+            onRoute={(routeId, laps) => { if (routeById(routeId)) setScreen({ name: 'route', routeId, laps, key: Date.now() }) }}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
@@ -151,6 +151,7 @@ export default function App() {
             key={screen.key}
             profile={profile}
             layout={layout}
+            laps={screen.laps}
             onFinish={(end) => {
               if (settledRoute.current === screen.key) return
               settledRoute.current = screen.key

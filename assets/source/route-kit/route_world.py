@@ -8,6 +8,7 @@ from mathutils import Vector, kdtree
 from kit import Mesh, ROAD, Sky, right, v3
 
 GRID = 14.0
+GROUND_REACH = 82.0
 GROUND_MARGIN = 0.35
 BUDGET = 260_000
 UP = (0, 0, 1)
@@ -37,17 +38,21 @@ def make_sky():
 
 class Terrain:
     def __init__(self, world):
+        # Ground under a wide road hides a coarse grid; beside a narrow one it would leave the track on a tall ledge.
+        # Long routes keep larger squares to stay inside the triangle budget.
+        self.grid = min(GRID, max(2 * world.half + 2, math.sqrt(world.stations[-1] * 4 * GROUND_REACH / 120_000)))
+        reach, beside = GROUND_REACH / self.grid, 2 * world.half
         cells = set()
         for point in world.positions[::5] + world.positions[-1:]:
             x, y = self.cell(point)
-            for i in range(-6, 7):
-                for j in range(-6, 7):
-                    if i * i + j * j <= 34:
+            for i in range(-math.ceil(reach), math.ceil(reach) + 1):
+                for j in range(-math.ceil(reach), math.ceil(reach) + 1):
+                    if i * i + j * j <= reach * reach:
                         cells.add((x + i, y + j))
         caps = {}
         for a, b, za, zb in zip(world.positions, world.positions[1:], world.heights, world.heights[1:]):
-            low = self.cell(Vector((min(a.x, b.x) - 12, min(a.y, b.y) - 12)))
-            high = self.cell(Vector((max(a.x, b.x) + 12, max(a.y, b.y) + 12)))
+            low = self.cell(Vector((min(a.x, b.x) - beside, min(a.y, b.y) - beside)))
+            high = self.cell(Vector((max(a.x, b.x) + beside, max(a.y, b.y) + beside)))
             cap = min(za, zb) - GROUND_MARGIN
             for x in range(low[0], high[0] + 2):
                 for y in range(low[1], high[1] + 2):
@@ -57,26 +62,25 @@ class Terrain:
             for key in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)):
                 if key in self.heights:
                     continue
-                px, py = key[0] * GRID, key[1] * GRID
+                px, py = key[0] * self.grid, key[1] * self.grid
                 _, index, distance = world.road.find((px, py, 0))
                 relief = math.sin(px / 42) * math.cos(py / 56) * min(12, distance / 6)
                 height = world.heights[index] - .65 + relief
                 self.heights[key] = min(height, caps.get(key, height))
         rng = random.Random(631)
         for x, y in sorted(cells):
-            a, b, c, d = ((i * GRID, j * GRID, self.heights[i, j])
+            a, b, c, d = ((i * self.grid, j * self.grid, self.heights[i, j])
                           for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)))
             color = rng.choice(TERRAIN_COLORS)
             world.poly([a, b, c], color)
             world.poly([a, c, d], color)
 
-    @staticmethod
-    def cell(point):
-        return math.floor(point.x / GRID), math.floor(point.y / GRID)
+    def cell(self, point):
+        return math.floor(point.x / self.grid), math.floor(point.y / self.grid)
 
     def at(self, point):
         x, y = self.cell(point)
-        u, v = point.x / GRID - x, point.y / GRID - y
+        u, v = point.x / self.grid - x, point.y / self.grid - y
         a, c = self.heights[x, y], self.heights[x + 1, y + 1]
         if u >= v:
             return a * (1 - u) + self.heights[x + 1, y] * (u - v) + c * v
@@ -87,6 +91,8 @@ class RouteWorld(Mesh):
     def __init__(self, route):
         super().__init__()
         self.route = route
+        self.loop = route.get('loop', False)
+        self.half = route.get('widthMeters', 2 * ROAD) / 2
         self.stations = route['stations']
         self.positions = [Vector((x, y)) for x, y, _ in route['points']]
         self.heights = [p[2] for p in route['points']]
@@ -104,9 +110,10 @@ class RouteWorld(Mesh):
         self.check_ground()
 
     def heading(self, i):
-        p = self.positions[i]
-        incoming = p - self.positions[max(i - 1, 0)]
-        outgoing = self.positions[min(i + 1, len(self.positions) - 1)] - p
+        p, last = self.positions[i], len(self.positions) - 1
+        # A loop's first and last points are the same place.
+        incoming = p - self.positions[last - 1 if self.loop and i == 0 else max(i - 1, 0)]
+        outgoing = self.positions[1 if self.loop and i == last else min(i + 1, last)] - p
         if min(incoming.length, outgoing.length) < .01:
             usable = incoming if incoming.length >= outgoing.length else outgoing
             return usable.normalized() if usable.length > 0 else Vector((1, 0))
@@ -114,6 +121,8 @@ class RouteWorld(Mesh):
         return direction.normalized() if incoming.dot(outgoing) > 0 else incoming.normalized()
 
     def at(self, meters):
+        if self.loop and not 0 <= meters <= self.stations[-1]:
+            meters %= self.stations[-1]
         i = min(max(0, bisect.bisect_right(self.stations, meters) - 1), len(self.stations) - 2)
         span = self.stations[i + 1] - self.stations[i]
         t = min(1, max(0, (meters - self.stations[i]) / span)) if span else 0
@@ -128,11 +137,12 @@ class RouteWorld(Mesh):
 
     def check_ground(self):
         for meters in (*range(0, int(self.stations[-1]), 4), self.stations[-1]):
-            for across in (-ROAD, -4, 0, 4, ROAD):
+            for across in (self.half * k / 3 for k in (-3, -2, 0, 2, 3)):
                 x, y, z = self.surface(meters, across)
                 assert self.terrain.at(Vector((x, y))) <= z - .29, 'Terrain crossed the road surface.'
 
     def add_road(self):
+        half = self.half
         for i, (a, b) in enumerate(zip(self.positions, self.positions[1:])):
             if not (self.route['drawn'][i] or self.route['drawn'][i + 1]) or (b - a).length < .01:
                 continue
@@ -144,16 +154,17 @@ class RouteWorld(Mesh):
             if db.dot(direction) < 0:
                 db = -db
             za, zb = self.heights[i:i + 2]
-            self.ribbon(a, da, b, db, -ROAD, ROAD, za, zb, ASPHALT)
+            self.ribbon(a, da, b, db, -half, half, za, zb, ASPHALT)
             for side in (-1, 1):
-                lo, hi = sorted((side * (ROAD - .20), side * (ROAD - .39)))
+                lo, hi = sorted((side * (half - .20), side * (half - .39)))
                 self.ribbon(a, da, b, db, lo, hi, za + .027, zb + .027, EDGE)
-                edge_a, edge_b = a + right(da) * side * ROAD, b + right(db) * side * ROAD
+                edge_a, edge_b = a + right(da) * side * half, b + right(db) * side * half
                 bottom_a = self.deck_base(edge_a, za)
                 bottom_b = self.deck_base(edge_b, zb)
                 self.facing([v3(edge_a, za), v3(edge_a, bottom_a), v3(edge_b, bottom_b), v3(edge_b, zb)],
                             right(da) * side, BANK)
-        for m in range(12, int(self.stations[-1]) - 5, 18):
+        lanes = half >= 3  # a narrow track is one lane, so it has no centre line
+        for m in range(12, int(self.stations[-1]) - 5, 18) if lanes else ():
             i = bisect.bisect_right(self.stations, m) - 1
             if self.route['drawn'][i] and self.route['drawn'][i + 1]:
                 self.poly([self.surface(m, .09, .04), self.surface(m + 4, .09, .04),
@@ -162,17 +173,17 @@ class RouteWorld(Mesh):
         for m in range(80, int(self.stations[-1]) - 1, 80):
             i = bisect.bisect_right(self.stations, m) - 1
             if self.route['drawn'][i] and self.route['drawn'][i + 1]:
-                self.poly([self.surface(m - .14, ROAD - .4, .038),
-                           self.surface(m + .14, ROAD - .4, .038),
-                           self.surface(m + .14, -ROAD + .4, .038),
-                           self.surface(m - .14, -ROAD + .4, .038)], '3F385E')
+                self.poly([self.surface(m - .14, half - .4, .038),
+                           self.surface(m + .14, half - .4, .038),
+                           self.surface(m + .14, -half + .4, .038),
+                           self.surface(m - .14, -half + .4, .038)], '3F385E')
 
     def deck_base(self, edge, height):
         ground = self.terrain.at(edge)
         return ground - .08 if height - ground < 4 else height - .85
 
     def clear(self, point, radius):
-        return self.road.find(v3(point, 0))[2] > ROAD + radius + 1.6
+        return self.road.find(v3(point, 0))[2] > self.half + radius + 1.6
 
     def add_scenery(self):
         rng = random.Random(717)
@@ -186,7 +197,7 @@ class RouteWorld(Mesh):
             if not self.route['drawn'][i]:
                 continue
             for side in (-1, 1):
-                point = p + right(d) * side * rng.uniform(11.5, 26)
+                point = p + right(d) * side * rng.uniform(self.half + 5.5, 26)
                 block = offset // 200 % 5 == 2
                 radius = 6.4 if block else 2.6
                 if not self.clear(point, radius) or any((old - point).length < 2 * radius for old in scenery[-30:]):
@@ -212,7 +223,7 @@ class RouteWorld(Mesh):
                         self.tower(point, 1.8 - .4 * k, base, base + height * .47,
                                    ('24505E', '2D6974')[k], sides=5, top=.10)
             if offset % (spacing * 3) == 14:
-                point = p + right(d) * 9.2
+                point = p + right(d) * (self.half + 3.2)
                 if self.clear(point, .4):
                     z = self.terrain.at(point)
                     self.box(point, up, .23, .23, z - .25, z + 5, '504868')
@@ -220,49 +231,74 @@ class RouteWorld(Mesh):
         assert all(self.clear(point, 2.6) for point in scenery), 'Scenery overlapped the route.'
 
     def add_gates(self):
-        start, _, start_z = self.at(0)
-        gates = [(0, CYAN), (self.stations[-1], 'CA9FF3')]
-        finish, _, finish_z = self.at(gates[-1][0])
-        if (finish - start).length < 4 and abs(finish_z - start_z) < 3:
-            gates = gates[:1]  # A loop uses the same physical arch for both lines.
-        for meters, color in gates:
+        finish = 0 if self.loop else self.stations[-1]
+        for meters, color in {0: CYAN, finish: 'CA9FF3'}.items():
             p, d, z = self.at(meters)
             d = d.normalized()
-            span = ROAD + .85
+            span = self.half + .85
             for side in (-1, 1):
                 pillar = p + right(d) * span * side
                 self.box(pillar, d, .72, .72, self.terrain.at(pillar) - .1, z + 5.1, '585175')
                 self.box(pillar - d * .39, d, .08, .23, z + .75, z + 4.85, color, True)
             self.box(p, d, .75, 2 * span + .72, z + 4.9, z + 5.55, color, True)
-            for index in range(12):
-                if (index + int(meters != 0)) % 2 == 0:
+            if meters == finish:
+                self.add_finish(p, d, z)
+                continue
+            checks = round(2 * self.half)
+            wide = 2 * self.half / checks
+            for index in range(checks):
+                if index % 2 == 0:
                     continue
                 stop = min(meters + .50, self.stations[-1])
                 begin = max(meters - .50, 0)
-                a = index - ROAD
-                self.poly([self.surface(begin, a + 1, .06), self.surface(stop, a + 1, .06),
+                a = index * wide - self.half
+                self.poly([self.surface(begin, a + wide, .06), self.surface(stop, a + wide, .06),
                            self.surface(stop, a, .06), self.surface(begin, a, .06)], color)
+
+    def add_finish(self, p, d, z):
+        """A checkered banner hanging from the arch, readable from both sides, over a checkered line."""
+        columns = 2 * max(4, round(2 * self.half / .8 / 2))
+        wide = 2 * self.half / columns
+        r = right(d)
+        for column in range(columns):
+            a = column * wide - self.half
+            for row in range(3):
+                color = ('F5F0FA', '140C1E')[(column + row) % 2]
+                low = z + 3.55 + row * .45
+                for face in (-1, 1):
+                    q = p + d * face * .12
+                    self.facing([v3(q + r * a, low), v3(q + r * (a + wide), low),
+                                 v3(q + r * (a + wide), low + .45), v3(q + r * a, low + .45)], d * face, color)
+                if row < 2:
+                    near, far = (row - 1) * .6, row * .6
+                    self.poly([v3(p + d * near + r * (a + wide), z + .06), v3(p + d * far + r * (a + wide), z + .06),
+                               v3(p + d * far + r * a, z + .06), v3(p + d * near + r * a, z + .06)], color)
 
     def add_traps(self):
         arrows = set()
+        # On the Dog's side of a wide road; across the middle of a narrow one.
+        reach = min(1.7, self.half * .65)
+        middle = max(0, self.half - 1.7 - reach)
+        inner, outer = middle - reach, middle + reach
         for trap in self.route['traps']:
             for m in range(math.ceil(trap['brakeMeters']) + 4, int(trap['cornerMeters']) - 2, 18):
-                key = tuple(round(v / 3) for v in self.surface(m, 2.6))
+                key = tuple(round(v / 3) for v in self.surface(m, middle))
                 if key in arrows:
                     continue
                 arrows.add(key)
-                self.poly([self.surface(m - 2, 4.3, .07), self.surface(m + 1, 2.6, .07),
-                           self.surface(m - 2, .9, .07), self.surface(m - 3, .9, .07),
-                           self.surface(m, 2.6, .07), self.surface(m - 3, 4.3, .07)], WARN, True)
+                self.poly([self.surface(m - 2, outer, .07), self.surface(m + 1, middle, .07),
+                           self.surface(m - 2, inner, .07), self.surface(m - 3, inner, .07),
+                           self.surface(m, middle, .07), self.surface(m - 3, outer, .07)], WARN, True)
             p, d, z = self.at(trap['cornerMeters'])
             d = d.normalized()
             r = right(d)
-            q = next((point for distance in (10, 13, 17, 21) for side in (trap['side'], -trap['side'])
+            q = next((point for distance in (self.half + gap for gap in (4, 7, 11, 15)) for side in (trap['side'], -trap['side'])
                       if self.clear(point := p + r * distance * side, 2.55)), None)
             if q is None:
                 q = p
-                self.box(p + r * 7.0, d, .45, .45, self.terrain.at(p + r * 7.0), z + 7.2, '494264')
-                self.box(p + r * 3.5, d, .4, 7.5, z + 6.9, z + 7.25, '494264')
+                post = p + r * (self.half + 1)
+                self.box(post, d, .45, .45, self.terrain.at(post), z + 7.2, '494264')
+                self.box((p + post) / 2, d, .4, self.half + 1.5, z + 6.9, z + 7.25, '494264')
                 base = z + 4.55
             else:
                 ground = self.terrain.at(q)

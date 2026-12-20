@@ -1,6 +1,6 @@
 // Plain-word text and numbers for the Route screens, kept apart from the views so they can be tested.
 import type { RouteLayout } from '../race/routes'
-import type { trapView } from '../route/speedTraps'
+import type { StopCue, TrapResult, trapView } from '../route/speedTraps'
 
 /** `m:ss`, or `h:mm:ss` from an hour up. Rounds to the nearest second. */
 export function formatTime(seconds: number): string {
@@ -11,6 +11,8 @@ export function formatTime(seconds: number): string {
   const two = (n: number) => String(n).padStart(2, '0')
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`
 }
+
+export const formatLaps = (laps: number): string => `${laps} lap${laps > 1 ? 's' : ''}`
 
 export const formatKm = (meters: number): string => `${(meters / 1000).toFixed(1)} km`
 
@@ -28,14 +30,25 @@ export function bestLine(finishSeconds: number | null, previousBest: number | nu
 export type TrapTone = 'info' | 'good' | 'bad'
 type TrapView = ReturnType<typeof trapView>
 
-/** The banner on the Ride screen, or null when no trap is near. Never relies on color alone. */
-export function trapBanner(v: TrapView, speedKmh: number): { text: string; tone: TrapTone } | null {
+/** The banner on the Ride screen, or null when no trap is near. What to do with the pedals is in `stopText`. Never relies on color alone. */
+export function trapBanner(v: TrapView): { text: string; tone: TrapTone } | null {
   switch (v.state) {
-    case 'warn': return { text: `Brake to ${v.targetKmh} km/h · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'info' }
-    case 'braking': return { text: `Ease off · ${Math.round(speedKmh)} → ${v.targetKmh} km/h · trainer braking`, tone: 'info' }
+    case 'warn':
+    case 'braking': return { text: `Corner ahead · ${v.targetKmh} km/h · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'info' }
+    case 'ready': return { text: `Hold ${v.targetKmh} km/h or less · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'good' }
     case 'cleared': return { text: '✓ Cleared', tone: 'good' }
     case 'busted': return { text: `✕ Too fast · +${v.penaltySeconds.toFixed(1)} s`, tone: 'bad' }
     case 'none': return null
+  }
+}
+
+/** The block in the middle of the screen: what to do with the pedals, in as few words as can be read while riding. */
+export function stopText(cue: StopCue, speedKmh: number): { small: string; big: string; note: string; tone: TrapTone } {
+  const note = `${Math.round(speedKmh)} → ${cue.targetKmh} km/h`
+  switch (cue.kind) {
+    case 'soon': return { small: 'Stop pedaling in', big: `${cue.seconds}`, note, tone: 'info' }
+    case 'now': return { small: '', big: 'STOP PEDALING', note, tone: 'bad' }
+    case 'coasting': return { small: '', big: 'Keep coasting', note, tone: 'good' }
   }
 }
 
@@ -43,11 +56,22 @@ export function trapBanner(v: TrapView, speedKmh: number): { text: string; tone:
 export function trapAnnouncement(v: TrapView): string {
   switch (v.state) {
     case 'warn': return `Speed Trap ahead. Slow to ${v.targetKmh} kilometers per hour.`
-    case 'braking': return `Braking zone. Ease off to ${v.targetKmh} kilometers per hour.`
+    case 'ready': return `Slow enough. Hold ${v.targetKmh} kilometers per hour or less to the corner.`
+    case 'braking': return `Braking zone. Stop pedaling to slow to ${v.targetKmh} kilometers per hour.`
     case 'cleared': return 'Speed Trap cleared.'
     case 'busted': return `Too fast. ${v.penaltySeconds.toFixed(1)} seconds added.`
     case 'none': return ''
   }
+}
+
+/** How one Speed Trap went, over every lap it was ridden. */
+export function trapLine(passes: TrapResult[]): string {
+  const [first] = passes
+  if (!first) return 'not reached'
+  const cleared = passes.filter((r) => r.cleared).length
+  const penalty = passes.reduce((sum, r) => sum + r.penaltySeconds, 0)
+  if (passes.length === 1) return first.cleared ? '✓ Cleared' : `✕ ${Math.round(first.speedKmh)} km/h · +${penalty.toFixed(1)} s`
+  return cleared === passes.length ? `✓ Cleared ${cleared}×` : `✕ Cleared ${cleared} of ${passes.length} · +${penalty.toFixed(1)} s`
 }
 
 /** The road's height along the Route as bars from 0 to 1, with the traps' places from 0 to 1 along it. */
@@ -60,5 +84,5 @@ export function routeProfile(layout: RouteLayout, columns: number): { heights: n
     const at = Math.min(rise.length - 1, Math.round((i / Math.max(1, columns - 1)) * (rise.length - 1)))
     return (rise[at]! - low) / span
   })
-  return { heights, traps: layout.traps.map((t) => Math.min(1, t.cornerMeters / layout.lengthMeters)) }
+  return { heights, traps: layout.traps.map((t) => Math.min(1, Math.max(0, t.cornerMeters / layout.lengthMeters))) }
 }
