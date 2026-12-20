@@ -20,6 +20,9 @@ public struct RaceFrame
     public bool inLine;
     /// The Dog is out of the line, passing.
     public bool wide;
+    public bool hasFinish;
+    public float finishMeters;
+    public int finishShortcutIndex;
     public float cadence;
     public float effort;
     public string shortcut;

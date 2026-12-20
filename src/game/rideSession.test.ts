@@ -161,6 +161,33 @@ describe('a trainer that is connected but silent', () => {
     return { trainer, send: (s: TrainerTelemetry) => listeners.forEach((listen) => listen(s)) }
   }
 
+  it('keeps the projected finish in place at steady watts and moves it when power changes', async () => {
+    const { trainer, send } = silent()
+    const s = await start({ trainer })
+    s.ride(3.9)
+    send({ timestampMs: 3900, powerWatts: 190, cadenceRpm: 85 })
+    const first = s.ride(0.1)
+    expect(first.finish!.meters).toBeGreaterThan(first.track.dogMeters + 800)
+
+    const steady = s.ride(1)
+    expect(steady.track.dogMeters).toBeGreaterThan(first.track.dogMeters)
+    expect(steady.finish).toEqual(first.finish)
+    send({ timestampMs: 5000, powerWatts: 210, cadenceRpm: 85 })
+    const faster = s.ride(1)
+    expect(faster.finish!.meters).toBeGreaterThan(steady.finish!.meters + 50)
+    send({ timestampMs: 6000, powerWatts: 95, cadenceRpm: 100 })
+    const slower = s.ride(1)
+    expect(slower.finish!.meters).toBeLessThan(faster.finish!.meters - 400)
+
+    for (let at = 7; at < 64; at++) {
+      send({ timestampMs: at * 1000, powerWatts: 95, cadenceRpm: 90 })
+      s.ride(1)
+    }
+    const completed = s.session.view()
+    expect(completed.track.dogMeters).toBeCloseTo(slower.finish!.meters, 4)
+    expect(completed.finish).toBeNull()
+  })
+
   it('stops the Dog after 3 s without data', async () => {
     const { trainer, send } = silent()
     const { ride } = await start({ trainer })

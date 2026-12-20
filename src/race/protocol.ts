@@ -39,6 +39,10 @@ export type FrameMsg = {
   inLine: boolean
   /** Out of the line and passing, in Race mode. */
   wide: boolean
+  hasFinish?: boolean
+  /** Projected finish on the same absolute main-road distance scale as dogMeters. */
+  finishMeters?: number
+  finishShortcutIndex?: number
   cadence: number
   /** Power relative to the Plan; 1 = on target. */
   effort: number

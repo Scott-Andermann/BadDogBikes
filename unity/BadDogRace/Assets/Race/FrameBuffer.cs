@@ -34,6 +34,9 @@ public class FrameBuffer
             f.rivals = (RivalFrame[])b.rivals.Clone(); // the buffered frame must stay as it was sent
             for (var i = 0; i < f.rivals.Length; i++) f.rivals[i].meters = Mathf.Lerp(a.rivals[i].meters, b.rivals[i].meters, k);
         }
+        f.hasFinish = a.hasFinish;
+        f.finishMeters = a.hasFinish && b.hasFinish ? Mathf.Lerp(a.finishMeters, b.finishMeters, k) : a.finishMeters;
+        f.finishShortcutIndex = a.finishShortcutIndex;
         f.cadence = Mathf.Lerp(a.cadence, b.cadence, k);
         f.effort = Mathf.Lerp(a.effort, b.effort, k);
         return f;
