@@ -7,14 +7,14 @@ import type { Earnings } from './profile'
 import { Bar, Button, H, P, Panel } from './ui'
 
 /** Shows only when the Rep crossed a Club Rank. */
-export function RankUp({ report, onKennel }: { report: Earnings; onKennel: () => void }) {
+export function RankUp({ report, onKennel }: { report: Earnings; onKennel?: () => void }) {
   const rank = rankForRep(report.repAfter)
   if (rank <= rankForRep(report.repBefore)) return null
   return (
     <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
       <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-      <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: pick your new gear in the Kennel.` : 'Nothing left to unlock. Legend status!'}</P>
-      {report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
+      <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: ${onKennel ? 'pick your new gear in the Kennel.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
+      {onKennel && report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
     </Panel>
   )
 }

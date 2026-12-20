@@ -11,8 +11,8 @@ type Props = {
   earnings: Earnings
   /** The FTP every Plan uses until the rider accepts the new one. */
   currentFtp: number
-  onAccept: (ftp: number) => void
-  onKeep: () => void
+  onAccept?: (ftp: number) => void
+  onKeep?: () => void
 }
 
 export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep }: Props) {
@@ -29,21 +29,21 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
         {ftp === null ? (
           <>
             <H size="sub">No new FTP</H>
-            <P dim>Ride at least a minute, and stay with the Pacer until you drop, to get a result. Your FTP stays at {currentFtp} W.</P>
-            <Button label="Home" onPress={onKeep} />
+            <P dim>{onKeep ? `Ride at least a minute, and stay with the Pacer until you drop, to get a result. Your FTP stays at ${currentFtp} W.` : `FTP before this test was ${currentFtp} W.`}</P>
+            {onKeep && <Button label="Home" onPress={onKeep} />}
           </>
         ) : (
           <>
-            <P dim>Your new FTP</P>
+            <P dim>{onAccept ? 'Your new FTP' : 'Measured FTP'}</P>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.md }}>
               <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{ftp} W</Text>
               <Text style={{ color: change < 0 ? color.warning : color.connected, fontSize: 18, fontWeight: '700' }}>
                 {change === 0 ? 'no change' : `${change > 0 ? '+' : '−'}${Math.abs(change)} W`}
               </Text>
             </View>
-            <P dim>{Math.round(ramp.ftpShare * 100)}% of your best minute, {ride.bestMinuteWatts} W. Use it and every future Ride is set from it.</P>
-            <Button label={`Use ${ftp} W`} onPress={() => onAccept(ftp)} />
-            <Button label={`Keep ${currentFtp} W`} kind="secondary" onPress={onKeep} />
+            <P dim>{Math.round(ramp.ftpShare * 100)}% of your best minute, {ride.bestMinuteWatts} W.{onAccept ? ' Use it and every future Ride is set from it.' : ` FTP before the test was ${currentFtp} W.`}</P>
+            {onAccept && <Button label={`Use ${ftp} W`} onPress={() => onAccept(ftp)} />}
+            {onKeep && <Button label={`Keep ${currentFtp} W`} kind="secondary" onPress={onKeep} />}
           </>
         )}
       </Panel>

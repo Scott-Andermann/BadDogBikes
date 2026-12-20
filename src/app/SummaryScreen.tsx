@@ -11,7 +11,7 @@ import { Button, GradeBadge, H, IconRow, P, Panel } from './ui'
 
 const note = { color: color.secondary, fontSize: 13 } as const
 
-type Props = { ride: RideResult; report: RideReport; onKennel: () => void; onHome: () => void }
+type Props = { ride: RideResult; report: RideReport; onKennel?: () => void; onHome?: () => void }
 
 export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
   const passes = ride.records.filter((r) => r.passed).length
@@ -56,7 +56,7 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
 
       {ride.recording && <ExportFitButton onExport={() => exportRideFit(ride.recording!)} />}
 
-      <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
+      {onHome && <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />}
     </ScrollView>
   )
 }

@@ -68,7 +68,7 @@ export default function App() {
   const finishRamp = (ride: RampRide) => {
     const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
     update(next)
-    void recordRamp(ride, earnings)
+    void recordRamp(ride, earnings, profile.ftp)
     setScreen({ name: 'rampSummary', ride, earnings })
   }
 
@@ -184,7 +184,7 @@ export default function App() {
               settledRoute.current = screen.key
               const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
               update(next)
-              void recordRoute(end.result, report)
+              void recordRoute(layout, end, report)
               setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
             }}
           />

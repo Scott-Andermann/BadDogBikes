@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
-import type { Earnings, RaceResult, RideReport, RideResult, RouteReport } from './profile'
+import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
 import { loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
@@ -13,6 +13,9 @@ const recording = (watts: number[]) => ({
 })
 const route = { routeId: 'gone', laps: 1, minutesRidden: 12, finishSeconds: 700, lengthMeters: 5000, climbMeters: 50 }
 const routeReport = { ...earnings(40), isBest: false } as RouteReport
+
+const buildRoute = (result: RouteResult, finishedAtMs: number) =>
+  routeEntry({ name: 'Old Road', traps: [] }, { result, traps: [], ridingSeconds: 700 }, routeReport, finishedAtMs)
 
 function fakeFiles(failWrites = false) {
   const written = new Map<string, Uint8Array>()
@@ -31,7 +34,7 @@ describe('entry builders', () => {
     expect(trainingEntry(ride, { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: false } as RideReport, 5)).toMatchObject({
       kind: 'training', forfeited: true, passes: 1, challenges: 2, depth: 4, rep: 300, minutesRidden: 20, averageWatts: null, fitFile: null,
     })
-    expect(routeEntry({ ...route, finishSeconds: null }, routeReport, 5)).toMatchObject({ kind: 'route', finishSeconds: null })
+    expect(buildRoute({ ...route, finishSeconds: null }, 5)).toMatchObject({ kind: 'route', finishSeconds: null })
   })
 
   it('records a Race left early as unfinished, in minutes from its seconds, with the recorded average', () => {
@@ -43,7 +46,7 @@ describe('entry builders', () => {
 describe('saveRide and loadRides', () => {
   it('lists Rides newest first and writes the FIT file the entry names', async () => {
     const { files, written } = fakeFiles()
-    const older = routeEntry(route, routeReport, Date.UTC(2026, 11, 18, 9))
+    const older = buildRoute(route, Date.UTC(2026, 11, 18, 9))
     const newer = trainingEntry({ type: 'Endurance', records: [], minutesRidden: 30, forfeited: false } as RideResult, { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport, Date.UTC(2026, 11, 19, 9))
     await saveRide(newer, recording([150, 160]), files)
     await saveRide(older, undefined, files)
@@ -55,8 +58,33 @@ describe('saveRide and loadRides', () => {
     expect(fit.records).toHaveLength(2)
   })
 
+  it('reopens the saved training summary without duplicating its FIT recording', async () => {
+    const common = { shieldUsed: false, bumped: false, isBoss: false, raceWon: false, bonusRep: 0, repMultiplier: 1 }
+    const records: RideResult['records'] = [
+      { ...common, passed: true, grade: 'Cyan', streak: 1 },
+      { ...common, passed: false, grade: 'Grey', streak: 0 },
+    ]
+    const ride = { type: 'Threshold', records, minutesRidden: 30, forfeited: false, recording: recording([120, 180]) } as RideResult
+    const report = { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: true, chainAfter: 3 } as RideReport
+
+    await saveRide(trainingEntry(ride, report, 1_000), ride.recording, fakeFiles().files)
+
+    const [saved] = await loadRides()
+    expect(saved).toMatchObject({ kind: 'training', averageWatts: 150, summary: { ride: { records }, report: { depthAfter: 5, chainAfter: 3 } } })
+    expect(saved).not.toHaveProperty('summary.ride.recording')
+  })
+
+  it('still opens a row saved before summaries were stored', async () => {
+    const legacy = {
+      version: 1, id: 1_000, finishedAtMs: 1_000, kind: 'ramp',
+      ftp: 250, minutesRidden: 20, rep: 40, averageWatts: null, fitFile: null,
+    }
+    await AsyncStorage.setItem('badDogBikes.ride.v1.1000', JSON.stringify(legacy))
+    expect(await loadRides()).toEqual([legacy])
+  })
+
   it('skips an entry it cannot read without hiding the others', async () => {
-    await saveRide(routeEntry(route, routeReport, 1_000), undefined, null)
+    await saveRide(buildRoute(route, 1_000), undefined, null)
     await AsyncStorage.setItem('badDogBikes.ride.v1.2000', '{not json')
     await AsyncStorage.setItem('badDogBikes.ride.v1.3000', JSON.stringify({ version: 1, id: 3000, kind: 'unicycle' }))
     expect((await loadRides()).map((r) => r.id)).toEqual([1_000])
@@ -64,7 +92,7 @@ describe('saveRide and loadRides', () => {
 
   it('still saves the entry, without a file, when the FIT file cannot be written', async () => {
     const { files } = fakeFiles(true)
-    expect(await saveRide(routeEntry(route, routeReport, 1_000), recording([100]), files)).toBe(true)
+    expect(await saveRide(buildRoute(route, 1_000), recording([100]), files)).toBe(true)
     expect((await loadRides())[0]).toMatchObject({ id: 1_000, fitFile: null })
   })
 
@@ -72,13 +100,13 @@ describe('saveRide and loadRides', () => {
     // The mock's own implementation stays; only the next write fails.
     const setItem = AsyncStorage.setItem as jest.Mock
     setItem.mockRejectedValueOnce(new Error('full'))
-    expect(await saveRide(routeEntry(route, routeReport, 1_000), undefined, null)).toBe(false)
+    expect(await saveRide(buildRoute(route, 1_000), undefined, null)).toBe(false)
   })
 
   it('gives two Rides on one day separate files', async () => {
     const { files, written } = fakeFiles()
-    const first = routeEntry(route, routeReport, new Date(2026, 11, 19, 8, 0, 0).getTime())
-    const second = routeEntry(route, routeReport, new Date(2026, 11, 19, 17, 30, 0).getTime())
+    const first = buildRoute(route, new Date(2026, 11, 19, 8, 0, 0).getTime())
+    const second = buildRoute(route, new Date(2026, 11, 19, 17, 30, 0).getTime())
     await saveRide(first, recording([100]), files)
     await saveRide(second, recording([200]), files)
     const rides = await loadRides()

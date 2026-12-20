@@ -3,8 +3,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Alert, Platform } from 'react-native'
 import { buildRideFit, type RideRecording } from '../core/ride-fit'
 import type { RaceTrackId } from '../race/protocol'
-import type { Earnings, RaceResult, RampRide, RideReport, RideResult, RouteReport, RouteResult } from './profile'
+import type { RouteLayout } from '../race/routes'
+import type { Earnings, RaceResult, RampRide, RideReport, RideResult, RouteReport } from './profile'
+import { raceCourse } from './raceCourse'
 import type { RideType } from './ridePlan'
+import type { RouteRideEnd } from './RouteRideScreen'
+
+type SummaryRoute = Pick<RouteLayout, 'name' | 'traps'>
 
 const keyPrefix = 'badDogBikes.ride.v1.'
 const folder = 'rides'
@@ -25,10 +30,10 @@ type Common = {
 }
 
 export type RideEntry = Common & (
-  | { kind: 'training'; rideType: RideType; /** The Depth ridden, not the one a Boss win opened. */ depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean }
-  | { kind: 'race'; course: RaceTrackId; laps: number; finished: boolean; place: number; fieldSize: number; seconds: number }
-  | { kind: 'route'; routeId: string; laps: number; finishSeconds: number | null; isBest: boolean }
-  | { kind: 'ramp'; ftp: number | null }
+  | { kind: 'training'; rideType: RideType; /** The Depth ridden, not the one a Boss win opened. */ depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean; summary?: { ride: Omit<RideResult, 'recording'>; report: RideReport } }
+  | { kind: 'race'; course: RaceTrackId; laps: number; finished: boolean; place: number; fieldSize: number; seconds: number; summary?: { race: Omit<RaceResult, 'recording'>; report: Earnings; courseName: string } }
+  | { kind: 'route'; routeId: string; laps: number; finishSeconds: number | null; isBest: boolean; summary?: { layout: SummaryRoute; end: RouteRideEnd; report: RouteReport } }
+  | { kind: 'ramp'; ftp: number | null; summary?: { ride: RampRide; earnings: Earnings; currentFtp: number } }
 )
 
 const average = (recording?: RideRecording): number | null =>
@@ -40,25 +45,37 @@ const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings,
   version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, averageWatts: average(recording), fitFile: null,
 })
 
-export const trainingEntry = (ride: RideResult, report: RideReport, finishedAtMs: number): RideEntry => ({
-  ...common(finishedAtMs, ride.minutesRidden, report, ride.recording),
-  kind: 'training', rideType: ride.type, depth: report.depthBefore, passes: ride.records.filter((r) => r.passed).length,
-  challenges: ride.records.length, bossWon: report.bossWon, forfeited: ride.forfeited,
-})
+export function trainingEntry({ recording, ...ride }: RideResult, report: RideReport, finishedAtMs: number): RideEntry {
+  return {
+    ...common(finishedAtMs, ride.minutesRidden, report, recording),
+    kind: 'training', rideType: ride.type, depth: report.depthBefore, passes: ride.records.filter((r) => r.passed).length,
+    challenges: ride.records.length, bossWon: report.bossWon, forfeited: ride.forfeited,
+    summary: { ride, report },
+  }
+}
 
-export const raceEntry = (race: RaceResult, report: Earnings, finishedAtMs: number): RideEntry => ({
-  ...common(finishedAtMs, race.seconds / 60, report, race.recording),
-  kind: 'race', course: race.track, laps: race.laps, finished: race.finished, place: race.place, fieldSize: race.standings.length, seconds: race.seconds,
-})
+export function raceEntry({ recording, ...race }: RaceResult, report: Earnings, finishedAtMs: number): RideEntry {
+  return {
+    ...common(finishedAtMs, race.seconds / 60, report, recording),
+    kind: 'race', course: race.track, laps: race.laps, finished: race.finished, place: race.place, fieldSize: race.standings.length, seconds: race.seconds,
+    summary: { race, report, courseName: raceCourse(race.track).name },
+  }
+}
 
-export const routeEntry = (ride: RouteResult, report: RouteReport, finishedAtMs: number): RideEntry => ({
-  ...common(finishedAtMs, ride.minutesRidden, report),
-  kind: 'route', routeId: ride.routeId, laps: ride.laps, finishSeconds: ride.finishSeconds, isBest: report.isBest,
-})
+export function routeEntry(layout: SummaryRoute, end: RouteRideEnd, report: RouteReport, finishedAtMs: number): RideEntry {
+  const { result: ride } = end
+  const { name, traps } = layout
+  return {
+    ...common(finishedAtMs, ride.minutesRidden, report),
+    kind: 'route', routeId: ride.routeId, laps: ride.laps, finishSeconds: ride.finishSeconds, isBest: report.isBest,
+    summary: { layout: { name, traps }, end, report },
+  }
+}
 
-export const rampEntry = (ride: RampRide, earnings: Earnings, finishedAtMs: number): RideEntry => ({
+export const rampEntry = (ride: RampRide, earnings: Earnings, currentFtp: number, finishedAtMs: number): RideEntry => ({
   ...common(finishedAtMs, ride.minutesRidden, earnings),
   kind: 'ramp', ftp: ride.ftp,
+  summary: { ride, earnings, currentFtp },
 })
 
 /** Where FIT files go. Only the name is saved with an entry: the folder's full path changes when iOS updates the app. */
@@ -138,5 +155,5 @@ export async function keepRide(entry: RideEntry, recording?: RideRecording): Pro
 
 export const recordTraining = (ride: RideResult, report: RideReport) => keepRide(trainingEntry(ride, report, Date.now()), ride.recording)
 export const recordRace = (race: RaceResult, report: Earnings) => keepRide(raceEntry(race, report, Date.now()), race.recording)
-export const recordRoute = (ride: RouteResult, report: RouteReport) => keepRide(routeEntry(ride, report, Date.now()))
-export const recordRamp = (ride: RampRide, earnings: Earnings) => keepRide(rampEntry(ride, earnings, Date.now()))
+export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport) => keepRide(routeEntry(layout, end, report, Date.now()))
+export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now()))
