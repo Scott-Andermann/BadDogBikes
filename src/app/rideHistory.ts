@@ -1,0 +1,146 @@
+// Every finished or Forfeited Ride, kept on the phone: one AsyncStorage entry each, plus a FIT file where the Ride was recorded.
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { Alert, Platform } from 'react-native'
+import { buildRideFit, type RideRecording } from '../core/ride-fit'
+import type { RaceTrackId } from '../race/protocol'
+import type { Earnings, RaceResult, RampRide, RideReport, RideResult, RouteReport, RouteResult } from './profile'
+import type { RideType } from './ridePlan'
+
+const keyPrefix = 'badDogBikes.ride.v1.'
+const folder = 'rides'
+
+type Common = {
+  version: 1
+  /** The finish time in ms: unique in practice, and it sorts newest first. */
+  id: number
+  /** Real time; the demo's day offset does not apply. */
+  finishedAtMs: number
+  minutesRidden: number
+  /** Rep earned by this Ride. */
+  rep: number
+  /** Null for a Ride with no recording. */
+  averageWatts: number | null
+  /** The name of the FIT file in the rides folder; null if the Ride was not recorded or the file could not be written. */
+  fitFile: string | null
+}
+
+export type RideEntry = Common & (
+  | { kind: 'training'; rideType: RideType; depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean }
+  | { kind: 'race'; course: RaceTrackId; laps: number; finished: boolean; place: number; fieldSize: number; seconds: number }
+  | { kind: 'route'; routeId: string; laps: number; finishSeconds: number | null; isBest: boolean }
+  | { kind: 'ramp'; ftp: number | null }
+)
+
+const average = (recording?: RideRecording): number | null =>
+  recording && recording.samples.length > 0
+    ? Math.round(recording.samples.reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.length)
+    : null
+
+const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording): Common => ({
+  version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, averageWatts: average(recording), fitFile: null,
+})
+
+export const trainingEntry = (ride: RideResult, report: RideReport, finishedAtMs: number): RideEntry => ({
+  ...common(finishedAtMs, ride.minutesRidden, report, ride.recording),
+  kind: 'training', rideType: ride.type, depth: report.depthAfter, passes: ride.records.filter((r) => r.passed).length,
+  challenges: ride.records.length, bossWon: report.bossWon, forfeited: ride.forfeited,
+})
+
+export const raceEntry = (race: RaceResult, report: Earnings, finishedAtMs: number): RideEntry => ({
+  ...common(finishedAtMs, race.seconds / 60, report, race.recording),
+  kind: 'race', course: race.track, laps: race.laps, finished: race.finished, place: race.place, fieldSize: race.standings.length, seconds: race.seconds,
+})
+
+export const routeEntry = (ride: RouteResult, report: RouteReport, finishedAtMs: number): RideEntry => ({
+  ...common(finishedAtMs, ride.minutesRidden, report),
+  kind: 'route', routeId: ride.routeId, laps: ride.laps, finishSeconds: ride.finishSeconds, isBest: report.isBest,
+})
+
+export const rampEntry = (ride: RampRide, earnings: Earnings, finishedAtMs: number): RideEntry => ({
+  ...common(finishedAtMs, ride.minutesRidden, earnings),
+  kind: 'ramp', ftp: ride.ftp,
+})
+
+/** Where FIT files go. Only the name is saved with an entry: the folder's full path changes when iOS updates the app. */
+export type RideFiles = {
+  write(name: string, bytes: Uint8Array): Promise<void>
+  uri(name: string): Promise<string>
+}
+
+/** Null on the web, which has no document folder: Rides still save, without a FIT file. */
+export const deviceFiles: RideFiles | null = Platform.OS === 'web' ? null : {
+  async write(name, bytes) {
+    const { Directory, File, Paths } = await import('expo-file-system')
+    new Directory(Paths.document, folder).create({ idempotent: true, intermediates: true })
+    const file = new File(Paths.document, folder, name)
+    if (file.exists) file.delete()
+    file.create()
+    file.write(bytes)
+  },
+  async uri(name) {
+    const { File, Paths } = await import('expo-file-system')
+    return new File(Paths.document, folder, name).uri
+  },
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** Reads well when shared, and differs for two Rides on one day. */
+export function fitFileName(finishedAtMs: number): string {
+  const d = new Date(finishedAtMs)
+  return `badDogBikes-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.fit`
+}
+
+/** The file first, then the entry, so an entry never points at a missing file. Returns false if the entry could not be saved; never throws. */
+export async function saveRide(entry: RideEntry, recording?: RideRecording, files: RideFiles | null = deviceFiles): Promise<boolean> {
+  let fitFile: string | null = null
+  if (recording && files) {
+    try {
+      const name = fitFileName(entry.finishedAtMs)
+      await files.write(name, buildRideFit(recording.startedAtMs, recording.samples, recording.pauses).bytes)
+      fitFile = name
+    } catch {
+      // The rider still has the Ride in the list, and the summary can export from memory.
+    }
+  }
+  try {
+    await AsyncStorage.setItem(keyPrefix + entry.id, JSON.stringify({ ...entry, fitFile }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const kinds = ['training', 'race', 'route', 'ramp']
+
+const readable = (value: unknown): value is RideEntry => {
+  const entry = value as Partial<RideEntry> | null
+  return typeof entry === 'object' && entry !== null && entry.version === 1 && Number.isFinite(entry.id) && Number.isFinite(entry.finishedAtMs)
+    && kinds.includes(entry.kind as string) && (entry.fitFile === null || typeof entry.fitFile === 'string')
+}
+
+/** Newest first. An entry that cannot be read is left out and does not hide the others. */
+export async function loadRides(): Promise<RideEntry[]> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(keyPrefix))
+    const pairs = await AsyncStorage.multiGet(keys)
+    return pairs
+      .flatMap(([, raw]) => {
+        try { const entry: unknown = JSON.parse(raw ?? 'null'); return readable(entry) ? [entry] : [] } catch { return [] }
+      })
+      .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
+  } catch {
+    return []
+  }
+}
+
+/** Saves a finished Ride as it ends, and says so if it could not be kept. The summary opens either way. */
+export async function keepRide(entry: RideEntry, recording?: RideRecording): Promise<void> {
+  if (await saveRide(entry, recording)) return
+  Alert.alert('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
+}
+
+export const recordTraining = (ride: RideResult, report: RideReport) => keepRide(trainingEntry(ride, report, Date.now()), ride.recording)
+export const recordRace = (race: RaceResult, report: Earnings) => keepRide(raceEntry(race, report, Date.now()), race.recording)
+export const recordRoute = (ride: RouteResult, report: RouteReport) => keepRide(routeEntry(ride, report, Date.now()))
+export const recordRamp = (ride: RampRide, earnings: Earnings) => keepRide(rampEntry(ride, earnings, Date.now()))
