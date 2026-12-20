@@ -24,6 +24,7 @@ import type { BuiltRide } from './src/app/ridePlan'
 import type { Slot } from './src/progression/catalog'
 import { RaceHostProvider } from './src/race/RaceHost'
 import { routeById } from './src/race/routes'
+import { SceneNotice } from './src/race/SceneNotice'
 
 type Screen =
   | { name: 'home' }
@@ -194,7 +195,10 @@ export default function App() {
       {/* The race's Unity layer sits behind the screens; the race view leaves a transparent window onto it. */}
       <View style={{ flex: 1, backgroundColor: color.background }}>
         <RaceHostProvider>
-          <SafeAreaView style={{ flex: 1 }}>{body}</SafeAreaView>
+          <SafeAreaView style={{ flex: 1 }}>
+            <SceneNotice />
+            <View style={{ flex: 1 }}>{body}</View>
+          </SafeAreaView>
         </RaceHostProvider>
       </View>
     </SafeAreaProvider>

@@ -74,7 +74,7 @@ export type StageMsg = {
 }
 
 export type ToUnity = RigMsg | FrameMsg | StageMsg
-export type FromUnity = { type: 'ready' } | { type: 'error'; message: string }
+export type FromUnity = { type: 'ready' } | { type: 'mismatch' } | { type: 'error'; message: string }
 
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
@@ -122,7 +122,8 @@ export const encode = (m: ToUnity): string => JSON.stringify(m)
 export function decode(raw: string): FromUnity | null {
   try {
     const m = JSON.parse(raw)
-    if (!m || m.v !== 2) return null
+    if (!m || typeof m.v !== 'number') return null
+    if (m.v !== 2) return { type: 'mismatch' }
     if (m.type === 'ready') return { type: 'ready' }
     if (m.type === 'error') return { type: 'error', message: String(m.message ?? '') }
     return null
