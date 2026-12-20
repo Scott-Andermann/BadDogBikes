@@ -112,6 +112,10 @@ public class Rider : MonoBehaviour
         stunt.localPosition = p.offset + p.pivot - turn * p.pivot;
     }
 
+    /// Tips the Rig over its tires, right for positive degrees. The Dog keeps its head more level and looks into the turn.
+    public void Lean(float degrees) =>
+        SetPose(new DogPose { roll = -degrees, headRoll = degrees * 0.4f, headYaw = degrees * 0.7f });
+
     /// Newly fitted parts bounce up to size.
     public void Pop(string[] slots) { popping = slots; popAt = Time.time; PopParts(); }
 

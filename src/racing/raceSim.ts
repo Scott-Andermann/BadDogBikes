@@ -24,11 +24,12 @@ import {
 } from './routeRace'
 import {
   chooseMove,
+  field,
   rideMove,
-  styles,
   tire,
   legTuning,
   type Move,
+  type RivalProfile,
   type Style,
   type View,
 } from './tactics'
@@ -42,6 +43,7 @@ export type Racer = {
   name: string
   /** null for the rider's Dog. */
   style: Style | null
+  profile: RivalProfile | null
   meters: number
   speed: number
   /** Share of the rider's FTP being ridden. */
@@ -94,12 +96,6 @@ export const raceTuning = {
   thinkMost: 3,
 } as const
 
-const field: Record<Style, string[]> = {
-  attacker: ['Sparky', 'Rocket'],
-  engine: ['Tread', 'Biscuit'],
-  sitter: ['Moxie', 'Nova'],
-}
-
 /** A small seeded generator whose whole state is one number, so it can live in the Race's state. */
 function draws(seed: number): { next: () => number; seed: () => number } {
   let a = seed >>> 0
@@ -129,10 +125,11 @@ export const createRouteRace = (
 
 export function createRace(raceMeters: number, seed: number, traits: FieldTraits = {}): RaceState {
   const random = draws(seed)
-  const racer = (id: string, name: string, style: Style | null, row: number): Racer => ({
-    id,
-    name,
-    style,
+  const racer = (profile: RivalProfile | null, row: number): Racer => ({
+    id: profile?.style ?? 'dog',
+    name: profile?.name ?? 'You',
+    style: profile?.style ?? null,
+    profile,
     meters: -row * drafting.wheel,
     speed: 0,
     effort: 0,
@@ -147,19 +144,17 @@ export function createRace(raceMeters: number, seed: number, traits: FieldTraits
     finishedAt: null,
     traps: startTraps(),
     late: 0,
-    traits: traits[style ?? 'rider'] ?? standardRider,
+    traits: traits[profile?.style ?? 'rider'] ?? standardRider,
   })
   const order = (['attacker', 'engine', 'sitter'] as Style[])
     .map((style) => ({ style, at: random.next() }))
     .sort((a, b) => a.at - b.at)
-  const npcs = order.map(({ style }, i) =>
-    racer(style, field[style][random.next() < 0.5 ? 0 : 1]!, style, i + 1),
-  )
+  const npcs = order.map(({ style }, i) => racer(field[style][random.next() < 0.5 ? 0 : 1], i + 1))
   return {
     t: 0,
     raceMeters,
     road: null,
-    racers: [racer('dog', 'You', null, 0), ...npcs],
+    racers: [racer(null, 0), ...npcs],
     hand: [],
     meter: 0,
     active: [],
@@ -368,10 +363,15 @@ function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, rando
     meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
   const { traps } = judgeTraps({ ...me, speed, meters, seconds: t })
   const late =
-    traps.next === x.traps.next || isDog
-      ? x.late
-      : lateBrake(styles[x.style!].aggression, random.next)
+    traps.next !== x.traps.next && x.profile ? lateBrake(x.profile.aggression, random.next) : x.late
   return { speed, meters, effort: used, draft: wide ? 0 : saving, wide, finishedAt, traps, late }
+}
+
+/** Debit the power the rival actually used, including any savings from sitting in the draft. */
+function rivalLegs(x: Racer, effort: number, dt: number) {
+  if (!x.profile) return { legs: x.legs, tired: false }
+  const legs = tire(x.legs, effort / x.profile.ftp, dt, x.profile.durability)
+  return { legs, tired: x.tired ? legs < legTuning.recovered : legs <= 0 }
 }
 
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
@@ -410,7 +410,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     let { move, nextThink, lastAttackEnd } = x
     let want = effort,
       follow = false
-    if (x.style) {
+    if (x.profile) {
       const seen: View = {
         t: r.t,
         meters: x.meters,
@@ -437,7 +437,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
         move = { ...move, kind: 'sit', effort: 0.92, least: r.t, until: r.t }
         nextThink = Math.max(nextThink, r.t + 1)
       } else if (!turning && (r.t >= nextThink || r.t >= move.until)) {
-        const next = chooseMove(x.style, view, move, random.next)
+        const next = chooseMove(x.profile, view, move, random.next)
         if (
           next.kind !== move.kind &&
           (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'intervals')
@@ -449,17 +449,22 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
           raceTuning.thinkLeast +
           random.next() * (raceTuning.thinkMost - raceTuning.thinkLeast)
       }
-      const ridden = rideMove(x.style, view, move, drag)
+      const ridden = rideMove(x.profile, view, move, drag)
       want = ridden.effort
       follow = ridden.follow
     }
 
     if (road) {
       const ridden = stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, random })
-      const threshold = x.style ? styles[x.style].threshold : 1
-      const legs = x.style ? tire(x.legs, ridden.effort / threshold, dt) : x.legs
-      const tired = x.style ? (x.tired ? legs < legTuning.recovered : legs <= 0) : false
-      return { ...x, ...ridden, legs, tired, move, nextThink, frontSince, lastAttackEnd }
+      return {
+        ...x,
+        ...ridden,
+        ...rivalLegs(x, ridden.effort, dt),
+        move,
+        nextThink,
+        frontSince,
+        lastAttackEnd,
+      }
     }
 
     // What the legs and cards make of it.
@@ -500,9 +505,6 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     }
     const speed = x.speed + (goal - x.speed) * Math.min(1, dt / settle)
     const meters = x.meters + speed * dt
-    const threshold = x.style ? styles[x.style].threshold : 1
-    const legs = x.style ? tire(x.legs, used / threshold, dt) : x.legs
-    const tired = x.style ? (x.tired ? legs < legTuning.recovered : legs <= 0) : false
     const finishedAt =
       meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
     return {
@@ -512,8 +514,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
       effort: used,
       draft: saving,
       wide,
-      legs,
-      tired,
+      ...rivalLegs(x, used, dt),
       move,
       nextThink,
       frontSince,

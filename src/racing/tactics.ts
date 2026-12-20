@@ -16,55 +16,82 @@ export type Move = {
   effort: number
 }
 
-export type StyleTraits = {
-  text: string
-  /** Sustainable effort, as a share of the rider's FTP. */
-  threshold: number
-  aggression: number
+type StyleTraits = {
   work: number
   patience: number
-  /** Hardest effort for closing a gap and for the sprint, as a share of threshold. */
+  /** Hardest effort for closing a gap, as a share of the NPC's FTP. */
   snap: number
-  sprint: number
   sprintFrom: number
   /** Seconds it is happy to spend on the front. */
   turn: number
 }
 
-export const styles: Record<Style, StyleTraits> = {
+const styles: Record<Style, StyleTraits> = {
   attacker: {
-    text: 'Attacks early and often',
-    threshold: 0.95,
-    aggression: 0.7,
     work: 0.3,
     patience: 0.15,
     snap: 1.45,
-    sprint: 1.7,
     sprintFrom: 380,
     turn: 35,
   },
   engine: {
-    text: 'Pulls, surges and never lets a gap go',
-    threshold: 0.95,
-    aggression: 0.25,
     work: 0.75,
     patience: 0.1,
     snap: 1.25,
-    sprint: 1.65,
     sprintFrom: 520,
     turn: 80,
   },
   sitter: {
-    text: 'Hides on wheels and saves it for the sprint',
-    threshold: 0.92,
-    aggression: 0.1,
     work: 0.05,
     patience: 0.6,
     snap: 1.4,
-    sprint: 1.85,
     sprintFrom: 290,
     turn: 15,
   },
+}
+
+export type RivalProfile = Readonly<{
+  name: string
+  style: Style
+  /** Sustainable effort, as a share of the player's FTP. */
+  ftp: number
+  /** Seconds at double FTP that empty a full reserve. */
+  durability: number
+  /** Peak finishing effort, as a share of the rival's FTP. */
+  sprint: number
+  /** Willingness to spend effort attacking or closing gaps, from 0 to 1. */
+  aggression: number
+}>
+
+export const field = {
+  attacker: [
+    {
+      name: 'Sparky',
+      style: 'attacker',
+      ftp: 0.94,
+      durability: 74,
+      sprint: 1.74,
+      aggression: 0.84,
+    },
+    {
+      name: 'Rocket',
+      style: 'attacker',
+      ftp: 0.96,
+      durability: 88,
+      sprint: 1.64,
+      aggression: 0.66,
+    },
+  ],
+  engine: [
+    { name: 'Tread', style: 'engine', ftp: 0.97, durability: 96, sprint: 1.62, aggression: 0.2 },
+    { name: 'Biscuit', style: 'engine', ftp: 0.95, durability: 108, sprint: 1.58, aggression: 0.3 },
+  ],
+  sitter: [
+    { name: 'Moxie', style: 'sitter', ftp: 0.93, durability: 73, sprint: 1.93, aggression: 0.14 },
+    { name: 'Nova', style: 'sitter', ftp: 0.92, durability: 83, sprint: 2.02, aggression: 0.08 },
+  ],
+} as const satisfies {
+  [S in Style]: readonly [RivalProfile & { style: S }, RivalProfile & { style: S }]
 }
 
 export const tactics = {
@@ -107,8 +134,9 @@ export const isHard = (kind: MoveKind): boolean =>
   sustained(kind) || kind === 'chase' || kind === 'sprint'
 
 /** The best move for now. `random` returns 0–1. */
-export function chooseMove(style: Style, v: View, now: Move, random: () => number): Move {
-  const s = styles[style]
+export function chooseMove(profile: RivalProfile, v: View, now: Move, random: () => number): Move {
+  const s = styles[profile.style]
+  const { aggression, sprint } = profile
   const begin = (kind: MoveKind, effort: number, least: number, most: number): Move => ({
     kind,
     effort,
@@ -120,7 +148,7 @@ export function chooseMove(style: Style, v: View, now: Move, random: () => numbe
   const dropped = v.gapAhead !== null && v.gapAhead > drafting.wheel + 4
   // Nobody lets a wheel go in the final stretch, so a gap there starts the sprint early.
   if (v.left <= s.sprintFrom || (dropped && v.left <= tactics.finale))
-    return now.kind === 'sprint' ? now : begin('sprint', s.sprint, 999, 999)
+    return now.kind === 'sprint' ? now : begin('sprint', sprint, 999, 999)
   if (v.t < now.least && !(v.tired && isHard(now.kind))) return now
   if (v.tired) return begin('recover', 0.7, 6, 20)
 
@@ -134,7 +162,7 @@ export function chooseMove(style: Style, v: View, now: Move, random: () => numbe
   const away = front && (v.gapBehind === null || v.gapBehind > 12)
   // Bold styles attack on tired legs and sometimes pay for it, but far from the finish everyone keeps some back.
   const bold =
-    0.45 - s.aggression * 0.5 + tactics.reserve * Math.min(1, v.left / tactics.reserveUntil)
+    0.45 - aggression * 0.5 + tactics.reserve * Math.min(1, v.left / tactics.reserveUntil)
   const canAttack = !neutral && !dropped && rested && !away && v.legs > bold
 
   const options: { score: number; make: () => Move }[] = [
@@ -161,13 +189,13 @@ export function chooseMove(style: Style, v: View, now: Move, random: () => numbe
     },
     {
       score: canAttack
-        ? s.aggression * 0.75 +
+        ? aggression * 0.75 +
           (v.legs - bold) * 0.6 +
           (slow ? 0.3 : 0) +
           (progress > 0.75 ? 0.15 : 0)
         : -1,
       make: () =>
-        begin('attack', 1.4 + random() * (0.2 + s.aggression * 0.3), 20, 20 + random() * 25),
+        begin('attack', 1.4 + random() * (0.2 + aggression * 0.3), 20, 20 + random() * 25),
     },
     {
       score: canAttack ? s.work * 0.45 + (v.legs - 0.45) * 0.6 + (slow ? 0.2 : 0) : -1,
@@ -176,7 +204,7 @@ export function chooseMove(style: Style, v: View, now: Move, random: () => numbe
     {
       score:
         canAttack && v.legs > 0.7 && progress > 0.2 && progress < 0.8
-          ? 0.25 + (s.work + s.aggression) * 0.3
+          ? 0.25 + (s.work + aggression) * 0.3
           : -1,
       make: () => {
         const rounds = (3 + Math.floor(random() * 3)) * 2 * tactics.intervalSeconds
@@ -187,7 +215,12 @@ export function chooseMove(style: Style, v: View, now: Move, random: () => numbe
       // Patient riders let the others close it first; nobody waits for long near the finish.
       score:
         dropped && !lost && v.legs > 0.15
-          ? 0.75 + v.legs * 0.5 + progress * 0.3 - s.patience * 0.3 - v.gapAhead! / 300
+          ? 0.72 +
+            v.legs * 0.5 +
+            progress * 0.3 +
+            aggression * 0.15 -
+            s.patience * 0.3 -
+            v.gapAhead! / 300
           : -1,
       make: () => begin('chase', 1.1, 3, 40),
     },
@@ -209,15 +242,15 @@ export function chooseMove(style: Style, v: View, now: Move, random: () => numbe
  * `drag` is the share of air drag left in its current draft.
  */
 export function rideMove(
-  style: Style,
+  profile: RivalProfile,
   v: View,
   move: Move,
   drag: number,
 ): { effort: number; follow: boolean } {
-  const s = styles[style]
+  const s = styles[profile.style]
   const cap = v.tired ? tactics.tiredCap : Infinity
   const out = (share: number, follow: boolean) => ({
-    effort: Math.min(share, cap) * s.threshold,
+    effort: Math.min(share, cap) * profile.ftp,
     follow,
   })
   switch (move.kind) {
@@ -240,13 +273,13 @@ export function rideMove(
       return out(hard ? move.effort : 0.8, !hard)
     }
     case 'chase': {
-      const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / s.threshold
+      const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp
       return out(Math.min(s.snap, Math.max(1.02, needed)), true)
     }
     case 'sprint': {
       // Spend what is left in the legs evenly over the meters that are left.
       const seconds = Math.max(3, v.left / Math.max(v.speed, 8))
-      return out(Math.min(move.effort, 1 + (v.legs * legTuning.seconds) / seconds), false)
+      return out(Math.min(move.effort, 1 + (v.legs * profile.durability) / seconds), false)
     }
     default:
       return out(move.effort, false)
@@ -262,10 +295,15 @@ export const legTuning = {
 } as const
 
 /** Effort store after `dt` at `effort`, as a share of this rider's threshold. */
-export const tire = (legs: number, effort: number, dt: number): number => {
+export const tire = (
+  legs: number,
+  effort: number,
+  dt: number,
+  durability: number = legTuning.seconds,
+): number => {
   const over = effort - 1
   return Math.min(
     1,
-    Math.max(0, legs - ((over > 0 ? over : over * legTuning.refill) * dt) / legTuning.seconds),
+    Math.max(0, legs - ((over > 0 ? over : over * legTuning.refill) * dt) / durability),
   )
 }
