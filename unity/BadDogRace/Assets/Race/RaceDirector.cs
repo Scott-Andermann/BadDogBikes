@@ -9,13 +9,32 @@ using UnityEngine.Rendering.Universal;
 public class RaceDirector : MonoBehaviour
 {
     const float RiderScale = 1.4f;
-    /// How far a passing rider swings out of the line, and how fast, in meters and meters per second.
-    const float WideSwing = -1.7f, SwingSpeed = 2.2f;
 
-    /// A rider on the Dog's wheel sits this far to the curb side, so the camera behind still sees the Dog.
-    const float WheelOffset = 1.1f;
+    class Rival { public Rider rider; public float fade; public Pose pose; public Balance balance = new(); }
 
-    class Rival { public Rider rider; public float fade, side; public Pose pose; }
+    /// A bike takes a moment to tip over, and its speed arrives in steps from the app.
+    class Balance
+    {
+        float lastMeters, speed, lean, leanSpeed;
+
+        public float Speed => speed;
+
+        public float Lean(float meters, float bend, float swingSpeed, bool snap)
+        {
+            var dt = Time.deltaTime;
+            if (dt > 0f && Mathf.Abs(meters - lastMeters) / dt < 60f) speed = Mathf.Lerp(speed, (meters - lastMeters) / dt, 1f - Mathf.Exp(-4f * dt));
+            lastMeters = meters;
+            var goal = Cornering.Lean(speed, bend) + swingSpeed * SwingLean;
+            if (snap) { lean = goal; leanSpeed = 0f; }
+            else if (dt > 0f) lean = Mathf.SmoothDamp(lean, goal, ref leanSpeed, 0.2f);
+            return lean;
+        }
+    }
+
+    /// Degrees of lean for each meter per second a rider swings sideways.
+    const float SwingLean = 5f;
+    /// How far each way a rider's turn is measured, in meters.
+    const float BendReach = 6f;
 
     RaceTrack track;
     string trackName;
@@ -27,10 +46,13 @@ public class RaceDirector : MonoBehaviour
     TrapBanner[] banners;
     ChallengeFinishLine finishLine;
     Rider dog;
+    Pack pack;
+    Pack.Spot[] spots;
+    readonly Balance dogBalance = new();
     readonly List<Rival> rivals = new();
     ChaseCamera cam;
     readonly FrameBuffer frames = new(delay: 0.15f);
-    float lastFrameAt = -99f, attractMeters = 230f, dogSide, lastDogMain;
+    float lastFrameAt = -99f, attractMeters = 230f, lastDogMain;
     Vector3 lastDogPos;
     bool snapCamera = true;
     string rigKey;
@@ -165,7 +187,7 @@ public class RaceDirector : MonoBehaviour
         dog = Rider.Build("Dog", rig.dog, rig.bike, rig.head, rig.neck, rig.trail, new Color(0.33f, 0.87f, 0.94f));
         dog.transform.localScale = Vector3.one * RiderScale;
         // With no rivals in the message, the last one stays and fades out.
-        if (rig.rivals == null || rig.rivals.Length == 0) return;
+        if (rig.rivals == null || rig.rivals.Length == 0) { GatherPack(); return; }
         foreach (var old in rivals) Destroy(old.rider.gameObject);
         rivals.Clear();
         foreach (var r in rig.rivals)
@@ -173,7 +195,37 @@ public class RaceDirector : MonoBehaviour
             var rim = ColorUtility.TryParseHtmlString(r.tint, out var c) ? c : new Color(0.67f, 0.54f, 1f);
             rivals.Add(new Rival { rider = Rider.Build("Rival" + (rivals.Count == 0 ? "" : rivals.Count + 1), r.dog, r.bike, r.head, null, null, rim) });
         }
+        GatherPack();
     }
+
+    void GatherPack()
+    {
+        pack = new Pack(track, rivals.Count + 1, pack);
+        spots = new Pack.Spot[rivals.Count + 1];
+    }
+
+    /// Where rider `i` is on its own path `lead` meters further on. The Dog may be on a Shortcut.
+    Pose PathAt(int i, RaceFrame f, float lead)
+    {
+        if (i == 0 && f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters + lead) >= 0f)
+            return RaceTrack.Offset(track.DogPose(f, lead), pack.Swing(0));
+        var meters = spots[i].meters + lead;
+        return RaceTrack.Offset(track.Main.PoseAt(meters), pack.Side(i, meters));
+    }
+
+    /// Stands rider `i` on its path, facing along it, and gives how sharply the path turns there.
+    Pose Ride(int i, RaceFrame f, out float bend)
+    {
+        var here = PathAt(i, f, 0f);
+        bend = Cornering.Bend(PathAt(i, f, -BendReach).position, here.position, PathAt(i, f, BendReach).position);
+        var along = PathAt(i, f, 2f).position - PathAt(i, f, -2f).position;
+        if (along.sqrMagnitude > 0.01f) here.rotation = Quaternion.LookRotation(along, Vector3.up);
+        return here;
+    }
+
+    /// Turns a rider who is changing lanes towards where they are going.
+    static Pose Steer(Pose p, float swingSpeed, float speed) =>
+        new Pose(p.position, p.rotation * Quaternion.Euler(0f, Mathf.Atan2(swingSpeed, Mathf.Max(speed, 4f)) * Mathf.Rad2Deg, 0f));
 
     RaceFrame Current()
     {
@@ -202,14 +254,25 @@ public class RaceDirector : MonoBehaviour
         if (!dog) return;
         var f = Current();
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
-        dogSide = Mathf.MoveTowards(dogSide, f.inLine && f.wide ? track.OnRoad(WideSwing) : 0f, SwingSpeed * Time.deltaTime);
-        var pose = RaceTrack.Offset(track.DogPose(f), dogSide);
-        var ahead = track.DogPose(f, 10f);
+        var snap = snapCamera || Mathf.Abs(f.dogMeters - lastDogMain) > 30f;
+        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true };
+        for (var i = 0; i < rivals.Count; i++)
+        {
+            var present = f.rivals != null && i < f.rivals.Length;
+            var meters = !present ? spots[i + 1].meters : f.inLine ? f.rivals[i].meters : RivalPlacement.Clamp(f.dogMeters, f.rivals[i].meters);
+            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present };
+        }
+        pack.Step(spots, f.inLine, Time.deltaTime, snap);
+        var pose = Ride(0, f, out var bend);
+        var ahead = PathAt(0, f, 10f);
 
         var speed = Time.deltaTime > 0 ? Vector3.Distance(pose.position, lastDogPos) / Time.deltaTime : 0f;
         if (speed > 60f) speed = 0f; // a teleport, e.g. the first frame
         lastDogPos = pose.position;
-        dog.transform.SetPositionAndRotation(pose.position, pose.rotation);
+        var lean = dogBalance.Lean(f.dogMeters, bend, pack.SwingSpeed(0), snap);
+        var steered = Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
+        dog.transform.SetPositionAndRotation(steered.position, steered.rotation);
+        dog.Lean(lean);
         dog.Animate(f.cadence, speed, f.reducedMotion);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
@@ -234,10 +297,9 @@ public class RaceDirector : MonoBehaviour
                 var gap = state.meters - f.dogMeters;
                 ridersBehind |= f.inLine && gap < -1f && gap > -11f;
                 r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
-                r.side = Mathf.MoveTowards(r.side, !f.inLine ? 0f : state.wide ? track.OnRoad(WideSwing) : track.OnRoad(WheelOffset) * Mathf.InverseLerp(-1f, -3f, gap), SwingSpeed * Time.deltaTime);
-                r.pose = f.inLine
-                    ? RaceTrack.Offset(track.Main.PoseAt(state.meters), track.DogLane + r.side)
-                    : RaceTrack.Offset(track.Main.PoseAt(RivalPlacement.Clamp(f.dogMeters, state.meters)), track.RivalLane);
+                r.pose = Ride(i + 1, f, out var turn);
+                r.rider.Lean(r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap));
+                r.pose = Steer(r.pose, pack.SwingSpeed(i + 1), r.balance.Speed);
                 r.rider.Animate(state.cadence, speed, f.reducedMotion);
             }
             else
@@ -252,8 +314,7 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        if (Mathf.Abs(f.dogMeters - lastDogMain) > 30f) snapCamera = true;
-        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snapCamera, ridersBehind);
+        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind, lean);
         sky.position = cam.transform.position;
         snapCamera = false;
         lastDogMain = f.dogMeters;
