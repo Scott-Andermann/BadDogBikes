@@ -9,7 +9,7 @@ import type { RouteRideEnd } from './RouteRideScreen'
 import { bestLine, formatKm, formatLaps, formatTime, trapLine } from './routeFormat'
 import { Bar, Button, H, IconRow, P, Panel } from './ui'
 
-type Props = { layout: RouteLayout; end: RouteRideEnd; report: RouteReport; onKennel: () => void; onHome: () => void }
+type Props = { layout: Pick<RouteLayout, 'name' | 'traps'>; end: RouteRideEnd; report: RouteReport; onKennel?: () => void; onHome?: () => void }
 
 export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Props) {
   const { result, traps, ridingSeconds } = end
@@ -35,8 +35,8 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
       {rank > rankBefore && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
           <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-          <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: pick your new gear in the Garage.` : 'Nothing left to unlock. Legend status!'}</P>
-          {report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
+          <P>{report.newOffers.length > 0 ? `${report.newOffers.length} new Offer${report.newOffers.length > 1 ? 's' : ''}: ${onKennel ? 'pick your new gear in the Garage.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
+          {onKennel && report.newOffers.length > 0 && <Button label="Choose now" onPress={onKennel} />}
         </Panel>
       )}
 
@@ -90,7 +90,7 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
         <IconRow source={icons.chain} size={28}><H>{report.chainAfter}</H></IconRow>
       </Panel>
 
-      <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
+      {onHome && <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />}
     </ScrollView>
   )
 }

@@ -1,0 +1,28 @@
+import type { RideEntry } from './rideHistory'
+import { describeRide, formatMinutes } from './rideHistoryRow'
+
+const base = { version: 1, id: 1, finishedAtMs: 1, minutesRidden: 10, rep: 5, averageWatts: null, fitFile: null } as const
+
+describe('describeRide', () => {
+  it('names a Route or track that no longer exists instead of failing', () => {
+    expect(describeRide({ ...base, kind: 'route', routeId: 'deleted-route', laps: 1, finishSeconds: 65, isBest: true }))
+      .toEqual({ title: 'Route Ride · Removed course · 1 lap', outcome: '1:05 · best' })
+    expect(describeRide({ ...base, kind: 'race', course: 'deleted' as never, laps: 2, finished: true, place: 2, fieldSize: 4, seconds: 1 }).title)
+      .toBe('Race · Removed course · 2 laps')
+  })
+
+  it('tells a Forfeit and a Race left early from a finish', () => {
+    const outcome = (entry: RideEntry) => describeRide(entry).outcome
+    expect(outcome({ ...base, kind: 'route', routeId: 'x', laps: 1, finishSeconds: null, isBest: false })).toBe('Forfeited')
+    expect(outcome({ ...base, kind: 'training', rideType: 'Threshold', depth: 1, passes: 2, challenges: 3, bossWon: false, forfeited: true })).toBe('Forfeited')
+    expect(outcome({ ...base, kind: 'race', course: 'furnace', laps: 1, finished: false, place: 3, fieldSize: 4, seconds: 30 })).toBe('Left early')
+    expect(outcome({ ...base, kind: 'race', course: 'furnace', laps: 1, finished: true, place: 3, fieldSize: 4, seconds: 30 })).toBe('3rd of 4')
+  })
+})
+
+describe('formatMinutes', () => {
+  it('does not show a short Ride as 0 min', () => {
+    expect(formatMinutes(0.4)).toBe('<1 min')
+    expect(formatMinutes(29.6)).toBe('30 min')
+  })
+})

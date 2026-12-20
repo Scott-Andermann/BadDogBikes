@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, AppState, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
+import { createRideRecorder } from '../core/ride-recorder'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
@@ -53,6 +54,8 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const done = useRef(false)
   const sinceFinish = useRef(0)
   const legs = useRef<TrainerRider | null>(null)
+  /** Real time, for the FIT file: the trainer itself runs on the Race clock. Only a real trainer has one. */
+  const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
   const paused = useRef(false)
   const [, render] = useState(0)
   const host = useRaceHost()
@@ -69,12 +72,14 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const pause = () => {
     if (raceOver(raceRef.current!)) return
     paused.current = true
+    recorder.current?.pause()
     held.current = { pedal: false, push: false }
     render((n) => n + 1)
   }
   const resume = () => {
     if (trainer && trainer.link.getConnectionState() !== 'connected') return
     paused.current = false
+    recorder.current?.resume()
     render((n) => n + 1)
   }
   const play = (id: CardId) => {
@@ -91,6 +96,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     onFinish({
       track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: raceTime(dogOf(r)) ?? r.t, warmupSeconds: startRef.current.warmedSeconds, cardsPlayed: r.cardsPlayed,
       standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: raceTime(x), penaltySeconds: penaltySeconds(x), meters: x.meters })),
+      recording: recorder.current?.recording(),
     })
   }
 
@@ -114,9 +120,12 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
     host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => npcLook[x.style!])))
     const raceClock = createSimulatedClock()
+    let stopHearing: (() => void) | undefined
     if (trainer) {
       trainer.link.useClock(raceClock.nowMs)
       legs.current = createTrainerRider(trainer.link, profile.ftp, raceClock.nowMs)
+      recorder.current = createRideRecorder(Date.now)
+      stopHearing = trainer.link.subscribeTelemetry((heard) => recorder.current?.hear(heard))
     }
     raceClock.every(tick * 1000, () => {
       if (paused.current) return
@@ -139,7 +148,10 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       }
       raceRef.current = stepRace(r, tick, riderRef.current.effort)
       gaps.record(raceRef.current)
-      if (raceOver(raceRef.current)) settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
+      if (raceOver(raceRef.current)) {
+        recorder.current?.stop()
+        settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
+      }
     })
     const stopClock = driveRideClock(raceClock, clockRate, () => {
       if (raceOver(raceRef.current!) && (sinceFinish.current += tick) >= finishSeconds) finish()
@@ -153,6 +165,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     return () => {
       stopClock()
       stopWatching?.()
+      stopHearing?.()
       appState.remove()
       legs.current?.stop()
       trainer?.release()

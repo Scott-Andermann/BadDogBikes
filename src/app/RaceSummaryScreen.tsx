@@ -1,14 +1,16 @@
 import { ScrollView, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { clock, ordinal } from '../racing/raceDisplay'
+import { ExportFitButton } from './ExportFitButton'
+import { exportRideFit } from './exportRideFit'
 import type { RaceResult, Earnings } from './profile'
 import { raceCourse } from './raceCourse'
 import { RankUp, RepPanel } from './repPanels'
 import { Button, H, P, Panel } from './ui'
 
-type Props = { race: RaceResult; report: Earnings; onKennel: () => void; onHome: () => void; onAgain: () => void }
+type Props = { race: RaceResult; report: Earnings; onKennel?: () => void; onHome?: () => void; onAgain?: () => void; courseName?: string }
 
-export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain }: Props) {
+export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain, courseName = raceCourse(race.track).name }: Props) {
   const best = race.standings[0]!
   const me = race.standings.find((x) => x.you)!
   const result = (x: RaceResult['standings'][number]) =>
@@ -18,7 +20,7 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain }: P
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
       <H size="title">{!race.finished ? 'Race left early' : race.place === 1 ? 'You won!' : `You finished ${ordinal(race.place)}`}</H>
-      <P dim>{raceCourse(race.track).name} · {race.laps} lap{race.laps === 1 ? '' : 's'} · {clock(race.seconds)} · {race.cardsPlayed} card{race.cardsPlayed === 1 ? '' : 's'} played{race.finished ? '' : ' · riding Rep kept'}</P>
+      <P dim>{courseName} · {race.laps} lap{race.laps === 1 ? '' : 's'} · {clock(race.seconds)}{race.warmupSeconds > 0 ? ` · ${clock(race.warmupSeconds)} warm-up` : ''} · {race.cardsPlayed} card{race.cardsPlayed === 1 ? '' : 's'} played{race.finished ? '' : ' · riding Rep kept'}</P>
       <RankUp report={report} onKennel={onKennel} />
       {race.finished && (
         <Panel>
@@ -32,8 +34,9 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain }: P
         </Panel>
       )}
       <RepPanel report={report} />
-      <Button label="Race again" onPress={onAgain} />
-      <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind="secondary" onPress={onHome} />
+      {race.recording && <ExportFitButton onExport={() => exportRideFit(race.recording!)} />}
+      {onAgain && <Button label="Race again" onPress={onAgain} />}
+      {onHome && <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind="secondary" onPress={onHome} />}
     </ScrollView>
   )
 }

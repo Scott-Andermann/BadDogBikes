@@ -21,6 +21,8 @@ import { SummaryScreen } from './src/app/SummaryScreen'
 import { RaceScreen } from './src/app/RaceScreen'
 import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
+import { RideHistoryScreen } from './src/app/RideHistoryScreen'
+import { recordRace, recordRamp, recordRoute, recordTraining } from './src/app/rideHistory'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
@@ -39,6 +41,7 @@ type Screen =
   | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings }
   | { name: 'ride'; ride: BuiltRide; key: number; rider: Rider | PairedTrainer }
   | { name: 'ftp' }
+  | { name: 'history' }
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
@@ -79,6 +82,7 @@ export default function App() {
   const finishRamp = (ride: RampRide) => {
     const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
     update(next)
+    void recordRamp(ride, earnings, profile.ftp)
     setScreen({ name: 'rampSummary', ride, earnings })
   }
 
@@ -110,6 +114,7 @@ export default function App() {
             onGarage={() => setScreen({ name: 'kennel' })}
             onRampTest={rampTest}
             onSettings={settings}
+            onHistory={() => setScreen({ name: 'history' })}
           />
         )
       case 'settings':
@@ -132,6 +137,8 @@ export default function App() {
             }}
           />
         )
+      case 'history':
+        return <RideHistoryScreen onBack={home} />
       case 'kennel':
         return <KennelScreen profile={profile} onChange={update} onBack={home} />
       case 'rideSetup':
@@ -171,6 +178,7 @@ export default function App() {
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
+              void recordTraining(ride, report)
               setScreen({ name: 'summary', ride, report })
             }}
           />
@@ -187,6 +195,7 @@ export default function App() {
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
+              void recordRace(race, report)
               setScreen({ name: 'raceSummary', choice: screen.choice, race, report })
             }}
           />
@@ -214,6 +223,7 @@ export default function App() {
               settledRoute.current = screen.key
               const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
               update(next)
+              void recordRoute(layout, end, report)
               setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
             }}
           />

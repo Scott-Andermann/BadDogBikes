@@ -18,10 +18,11 @@ type Props = {
   onRide: () => void
   onGarage: () => void
   onSettings: () => void
+  onHistory: () => void
   onRampTest: () => void
 }
 
-export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings, onRampTest }: Props) {
+export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings, onHistory, onRampTest }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width > height
   const { connection } = useSensors(sensors)
@@ -56,6 +57,7 @@ export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings, onR
             </View>
           )}
         </MenuItem>
+        <MenuItem label="Ride history" onPress={onHistory} />
         {ftpTestDue(profile) && <TestDuePanel onRampTest={onRampTest} />}
       </ScrollView>
     </View>

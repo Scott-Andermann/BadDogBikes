@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { icons } from '../design/art'
-import type { RideRecording } from '../core/ride-fit'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { streakMultiplier } from '../progression/rep'
+import { ExportFitButton } from './ExportFitButton'
 import { exportRideFit } from './exportRideFit'
 import type { RideReport, RideResult } from './profile'
 import { RankUp, RepPanel, TestDuePanel } from './repPanels'
@@ -12,18 +11,9 @@ import { Button, GradeBadge, H, IconRow, P, Panel } from './ui'
 
 const note = { color: color.secondary, fontSize: 13 } as const
 
-type Props = { ride: RideResult; report: RideReport; testDue: boolean; onRampTest: () => void; onKennel: () => void; onHome: () => void }
+type Props = { ride: RideResult; report: RideReport; testDue?: boolean; onRampTest?: () => void; onKennel?: () => void; onHome?: () => void }
 
 export function SummaryScreen({ ride, report, testDue, onRampTest, onKennel, onHome }: Props) {
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState<string | null>(null)
-  const exportFit = async (recording: RideRecording) => {
-    setExporting(true)
-    setExportError(null)
-    const outcome = await exportRideFit(recording)
-    setExportError(outcome === 'shared' ? null : outcome)
-    setExporting(false)
-  }
   const passes = ride.records.filter((r) => r.passed).length
 
   return (
@@ -36,11 +26,11 @@ export function SummaryScreen({ ride, report, testDue, onRampTest, onKennel, onH
       {report.newOffers.some((o) => o.bonus) && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
           <H>Depth {report.depthAfter} reached</H>
-          <P>You earned a bonus prize: pick new gear in the Garage.</P>
-          <Button label="Choose now" onPress={onKennel} />
+          <P>{onKennel ? 'You earned a bonus prize: pick new gear in the Garage.' : 'You earned a bonus prize.'}</P>
+          {onKennel && <Button label="Choose now" onPress={onKennel} />}
         </Panel>
       )}
-      {testDue && <TestDuePanel onRampTest={onRampTest} />}
+      {testDue && onRampTest && <TestDuePanel onRampTest={onRampTest} />}
 
       <Panel>
         <H size="sub">Challenges</H>
@@ -73,14 +63,9 @@ export function SummaryScreen({ ride, report, testDue, onRampTest, onKennel, onH
         </Panel>
       </View>
 
-      {ride.recording && (
-        <View style={{ gap: space.sm }}>
-          <Button kind="secondary" label={exporting ? 'Exporting…' : 'Export FIT'} disabled={exporting} onPress={() => exportFit(ride.recording!)} />
-          {exportError && <P dim>{exportError}</P>}
-        </View>
-      )}
+      {ride.recording && <ExportFitButton onExport={() => exportRideFit(ride.recording!)} />}
 
-      <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
+      {onHome && <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />}
     </ScrollView>
   )
 }
