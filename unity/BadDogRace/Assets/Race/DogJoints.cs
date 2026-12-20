@@ -7,6 +7,7 @@ using UnityEngine;
 public struct DogPose
 {
     public Vector3 offset;
+    public Vector3 dogOffset;
     public float noseUp, yaw, roll;  // the whole Rig, turned about `pivot`
     public Vector3 pivot;
     public float stretch;            // 0 = normal, negative = squashed, positive = stretched tall

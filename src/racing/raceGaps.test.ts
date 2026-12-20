@@ -1,5 +1,5 @@
 import { createRaceGaps } from './raceGaps'
-import { createRace, type Racer, type RaceState } from './raceSim'
+import { createRace, type RaceState } from './raceSim'
 
 /** Racers at the given meters; `finished` holds finish times by the same index. */
 const at = (t: number, meters: number[], finished: (number | null)[] = []): RaceState => {
@@ -30,18 +30,5 @@ describe('seconds behind the leader', () => {
     gaps.record(at(90, [900, 1000, 800]))
     gaps.record(at(100, [1010, 1100, 900], [99, 90]))
     expect(gaps.behind(at(100, [1010, 1100, 900], [99, 90]))).toEqual([0, 9, 10])
-  })
-
-  it('counts Time Penalties, so the first across the line can be behind', () => {
-    const r = at(100, [1010, 1100, 900], [99, 90])
-    const penalty = { index: 0, cleared: false, penaltySeconds: 12, speedKmh: 40, at: 50 }
-    const [dog, first, riding] = r.racers as [Racer, Racer, Racer]
-    const late = { ...first, traps: { ...first.traps, results: [penalty] } }
-    const gaps = createRaceGaps()
-    gaps.record(at(85, [900, 900, 800]))
-    gaps.record(at(90, [950, 1000, 850]))
-    // The Dog wins on 99 s; the first across has 90 + 12 = 102 s.
-    const behind = gaps.behind({ ...r, racers: [dog, late, riding] })
-    expect(behind).toEqual([0, 3, 6])
   })
 })

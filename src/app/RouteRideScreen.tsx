@@ -6,7 +6,7 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
-import { currentLap, finishSeconds, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
+import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
 import { nearTrap, stopCue, trapView, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult } from './profile'
@@ -16,7 +16,12 @@ import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner, type 
 import { Bar } from './ui'
 
 /** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
-export type RouteRideEnd = { result: RouteResult; traps: TrapResult[]; ridingSeconds: number }
+export type RouteRideEnd = {
+  result: RouteResult
+  traps: TrapResult[]
+  /** Saved separately on older Rides whose finish times included penalties. */
+  ridingSeconds?: number
+}
 
 const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
@@ -51,12 +56,11 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
         routeId: layout.id,
         laps: s.laps,
         minutesRidden: Math.round(s.seconds / 60),
-        finishSeconds: finished ? finishSeconds(s) : null,
+        finishSeconds: finished ? s.seconds : null,
         lengthMeters: rideMeters(s),
         climbMeters: layout.climbMeters * s.laps,
       },
       traps: s.traps.results,
-      ridingSeconds: s.seconds,
     })
   }
 
@@ -107,7 +111,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
     { label: 'km/h', value: `${Math.round(kmh)}`, tint: color.text },
     { label: 'Watts', value: `${Math.round(s.power)}`, tint: color.text },
     { label: 'Slope', value: slope === 0 ? '0%' : `${slope > 0 ? '▲' : '▼'}${Math.abs(slope)}%`, tint: slope > 0 ? color.warning : color.text },
-    { label: 'Time', value: formatTime(finishSeconds(s)), tint: color.text },
+    { label: 'Time', value: formatTime(s.seconds), tint: color.text },
   ]
 
   return (

@@ -28,7 +28,7 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain, cou
           {race.standings.map((x, i) => (
             <View key={x.name} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <P style={{ fontWeight: x.you ? '800' : '500', color: x.you ? color.primary : color.text }}>{i + 1}. {x.name}</P>
-              <P dim>{result(x)}{x.penaltySeconds > 0 ? ` · incl. +${x.penaltySeconds.toFixed(1)} s penalty` : ''}</P>
+              <P dim>{result(x)}{x.penaltySeconds ? ` · incl. +${x.penaltySeconds.toFixed(1)} s penalty` : ''}</P>
             </View>
           ))}
         </Panel>

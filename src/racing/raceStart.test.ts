@@ -1,5 +1,5 @@
 import { routes } from '../race/routes'
-import { penaltySeconds, wallUp } from '../route/speedTraps'
+import { wallUp } from '../route/speedTraps'
 import { createRouteRace, dogOf, raceOver, stepRace, trapRider } from './raceSim'
 import {
   darkness,
@@ -63,7 +63,7 @@ it('is fully dark on both sides of the move to the start line, and clear well be
   expect(darkness(stepStart(moved, 3))).toBe(0)
 })
 
-it('lets a rider speed through a corner in the warm-up with no penalty and no brake', () => {
+it('lets a rider speed through a corner in the warm-up with no Spill and no brake', () => {
   const sizzle = routes.find((r) => r.id === 'route-sizzle')!
   let r = warmupFor(createRouteRace(sizzle, 1, { ftp: 250, riderKg: 75 }, 1, true))
   expect(r.racers).toHaveLength(1)
@@ -72,7 +72,7 @@ it('lets a rider speed through a corner in the warm-up with no penalty and no br
     expect(wallUp(trapRider(r, dogOf(r))!)).toBe(false)
   }
   expect(dogOf(r).meters).toBeGreaterThan(sizzle.lengthMeters)
-  expect(penaltySeconds(dogOf(r))).toBe(0)
+  expect(dogOf(r).traps.results).toEqual([])
   expect(raceOver(r)).toBe(false)
 })
 

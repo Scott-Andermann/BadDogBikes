@@ -84,6 +84,22 @@ describe('racing on a trainer', () => {
     ])
   })
 
+  it('gives a rider who is down a flat road, then the same Autopilot as before', () => {
+    const { rider, controls, ride } = setup()
+    ride(200)
+    rider.steer(true, 0.06)
+    ride(0)
+    rider.steer(true, 0.06, 0, true)
+    rider.steer(true, 0.06)
+    rider.steer(false, 0.06)
+    expect(controls.slice(1)).toEqual([
+      { kind: 'erg', watts: 100 },
+      { kind: 'slope', slope: 0 },
+      { kind: 'erg', watts: 100 },
+      { kind: 'slope', slope: 0.06 },
+    ])
+  })
+
   it('never eases a climb that is steeper than the brake', () => {
     const { rider, controls } = setup()
     rider.steer(false, 0.13, 0.1)

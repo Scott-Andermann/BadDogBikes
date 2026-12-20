@@ -82,6 +82,7 @@ public class RaceDirector : MonoBehaviour
 
     /// `-raceInLine` previews Race mode: a line of riders instead of one Rival.
     static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
+    static readonly string SpillPreview = Argument("-raceSpill", "");
 
     public RaceTrack Track => track;
     public string TrackName => trackName;
@@ -238,12 +239,26 @@ public class RaceDirector : MonoBehaviour
     static Pose Steer(Pose p, float swingSpeed, float speed) =>
         new Pose(p.position, p.rotation * Quaternion.Euler(0f, Mathf.Atan2(swingSpeed, Mathf.Max(speed, 4f)) * Mathf.Rad2Deg, 0f));
 
+    Pose SpillPose(int i, Pose pose, string kind, float age, float repair)
+    {
+        var share = SpillMoves.Roadside(kind, age, repair);
+        if (share == 0f) return pose;
+        var meters = spots[i].meters;
+        var side = Mathf.Lerp(pack.Side(i, meters), track.OnRoad(track.WidthMeters), share);
+        pose.position = RaceTrack.Offset(track.Main.PoseAt(meters), side).position;
+        return pose;
+    }
+
     RaceFrame Current()
     {
         if (Time.time - lastFrameAt < 2f && frames.HasFrame) return frames.Sample(Time.time);
         // Attract loop: ride at a steady pace, taking the first Shortcut each lap, with a rival nearby on a closed track.
         // A route is ridden start to finish, then starts over.
-        attractMeters = track.AttractLoop(attractMeters + 15f * Time.deltaTime);
+        var duration = SpillMoves.Seconds(SpillPreview);
+        var age = Mathf.Repeat(Time.time, duration + 3f) - 2f;
+        var previewSpill = duration > 0f && age >= 0f && age < duration;
+        var pace = previewSpill ? 15f * Mathf.Clamp01(1f - age / 1.5f) : 15f;
+        attractMeters = track.AttractLoop(attractMeters + pace * Time.deltaTime);
         var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1 };
         var cut = track.AttractShortcut(attractMeters);
         if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
@@ -257,6 +272,13 @@ public class RaceDirector : MonoBehaviour
             f.rivals = new[] { new RivalFrame { meters = attractMeters + 3.4f, cadence = 88 }, new RivalFrame { meters = attractMeters - 3.4f, cadence = 85 }, new RivalFrame { meters = attractMeters + passing, cadence = 100, wide = true } };
         }
         else if (track.Closed) f.rivals = new[] { new RivalFrame { meters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f), cadence = 88 } };
+        if (previewSpill)
+        {
+            f.shortcut = "none"; f.shortcutIndex = -1;
+            f.spill = SpillPreview;
+            f.spillAge = age;
+            f.spillRepair = Mathf.Clamp(18f - age, 0f, 15f);
+        }
         return f;
     }
 
@@ -266,12 +288,13 @@ public class RaceDirector : MonoBehaviour
         var f = Current();
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
         var snap = snapCamera || Mathf.Abs(f.dogMeters - lastDogMain) > 30f;
-        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true };
+        var dogDown = SpillMoves.Active(f.spill);
+        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true, down = dogDown };
         for (var i = 0; i < rivals.Count; i++)
         {
             var present = f.rivals != null && i < f.rivals.Length;
             var meters = !present ? spots[i + 1].meters : f.inLine ? f.rivals[i].meters : RivalPlacement.Clamp(f.dogMeters, f.rivals[i].meters);
-            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present };
+            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present, down = present && SpillMoves.Active(f.rivals[i].spill) };
         }
         pack.Step(spots, f.inLine, Time.deltaTime, snap);
         var pose = Ride(0, f, out var bend);
@@ -281,10 +304,10 @@ public class RaceDirector : MonoBehaviour
         if (speed > 60f) speed = 0f; // a teleport, e.g. the first frame
         lastDogPos = pose.position;
         var lean = dogBalance.Lean(f.dogMeters, bend, pack.SwingSpeed(0), snap);
-        var steered = Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
+        var steered = dogDown ? SpillPose(0, pose, f.spill, f.spillAge, f.spillRepair) : Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
         dog.transform.SetPositionAndRotation(steered.position, steered.rotation);
-        dog.Lean(lean);
-        dog.Animate(f.cadence, speed, f.reducedMotion);
+        dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion);
+        dog.Animate(dogDown ? 0f : f.cadence, speed, f.reducedMotion || dogDown);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
         for (var i = 0; i < gates.Length; i++) gates[i].SetOpen(f.shortcutIndex == i && f.shortcut != "none");
@@ -306,12 +329,15 @@ public class RaceDirector : MonoBehaviour
             {
                 var state = f.rivals[i];
                 var gap = state.meters - f.dogMeters;
-                ridersBehind |= f.inLine && gap < -1f && gap > -11f;
+                var down = spots[i + 1].down;
+                ridersBehind |= f.inLine && !down && gap < -1f && gap > -11f;
                 r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
                 r.pose = Ride(i + 1, f, out var turn);
-                r.rider.Lean(r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap));
-                r.pose = Steer(r.pose, pack.SwingSpeed(i + 1), r.balance.Speed);
-                r.rider.Animate(state.cadence, speed, f.reducedMotion);
+                var rivalLean = r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap);
+                r.pose = down ? SpillPose(i + 1, r.pose, state.spill, state.spillAge, state.spillRepair) : Steer(r.pose, pack.SwingSpeed(i + 1), r.balance.Speed);
+                r.rider.transform.SetPositionAndRotation(r.pose.position, r.pose.rotation);
+                r.rider.RidePose(rivalLean, state.spill, state.spillAge, state.spillRepair, f.reducedMotion);
+                r.rider.Animate(down ? 0f : state.cadence, r.balance.Speed, f.reducedMotion || down);
             }
             else
             {
@@ -325,7 +351,7 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind, lean);
+        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind, dogDown ? 0f : lean);
         sky.position = cam.transform.position;
         snapCamera = false;
         lastDogMain = f.dogMeters;

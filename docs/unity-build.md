@@ -31,6 +31,8 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
 
 ## App and scene versions
 
+To preview a Spill in the Mac player, add `-raceTrack route-sizzle -raceSpill spinout`. The other options are `fishtail`, `wipeout`, `flat`, and `chain`. Rebuild the Unity player to see the animations. Older version 2 players ignore the optional Spill fields.
+
 The app code and the Unity build must speak the same version of `src/race/protocol.ts` (`v` there, `Version` in `RaceMessages.cs`). If they differ, the app switches to 2D and a message at the top says so. On a phone this usually means the dev server runs from a checkout older or newer than the installed build.
 
 ## iOS and Android (needs the iOS / Android Build Support modules in Unity Hub)

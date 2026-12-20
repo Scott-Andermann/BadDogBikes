@@ -343,6 +343,48 @@ public class RaceTests
         Assert.AreEqual(120f, second[1].meters);
     }
 
+    [Test]
+    public void Receive_SynchronizesEachSpillWithItsRider()
+    {
+        var buffer = new FrameBuffer(delay: 0f);
+        float received = 0f;
+        void Keep(RaceFrame f) => buffer.Push(f, received);
+        RaceMessages.FrameReceived += Keep;
+        try
+        {
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1,\"rivals\":[{\"meters\":20}]}");
+            received = 0.1f;
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1.1,\"rivals\":[{\"meters\":21,\"spill\":\"flat\",\"spillAge\":0,\"spillRepair\":15}]}");
+        }
+        finally { RaceMessages.FrameReceived -= Keep; }
+        var between = buffer.Sample(0.05f);
+        Assert.AreEqual("spinout", between.spill);
+        Assert.AreEqual(1.05f, between.spillAge, 1e-4f);
+        Assert.IsTrue(string.IsNullOrEmpty(between.rivals[0].spill));
+        var rival = buffer.Sample(0.1f).rivals[0];
+        Assert.AreEqual("flat", rival.spill);
+        Assert.AreEqual(15f, rival.spillRepair);
+    }
+
+    [Test]
+    public void SpillMoves_ComeBackUpright([Values("fishtail", "spinout", "wipeout", "flat", "chain")] string kind)
+    {
+        foreach (var age in new[] { 0f, SpillMoves.Seconds(kind) })
+        {
+            var p = SpillMoves.At(kind, age, 0f, false);
+            Assert.That(Quaternion.Angle(Quaternion.Euler(-p.noseUp, p.yaw, p.roll), Quaternion.identity), Is.LessThan(0.1f));
+            Assert.AreEqual(0f, SpillMoves.Roadside(kind, age, 0f), 1e-4f);
+            Assert.AreEqual(Vector3.zero, p.dogOffset);
+        }
+    }
+
+    [Test]
+    public void Spinout_ReduceMotionAvoidsTheFullTurn()
+    {
+        Assert.AreEqual(180f, SpillMoves.At("spinout", 0.9f, 0f, false).yaw, 1e-3f);
+        Assert.That(Mathf.Abs(SpillMoves.At("spinout", 0.9f, 0f, true).yaw), Is.LessThan(15f));
+    }
+
     /// Jointed heads once tipped every hat and collar 90° forward.
     [Test]
     public void Accessories_SitUprightOnEveryDog([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)

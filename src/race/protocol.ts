@@ -4,7 +4,8 @@ import type { PlannedRival } from '../app/ridePlan'
 import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import type { RouteState } from '../route/routeSim'
-import { trapSigns, type TrapSign } from '../route/speedTraps'
+import type { SpillKind } from '../route/spill'
+import { trapSigns, type TrapSign, type TrapState } from '../route/speedTraps'
 import type { TrackId } from './layouts'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown' | 'race'
@@ -29,7 +30,11 @@ export type RigMsg = {
   corner: number
 }
 
-export type RivalFrame = { meters: number; cadence: number; wide: boolean }
+/** A Spill for Unity to draw, with the seconds since it began. Left out while riding. */
+export type SpillFrame = { spill?: SpillKind; spillAge?: number; spillRepair?: number }
+export const spillFrame = ({ spill }: TrapState): SpillFrame => (spill ? { spill: spill.kind, spillAge: spill.age, spillRepair: spill.repair } : {})
+
+export type RivalFrame = { meters: number; cadence: number; wide: boolean } & SpillFrame
 
 export type FrameMsg = {
   v: 2
@@ -55,7 +60,7 @@ export type FrameMsg = {
   /** Lit Speed Trap banners on a Route Ride. The others stay unlit. */
   traps?: TrapSign[]
   reducedMotion: boolean
-}
+} & SpillFrame
 
 /** Shows the Rig on the menu stage, until the next rig or frame message starts a race. */
 export type StageMsg = {
@@ -121,7 +126,7 @@ export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'i
 export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
   v: 2, type: 'frame', phase: 'challenge',
   dogMeters: s.meters, ...besideRival(null), cadence: s.cadence, effort: s.power / s.ftp,
-  shortcut: 'none', shortcutIndex: -1, traps: trapSigns(s), reducedMotion,
+  shortcut: 'none', shortcutIndex: -1, traps: trapSigns(s), ...spillFrame(s.traps), reducedMotion,
 })
 
 export const encode = (m: ToUnity): string => JSON.stringify(m)

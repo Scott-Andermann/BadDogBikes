@@ -7,6 +7,8 @@ public struct RivalFrame
     public float meters;
     public float cadence;
     public bool wide;
+    public string spill;
+    public float spillAge, spillRepair;
 }
 
 /// A lit Speed Trap banner: its place in the track's layout, and "slow", "stop", "ready", "cleared" or "busted".
@@ -37,5 +39,7 @@ public struct RaceFrame
     public int shortcutIndex;
     /// Speed Trap banners to light; the others stay unlit.
     public TrapSign[] traps;
+    public string spill;
+    public float spillAge, spillRepair;
     public bool reducedMotion;
 }

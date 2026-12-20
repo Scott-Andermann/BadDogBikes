@@ -4,12 +4,16 @@ import type { SpeedTrap } from '../race/routes'
 import type { RouteState } from './routeSim'
 import { routeTuning as t } from './routeTuning'
 import { routeSlope } from './slope'
+import { isIssue, spillFor, stepSpill, type BikeIssue, type Spill, type SpillKind } from './spill'
 
 export type TrapResult = {
   /** Counts on over the laps: the second lap of a Route with 3 traps starts at 3. */
   index: number
   cleared: boolean
-  penaltySeconds: number
+  /** What it led to; null when cleared. */
+  spill?: SpillKind | null
+  /** Only on Rides saved before Spills, whose finish time includes it. */
+  penaltySeconds?: number
   speedKmh: number
   /** Riding seconds when judged. */ at: number
 }
@@ -21,6 +25,8 @@ export type TrapState = {
   brakingSince: number | null
   /** The rider has reached the target since then, so a trainer's brake has done its work for this corner. */
   slowed?: boolean
+  /** The rider is sliding, down or fixing their bike right now. */
+  spill?: Spill | null
   results: TrapResult[]
 }
 
@@ -31,6 +37,7 @@ export type TrapRider = Pick<
 > & {
   /** On a trainer that brakes for real, so pedaling pushes against the brake instead of cancelling it. */
   trainer?: boolean
+  cadence?: number
   /** Corner speed this rider is allowed, as a share of the posted one. */
   corner?: number
   /** The slope this rider's brake is worth; the steepest one a trainer is sent when left out. */
@@ -43,12 +50,15 @@ const brakeDecel = (s: TrapRider): number =>
 
 export const startTraps = (): TrapState => ({ next: 0, brakingSince: null, results: [] })
 
-/** Seconds added for taking a corner `overKmh` over the target. */
-export const trapPenalty = (overKmh: number): number =>
-  overKmh <= t.toleranceKmh ? 0 : Math.min(t.penaltyMax, t.penaltyBase + t.penaltyPerKmh * overKmh)
+const idle = (s: TrapRider): boolean => s.power < t.coastFtp * s.ftp
+const pedalsStill = (s: TrapRider): boolean => idle(s) && (!s.trainer || (s.cadence ?? 0) === 0)
 
-export const penaltySeconds = (s: Pick<RouteState, 'traps'>): number =>
-  s.traps.results.reduce((sum, r) => sum + r.penaltySeconds, 0)
+/** A step for a rider in a Spill, whose watts do nothing. Null when they are riding. */
+export function tumble(s: TrapRider, seconds: number): { speed: number; traps: TrapState } | null {
+  if (!s.traps.spill) return null
+  const { speed, next } = stepSpill(s.traps.spill, pedalsStill(s), seconds)
+  return { speed, traps: { ...s.traps, spill: next } }
+}
 
 /** Trap `index` at its distance since the start of the Ride, whichever lap it is on. */
 function trapAt(s: TrapRider, index: number): SpeedTrap | undefined {
@@ -83,7 +93,7 @@ function brakePoint(s: TrapRider, trap: SpeedTrap): number {
 /** Over the target, beyond rounding. */
 const tooFast = (s: TrapRider, trap: SpeedTrap): boolean => s.speed * 3.6 > trap.targetKmh + 0.05
 
-/** Fast enough for a Time Penalty. Cues use this, so they don't flicker while a rider pedals to hold the target. */
+/** Fast enough for a Spill. Cues use this, so they don't flicker while a rider pedals to hold the target. */
 const wouldBust = (s: TrapRider, trap: SpeedTrap): boolean =>
   s.speed * 3.6 > trap.targetKmh + t.toleranceKmh
 
@@ -119,17 +129,19 @@ export function brakedSpeed(s: TrapRider, free: number, slope: number, seconds: 
 
 /** After a move: judges each corner the rider has entered, once, and sets the brake for the next one. */
 export function judgeTraps<S extends TrapRider>(s: S): S {
-  let { next, brakingSince, slowed, results } = s.traps
+  let { next, brakingSince, slowed, results, spill } = s.traps
   const kmh = s.speed * 3.6
   for (let trap = trapAt(s, next); trap; trap = trapAt(s, next)) {
     if (s.meters >= trap.cornerMeters) {
-      const penalty = trapPenalty(kmh - trap.targetKmh)
+      const fresh = spillFor(kmh - trap.targetKmh, kmh, trap.targetKmh)
+      // One Spill at a time: sliding through the next corner doesn't start another.
+      if (fresh) spill ??= fresh
       results = [
         ...results,
         {
           index: next,
-          cleared: penalty === 0,
-          penaltySeconds: penalty,
+          cleared: fresh === null,
+          spill: fresh && spill ? spill.kind : null,
           speedKmh: kmh,
           at: s.seconds,
         },
@@ -139,13 +151,14 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
       slowed = false
       continue
     }
+    if (spill) break
     if (tooFast(s, trap) && s.meters >= brakePoint(s, trap)) brakingSince ??= s.seconds
     if (brakingSince !== null && !tooFast(s, trap)) slowed = true
     break
   }
   return next === s.traps.next && brakingSince === s.traps.brakingSince && slowed === s.traps.slowed
     ? s
-    : { ...s, traps: { next, brakingSince, slowed, results } }
+    : { ...s, traps: { next, brakingSince, slowed, results, spill } }
 }
 
 /**
@@ -155,7 +168,7 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
  */
 export function wallUp(s: TrapRider): boolean {
   const trap = upcoming(s)
-  if (!trap || s.traps.slowed) return false
+  if (!trap || s.traps.slowed || s.traps.spill) return false
   const wait =
     s.traps.brakingSince === null
       ? Math.max(0, brakePoint(s, trap) - s.meters) / Math.max(s.speed, t.minPowerSpeed)
@@ -173,7 +186,8 @@ export function trapView(s: TrapRider): {
   state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted'
   targetKmh: number
   metersToCorner: number
-  penaltySeconds: number
+  /** What a busted trap led to. */
+  spill: SpillKind | null
 } {
   const next = upcoming(s)
   const last = s.traps.results.at(-1)
@@ -181,20 +195,21 @@ export function trapView(s: TrapRider): {
   const show = (
     state: 'warn' | 'ready' | 'braking' | 'cleared' | 'busted',
     trap: SpeedTrap,
-    penalty = 0,
+    spill: SpillKind | null = null,
   ) => ({
     state,
     targetKmh: trap.targetKmh,
     metersToCorner: Math.max(0, trap.cornerMeters - s.meters),
-    penaltySeconds: penalty,
+    spill,
   })
+  if (lastTrap && s.traps.spill) return show('busted', lastTrap, s.traps.spill.kind)
   if (next && braking(s)) return show('braking', next)
   if (
     last &&
     lastTrap &&
     (s.meters < lastTrap.exitMeters || s.seconds - last.at < t.resultSeconds)
   ) {
-    return show(last.cleared ? 'cleared' : 'busted', lastTrap, last.penaltySeconds)
+    return show(last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
   }
   if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
     return show(tooFast(s, next) ? 'warn' : 'ready', next)
@@ -202,24 +217,37 @@ export function trapView(s: TrapRider): {
     state: 'none',
     targetKmh: next?.targetKmh ?? 0,
     metersToCorner: next ? Math.max(0, next.cornerMeters - s.meters) : 0,
-    penaltySeconds: 0,
+    spill: null,
   }
 }
 
 /**
  * When to stop pedaling for the next corner, or null when there is nothing to do yet. `soon` counts down to the
  * braking point at the rider's speed right now, `now` is past it with the pedals still turning.
+ * `repair` is for a broken bike, which is only fixed while the pedals are still.
  */
-export type StopCue = { kind: 'soon' | 'now' | 'coasting'; seconds: number; targetKmh: number }
+export type StopCue =
+  | { kind: 'soon' | 'now' | 'coasting'; seconds: number; targetKmh: number }
+  | { kind: 'repair'; issue: BikeIssue; seconds: number; pedaling: boolean }
 
 export function stopCue(s: TrapRider): StopCue | null {
+  const { spill } = s.traps
+  if (spill)
+    return isIssue(spill.kind)
+      ? {
+          kind: 'repair',
+          issue: spill.kind,
+          seconds: Math.ceil(spill.repair),
+          pedaling: !pedalsStill(s),
+        }
+      : null
   const next = upcoming(s)
   if (!next) return null
   if (s.traps.brakingSince !== null) {
     const over = s.speed * 3.6 - next.targetKmh
     const cue = (kind: 'now' | 'coasting') => ({ kind, seconds: 0, targetKmh: next.targetKmh })
     // Coasting stays right all the way to the corner: the brake holds the target, and pedaling again would pass it.
-    if (s.power < t.coastFtp * s.ftp) return over > -t.slowEnoughKmh ? cue('coasting') : null
+    if (idle(s)) return over > -t.slowEnoughKmh ? cue('coasting') : null
     return over > t.toleranceKmh / 2 ? cue('now') : null
   }
   if (!wouldBust(s, next)) return null
@@ -248,8 +276,9 @@ export function trapSigns(s: TrapRider): TrapSign[] {
   return signs
 }
 
-/** True from the warning until the corner ends, so the demo clock can drop to ×1. */
+/** True from the warning until the corner ends and the rider is up again, so the demo clock can drop to ×1. */
 export function nearTrap(s: TrapRider): boolean {
+  if (s.traps.spill) return true
   const last = s.traps.results.at(-1)
   const lastTrap = last && trapAt(s, last.index)
   if (lastTrap && s.meters < lastTrap.exitMeters) return true

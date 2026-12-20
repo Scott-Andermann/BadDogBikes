@@ -61,16 +61,16 @@ An imported GPS road with hills and a finish line. A Route that ends within 40 m
 Once around a Route that is a loop, from the finish line banner back to it. Each number of Laps has its own best time.
 
 **Route Ride**:
-A timed Ride on a Route. The rider sets the effort and the recorded finish time includes Time Penalties.
+A timed Ride on a Route. The rider sets the effort and the clock runs until the finish line.
 
 **Speed Trap**:
-A sharp corner with a target speed. Only the speed at the corner's entry counts: at or under the target clears it, and too fast adds a Time Penalty.
+A sharp corner with a target speed. Only the speed at the corner's entry counts. More than 1 km/h over the target causes a Spill.
 
 **Braking Zone**:
 The road leading into a Speed Trap. Its painted arrows mark the approach; the countdown on screen gives the real braking point. The faster the rider, the earlier it comes, even before the arrows. Easing off the pedals then slows the Dog to the target and holds it there until the corner.
 
-**Time Penalty**:
-Seconds added to a Route Ride's or Race's time when a racer enters a Speed Trap's corner too fast.
+**Spill**:
+A fishtail, spinout or wipeout that slows a rider who enters a Speed Trap too fast. The worst spills cause a flat tire or dropped chain. A repair requires 15 seconds off the pedals.
 
 **Slope**:
 The simulated steepness of the road under the Dog. Slope and power affect speed in Regions. In Route Rides, slope is part of the calculation for acceleration alongside mass and drag. [ADR 0006](docs/adr/0006-speed-from-watts-and-slope.md) and [ADR 0007](docs/adr/0007-route-rides-and-speed-traps.md).
