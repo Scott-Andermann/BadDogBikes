@@ -51,19 +51,22 @@ An opt-in route that forks off the side of the track and cuts a corner during a 
 _Avoid_: Boost, sprint; Surge and Attack (those belong to a Race)
 
 **Route**:
-An imported GPS road with hills and a finish line. A Route can loop back to its start and still ends after one pass.
+An imported GPS road with hills and a finish line. A Route that ends within 40 m of its start is a loop: the rider chooses how many Laps to ride.
+
+**Lap**:
+Once around a Route that is a loop, from the finish line banner back to it. Each number of Laps has its own best time.
 
 **Route Ride**:
 A timed Ride on a Route. The rider sets the effort and the recorded finish time includes Time Penalties.
 
 **Speed Trap**:
-A sharp corner with a target speed. Reaching the target during its Braking Zone clears it. Arriving at the corner too fast adds a Time Penalty.
+A sharp corner with a target speed. Only the speed at the corner's entry counts: at or under the target clears it, and too fast adds a Time Penalty.
 
 **Braking Zone**:
-The road leading into a Speed Trap. Easing off the pedals activates simulated braking until the rider reaches the target speed or arrives at the corner.
+The road leading into a Speed Trap. Its painted arrows mark the approach; the countdown on screen gives the real braking point. The faster the rider, the earlier it comes, even before the arrows. Easing off the pedals then slows the Dog to the target and holds it there until the corner.
 
 **Time Penalty**:
-Seconds added to a Route Ride's time when the rider enters a Speed Trap's corner too fast.
+Seconds added to a Route Ride's or Race's time when a racer enters a Speed Trap's corner too fast.
 
 **Slope**:
 The simulated steepness of the road under the Dog. Slope and power affect speed in Regions. In Route Rides, slope is part of the calculation for acceleration alongside mass and drag. [ADR 0006](docs/adr/0006-speed-from-watts-and-slope.md) and [ADR 0007](docs/adr/0007-route-rides-and-speed-traps.md).
@@ -75,7 +78,7 @@ A short in-zone variation (e.g. cadence change) inserted into an Endurance Chall
 ### Racing
 
 **Race**:
-A contest against three NPC Dogs over a number of laps on any track, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
+A contest against three NPC Dogs over a number of laps on any track or Route, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
 _Avoid_: Free ride, match, event
 
 **Draft**:

@@ -6,7 +6,7 @@ import { rankForRep, rankName, repForRank } from '../progression/club'
 import { tuning } from '../progression/tuning'
 import type { RouteReport } from './profile'
 import type { RouteRideEnd } from './RouteRideScreen'
-import { bestLine, formatKm, formatTime } from './routeFormat'
+import { bestLine, formatKm, formatLaps, formatTime, trapLine } from './routeFormat'
 import { Bar, Button, H, IconRow, P, Panel } from './ui'
 
 type Props = { layout: RouteLayout; end: RouteRideEnd; report: RouteReport; onKennel: () => void; onHome: () => void }
@@ -30,7 +30,7 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
       <H size="title">{finished ? (report.isBest ? 'New best!' : 'Route finished') : 'Ride forfeited'}</H>
-      <P dim>{layout.name} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{finished ? '' : ' · no finish time, Rep for the riding kept'}</P>
+      <P dim>{layout.name}{result.laps > 1 ? ` · ${formatLaps(result.laps)}` : ''} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{finished ? '' : ' · no finish time, Rep for the riding kept'}</P>
 
       {rank > rankBefore && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
@@ -51,12 +51,13 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
           </View>
           {layout.traps.length === 0 && <P dim>This Route has no Speed Traps.</P>}
           {layout.traps.map((trap, i) => {
-            const t = traps.find((r) => r.index === i)
+            const passes = traps.filter((r) => r.index % layout.traps.length === i)
+            const missed = passes.some((r) => !r.cleared)
             return (
               <View key={trap.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
                 <P dim style={{ flexShrink: 1 }}>Speed Trap {i + 1} · {trap.targetKmh} km/h</P>
-                <P style={{ fontWeight: '700', color: t ? (t.cleared ? color.connected : color.error) : color.secondary }}>
-                  {!t ? 'not reached' : t.cleared ? '✓ Cleared' : `✕ ${Math.round(t.speedKmh)} km/h · +${t.penaltySeconds.toFixed(1)} s`}
+                <P style={{ fontWeight: '700', color: passes.length === 0 ? color.secondary : missed ? color.error : color.connected }}>
+                  {trapLine(passes)}
                 </P>
               </View>
             )

@@ -4,7 +4,6 @@ import { useKeepAwake } from 'expo-keep-awake'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
-import { layouts } from '../race/layouts'
 import { rigMessage, type FrameMsg } from '../race/protocol'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
@@ -12,26 +11,33 @@ import { card, cardTuning, type CardId } from '../racing/cards'
 import { freshRider, rideDemo } from '../racing/demoRider'
 import { callout, clock, npcLook, ordinal } from '../racing/raceDisplay'
 import { createRaceGaps } from '../racing/raceGaps'
-import { activeCard, createRace, dogOf, placeOf, playCard, raceOver, standings, stepRace } from '../racing/raceSim'
+import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, raceTime, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
+import { routeSlope } from '../route/slope'
+import { penaltySeconds, stopCue, trapSigns, trapView, wallUp } from '../route/speedTraps'
 import type { PairedTrainer } from './PairingScreen'
 import type { Profile, RaceResult } from './profile'
 import type { RaceChoice } from './RaceSetup'
+import { raceCourse } from './raceCourse'
 import { driveRideClock } from './rideClock'
-import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
+import { Banner, Chip, DataRow, glass, Pad, Sheet, StopBlock, type Cell } from './RideHud'
+import { trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
 import { Bar, Button, H, P } from './ui'
 
 const tick = 0.1
 /** How long the finish stays on screen before the summary. */
 const finishSeconds = 6
+const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
 /** `trainer` is null on the demo's pads. */
 export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; onFinish: (r: RaceResult) => void }) {
   useKeepAwake()
-  const layout = layouts[choice.track]
+  const course = raceCourse(choice.track)
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
-  raceRef.current ??= createRace(layout.lapMeters * choice.laps, Date.now())
+  raceRef.current ??= course.route ? createRouteRace(course.route, choice.laps, profile, Date.now(), trainer !== null) : createRace(course.lapMeters * choice.laps, Date.now())
+  /** The Race with every rider in, once the Dog is: Time Penalties can still change the order. */
+  const settled = useRef<RaceState | null>(null)
   const gaps = useRef(createRaceGaps()).current
   const riderRef = useRef(freshRider())
   const held = useRef({ pedal: false, push: false })
@@ -68,22 +74,23 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const finish = () => {
     if (done.current) return
     done.current = true
-    const r = raceRef.current!
+    const r = settled.current ?? raceRef.current!
     onFinish({
-      track: choice.track, laps: choice.laps, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: dogOf(r).finishedAt ?? r.t, cardsPlayed: r.cardsPlayed,
-      standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
+      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: raceTime(dogOf(r)) ?? r.t, cardsPlayed: r.cardsPlayed,
+      standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: raceTime(x), penaltySeconds: penaltySeconds(x), meters: x.meters })),
     })
   }
 
   const frame = (): FrameMsg => {
     const r = raceRef.current!
     const me = dogOf(r)
+    const onRoad = trapRider(r, me)
     return {
       v: 2, type: 'frame', phase: 'race', dogMeters: me.meters, inLine: true, wide: me.wide,
       rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: 70 + 25 * Math.min(1.4, x.effort), wide: x.wide })),
       cadence: paused.current ? 0 : legs.current ? legs.current.cadence() : held.current.push ? 100 : held.current.pedal ? 90 : 0,
       effort: paused.current ? 0 : riderRef.current.effort,
-      shortcut: 'none', shortcutIndex: -1, reducedMotion: reducedMotion.current,
+      shortcut: 'none', shortcutIndex: -1, ...(onRoad && { traps: trapSigns(onRoad) }), reducedMotion: reducedMotion.current,
     }
   }
 
@@ -100,13 +107,15 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       const r = raceRef.current!
       const resting = activeCard(r, 'autopilot') !== undefined && !raceOver(r)
       if (legs.current) {
-        legs.current.steer(resting)
+        const onRoad = raceOver(r) ? null : trapRider(r, dogOf(r))
+        legs.current.steer(resting, r.road ? routeSlope(r.road.layout, dogOf(r).meters) : 0, onRoad !== null && wallUp(onRoad))
         riderRef.current = { ...riderRef.current, effort: legs.current.effort() }
       } else {
         riderRef.current = rideDemo(riderRef.current, held.current, resting ? cardTuning.autopilotLoad : 1, tick, 0.02 * Math.sin(r.t * 2.3))
       }
       raceRef.current = stepRace(r, tick, riderRef.current.effort)
       gaps.record(raceRef.current)
+      if (raceOver(raceRef.current)) settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
     })
     // A real trainer only ever rides in real time.
     const stopClock = driveRideClock(raceClock, trainer ? 1 : choice.clock, () => {
@@ -147,14 +156,20 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
   }, [])
 
-  const order = standings(race)
-  const behind = gaps.behind(race)
-  const place = placeOf(race, 'dog')
+  const order = standings(settled.current ?? race)
+  const behind = gaps.behind(settled.current ?? race)
+  const place = placeOf(settled.current ?? race, 'dog')
   const over = raceOver(race)
-  const lap = Math.min(choice.laps, Math.max(1, Math.floor(dog.meters / layout.lapMeters) + 1))
+  const lap = Math.min(choice.laps, Math.max(1, Math.floor(dog.meters / course.lapMeters) + 1))
   const news = callout(race)
   const aboveFtp = rider.effort > 1
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
+  const onRoad = over ? null : trapRider(race, dog)
+  const kmh = dog.speed * 3.6
+  const cue = onRoad && stopCue(onRoad)
+  const trap = onRoad && trapView(onRoad)
+  const trapNews = trap && trapBanner(trap)
+  const penalty = penaltySeconds(dog)
   const cells: Cell[] = [
     { label: 'Position', value: `${place} / ${race.racers.length}`, tint: place === 1 ? color.connected : color.text },
     { label: 'Lap', value: `${lap} / ${choice.laps}`, tint: color.text },
@@ -174,8 +189,12 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
             </Text>
           ))}
         </View>
-        <Chip>{clock(race.t)}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
+        <Chip>{clock(race.t)}{penalty > 0 ? ` +${penalty.toFixed(1)} s` : ''}{race.road ? ` · ${Math.round(kmh)} km/h` : ''}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
       </View>
+
+      {cue && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
+      {/* Read out only when the trap's state changes, not on every tick. */}
+      {trap && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(trap)}</Text>}
 
       {paused.current ? (
         <Sheet>
@@ -191,6 +210,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
             {over ? <Banner tint={place === 1 ? color.connected : color.warning}>{place === 1 ? 'You win the Race!' : `You finish ${ordinal(place)}`}</Banner>
               : news ? <Banner tint={color.warning}>{news}</Banner> : null}
           </View>
+          {trapNews && <Banner tint={toneColor[trapNews.tone]}>{trapNews.text}</Banner>}
           {race.active.map((a) => (
             <Banner key={a.id} tint={color.connected} icon={upgradeArt[a.id]}>
               {card(a.id).name}{a.target ? ` on ${race.racers.find((x) => x.id === a.target)?.name}` : ''} · {Math.ceil(a.until - race.t)} s

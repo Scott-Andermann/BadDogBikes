@@ -84,6 +84,17 @@ public class RaceTests
         Assert.AreEqual(0, route.Shortcuts.Length);
     }
 
+    [Test]
+    public void NarrowTrack_KeepsBothRidersOnItAndApart()
+    {
+        const float halfBike = 0.44f; // paws on the grips, at race scale
+        var narrow = Route(RouteJson("\"widthMeters\": 3.2, \"shortcuts\": []"));
+        Assert.That(narrow.DogLane + halfBike, Is.LessThan(1.6f));
+        Assert.That(narrow.RivalLane - halfBike, Is.GreaterThan(-1.6f));
+        Assert.That(narrow.DogLane - narrow.RivalLane, Is.GreaterThan(2f * halfBike));
+        Assert.AreEqual(1.4f, Route().DogLane, 1e-4f, "a file without a width is a full-width road");
+    }
+
     [TestCase("furnace")]
     [TestCase("blue-hour")]
     public void ClosedTracks_StillLoadAsClosedWithTheirOwnTheme(string name)
@@ -182,6 +193,19 @@ public class RaceTests
         Assert.AreEqual(layout.climbMeters, climbed, layout.climbMeters * 0.05f);
     }
 
+    [Test]
+    public void LoopRoute_RidesOverTheLineIntoTheNextLapWithoutAJump()
+    {
+        var route = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-sizzle/racing-line").text, "route-sizzle");
+        var layout = JsonUtility.FromJson<DemoLayout>(Resources.Load<TextAsset>("Tracks/route-sizzle/layout").text);
+        Assert.IsTrue(route.Closed);
+        Assert.AreEqual(layout.lengthMeters, route.Main.Length, 0.1f, "a lap is as long in the app as in Unity");
+        RaceFrame At(float m) => new RaceFrame { dogMeters = m, shortcutIndex = -1, shortcut = "none" };
+        for (var m = route.Main.Length - 20f; m < route.Main.Length + 20f; m += 0.25f)
+            Assert.That(Vector3.Distance(route.DogPose(At(m)).position, route.DogPose(At(m + 0.25f)).position), Is.LessThan(0.5f), $"at {m} m");
+        Assert.That(Vector3.Distance(route.DogPose(At(50f)).position, route.DogPose(At(2 * route.Main.Length + 50f)).position), Is.LessThan(0.1f));
+    }
+
     [System.Serializable] class DemoLayout { public float lengthMeters, climbMeters, stepMeters; }
 
     static RaceTrack LoadDemo(out DemoLayout layout)
@@ -192,6 +216,40 @@ public class RaceTests
         Assert.IsNotNull(info, "layout.json is synced beside the racing line");
         layout = JsonUtility.FromJson<DemoLayout>(info.text);
         return new RaceTrack(line.text, "route-hairpin-hill");
+    }
+
+    /// A rider passing in a Race swings 1.7 m to the side, which is off the edge of a 3.2 m track.
+    [Test]
+    public void OnRoad_KeepsAPassingRiderOnANarrowTrack()
+    {
+        var narrow = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-sizzle/racing-line").text);
+        Assert.That(Mathf.Abs(narrow.DogLane + narrow.OnRoad(-1.7f)), Is.LessThan(narrow.WidthMeters / 2f - 0.4f));
+        Assert.That(narrow.OnRoad(-1.7f), Is.LessThan(-1.2f)); // still clear of the rider being passed
+        var wide = new RaceTrack(Resources.Load<TextAsset>("Tracks/furnace/racing-line").text);
+        Assert.AreEqual(-1.7f, wide.OnRoad(-1.7f), 1e-4f);
+    }
+
+    /// Every banner has to stand over its own corner with room to ride under it, in the order the app numbers them.
+    [TestCase("route-sizzle", 9)]
+    [TestCase("route-hairpin-hill", 3)]
+    public void TrapBanners_HangOverTheRoadAtEachCornerEntry(string name, int count)
+    {
+        var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
+        var world = new GameObject("world");
+        try
+        {
+            var banners = TrapBanner.BuildAll(track, Resources.Load<TextAsset>($"Tracks/{name}/layout").text, world.transform);
+            Assert.AreEqual(count, banners.Length);
+            foreach (var banner in banners)
+            {
+                var road = track.Main.PoseAt(banner.Meters);
+                Assert.That(Vector3.Distance(banner.transform.position, road.position), Is.LessThan(0.01f));
+                foreach (var mesh in banner.GetComponentsInChildren<MeshFilter>())
+                    foreach (var v in mesh.sharedMesh.vertices)
+                        Assert.That(Mathf.Abs(v.x) > track.WidthMeters / 2f || v.y > 3.4f, $"blocks the road at {v}");
+            }
+        }
+        finally { Object.DestroyImmediate(world); }
     }
 
     [Test]
@@ -239,7 +297,7 @@ public class RaceTests
         RaceMessages.FrameReceived += Keep;
         try
         {
-            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"phase\":\"race\",\"dogMeters\":812.5,\"inLine\":true,\"wide\":true,\"rivals\":[{\"meters\":815.9,\"cadence\":91,\"wide\":false},{\"meters\":700,\"cadence\":80,\"wide\":true}],\"shortcut\":\"none\",\"shortcutIndex\":-1}");
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"phase\":\"race\",\"dogMeters\":812.5,\"inLine\":true,\"wide\":true,\"rivals\":[{\"meters\":815.9,\"cadence\":91,\"wide\":false},{\"meters\":700,\"cadence\":80,\"wide\":true}],\"shortcut\":\"none\",\"shortcutIndex\":-1,\"traps\":[{\"index\":3,\"state\":\"busted\"},{\"index\":4,\"state\":\"slow\"}]}");
         }
         finally { RaceMessages.FrameReceived -= Keep; }
         Assert.AreEqual(812.5f, got.dogMeters);
@@ -247,6 +305,8 @@ public class RaceTests
         Assert.AreEqual(2, got.rivals.Length);
         Assert.AreEqual(815.9f, got.rivals[0].meters, 1e-3f);
         Assert.IsTrue(got.rivals[1].wide);
+        Assert.AreEqual(4, got.traps[1].index);
+        Assert.AreEqual("slow", got.traps[1].state);
     }
 
     [Test]

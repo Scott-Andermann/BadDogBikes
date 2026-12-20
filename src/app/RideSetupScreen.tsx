@@ -5,7 +5,9 @@ import { color, radius, regions, space } from '../design/theme'
 import { catalog, item } from '../progression/catalog'
 import { routeById, routes } from '../race/routes'
 import { PairingScreen, type PairedTrainer } from './PairingScreen'
-import { RaceSetup, trackLook, type RaceChoice } from './RaceSetup'
+import { RaceSetup, type RaceChoice } from './RaceSetup'
+import { raceCourse } from './raceCourse'
+import { formatLaps } from './routeFormat'
 import { RoutesPanel } from './RoutesPanel'
 import type { Rider } from './RideScreen'
 import type { Profile } from './profile'
@@ -15,7 +17,7 @@ import { Button, H, ItemPicture, P, Panel, s } from './ui'
 export type RideStart =
   | { mode: 'training'; ride: BuiltRide; rider: Rider | PairedTrainer }
   | { mode: 'race'; choice: RaceChoice; trainer: PairedTrainer | null }
-  | { mode: 'route'; routeId: string }
+  | { mode: 'route'; routeId: string; laps: number }
 
 type Props = {
   profile: Profile
@@ -41,6 +43,7 @@ export function RideSetupScreen({ profile, onBack, onWeight, onStart }: Props) {
   const [length, setLength] = useState(1)
   const [race, setRace] = useState<RaceChoice>({ track: 'furnace', laps: 3, voice: false, clock: 1, onTrainer: false })
   const [routeId, setRouteId] = useState<string | null>(routes[0]?.id ?? null)
+  const [laps, setLaps] = useState(1)
   const [dogId, setDogId] = useState(profile.rig.dog)
   const [short, setShort] = useState(true)
   const [rider, setRider] = useState<Rider>('pads')
@@ -54,8 +57,8 @@ export function RideSetupScreen({ profile, onBack, onWeight, onStart }: Props) {
   const selection = mode === 'training'
     ? `${rideTypes[type].region} · ${type} · ${minutes} min`
     : mode === 'race'
-      ? `${trackLook[race.track].name} · ${race.laps} ${race.laps === 1 ? 'lap' : 'laps'}`
-      : route?.name
+      ? `${raceCourse(race.track).name} · ${race.laps} ${race.laps === 1 ? 'lap' : 'laps'}`
+      : route && `${route.name}${laps > 1 ? ` · ${formatLaps(laps)}` : ''}`
 
   function start(trainer: PairedTrainer | null) {
     switch (mode) {
@@ -68,7 +71,7 @@ export function RideSetupScreen({ profile, onBack, onWeight, onStart }: Props) {
         onStart({ mode, choice: { ...race, clock: trainer ? 1 : race.clock, onTrainer: trainer !== null }, trainer }, dogId)
         break
       case 'route':
-        if (route) onStart({ mode, routeId: route.id }, dogId)
+        if (route) onStart({ mode, routeId: route.id, laps }, dogId)
         break
     }
   }
@@ -96,8 +99,8 @@ export function RideSetupScreen({ profile, onBack, onWeight, onStart }: Props) {
           <>
             <P dim>{title}</P>
             <H size="title">{mode === 'route' ? 'Choose a route' : 'Choose a track'}</H>
-            {mode === 'race' && <RaceSetup choice={race} onChange={(change) => setRace((current) => ({ ...current, ...change }))} />}
-            {mode === 'route' && <RoutesPanel routes={routes} bests={profile.routeBests} riderKg={profile.riderKg} onWeight={onWeight} selectedId={routeId} onSelect={setRouteId} />}
+            {mode === 'race' && <RaceSetup rider={profile} choice={race} onChange={(change) => setRace((current) => ({ ...current, ...change }))} />}
+            {mode === 'route' && <RoutesPanel routes={routes} bests={profile.routeBests} riderKg={profile.riderKg} onWeight={onWeight} selectedId={routeId} onSelect={(id) => { setRouteId(id); if (id !== routeId) setLaps(1) }} laps={laps} onLaps={setLaps} />}
             {mode === 'training' && (
               <>
                 <View accessibilityRole="radiogroup" accessibilityLabel="Track" style={{ gap: space.sm }}>

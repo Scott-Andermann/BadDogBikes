@@ -26,8 +26,8 @@ STEP_METERS = 10
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(KIT))
-from route_geometry import MAX_KM, RouteError, clean_line, read_gpx, slopes
-from speed_traps import find_traps
+from route_geometry import MAX_KM, NARROWEST, WIDTH, RouteError, clean_line, read_gpx, slopes
+from speed_traps import find_traps, place_line
 
 
 def write_json(path, value, *, pretty=True):
@@ -107,22 +107,23 @@ def remove_route(identifier):
     print(f'Removed {identifier}. Sync Unity to remove its copy.')
 
 
-def stage_build(identifier, name, line, traps, stage):
+def stage_build(identifier, name, line, traps, width, stage):
     source = stage / 'source' / REVISION
     runtime = stage / 'runtime' / REVISION
     source.mkdir(parents=True)
     runtime.mkdir(parents=True)
     write_json(source / 'route.json', {
-        'id': identifier, 'name': name, 'theme': THEME, 'lengthMeters': line.length,
+        'id': identifier, 'name': name, 'theme': THEME, 'loop': line.loop, 'lengthMeters': line.length, 'widthMeters': width,
         'points': line.points, 'stations': line.stations, 'drawn': line.drawn, 'traps': traps,
     }, pretty=False)
     write_json(runtime / 'layout.json', {
-        'id': identifier, 'name': name, 'lengthMeters': line.length, 'climbMeters': line.climb,
+        'id': identifier, 'name': name, 'loop': line.loop, 'lengthMeters': line.length, 'climbMeters': line.climb,
         'stepMeters': STEP_METERS, 'slopes': slopes(line, STEP_METERS),
         'traps': [{k: v for k, v in trap.items() if k != 'side'} for trap in traps],
     })
     write_json(runtime / 'racing-line.json', {
-        'closed': False, 'theme': THEME, 'lengthMeters': line.length, 'points': line.points,
+        'closed': line.loop, 'theme': THEME, 'lengthMeters': line.length, 'widthMeters': width,
+        'points': line.points[:-1] if line.loop else line.points,  # Unity joins a closed path's ends itself
         'shortcuts': [],
     }, pretty=False)
     blender = os.environ.get('BLENDER') or shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/Blender'
@@ -147,13 +148,16 @@ def stage_build(identifier, name, line, traps, stage):
 def import_route(args):
     name = args.name.strip()
     identifier = route_id(name)
-    line = clean_line(read_gpx(args.file), args.from_km, args.to_km)
+    if not NARROWEST <= args.width <= WIDTH:
+        raise RouteError(f'--width has to be between {NARROWEST:g} and {WIDTH:g} meters.')
+    line = clean_line(read_gpx(args.file), args.from_km, args.to_km, args.width)
     if line.length > MAX_KM * 1000:
         raise RouteError(f'The cleaned route exceeds the {MAX_KM} km limit. Trim it with --from-km and --to-km.')
+    line = place_line(line)
     traps = find_traps(line)
     steepest = max(abs(slope) for slope in slopes(line, 2))
     grade = steepest / math.sqrt(max(1 - steepest ** 2, 1e-9))
-    print(f'{name} · {line.length / 1000:.2f} km · {line.climb:.0f} m climb · {grade:.0%} steepest grade · {len(traps)} Speed Traps')
+    print(f'{name} · {line.length / 1000:.2f} km{" loop" if line.loop else ""} · {line.climb:.0f} m climb · {grade:.0%} steepest grade · {len(traps)} Speed Traps')
     for trap in traps:
         print(f"  {trap['cornerMeters'] / 1000:.2f} km · {trap['targetKmh']} km/h")
     for warning in line.warnings:
@@ -167,7 +171,7 @@ def import_route(args):
         if not args.replace and (registered or (SOURCE / identifier).exists() or (RUNTIME / identifier).exists()):
             raise RouteError(f'{identifier} already exists. Choose another name or pass --replace.')
         stage = Path(tmp)
-        stage_build(identifier, name, line, traps, stage)
+        stage_build(identifier, name, line, traps, args.width, stage)
         entry = {'id': identifier, 'name': name, 'folder': folder, 'theme': THEME}
         catalog = [entry if route['id'] == identifier else route for route in catalog]
         if not registered:
@@ -184,6 +188,7 @@ def main():
     parser.add_argument('--name')
     parser.add_argument('--from-km', type=float)
     parser.add_argument('--to-km', type=float)
+    parser.add_argument('--width', type=float, default=WIDTH, help='meters across the road (default %(default)g); about 1 per bike')
     parser.add_argument('--replace', action='store_true')
     parser.add_argument('--check', action='store_true', help='validate and report without building')
     parser.add_argument('--remove', metavar='ROUTE_ID', help='delete this route from the catalog and remove its built files')

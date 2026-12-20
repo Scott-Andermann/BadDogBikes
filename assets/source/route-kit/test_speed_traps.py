@@ -77,6 +77,29 @@ class SpeedTraps(unittest.TestCase):
         [t] = st.find_traps(build(('s', 10), ('a', 20, 90), ('s', 100)))
         self.assertEqual(t['brakeMeters'], 0)
 
+    def test_a_loop_gets_one_trap_for_a_corner_across_the_line_and_zones_that_reach_into_the_lap_before(self):
+        # A stadium: 200 m straights and 20 m hairpins. Starting 20 m before a hairpin, then halfway round one.
+        before = build(('s', 20), ('a', 20, 180), ('s', 200), ('a', 20, 180), ('s', 180))
+        before.loop = True
+        first, second = st.find_traps(before)
+        self.assertAlmostEqual(first['cornerMeters'], 20, delta=8)
+        self.assertLess(first['brakeMeters'], -20)
+        self.assertAlmostEqual(second['cornerMeters'], 283, delta=8)
+        within = build(('a', 20, 90), ('s', 200), ('a', 20, 180), ('s', 200), ('a', 20, 90))
+        within.loop = True
+        _, across = st.find_traps(within)
+        self.assertAlmostEqual(across['cornerMeters'], 494, delta=8)
+        self.assertGreater(across['exitMeters'], within.length + 20)
+        # The line moves out of that hairpin, and the lap stays the same road.
+        moved = st.place_line(within)
+        self.assertAlmostEqual(moved.length, within.length, delta=2)
+        self.assertEqual(moved.points[0], moved.points[-1])
+        self.assertEqual(moved.points[0][:2], (0, 0))
+        first, _ = st.find_traps(moved)
+        self.assertAlmostEqual(first['cornerMeters'], 15, delta=3)
+        self.assertTrue(all(t['exitMeters'] <= moved.length for t in st.find_traps(moved)))
+        self.assertIs(st.place_line(before), before)
+
     def test_noisy_gps_hairpins_get_traps_and_the_straights_between_none(self):
         random.seed(3)
         x = y = h = 0.0
