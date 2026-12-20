@@ -53,7 +53,7 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
         <P dim>{ride.minutesRidden} min ridden{earnings.rep.chainRep > 0 ? ` · +${earnings.rep.chainRep} for the Chain` : ''}</P>
         <IconRow source={icons.chain}><P>Chain {earnings.chainAfter}</P></IconRow>
         {rank > rankForRep(earnings.repBefore) && (
-          <P>Rank {rank} · {rankName(rank)}{offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Kennel.` : ''}</P>
+          <P>Rank {rank} · {rankName(rank)}{offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Garage.` : ''}</P>
         )}
       </Panel>
     </ScrollView>

@@ -134,6 +134,7 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertFalse(line['closed'])
         self.assertEqual(line['shortcuts'], [])
         self.assertIn(f"../../assets/runtime/{entry['folder']}/layout.json", self.generated.read_text())
+        self.assertIn(f"../../assets/runtime/{entry['folder']}/racing-line.json", self.generated.read_text())
         self.assertEqual(self.run_import().returncode, 1)
         self.assertEqual(self.calls.read_text(), 'build\n')
 

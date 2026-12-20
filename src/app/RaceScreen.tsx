@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Image, Platform, Pressable, Text, View } from 'react-native'
+import { AccessibilityInfo, AppState, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { color, space } from '../design/theme'
@@ -12,15 +12,17 @@ import { freshRider, rideDemo } from '../racing/demoRider'
 import { callout, clock, npcLook, ordinal } from '../racing/raceDisplay'
 import { createRaceGaps } from '../racing/raceGaps'
 import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, raceTime, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
+import { darkness, endWarmup, startOf, stepStart, warmupFor } from '../racing/raceStart'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeSlope } from '../route/slope'
 import { penaltySeconds, stopCue, trapSigns, trapView, wallUp } from '../route/speedTraps'
+import type { PairedTrainer } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
-import type { PairedTrainer } from './PairingScreen'
 import type { Profile, RaceResult } from './profile'
 import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
+import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
 import { Banner, Chip, DataRow, glass, Pad, Sheet, StopBlock, type Cell } from './RideHud'
 import { trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
@@ -29,6 +31,8 @@ import { Bar, Button, H, P } from './ui'
 const tick = 0.1
 /** How long the finish stays on screen before the summary. */
 const finishSeconds = 6
+/** How long GO! stays up, in race time. */
+const goSeconds = 1.2
 const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
 /** `trainer` is null on the demo's pads. */
@@ -37,6 +41,9 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const course = raceCourse(choice.track)
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
   raceRef.current ??= course.route ? createRouteRace(course.route, choice.laps, profile, Date.now(), trainer !== null) : createRace(course.lapMeters * choice.laps, Date.now())
+  const startRef = useRef(startOf(choice.warmupSeconds))
+  /** The rider alone on the road, before the Race. */
+  const warmup = useRef(warmupFor(raceRef.current))
   /** The Race with every rider in, once the Dog is: Time Penalties can still change the order. */
   const settled = useRef<RaceState | null>(null)
   const gaps = useRef(createRaceGaps()).current
@@ -49,6 +56,11 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const paused = useRef(false)
   const [, render] = useState(0)
   const host = useRaceHost()
+  // A real trainer only ever rides in real time.
+  const clockRate = trainer ? 1 : choice.clock
+  const start = startRef.current
+  const racing = start.phase === 'race'
+  const warmingUp = start.phase === 'warmup' || start.phase === 'fade'
   const race = raceRef.current
   const rider = riderRef.current
   const dog = dogOf(race)
@@ -66,31 +78,34 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     render((n) => n + 1)
   }
   const play = (id: CardId) => {
-    if (paused.current) return
+    if (paused.current || startRef.current.phase !== 'race') return
     raceRef.current = playCard(raceRef.current!, id)
     render((n) => n + 1)
   }
-  const voice = useVoiceCards(choice.voice && !paused.current && !raceOver(race), race.hand, play)
+  const voice = useVoiceCards(choice.voice && racing && !paused.current && !raceOver(race), race.hand, play)
 
   const finish = () => {
     if (done.current) return
     done.current = true
     const r = settled.current ?? raceRef.current!
     onFinish({
-      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: raceTime(dogOf(r)) ?? r.t, cardsPlayed: r.cardsPlayed,
+      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: raceTime(dogOf(r)) ?? r.t, warmupSeconds: startRef.current.warmedSeconds, cardsPlayed: r.cardsPlayed,
       standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: raceTime(x), penaltySeconds: penaltySeconds(x), meters: x.meters })),
     })
   }
 
   const frame = (): FrameMsg => {
-    const r = raceRef.current!
+    const { phase } = startRef.current
+    const alone = phase === 'warmup' || phase === 'fade'
+    const waiting = phase === 'countdown'
+    const r = alone ? warmup.current : raceRef.current!
     const me = dogOf(r)
-    const onRoad = trapRider(r, me)
+    const onRoad = alone ? null : trapRider(r, me)
     return {
       v: 2, type: 'frame', phase: 'race', dogMeters: me.meters, inLine: true, wide: me.wide,
-      rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: 70 + 25 * Math.min(1.4, x.effort), wide: x.wide })),
-      cadence: paused.current ? 0 : legs.current ? legs.current.cadence() : held.current.push ? 100 : held.current.pedal ? 90 : 0,
-      effort: paused.current ? 0 : riderRef.current.effort,
+      rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: waiting ? 0 : 70 + 25 * Math.min(1.4, x.effort), wide: x.wide })),
+      cadence: paused.current || waiting ? 0 : legs.current ? legs.current.cadence() : held.current.push ? 100 : held.current.pedal ? 90 : 0,
+      effort: paused.current || waiting ? 0 : riderRef.current.effort,
       shortcut: 'none', shortcutIndex: -1, ...(onRoad && { traps: trapSigns(onRoad) }), reducedMotion: reducedMotion.current,
     }
   }
@@ -105,21 +120,28 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     }
     raceClock.every(tick * 1000, () => {
       if (paused.current) return
-      const r = raceRef.current!
+      const { phase } = startRef.current
+      const alone = phase === 'warmup' || phase === 'fade'
+      const r = alone ? warmup.current : raceRef.current!
       const resting = activeCard(r, 'autopilot') !== undefined && !raceOver(r)
       if (legs.current) {
-        const onRoad = raceOver(r) ? null : trapRider(r, dogOf(r))
+        const onRoad = phase !== 'race' || raceOver(r) ? null : trapRider(r, dogOf(r))
         legs.current.steer(resting, r.road ? routeSlope(r.road.layout, dogOf(r).meters) : 0, onRoad !== null && wallUp(onRoad))
         riderRef.current = { ...riderRef.current, effort: legs.current.effort() }
       } else {
         riderRef.current = rideDemo(riderRef.current, held.current, resting ? cardTuning.autopilotLoad : 1, tick, 0.02 * Math.sin(r.t * 2.3))
       }
+      if (phase !== 'race') {
+        if (phase === 'warmup' && !raceOver(r)) warmup.current = stepRace(r, tick / clockRate, riderRef.current.effort)
+        startRef.current = stepStart(startRef.current, tick / clockRate)
+        if (startRef.current.phase === 'race') riderRef.current = { ...riderRef.current, legs: 1, tired: false }
+        return
+      }
       raceRef.current = stepRace(r, tick, riderRef.current.effort)
       gaps.record(raceRef.current)
       if (raceOver(raceRef.current)) settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
     })
-    // A real trainer only ever rides in real time.
-    const stopClock = driveRideClock(raceClock, trainer ? 1 : choice.clock, () => {
+    const stopClock = driveRideClock(raceClock, clockRate, () => {
       if (raceOver(raceRef.current!) && (sinceFinish.current += tick) >= finishSeconds) finish()
       host.send(frame())
       render((n) => n + 1)
@@ -133,7 +155,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       stopWatching?.()
       appState.remove()
       legs.current?.stop()
-      void trainer?.disconnect()
+      trainer?.release()
     }
   }, [])
 
@@ -167,22 +189,28 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
   const onRoad = over ? null : trapRider(race, dog)
   const kmh = dog.speed * 3.6
+  const solo = dogOf(warmup.current)
+  const skipWarmup = () => { startRef.current = endWarmup(startRef.current); render((n) => n + 1) }
   const cue = onRoad && stopCue(onRoad)
   const trap = onRoad && trapView(onRoad)
   const trapNews = trap && trapBanner(trap)
   const penalty = penaltySeconds(dog)
-  const cells: Cell[] = [
+  const cells: Cell[] = warmingUp ? [
+    { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },
+    { label: 'Power', value: `${Math.round(rider.effort * profile.ftp)} W`, tint: color.text },
+    { label: 'Ridden', value: `${(solo.meters / 1000).toFixed(1)} km`, tint: color.text },
+  ] : [
     { label: 'Position', value: `${place} / ${race.racers.length}`, tint: place === 1 ? color.connected : color.text },
     { label: 'Lap', value: `${lap} / ${choice.laps}`, tint: color.text },
   ]
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={{ dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcLook[x.style!].tint })), boosted: race.active.length > 0, window: 30 }} />
+      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcLook[x.style!].tint })), boosted: race.active.length > 0, window: 30 }} />
 
       <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} />
 
-      <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
           {order.map((x, i) => (
             <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcLook[x.style].tint : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900', fontVariant: ['tabular-nums'] }}>
@@ -191,31 +219,36 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
           ))}
         </View>
         <Chip>{clock(race.t)}{penalty > 0 ? ` +${penalty.toFixed(1)} s` : ''}{race.road ? ` · ${Math.round(kmh)} km/h` : ''}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
-      </View>
+      </View>}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm }}>
-        <CourseMinimap courseId={choice.track} meters={dog.meters} align="flex-end" />
+        <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" />
       </View>
 
-      {cue && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
+      {cue && racing && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.background, opacity: darkness(start) }]} />
+      {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reducedMotion.current} />}
+      {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reducedMotion.current} />}
+
       {/* Read out only when the trap's state changes, not on every tick. */}
-      {trap && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(trap)}</Text>}
+      {racing && trap && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(trap)}</Text>}
 
       {paused.current ? (
         <Sheet>
           <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>
-          <P dim>{connected ? 'The clock and your rivals wait for you.' : trainer?.link.getError() || 'Your Race is safe. Resume when the trainer is back.'}</P>
+          <P dim>{connected ? 'The Race waits for you.' : trainer?.link.getError() || 'Your Race is safe. Resume when the trainer is back.'}</P>
           <Button label="Resume" disabled={!connected} onPress={resume} />
           <Button kind="secondary" label="Quit Race" onPress={finish} />
         </Sheet>
       ) : (
         <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
           {legs.current?.silent() && !over && <Banner tint={color.warning}>No data from your trainer. Your Dog has stopped.</Banner>}
+          {start.phase === 'warmup' && <Button kind="secondary" label="Skip to the start" onPress={skipWarmup} style={{ backgroundColor: glass }} />}
           <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
             {over ? <Banner tint={place === 1 ? color.connected : color.warning}>{place === 1 ? 'You win the Race!' : `You finish ${ordinal(place)}`}</Banner>
               : news ? <Banner tint={color.warning}>{news}</Banner> : null}
           </View>
-          {trapNews && <Banner tint={toneColor[trapNews.tone]}>{trapNews.text}</Banner>}
+          {racing && trapNews && <Banner tint={toneColor[trapNews.tone]}>{trapNews.text}</Banner>}
           {race.active.map((a) => (
             <Banner key={a.id} tint={color.connected} icon={upgradeArt[a.id]}>
               {card(a.id).name}{a.target ? ` on ${race.racers.find((x) => x.id === a.target)?.name}` : ''} · {Math.ceil(a.until - race.t)} s
@@ -235,13 +268,13 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
               ))}
             </View>
           )}
-          <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: space.sm, paddingVertical: 6, gap: 4 }}>
+          {racing && <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: space.sm, paddingVertical: 6, gap: 4 }}>
             <Text style={{ color: aboveFtp ? color.warning : color.secondary, fontSize: 13, fontWeight: '700' }}>
               {race.hand.length >= cardTuning.handSize ? 'Hand full: play a card to earn more' : `Next card: ${Math.floor(race.meter)} of ${cardTuning.earnSeconds} s above FTP`}
               {voice === 'listening' ? ' · Listening' : voice === 'unavailable' ? ' · Voice unavailable, tap instead' : ''}
             </Text>
             <Bar value={race.meter} max={cardTuning.earnSeconds} height={6} tint={color.warning} />
-          </View>
+          </View>}
           {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Pad label="PEDAL" hint="hold a wheel · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
             <Pad label="PUSH" hint={held.current.pedal && held.current.push ? `SPRINT · legs ${Math.round(rider.legs * 100)}%` : `legs ${Math.round(rider.legs * 100)}% · P · both = sprint`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
