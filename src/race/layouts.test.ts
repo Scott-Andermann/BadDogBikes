@@ -51,12 +51,14 @@ function routeProblems(r: RouteLayout): string[] {
   let climb = 0
   r.slopes.forEach((slope, i) => { climb += Math.max(0, slope) * Math.min(r.stepMeters, r.lengthMeters - i * r.stepMeters) })
   if (Math.abs(climb - r.climbMeters) > 0.05 * Math.max(r.climbMeters, 1)) out.push('climb')
-  let edge = 0
+  // On a loop, the first zone may reach back to the last corner, and that corner may end past the line.
+  const last = r.traps.at(-1)?.exitMeters ?? 0
+  let edge = r.loop ? last - r.lengthMeters : 0
   for (const trap of r.traps) {
     if (!(trap.brakeMeters >= edge && trap.brakeMeters <= trap.cornerMeters && trap.cornerMeters <= trap.exitMeters && trap.targetKmh > 0)) out.push(`trap ${trap.id}`)
     edge = trap.exitMeters
   }
-  if (edge > r.lengthMeters) out.push('trap past the end')
+  if (!r.loop && edge > r.lengthMeters) out.push('trap past the end')
   return out
 }
 
@@ -74,6 +76,10 @@ describe('imported routes', () => {
     expect(routeProblems({ ...good, slopes: good.slopes.slice(1) })).toContain('slope count')
     expect(routeProblems({ ...good, climbMeters: 9 })).toContain('climb')
     expect(routeProblems({ ...good, traps: [good.traps[1]!, good.traps[0]!] })).toContain('trap trap-1')
+    const early = { ...good, traps: [{ ...good.traps[0]!, brakeMeters: -20 }, good.traps[1]!] }
+    expect(routeProblems(early)).toContain('trap trap-1')
+    expect(routeProblems({ ...early, loop: true })).toEqual([])
+    expect(routeProblems({ ...early, loop: true, traps: [{ ...good.traps[0]!, brakeMeters: -40 }, good.traps[1]!] })).toContain('trap trap-1')
     expect(routeProblems({ ...good, lengthMeters: 20_001, slopes: Array.from({ length: 2001 }, () => 0), climbMeters: 0 })).toContain('length')
   })
 })

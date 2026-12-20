@@ -68,6 +68,15 @@ class RouteGeometry(unittest.TestCase):
     def line(self, *stretches, kind='trk', **trim):
         return rg.clean_line(self.read(gpx(*stretches, kind=kind)), **trim)
 
+    def test_lanes_side_by_side_are_one_road_only_when_the_road_is_wide_enough_to_cover_both(self):
+        # Out, round a bend, and back 8 m to the side.
+        bend = [(300 + 4 * math.sin(a), 4 - 4 * math.cos(a), 100.0) for a in (.5, 1.1, 1.6, 2.1, 2.6)]
+        lanes = straight(300) + bend + [(x, 8.0, z) for x, _, z in reversed(straight(300)) if x >= 60]
+        self.assertIn(False, self.line(lanes).drawn)
+        narrow = self.line(lanes, width=3.2)
+        self.assertTrue(all(narrow.drawn))
+        self.assertClose(narrow, lanes, 3)
+
     def assertClose(self, line, true, meters=5):
         self.assertLess(max(nearest(p, true)[0] for p in shifted(line, true)), meters)
 
@@ -210,6 +219,31 @@ class RouteGeometry(unittest.TestCase):
         line = self.line(ride[:200], ride[210:])
         self.assertAlmostEqual(line.length, 2000, delta=5)
         self.assertEqual(line.warnings, [])
+
+    # ---------------------------------------------------------------- loops
+    def ring(self, start, stop):
+        """Part of a 600 m circle, climbing 6 m of height drift per lap."""
+        r = 600 / math.tau
+        return [(r * math.sin(a / r), r - r * math.cos(a / r), 100 + a / 100) for a in range(start, stop, 5)]
+
+    def test_a_route_that_ends_near_its_start_is_joined_into_a_smooth_lap(self):
+        for name, stop in (('stops 25 m short', 576), ('rides 30 m past the line', 631)):
+            with self.subTest(name):
+                line = self.line(self.ring(0, stop))
+                self.assertTrue(line.loop)
+                self.assertLess(math.dist(line.points[0], line.points[-1]), 1e-6)
+                self.assertAlmostEqual(line.length, 600, delta=12)
+                self.assertNoTurnsBack(line)
+                # The next lap leaves the line the way this one arrives, with no corner or step in the road.
+                (ax, ay, _), (bx, by, _), (cx, cy, _) = line.points[-2], line.points[0], line.points[1]
+                turn = math.atan2(cy - by, cx - bx) - math.atan2(by - ay, bx - ax)
+                self.assertLess(abs(math.remainder(turn, math.tau)), .1)
+                self.assertLess(steepest(line), .03)
+
+    def test_a_route_that_ends_well_away_from_its_start_is_ridden_once(self):
+        line = self.line(self.ring(0, 540))
+        self.assertFalse(line.loop)
+        self.assertGreater(math.dist(line.points[0], line.points[-1]), 40)
 
     # ---------------------------------------------------------------- roads ridden twice
     def test_out_and_back_shares_one_road(self):

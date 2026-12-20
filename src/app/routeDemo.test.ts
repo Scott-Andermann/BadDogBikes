@@ -22,8 +22,8 @@ describe('demo clock', () => {
     for (let i = 0; i < 400 && !s.finished; i++) {
       const before = s
       s = demoStep(s, pedal, true)
-      // From the warning until the corner ends, so the zone from 300 m to the corner at 380 m is inside it.
-      if (before.meters >= 300 && before.meters < 380) {
+      // At 35 km/h the warning comes about 75 m before the corner at 380 m.
+      if (before.meters >= 310 && before.meters < 380) {
         expect(s.seconds - before.seconds).toBeCloseTo(demoTick, 6)
         slowTicks++
       }

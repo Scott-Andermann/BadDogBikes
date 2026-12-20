@@ -1,9 +1,48 @@
 # Route Rides use the road and the clock
 
-A Route Ride is a start-to-finish timed effort. The rider chooses how hard to ride. The Route has hills, Speed Traps and a finish line. A Route Ride has no Plan, so the Plan floor in [ADR 0001](0001-game-never-compromises-the-workout.md) applies to structured Rides in Regions.
+A Route Ride is a timed effort, from start to finish or for a chosen number of Laps when the Route is a loop. The rider chooses how hard to ride. The Route has hills, Speed Traps and a finish line. A Route Ride has no Plan, so the Plan floor in [ADR 0001](0001-game-never-compromises-the-workout.md) applies to structured Rides in Regions.
 
 Speed in a Route Ride uses power, rider and bike mass, slope, rolling resistance, air resistance and momentum. Cadence is displayed independently. Regions use the Plan-relative speed rule in [ADR 0006](0006-speed-from-watts-and-slope.md). This keeps the physics of real climbs and descents separate from the pacing of Region Challenges.
 
-In a Braking Zone, easing off the pedals applies simulated braking. The braking force ramps up over 1.5 seconds, accounts for downhill acceleration and releases as soon as the rider reaches the target. The ramp gives the rider time to respond and avoids an abrupt resistance request at the start of each zone. Crossing into the corner above the target plus its tolerance adds a Time Penalty. Best times include all penalties.
+A Speed Trap is judged once per Lap, by the speed at the corner's entry. It was first judged anywhere in the Braking Zone, so a trap could clear 90 m before its corner and the rider could speed up again unpunished. Crossing into the corner above the target plus its tolerance adds a Time Penalty. Best times include all penalties, and every number of Laps has its own.
 
-The simulation exposes a trainer-load command for a future Trainer Link. This release uses simulated pedal input and braking. Physical trainer control requires separate device integration and testing.
+A Time Penalty is 2 s plus 0.75 s for each km/h over, up to 30 s. It was 0.5 s per km/h up to 10 s, until braking was matched to a real trainer. Slowing for a corner then cost up to 17 s on Hairpin Hill, so ignoring the traps was the fastest way round. Riding through them must always cost more than braking.
+
+Braking starts where the rider's own speed and the slope require it. With close corners that can be before the painted zone, or even in the corner before. From there, easing off the pedals applies simulated braking. It ramps up over 1.5 seconds, replaces the road's slope, slows the Dog to the target and holds it there until the corner.
+
+### Where the braking numbers come from
+
+They follow tests of a Wahoo KICKR CORE in the wattsUp project (`docs/research/ftms-trainer-response.md`, 2026-08-02), so the brake is no stronger than a trainer's:
+
+- Coasting from 28 to 7 km/h took about 20 s at 0% and 10 s at 6%: 0.29 and 0.58 m/s². In a straight line that puts 15%, the steepest slope we send, at 1.0 m/s². Pedaling through 14% shed 12 to 16 km/h in 6 s, which agrees once the delay is taken off. `brakeDecel` and `brakePlanDecel` are 1.0. The brake used to be 1.8, which no measured setting reached.
+- A change of slope took 1.7 s to reach the watts (0.7 to 1.8 s), and 2.3 s at the median to be felt. `brakeReactSeconds` is 2.5, which covers that or a rider who lets go a second late.
+
+This is one belt-driven trainer, and 15% is extrapolated from 6%. Other trainers will differ.
+
+A banner hangs over each corner's entry with the target on it. It is dim until the warning, amber while the rider is too fast, flashing red once they have to stop pedaling (steady red with Reduce Motion), and green once they are slow enough. Riding under it sets off a green burst for a cleared trap or a red one for a Time Penalty. The app decides the state and sends it with each frame (`trapSigns`); Unity only draws it.
+
+The braking point moves with the rider's speed, so it can't be painted on the road. A block in the middle of the screen counts down the last five seconds to it, then says to stop pedaling (`stopCue`). It is visual only: the phone is on the bike, where a buzz would not be felt.
+
+Virtual speed follows the watts and the road. Getting a trap wrong costs seconds and never speed, so the Dog does not slow down when the rider's wheel has not.
+
+## Racing on a Route
+
+A Race can be held on a Route. All four racers get its slopes and Speed Traps, weigh the same and share the rider's FTP, so equal effort is equal speed. NPCs ease off at the same braking point, hold the target, and now and then brake late and get a Time Penalty. They choose moves with the tactics tuned on the flat Region tracks, by seeing distances and speeds scaled to those (`flatView`).
+
+The best time with penalties wins, so the first across the line can lose. When the rider finishes, the Race is run on for everyone else to find the result. Cards change what watts are worth instead of setting a speed. A trainer is sent the slope of the road, up to 15%.
+
+### Braking on a trainer
+
+For a Speed Trap the trainer gets 15% instead of the road's slope (`wallUp`), so the wheel slows along with the Dog. It is the steepest slope whatever the road does, and it goes over Autopilot's fixed power too. wattsUp uses the same idea at 14%.
+
+- It is sent 1 s before the braking point, as a change of slope takes 1.7 s to arrive and the Dog's own brake takes 1.5 s to ramp up.
+- It is dropped 2.3 s before the Dog should reach the target, the median time the trainer took to let go. Slowing briefer than that gets no wall.
+- It goes up once per corner. After the target is reached, pedaling speeds up the wheel and the Dog again.
+
+Pedaling can't cancel this brake as it does on the pads, because the wheel slows anyway. The rider's watts push against it, so riding on through is a smaller mistake here than on the pads: the trainer takes the speed, and the Time Penalty is for what is left. The lead times are the medians of one trainer and have not been tried in a Race yet.
+
+## Braking without a trainer
+
+The rest of this section is about Route Rides and the pads in a Race. Route Rides take their watts from the on-screen PEDAL and PUSH pads, on the iOS Simulator, on the web and on a phone. No trainer is connected to them, so no resistance is felt. The brake slows the Dog only while the pads are released: PEDAL holds 75% FTP, and 50% or more cancels the brake. Keeping PEDAL down through a trap therefore looks as if braking does nothing. Let go at "Stop pedaling" to see it work.
+
+To feel the braking, ride the Route as a Race with a trainer.

@@ -66,7 +66,7 @@ def build(source, runtime):
     sky = make_sky()
     layout = json.loads((runtime / 'layout.json').read_text(encoding='utf-8'))
     meta = dict(
-        id=route['id'], revision='v1', role='race environment', theme=route['theme'],
+        id=route['id'], loop=route['loop'], revision='v1', role='race environment', theme=route['theme'],
         triangles=mesh.triangles(), tiles=len(mesh.tiles), skyTriangles=sky.triangles(),
         lengthMeters=layout['lengthMeters'], climbMeters=layout['climbMeters'],
         traps=len(route['traps']), shortcuts=0, materials=['Base', 'Emissive'],

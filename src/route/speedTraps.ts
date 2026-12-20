@@ -1,11 +1,11 @@
-// Speed Traps: in a braking zone the trainer slows a rider who is over the target, and a corner taken too fast costs time.
-import { sim } from '../game/challengeSim'
+// Speed Traps: the speed at the corner's entry is what counts. On the way in, a rider over the target is slowed if they ease off.
 import type { SpeedTrap } from '../race/routes'
 import type { RouteState } from './routeSim'
 import { routeTuning as t } from './routeTuning'
 import { routeSlope } from './slope'
 
 export type TrapResult = {
+  /** Counts on over the laps: the second lap of a Route with 3 traps starts at 3. */
   index: number
   cleared: boolean
   penaltySeconds: number
@@ -16,9 +16,20 @@ export type TrapResult = {
 export type TrapState = {
   /** The next trap to judge. */
   next: number
-  /** Riding seconds when the brake began, or null when it is off. */
+  /** Riding seconds when the brake for the next corner began, or null before that. */
   brakingSince: number | null
+  /** The rider has reached the target since then, so a trainer's brake has done its work for this corner. */
+  slowed?: boolean
   results: TrapResult[]
+}
+
+/** What the traps need to know about a rider, so NPCs in a Race face them too. */
+export type TrapRider = Pick<
+  RouteState,
+  'layout' | 'laps' | 'meters' | 'speed' | 'seconds' | 'power' | 'ftp' | 'riderKg' | 'traps'
+> & {
+  /** On a trainer that brakes for real, so pedaling pushes against the brake instead of cancelling it. */
+  trainer?: boolean
 }
 
 export const startTraps = (): TrapState => ({ next: 0, brakingSince: null, results: [] })
@@ -27,41 +38,81 @@ export const startTraps = (): TrapState => ({ next: 0, brakingSince: null, resul
 export const trapPenalty = (overKmh: number): number =>
   overKmh <= t.toleranceKmh ? 0 : Math.min(t.penaltyMax, t.penaltyBase + t.penaltyPerKmh * overKmh)
 
-export const penaltySeconds = (s: RouteState): number =>
+export const penaltySeconds = (s: Pick<RouteState, 'traps'>): number =>
   s.traps.results.reduce((sum, r) => sum + r.penaltySeconds, 0)
 
-const upcoming = (s: RouteState): SpeedTrap | undefined => s.layout.traps[s.traps.next]
-
-const braking = (s: RouteState): boolean => {
-  const trap = upcoming(s)
-  return (
-    trap !== undefined &&
-    s.traps.brakingSince !== null &&
-    s.meters >= trap.brakeMeters &&
-    s.meters < trap.cornerMeters
-  )
+/** Trap `index` at its distance since the start of the Ride, whichever lap it is on. */
+function trapAt(s: TrapRider, index: number): SpeedTrap | undefined {
+  const { traps, lengthMeters } = s.layout
+  if (index >= traps.length * s.laps) return undefined
+  const trap = traps[index % traps.length]!
+  const before = Math.floor(index / traps.length) * lengthMeters
+  return {
+    ...trap,
+    brakeMeters: trap.brakeMeters + before,
+    cornerMeters: trap.cornerMeters + before,
+    exitMeters: trap.exitMeters + before,
+  }
 }
 
-const brakeLevel = (s: RouteState): number =>
+export const upcoming = (s: TrapRider): SpeedTrap | undefined => trapAt(s, s.traps.next)
+
+/**
+ * Where a rider at this speed has to start slowing to reach the target at the corner. Two close corners can put it before
+ * the painted zone, even in the corner before, which a trainer needs: it brakes far more gently than a bike.
+ */
+function brakePoint(s: TrapRider, trap: SpeedTrap): number {
+  const target = trap.targetKmh / 3.6
+  // A descent keeps pulling until the brake is fully on.
+  const pull = t.gravity * Math.max(0, -routeSlope(s.layout, s.meters))
+  const top = s.speed + (pull * t.brakeRampSeconds) / 2
+  const slowing = Math.max(0, top ** 2 - target ** 2) / (2 * t.brakePlanDecel)
+  return trap.cornerMeters - slowing - t.brakeReactSeconds * top
+}
+
+/** Over the target, beyond rounding. */
+const tooFast = (s: TrapRider, trap: SpeedTrap): boolean => s.speed * 3.6 > trap.targetKmh + 0.05
+
+/** Fast enough for a Time Penalty. Cues use this, so they don't flicker while a rider pedals to hold the target. */
+const wouldBust = (s: TrapRider, trap: SpeedTrap): boolean =>
+  s.speed * 3.6 > trap.targetKmh + t.toleranceKmh
+
+const braking = (s: TrapRider): boolean => {
+  const trap = upcoming(s)
+  return !!trap && s.traps.brakingSince !== null && tooFast(s, trap)
+}
+
+const brakeLevel = (s: TrapRider): number =>
   s.traps.brakingSince === null
     ? 0
     : Math.min(1, Math.max(0, (s.seconds - s.traps.brakingSince) / t.brakeRampSeconds))
 
-/** Extra slowing in m/s² while braking. Coasting brakes fully, pushing on at half FTP cancels it, and a descent's pull is cancelled. */
-export function brakeDeceleration(s: RouteState, slope: number): number {
-  if (!braking(s)) return 0
-  const easedOff = Math.max(0, 1 - s.power / (t.brakeFreeFtp * s.ftp))
-  return brakeLevel(s) * (t.brakeDecel + t.gravity * Math.max(0, -slope)) * easedOff
+/**
+ * The speed (m/s) the brake leaves of `free`, the speed without it. Coasting brakes fully. On the pads, pushing on at half
+ * FTP cancels it; a trainer's wheel slows either way, only less for the watts put in, and so does the Dog. A descent's pull
+ * is cancelled too. It slows the rider to the target and holds them there, never below.
+ */
+export function brakedSpeed(s: TrapRider, free: number, slope: number, seconds: number): number {
+  const trap = upcoming(s)
+  const target = trap ? trap.targetKmh / 3.6 : 0
+  if (!trap || s.traps.brakingSince === null || free <= target) return free
+  const wall = s.trainer && !s.traps.slowed
+  const easedOff = wall ? 1 : Math.max(0, 1 - s.power / (t.brakeFreeFtp * s.ftp))
+  const push = wall
+    ? (s.power * t.efficiency) / (Math.max(s.speed, t.minPowerSpeed) * (s.riderKg + t.bikeKg))
+    : 0
+  const natural = (s.speed - free) / seconds
+  // Like the trainer's, the brake replaces the road: it doesn't add to a climb that already slows the rider more.
+  const brake = Math.max(0, t.brakeDecel - push - natural) * brakeLevel(s) * easedOff
+  return Math.max(target, free - brake * seconds)
 }
 
-/** After a move: clears a trap once the rider is at the target in its zone, or judges it at the corner. Each is judged once. */
-export function judgeTraps(s: RouteState): RouteState {
-  let { next, brakingSince, results } = s.traps
+/** After a move: judges each corner the rider has entered, once, and sets the brake for the next one. */
+export function judgeTraps<S extends TrapRider>(s: S): S {
+  let { next, brakingSince, slowed, results } = s.traps
   const kmh = s.speed * 3.6
-  while (next < s.layout.traps.length) {
-    const trap = s.layout.traps[next]!
-    if (s.meters < trap.brakeMeters) break
-    if (kmh <= trap.targetKmh || s.meters >= trap.cornerMeters) {
+  for (let trap = trapAt(s, next); trap; trap = trapAt(s, next)) {
+    if (s.meters >= trap.cornerMeters) {
       const penalty = trapPenalty(kmh - trap.targetKmh)
       results = [
         ...results,
@@ -75,40 +126,50 @@ export function judgeTraps(s: RouteState): RouteState {
       ]
       next++
       brakingSince = null
+      slowed = false
       continue
     }
-    brakingSince ??= s.seconds
+    if (tooFast(s, trap) && s.meters >= brakePoint(s, trap)) brakingSince ??= s.seconds
+    if (brakingSince !== null && !tooFast(s, trap)) slowed = true
     break
   }
-  return next === s.traps.next && brakingSince === s.traps.brakingSince
+  return next === s.traps.next && brakingSince === s.traps.brakingSince && slowed === s.traps.slowed
     ? s
-    : { ...s, traps: { next, brakingSince, results } }
+    : { ...s, traps: { next, brakingSince, slowed, results } }
 }
 
-/** What the trainer should do: simulate this slope, or brake at this level. */
-export function trainerLoad(
-  s: RouteState,
-): { mode: 'slope'; slope: number } | { mode: 'brake'; level: number } {
-  if (braking(s)) return { mode: 'brake', level: brakeLevel(s) }
-  return {
-    mode: 'slope',
-    slope: Math.min(sim.maxSlope, Math.max(-sim.maxSlope, routeSlope(s.layout, s.meters))),
-  }
+/**
+ * Whether a trainer should simulate its steepest slope now, to slow the wheel along with the Dog. Sent a little before the
+ * braking point and dropped before the target is reached, because a trainer takes seconds to follow. Slowing too
+ * brief for it to follow gets none.
+ */
+export function wallUp(s: TrapRider): boolean {
+  const trap = upcoming(s)
+  if (!trap || s.traps.slowed) return false
+  const wait =
+    s.traps.brakingSince === null
+      ? Math.max(0, brakePoint(s, trap) - s.meters) / Math.max(s.speed, t.minPowerSpeed)
+      : 0
+  if (wait > t.wallLeadSeconds) return false
+  const ramp = ((1 - brakeLevel(s)) ** 2 * t.brakeRampSeconds) / 2
+  const slowing = (s.speed - trap.targetKmh / 3.6) / t.brakeDecel
+  return slowing > 0 && wait + ramp + slowing > t.wallReleaseSeconds
 }
 
-const warnMeters = (s: RouteState): number => Math.max(t.warnMinMeters, t.warnSeconds * s.speed)
+const warnMeters = (s: TrapRider): number => Math.max(t.warnMinMeters, t.warnSeconds * s.speed)
 
-export function trapView(s: RouteState): {
-  state: 'none' | 'warn' | 'braking' | 'cleared' | 'busted'
+export function trapView(s: TrapRider): {
+  /** `ready` is at or under the target, with the corner still to come. */
+  state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted'
   targetKmh: number
   metersToCorner: number
   penaltySeconds: number
 } {
   const next = upcoming(s)
   const last = s.traps.results.at(-1)
-  const lastTrap = last && s.layout.traps[last.index]
+  const lastTrap = last && trapAt(s, last.index)
   const show = (
-    state: 'warn' | 'braking' | 'cleared' | 'busted',
+    state: 'warn' | 'ready' | 'braking' | 'cleared' | 'busted',
     trap: SpeedTrap,
     penalty = 0,
   ) => ({
@@ -125,7 +186,8 @@ export function trapView(s: RouteState): {
   ) {
     return show(last.cleared ? 'cleared' : 'busted', lastTrap, last.penaltySeconds)
   }
-  if (next && s.meters >= next.brakeMeters - warnMeters(s)) return show('warn', next)
+  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
+    return show(tooFast(s, next) ? 'warn' : 'ready', next)
   return {
     state: 'none',
     targetKmh: next?.targetKmh ?? 0,
@@ -134,13 +196,57 @@ export function trapView(s: RouteState): {
   }
 }
 
-/** True from the warning until the corner ends, so the demo clock can drop to ×1. */
-export function nearTrap(s: RouteState): boolean {
+/**
+ * When to stop pedaling for the next corner, or null when there is nothing to do yet. `soon` counts down to the
+ * braking point at the rider's speed right now, `now` is past it with the pedals still turning.
+ */
+export type StopCue = { kind: 'soon' | 'now' | 'coasting'; seconds: number; targetKmh: number }
+
+export function stopCue(s: TrapRider): StopCue | null {
+  const next = upcoming(s)
+  if (!next) return null
+  if (s.traps.brakingSince !== null) {
+    const over = s.speed * 3.6 - next.targetKmh
+    const cue = (kind: 'now' | 'coasting') => ({ kind, seconds: 0, targetKmh: next.targetKmh })
+    // Coasting stays right all the way to the corner: the brake holds the target, and pedaling again would pass it.
+    if (s.power < t.coastFtp * s.ftp) return over > -t.slowEnoughKmh ? cue('coasting') : null
+    return over > t.toleranceKmh / 2 ? cue('now') : null
+  }
+  if (!wouldBust(s, next)) return null
+  const seconds = (brakePoint(s, next) - s.meters) / s.speed
+  return seconds > t.countdownSeconds
+    ? null
+    : { kind: 'soon', seconds: Math.max(1, Math.ceil(seconds)), targetKmh: next.targetKmh }
+}
+
+/** How a trap's banner over the road looks: `index` is its place in the layout, the same on every lap. */
+export type TrapSign = { index: number; state: 'slow' | 'stop' | 'ready' | 'cleared' | 'busted' }
+
+/** The lit banners: the corner just taken, and the next one once its warning starts. The rest are unlit. */
+export function trapSigns(s: TrapRider): TrapSign[] {
+  const signs: TrapSign[] = []
+  const count = s.layout.traps.length
   const last = s.traps.results.at(-1)
-  const lastTrap = last && s.layout.traps[last.index]
+  if (last && s.seconds - last.at < t.resultSeconds)
+    signs.push({ index: last.index % count, state: last.cleared ? 'cleared' : 'busted' })
+  const next = upcoming(s)
+  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
+    signs.push({
+      index: s.traps.next % count,
+      state: !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow',
+    })
+  return signs
+}
+
+/** True from the warning until the corner ends, so the demo clock can drop to ×1. */
+export function nearTrap(s: TrapRider): boolean {
+  const last = s.traps.results.at(-1)
+  const lastTrap = last && trapAt(s, last.index)
   if (lastTrap && s.meters < lastTrap.exitMeters) return true
   const next = upcoming(s)
   return (
-    next !== undefined && s.meters >= next.brakeMeters - warnMeters(s) && s.meters < next.exitMeters
+    next !== undefined &&
+    s.meters >= brakePoint(s, next) - warnMeters(s) &&
+    s.meters < next.exitMeters
   )
 }

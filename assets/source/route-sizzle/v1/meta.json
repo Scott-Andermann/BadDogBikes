@@ -1,0 +1,18 @@
+{
+  "id": "route-sizzle",
+  "loop": true,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "blue-hour",
+  "triangles": 25452,
+  "tiles": 20,
+  "skyTriangles": 534,
+  "lengthMeters": 1475.8397729700955,
+  "climbMeters": 24.56576279277607,
+  "traps": 9,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

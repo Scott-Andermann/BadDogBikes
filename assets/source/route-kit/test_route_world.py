@@ -1,4 +1,5 @@
 """Run with Blender --background --python-exit-code 1 --python <this file>."""
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -33,6 +34,26 @@ class RouteWorldTests(unittest.TestCase):
                 a, b, c, d = [vertices[i] for i in face]
                 self.assertGreater(min(signed_turn(a, b, c), signed_turn(b, c, d),
                                        signed_turn(c, d, a), signed_turn(d, a, b)), 0)
+
+    def test_pavement_is_as_wide_as_the_route_asks(self):
+        line = clean_line([Planned([Fix(0, .01, 100), Fix(0, .0153899, 102)])])
+        for extra, half in (({}, 6), ({'widthMeters': 3.2}, 1.6)):
+            world = RouteWorld(dict(points=line.points, stations=line.stations, drawn=line.drawn, traps=[], **extra))
+            across = [vertices[i][1] for vertices, faces, colors, _ in world.tiles.values()
+                      for face, color in zip(faces, colors) if color == ASPHALT for i in face]
+            self.assertAlmostEqual(max(across), half, 2)
+            self.assertAlmostEqual(min(across), -half, 2)
+
+
+    def test_a_lap_leaves_no_gap_or_kink_in_the_road_at_the_line(self):
+        ring = [Fix(.002 * math.sin(a / 20 * math.tau), .002 * math.cos(a / 20 * math.tau), 100) for a in range(21)]
+        line = clean_line([Planned(ring)])
+        self.assertTrue(line.loop)
+        world = RouteWorld(dict(points=line.points, stations=line.stations, drawn=line.drawn, traps=[], loop=True))
+        for across in (-6, 6):
+            end, start = world.surface(line.length, across), world.surface(0, across)
+            self.assertLess(math.dist(end, start), .01)
+            self.assertLess(math.dist(world.surface(-3, across), world.surface(line.length - 3, across)), .01)
 
 
 if __name__ == '__main__':

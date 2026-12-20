@@ -7,7 +7,7 @@ import { rigEffects, rigStats, type Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
-import type { TrackId } from '../race/layouts'
+import type { RaceTrackId } from '../race/protocol'
 import type { RideType } from './ridePlan'
 
 export type Offer = { rank: number; itemIds: string[] }
@@ -30,6 +30,7 @@ export type Profile = {
   ftp: number
   ftpSource: FtpSource | null
   riderKg: number
+  /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
 }
 
@@ -167,13 +168,17 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
   }
 }
 
-/** A Route Ride: no Challenges or Boss. `finishSeconds` includes penalties; null is a Forfeit. */
-export type RouteResult = { routeId: string; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
+/** Every lap count has its own best. One lap keeps the plain id, which is also how bests were saved before laps. */
+export const routeBestKey = (routeId: string, laps: number): string => (laps > 1 ? `${routeId}@${laps}` : routeId)
+
+/** A Route Ride: no Challenges or Boss. Distance and climb are totals over the laps. `finishSeconds` includes penalties; null is a Forfeit. */
+export type RouteResult = { routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
 
 export type RouteReport = Earnings & { previousBest: number | null; isBest: boolean }
 
 export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: string): { profile: Profile; report: RouteReport } {
-  const previousBest = profile.routeBests[ride.routeId] ?? null
+  const bestKey = routeBestKey(ride.routeId, ride.laps)
+  const previousBest = profile.routeBests[bestKey] ?? null
   const finish = ride.finishSeconds
   const isBest = finish !== null && (previousBest === null || finish < previousBest)
   const route = finish !== null
@@ -187,21 +192,22 @@ export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: str
     route,
   }, rideDay)
   return {
-    profile: isBest ? { ...next, routeBests: { ...next.routeBests, [ride.routeId]: finish } } : next,
+    profile: isBest ? { ...next, routeBests: { ...next.routeBests, [bestKey]: finish } } : next,
     report: { ...earnings, previousBest, isBest },
   }
 }
 
 export type RaceResult = {
-  track: TrackId
+  track: RaceTrackId
   laps: number
+  lapMeters: number
   /** False if the rider quit before the finish line. */
   finished: boolean
   place: number
   seconds: number
   cardsPlayed: number
-  /** In finishing order. `seconds` is null for riders still on the road. */
-  standings: { name: string; you: boolean; seconds: number | null; meters: number }[]
+  /** In finishing order. `seconds` includes Time Penalties, and is null for riders still on the road. */
+  standings: { name: string; you: boolean; seconds: number | null; penaltySeconds: number; meters: number }[]
 }
 
 /** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */
@@ -209,7 +215,7 @@ export function applyRace(profile: Profile, race: RaceResult, rideDay: string): 
   const minutesRidden = race.seconds / 60
   const { profile: next, earnings } = earn(profile, {
     records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
-    raceRep: race.finished ? tuning.raceRepPerLap[race.place - 1]! * race.laps : 0,
+    raceRep: race.finished ? Math.round(tuning.raceRepPerLap[race.place - 1]! * race.laps * Math.min(1, race.lapMeters / tuning.raceLapMeters)) : 0,
   }, rideDay)
   return { profile: next, report: earnings }
 }

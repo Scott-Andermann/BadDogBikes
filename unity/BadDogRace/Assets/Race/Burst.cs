@@ -15,7 +15,7 @@ public class Burst : MonoBehaviour
     static readonly Vector3[] Corners = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
     static readonly int[] Faces = { 0, 4, 3, 0, 3, 5, 0, 5, 2, 0, 2, 4, 1, 3, 4, 1, 5, 3, 1, 2, 5, 1, 4, 2 };
 
-    public static void Shards(Vector3 at, Color color, int count = 26, float speed = 3.2f) => Make(at, 1.1f).Spray(count, speed, 0.055f, color, 5f);
+    public static void Shards(Vector3 at, Color color, int count = 26, float speed = 3.2f, float size = 0.055f) => Make(at, 1.1f).Spray(count, speed, size, color, 5f);
     public static void Dust(Vector3 at) => Make(at, 0.6f).Spray(12, 1.5f, 0.06f, new Color(0.73f, 0.67f, 0.79f), 1.5f);
     /// A ring facing the camera that grows and thins out.
     public static void Ring(Vector3 at, Quaternion facing, Color color)

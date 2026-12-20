@@ -38,7 +38,7 @@ type Screen =
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
-  | { name: 'route'; routeId: string; key: number }
+  | { name: 'route'; routeId: string; laps: number; key: number }
   | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
 
 export default function App() {
@@ -116,7 +116,7 @@ export default function App() {
                   setScreen({ name: 'race', choice: start.choice, trainer: start.trainer, key })
                   break
                 case 'route':
-                  setScreen({ name: 'route', routeId: start.routeId, key })
+                  setScreen({ name: 'route', routeId: start.routeId, laps: start.laps, key })
                   break
               }
             }}
@@ -169,6 +169,7 @@ export default function App() {
             key={screen.key}
             profile={profile}
             layout={layout}
+            laps={screen.laps}
             onFinish={(end) => {
               if (settledRoute.current === screen.key) return
               settledRoute.current = screen.key

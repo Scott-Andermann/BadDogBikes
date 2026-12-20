@@ -1,5 +1,5 @@
 import type { ChallengeResult } from '../game/ledger'
-import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, newProfile, pickOffer, restoreProfile, setFtp, setRiderKg, type RouteResult } from './profile'
+import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, newProfile, pickOffer, restoreProfile, routeBestKey, setFtp, setRiderKg, type RouteResult } from './profile'
 
 const rec = (over: Partial<ChallengeResult>): ChallengeResult => ({
   grade: 'Cyan', streak: 1, passed: true, raceWon: false, isBoss: false, shieldUsed: false, bumped: false, bonusRep: 0, repMultiplier: 1, ...over,
@@ -115,7 +115,7 @@ describe('offers and equipping', () => {
 })
 
 describe('Route Rides', () => {
-  const ride = (over: Partial<RouteResult> = {}): RouteResult => ({ routeId: 'route-hill', minutesRidden: 12, finishSeconds: 600, lengthMeters: 4000, climbMeters: 150, ...over })
+  const ride = (over: Partial<RouteResult> = {}): RouteResult => ({ routeId: 'route-hill', laps: 1, minutesRidden: 12, finishSeconds: 600, lengthMeters: 4000, climbMeters: 150, ...over })
   const day = '2026-12-14'
 
   it('an old save loads with default weight and no best times; unusable saved values fall back', () => {
@@ -154,6 +154,14 @@ describe('Route Rides', () => {
     expect(applyRouteRide(first, ride({ finishSeconds: 600 }), day).report.isBest).toBe(false)
   })
 
+  it('keeps a separate best for each number of laps', () => {
+    const one = applyRouteRide(newProfile(), ride(), day).profile
+    const three = applyRouteRide(one, ride({ laps: 3, finishSeconds: 1900, lengthMeters: 12_000, climbMeters: 450 }), day)
+    expect(three.report).toMatchObject({ previousBest: null, isBest: true })
+    expect(three.profile.routeBests[routeBestKey('route-hill', 1)]).toBe(600)
+    expect(three.profile.routeBests[routeBestKey('route-hill', 3)]).toBe(1900)
+  })
+
   it('a Forfeit changes no best and earns no route Rep, but keeps riding Rep', () => {
     const first = applyRouteRide(newProfile(), ride(), day).profile
     const { profile, report } = applyRouteRide(first, ride({ finishSeconds: null, minutesRidden: 12 }), day)
@@ -178,7 +186,7 @@ describe('Route Rides', () => {
 })
 
 describe('applying a Race', () => {
-  const race = { track: 'furnace' as const, laps: 3, finished: true, place: 2, seconds: 25 * 60, cardsPlayed: 0, standings: [] }
+  const race = { track: 'furnace' as const, laps: 3, lapMeters: 8003, finished: true, place: 2, seconds: 25 * 60, cardsPlayed: 0, standings: [] }
 
   it('pays the place per lap, the minutes and the Chain, and leaves Depth alone', () => {
     const { profile, report } = applyRace(newProfile(), race, '2026-12-14')
@@ -186,6 +194,11 @@ describe('applying a Race', () => {
     expect(profile.rep).toBe(report.rep.total)
     expect(profile.chain).toEqual({ length: 1, lastRideDay: '2026-12-14' })
     expect(profile.depths).toEqual(newProfile().depths)
+  })
+
+  it('pays a short lap its share, so laps of a small loop are not worth a Region lap each', () => {
+    const { report } = applyRace(newProfile(), { ...race, place: 1, laps: 4, lapMeters: 1975 }, '2026-12-14')
+    expect(report.rep.raceRep).toBe(60)
   })
 
   it('pays only for riding after quitting, even from the front', () => {

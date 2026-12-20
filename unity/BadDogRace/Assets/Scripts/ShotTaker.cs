@@ -28,7 +28,7 @@ public class ShotTaker : MonoBehaviour
         var start = Time.time;
         var director = FindAnyObjectByType<RaceDirector>();
         yield return null;
-        if (director && director.Track is { Closed: false } route)
+        if (director && director.Track is { Shortcuts: { Length: 0 } } route)
         {
             // A route is long: visit its climb, hairpin and Speed Trap board instead of waiting for the attract ride to get there.
             var n = 0;
@@ -70,7 +70,7 @@ public class ShotTaker : MonoBehaviour
     [Serializable] class Trap { public float brakeMeters, cornerMeters; }
     [Serializable] class Layout { public Trap[] traps; }
 
-    /// The steepest climb, the sharpest turn and the first Speed Trap board of a route, as meters along it.
+    /// The finish line of a loop, the steepest climb, the sharpest turn and the first Speed Traps of a route, as meters along it.
     static (string what, float meters)[] Highlights(RaceTrack route, string trackName)
     {
         const float step = 10f, window = 60f;
@@ -84,11 +84,14 @@ public class ShotTaker : MonoBehaviour
             var angle = Quaternion.Angle(a.rotation, b.rotation);
             if (angle > turn) { turn = angle; turnAt = m + window / 2f; }
         }
+        if (route.Closed) found.Add(("finish line", route.Main.Length - 9f));
         if (climbAt >= 0f) found.Add(("climb", climbAt));
         if (turnAt >= 0f) found.Add(("hairpin", turnAt));
         var layout = Resources.Load<TextAsset>($"Tracks/{trackName}/layout");
         var traps = layout ? JsonUtility.FromJson<Layout>(layout.text).traps : null;
-        if (traps is { Length: > 0 }) found.Add(("speed trap", traps[0].cornerMeters - 30f));
+        if (traps is { Length: > 1 })
+            foreach (var (what, i, gap) in new[] { ("trap ahead", 1, -22f), ("trap, slow enough", 0, -9f), ("trap cleared", 0, 2f), ("trap busted", 1, 2f) })
+                found.Add((what, traps[i].cornerMeters + gap));
         return found.ToArray();
     }
 

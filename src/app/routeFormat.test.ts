@@ -1,5 +1,5 @@
 import type { RouteLayout } from '../race/routes'
-import { bestLine, formatDiff, formatTime, routeProfile, trapBanner } from './routeFormat'
+import { bestLine, formatDiff, formatTime, routeProfile, trapBanner, trapLine } from './routeFormat'
 
 describe('route text', () => {
   it('carries a rounded-up minute and an hour over instead of showing 0:60', () => {
@@ -22,12 +22,24 @@ describe('route text', () => {
   })
 
   it('words each trap state, and says nothing when no trap is near', () => {
-    const view = (state: 'none' | 'warn' | 'braking' | 'cleared' | 'busted') => ({ state, targetKmh: 28, metersToCorner: 82, penaltySeconds: 6.5 })
-    expect(trapBanner(view('warn'), 41)?.text).toBe('Brake to 28 km/h · 80 m')
-    expect(trapBanner(view('braking'), 41.2)?.text).toBe('Ease off · 41 → 28 km/h · trainer braking')
-    expect(trapBanner(view('cleared'), 25)?.text).toBe('✓ Cleared')
-    expect(trapBanner(view('busted'), 40)).toEqual({ text: '✕ Too fast · +6.5 s', tone: 'bad' })
-    expect(trapBanner(view('none'), 40)).toBeNull()
+    const view = (state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted') => ({ state, targetKmh: 28, metersToCorner: 82, penaltySeconds: 6.5 })
+    expect(trapBanner(view('warn'))?.text).toBe('Corner ahead · 28 km/h · 80 m')
+    expect(trapBanner(view('ready'))?.text).toBe('Hold 28 km/h or less · 80 m')
+    expect(trapBanner(view('cleared'))?.text).toBe('✓ Cleared')
+    expect(trapBanner(view('busted'))).toEqual({ text: '✕ Too fast · +6.5 s', tone: 'bad' })
+    expect(trapBanner(view('none'))).toBeNull()
+  })
+})
+
+describe('a Speed Trap on the summary', () => {
+  const pass = (cleared: boolean, penaltySeconds = 0) => ({ index: 0, cleared, penaltySeconds, speedKmh: cleared ? 27 : 37, at: 10 })
+
+  it('adds up every lap, and keeps the corner speed when there was only one', () => {
+    expect(trapLine([])).toBe('not reached')
+    expect(trapLine([pass(true)])).toBe('✓ Cleared')
+    expect(trapLine([pass(false, 6.5)])).toBe('✕ 37 km/h · +6.5 s')
+    expect(trapLine([pass(true), pass(true)])).toBe('✓ Cleared 2×')
+    expect(trapLine([pass(true), pass(false, 6.5), pass(false, 2.5)])).toBe('✕ Cleared 1 of 3 · +9.0 s')
   })
 })
 

@@ -27,19 +27,41 @@ export const routeTuning = {
   /** A longer step is ridden in slices no longer than this. */
   maxSliceSeconds: 0.1,
 
-  /** Speed Traps. The warning comes this many seconds before a zone, and covers at least `warnMinMeters`. */
+  /** Speed Traps. The warning comes this many seconds before the brake, and covers at least `warnMinMeters`. */
   warnSeconds: 5,
   warnMinMeters: 50,
-  /** Seconds for the trainer's brake to reach full. */
+  /** The countdown to the braking point starts this many seconds before it. */
+  countdownSeconds: 5,
+  /** Below this share of FTP the rider has stopped pedaling. */
+  coastFtp: 0.15,
+  /** A rider this far under the target can pedal again before the corner. */
+  slowEnoughKmh: 2,
+  /**
+   * Braking matches what a KICKR CORE did in the wattsUp project's tests (ADR 0007), so a braking point that works on
+   * the pads is one a trainer can meet. Seconds for the brake to reach full: measured 1.7 from write to watts, at the median.
+   */
   brakeRampSeconds: 1.5,
-  /** Extra slowing at full brake, in m/s², on top of cancelling any descent. */
-  brakeDecel: 1.8,
+  /** The brake starts where slowing this gently (m/s²), after `brakeReactSeconds`, still reaches the target at the corner. */
+  brakePlanDecel: 1,
+  brakeReactSeconds: 2.5,
+  /**
+   * Slowing at full brake while coasting, in m/s², whatever the road does: the trainer's steepest slope replaces the
+   * road's. Coasting measured 0.29 on a flat setting and 0.58 at 6%, which puts 15% at 1.0.
+   */
+  brakeDecel: 1,
+  /**
+   * A trainer brakes by simulating its steepest slope. Measured at the median, that reaches the wheel 1.7 s after it is
+   * sent and lets go after 2.3 s, so both are sent early. The lead is 1.7 less the 0.75 the brake's own ramp costs.
+   */
+  wallLeadSeconds: 1,
+  wallReleaseSeconds: 2.3,
   /** Pedaling at this share of FTP or more cancels the brake. */
   brakeFreeFtp: 0.5,
   /** A result stays on screen at least this long, in seconds. */
   resultSeconds: 2.5,
   toleranceKmh: 1,
+  /** Riding through a trap has to cost more than slowing for it, which is up to 17 s on Hairpin Hill (ADR 0007). */
   penaltyBase: 2,
-  penaltyPerKmh: 0.5,
-  penaltyMax: 10,
+  penaltyPerKmh: 0.75,
+  penaltyMax: 30,
 } as const

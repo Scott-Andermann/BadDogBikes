@@ -1,7 +1,14 @@
-import { sim } from '../game/challengeSim'
-import type { RouteLayout, SpeedTrap } from '../race/routes'
+import { routeById, routes, type RouteLayout, type SpeedTrap } from '../race/routes'
 import { finishSeconds, startRoute, stepRoute, type RouteState } from './routeSim'
-import { nearTrap, penaltySeconds, trainerLoad, trapPenalty, trapView } from './speedTraps'
+import {
+  nearTrap,
+  penaltySeconds,
+  stopCue,
+  trapPenalty,
+  trapSigns,
+  trapView,
+  wallUp,
+} from './speedTraps'
 
 type Input = { pedaling: boolean; push: boolean }
 const pedal: Input = { pedaling: true, push: false }
@@ -50,7 +57,7 @@ function ride(
 }
 
 describe('Speed Trap judging', () => {
-  it('coasting from 45 km/h into a 28 km/h trap clears it before the corner', () => {
+  it('coasting from 45 km/h into a 28 km/h trap clears it, judged as the rider enters the corner', () => {
     const corner = 300
     const layout = road([trap(1, corner - zone(45, 28), corner)])
     let judgedAt = -1
@@ -60,8 +67,8 @@ describe('Speed Trap judging', () => {
     expect(end.traps.results).toHaveLength(1)
     expect(end.traps.results[0]).toMatchObject({ index: 0, cleared: true, penaltySeconds: 0 })
     expect(end.traps.results[0]!.speedKmh).toBeLessThanOrEqual(28)
-    expect(judgedAt).toBeGreaterThan(layout.traps[0]!.brakeMeters)
-    expect(judgedAt).toBeLessThan(corner)
+    expect(judgedAt).toBeGreaterThanOrEqual(corner)
+    expect(judgedAt).toBeLessThan(corner + 1)
   })
 
   it('coasting from 70 km/h down a 15% descent still clears it, because the brake cancels gravity', () => {
@@ -85,29 +92,96 @@ describe('Speed Trap judging', () => {
     const [r] = end.traps.results
     expect(r).toMatchObject({ index: 0, cleared: false })
     expect(r!.speedKmh).toBeGreaterThan(29)
-    expect(r!.penaltySeconds).toBeCloseTo(Math.min(10, 2 + 0.5 * (r!.speedKmh - 28)), 6)
+    expect(r!.penaltySeconds).toBeCloseTo(Math.min(30, 2 + 0.75 * (r!.speedKmh - 28)), 6)
     expect(penaltySeconds(end)).toBe(r!.penaltySeconds)
   })
 
-  it('caps the penalty at 10 s and forgives 1 km/h', () => {
+  it('caps the penalty at 30 s and forgives 1 km/h', () => {
     expect(trapPenalty(0.4)).toBe(0)
     expect(trapPenalty(1)).toBe(0)
-    expect(trapPenalty(3)).toBe(3.5)
-    expect(trapPenalty(60)).toBe(10)
+    expect(trapPenalty(3)).toBe(4.25)
+    expect(trapPenalty(60)).toBe(30)
   })
 
-  it('judges a trap once, even if the rider speeds up again before the corner', () => {
+  it.each(routes)(
+    'costs more time to ride through the traps of $name than to brake for them',
+    (route) => {
+      const finish = (heeds: boolean) => {
+        let s = startRoute(route, { ftp: 250, riderKg: 90 })
+        while (!s.finished) {
+          const cue = stopCue(s)
+          s = stepRoute(s, 0.1, heeds && cue && cue.kind !== 'soon' ? coast : pedal)
+        }
+        return finishSeconds(s)
+      }
+      expect(finish(false)).toBeGreaterThan(finish(true) + 10)
+    },
+  )
+
+  it('brakes late enough to reach the target near the corner, not at the start of a long zone', () => {
+    const layout = road([trap(1, 100, 300)])
+    let slowAt = -1
+    let s = at(layout, { meters: 60, speed: 40 / 3.6, power: 187 })
+    while (s.traps.results.length === 0) {
+      s = stepRoute(s, 0.1, trapView(s).state === 'braking' ? coast : pedal)
+      if (slowAt < 0 && s.speed * 3.6 <= 28.05) slowAt = s.meters
+      if (slowAt >= 0) break
+    }
+    expect(slowAt).toBeGreaterThan(260)
+    expect(slowAt).toBeLessThan(300)
+  })
+
+  it('busts a rider who reached the target in the zone but sped up again before the corner', () => {
     const layout = road([trap(1, 100, 230)])
+    let braked = false
+    const slow = at(layout, { meters: 150, speed: 27 / 3.6 })
+    const end = ride(slow, { pedaling: true, push: true }, (s) => {
+      if (trapView(s).state === 'braking') braked = true
+    })
+    expect(braked).toBe(true) // the brake comes back on, but pushing overrides it
+    expect(end.traps.results).toMatchObject([{ index: 0, cleared: false }])
+    expect(end.traps.results[0]!.speedKmh).toBeGreaterThan(29)
+  })
+
+  it('judges every trap again on each lap, and none past the finish', () => {
+    // The first zone starts before the line, and the last corner ends after it.
+    const layout: RouteLayout = {
+      ...road([trap(1, -40, 15, 20), trap(2, 300, 390, 20)], 0, 400),
+      loop: true,
+    }
+    const start = { ...startRoute(layout, { ftp: 250, riderKg: 75 }, 3) }
+    expect(trapView(start)).toMatchObject({ state: 'ready', targetKmh: 20 })
+    const entered: number[] = []
+    const end = ride(
+      start,
+      pedal,
+      (s) => {
+        if (s.traps.results.length > entered.length) entered.push(s.meters)
+      },
+      400,
+    )
+    expect(end.finished).toBe(true)
+    expect(end.traps.results.map((r) => r.index)).toEqual([0, 1, 2, 3, 4, 5])
+    ;[15, 390, 415, 790, 815, 1190].forEach((corner, i) => {
+      expect(entered[i]).toBeGreaterThanOrEqual(corner)
+      expect(entered[i]).toBeLessThan(corner + 2)
+    })
+    expect(end.traps.results[0]!.cleared).toBe(true) // from a standing start
+    expect(end.traps.results[2]!.cleared).toBe(false) // the same corner at speed
+  })
+
+  it('judges a trap once', () => {
+    const layout = road([trap(1, 100, 140)])
     let brakedAfterClear = false
-    const end = ride(at(layout, { meters: 95, speed: 45 / 3.6 }), coast, undefined, 6)
-    expect(end.meters).toBeLessThan(230)
+    const end = ride(at(layout, { meters: 50, speed: 45 / 3.6 }), coast, undefined, 14)
+    expect(end.meters).toBeGreaterThan(140)
     expect(end.traps.results).toHaveLength(1)
     expect(end.traps.results[0]!.cleared).toBe(true)
     ride(
       end,
       { pedaling: true, push: true },
       (s) => {
-        if (trainerLoad(s).mode === 'brake') brakedAfterClear = true
+        if (trapView(s).state === 'braking') brakedAfterClear = true
       },
       30,
     )
@@ -124,7 +198,7 @@ describe('Speed Trap judging', () => {
       at(layout, { meters: 90, speed: 20 / 3.6 }),
       pedal,
       (s) => {
-        if (trainerLoad(s).mode === 'brake') braked = true
+        if (trapView(s).state === 'braking') braked = true
       },
       15,
     )
@@ -141,10 +215,13 @@ describe('Speed Trap judging', () => {
 
   it('coasting to a stop inside a zone releases the brake', () => {
     const layout = road([trap(1, 100, 200)], 0.1)
-    const stopped = at(layout, { meters: 120, speed: 0 })
-    expect(trainerLoad(stopped)).toEqual({ mode: 'slope', slope: 0.1 })
-    const end = ride(stopped, coast, (s) => expect(trainerLoad(s).mode).toBe('slope'), 5)
-    expect(end.traps.results).toMatchObject([{ cleared: true, speedKmh: 0 }])
+    const braking = { next: 0, brakingSince: 0, results: [] }
+    expect(trapView(at(layout, { meters: 190, speed: 10, seconds: 2, traps: braking })).state).toBe(
+      'braking',
+    )
+    const stopped = at(layout, { meters: 190, speed: 0 })
+    const end = ride(stopped, coast, (s) => expect(trapView(s).state).not.toBe('braking'), 5)
+    expect(end.traps.results).toEqual([]) // nothing is judged until the corner
   })
 
   it('judges a zone and corner crossed inside one long step exactly once, and both of two close traps', () => {
@@ -172,35 +249,131 @@ describe('Speed Trap judging', () => {
   })
 })
 
-describe('trainer load', () => {
-  it('brakes up to full over 1.5 s while the rider is over the target, then goes back to the slope on the step that reaches it', () => {
-    const layout = road([trap(1, 100, 400)], -0.02)
-    const samples: { since: number; level: number }[] = []
-    let first = -1
-    let before = trainerLoad(at(layout))
-    let release: {
-      before: ReturnType<typeof trainerLoad>
-      after: ReturnType<typeof trainerLoad>
-    } | null = null
-    ride(at(layout, { speed: 60 / 3.6 }), coast, (s) => {
-      const load = trainerLoad(s)
-      if (load.mode === 'brake') {
-        if (first < 0) first = s.seconds
-        samples.push({ since: s.seconds - first, level: load.level })
-      } else if (before.mode === 'brake' && !release) release = { before, after: load }
-      before = load
-    })
-    expect(samples.length).toBeGreaterThan(15)
-    for (const { since, level } of samples.filter((x) => x.since <= 1.5))
-      expect(level).toBeCloseTo(since / 1.5, 1)
-    expect(Math.max(...samples.map((x) => x.level))).toBe(1)
-    expect(samples.every((x, i) => i === 0 || x.level >= samples[i - 1]!.level)).toBe(true)
-    expect(release!.after).toEqual({ mode: 'slope', slope: -0.02 })
+describe("the trainer's brake", () => {
+  /** A wheel that slows as measured: 1 m/s² at the wall, which arrives 1.7 s after it is sent and lifts after 2.3 s. */
+  const follow = (startKmh: number, targetKmh: number, meters = 150) => {
+    const layout = road([trap(1, 100, 400, targetKmh)], 0, 600)
+    let s = at(layout, { meters, speed: startKmh / 3.6 })
+    const sent: { at: number; up: boolean }[] = [{ at: -9, up: false }]
+    let lost = 0
+    let fastest = 0
+    while (s.traps.results.length === 0) {
+      const up = wallUp(s)
+      if (up !== sent.at(-1)!.up) sent.push({ at: s.seconds, up })
+      const felt = sent.filter((x) => s.seconds - x.at >= (x.up ? 1.7 : 2.3)).at(-1)!
+      if (felt.up) lost += 0.1
+      if (s.traps.brakingSince === null) fastest = s.speed * 3.6
+      s = stepRoute(s, 0.1, s.traps.brakingSince === null ? pedal : coast)
+    }
+    return { changes: sent.length - 1, wheelKmh: fastest - lost * 3.6 }
+  }
+
+  it('goes up once and comes off in time to slow the wheel as much as the Dog', () => {
+    for (const [from, to] of [
+      [60, 28],
+      [45, 20],
+      [45, 28],
+    ] as const) {
+      const { changes, wheelKmh } = follow(from, to)
+      expect(changes).toBe(2)
+      expect(Math.abs(wheelKmh - to)).toBeLessThan(2)
+    }
   })
 
-  it('limits the slope it sends the trainer to what the trainer can simulate', () => {
-    expect(trainerLoad(at(road([], 0.25)))).toEqual({ mode: 'slope', slope: sim.maxSlope })
-    expect(trainerLoad(at(road([], -0.25)))).toEqual({ mode: 'slope', slope: -sim.maxSlope })
+  it('stays off when there is too little to slow for the trainer to follow', () => {
+    expect(follow(29, 28, 365).changes).toBe(0)
+  })
+})
+
+describe('the cue to stop pedaling', () => {
+  const one = road([trap(1, 100, 300, 20)], 0, 600)
+
+  it('counts down at the speed being ridden, and stopping when it runs out clears the trap', () => {
+    let s = at(one, { meters: 120, speed: 12 })
+    const seen: (number | string)[] = []
+    let told = false
+    while (!s.traps.results.length) {
+      const cue = stopCue(s)
+      const now = cue?.kind === 'soon' ? cue.seconds : (cue?.kind ?? 'none')
+      if (now !== seen.at(-1)) seen.push(now)
+      told ||= cue?.kind === 'now'
+      s = stepRoute(s, 0.1, told ? coast : pedal)
+    }
+    expect(seen).toEqual(['none', 5, 4, 3, 2, 1, 'now', 'coasting'])
+    expect(s.traps.results[0]).toMatchObject({ cleared: true })
+  })
+
+  it.each([0, 1])(
+    'clears every trap of three laps of Sizzle for a rider who stops %s s after it',
+    (late) => {
+      let s = startRoute(routeById('route-sizzle')!, { ftp: 250, riderKg: 75 }, 3)
+      let since: number | null = null
+      while (!s.finished) {
+        const cue = stopCue(s)
+        since = cue && cue.kind !== 'soon' ? (since ?? s.seconds) : null
+        s = stepRoute(s, 0.1, since !== null && s.seconds - since >= late ? coast : pedal)
+      }
+      expect(s.traps.results).toHaveLength(27)
+      expect(s.traps.results.filter((r) => !r.cleared)).toEqual([])
+    },
+  )
+
+  it('keeps a coasting rider off the pedals at the target, where pedaling again would bust the trap', () => {
+    const slowed = { speed: 20 / 3.6, traps: { next: 0, brakingSince: 3, results: [] } }
+    expect(stopCue(at(one, { meters: 280, ...slowed }))).toMatchObject({ kind: 'coasting' })
+    expect(stopCue(at(one, { meters: 280, ...slowed, speed: 17 / 3.6 }))).toBeNull()
+  })
+
+  it('stays quiet while a rider pedals to hold the target, as long as that clears the trap', () => {
+    const holding = {
+      speed: 20.4 / 3.6,
+      power: 100,
+      traps: { next: 0, brakingSince: 3, results: [] },
+    }
+    expect(stopCue(at(one, { meters: 280, ...holding }))).toBeNull()
+    expect(trapSigns(at(one, { meters: 280, ...holding }))).toEqual([{ index: 0, state: 'ready' }])
+  })
+
+  it('comes earlier for a faster rider, and never for one slow enough already', () => {
+    expect(stopCue(at(one, { meters: 150, speed: 10 }))).toBeNull()
+    expect(stopCue(at(one, { meters: 150, speed: 15 }))).toMatchObject({ kind: 'soon' })
+    expect(stopCue(at(one, { meters: 290, speed: 5 }))).toBeNull()
+  })
+})
+
+describe('the banners over the road', () => {
+  const two = road([trap(1, 100, 200, 20), trap(2, 215, 260, 20)], 0, 600)
+
+  it('are unlit far from a corner, then say slow down or good depending on the speed', () => {
+    expect(trapSigns(at(two, { meters: 20, speed: 10 }))).toEqual([])
+    expect(trapSigns(at(two, { meters: 180, speed: 10 }))).toEqual([{ index: 0, state: 'slow' }])
+    expect(trapSigns(at(two, { meters: 180, speed: 5 }))).toEqual([{ index: 0, state: 'ready' }])
+  })
+
+  it('tell a rider past the braking point to stop', () => {
+    const braking = { next: 0, brakingSince: 3, results: [] }
+    expect(trapSigns(at(two, { meters: 180, speed: 10, traps: braking }))).toEqual([
+      { index: 0, state: 'stop' },
+    ])
+  })
+
+  it('show a bust and the next corner together when two traps are close', () => {
+    const s = ride(at(two, { meters: 195, speed: 12 }), pedal, undefined, 1)
+    expect(trapSigns(s)).toEqual([
+      { index: 0, state: 'busted' },
+      { index: 1, state: 'stop' },
+    ])
+  })
+
+  it('light the same banner again on the next lap', () => {
+    const looped = { ...startRoute({ ...two, loop: true }, { ftp: 250, riderKg: 75 }, 2) }
+    const s = ride(
+      { ...looped, meters: 595, speed: 5, traps: { next: 2, brakingSince: null, results: [] } },
+      pedal,
+      undefined,
+      2,
+    )
+    expect(trapSigns({ ...s, meters: 780 })).toEqual([{ index: 0, state: 'ready' }])
   })
 })
 
@@ -209,22 +382,22 @@ describe('what the screen shows', () => {
   const where = (meters: number, speed = 12, over: Partial<RouteState> = {}) =>
     at(layout, { meters, speed, ...over })
 
-  it('warns from 5 s before the zone, by speed, and at least 50 m', () => {
-    expect(trapView(where(100, 12)).state).toBe('none')
-    expect(trapView(where(139, 12)).state).toBe('none') // 61 m out, warns at 5 s × 12 m/s = 60 m
-    expect(trapView(where(141, 12))).toMatchObject({
+  it('warns from 5 s before the rider has to brake, and at least 50 m', () => {
+    // 43 km/h needs 72 m to slow down: the brake at 198 m, the warning 60 m before it.
+    expect(trapView(where(130, 12)).state).toBe('none')
+    expect(trapView(where(145, 12))).toMatchObject({
       state: 'warn',
       targetKmh: 28,
-      metersToCorner: 129,
+      metersToCorner: 125,
     })
-    expect(trapView(where(100, 20)).state).toBe('warn') // 5 s × 20 m/s = 100 m
-    expect(trapView(where(149, 1)).state).toBe('none') // slow: still 50 m minimum
-    expect(trapView(where(151, 1)).state).toBe('warn')
+    expect(trapView(where(105, 20)).state).toBe('warn') // 72 km/h needs 220 m
+    expect(trapView(where(215, 1)).state).toBe('none') // slow: still 50 m minimum
+    expect(trapView(where(220, 1)).state).toBe('ready') // already under the target
   })
 
   it('near a trap from that warning until the corner ends', () => {
     expect(nearTrap(where(100, 12))).toBe(false)
-    expect(nearTrap(where(141, 12))).toBe(true)
+    expect(nearTrap(where(165, 12))).toBe(true)
     expect(nearTrap(where(240, 12, { traps: { next: 0, brakingSince: 0, results: [] } }))).toBe(
       true,
     )

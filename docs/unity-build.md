@@ -55,6 +55,10 @@ python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name" --check
 python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name"
 ```
 
+Roads are 12 m wide. For a narrow track, append `--width` in meters (3 to 12) to both commands; 3.2 fits two bikes side by side, or three handlebar to handlebar. Stretches closer together than the width become one road, so a twisty trail needs its real width. Sizzle uses `--width 3.2`; pass it again with `--replace`.
+
+A Route that ends within 40 m of its start becomes a loop: its ends are joined, the app offers a number of laps, and a checkered banner hangs over the line. If the start is in a corner, the line moves to the road just before it. `--check` prints `loop` when this happens.
+
 Routes are limited to 20 km. Use `--from-km` and `--to-km` on both commands to select a section. The importer writes the app catalog and Unity's source assets. `ArtSync.Sync` reads every entry in `assets/runtime/routes.json` and syncs or removes its Unity resource folder. Run it before rebuilding a player. The importer prints the track ID for `-raceTrack`. For example, `-raceTrack route-hairpin-hill -raceShots <dir>` checks the included synthetic Route.
 
 See the [import-route skill](../.claude/skills/import-route/SKILL.md) for preview checks, replacing a Route and removing one.
