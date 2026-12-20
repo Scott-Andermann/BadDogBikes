@@ -297,14 +297,13 @@ public class RaceTests
         RaceMessages.FrameReceived += Keep;
         try
         {
-            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"phase\":\"race\",\"dogMeters\":812.5,\"inLine\":true,\"wide\":true,\"rivals\":[{\"meters\":815.9,\"cadence\":91,\"effort\":1.5,\"wide\":false},{\"meters\":700,\"cadence\":80,\"wide\":true}],\"shortcut\":\"none\",\"shortcutIndex\":-1,\"traps\":[{\"index\":3,\"state\":\"busted\"},{\"index\":4,\"state\":\"slow\"}]}");
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"phase\":\"race\",\"dogMeters\":812.5,\"inLine\":true,\"wide\":true,\"rivals\":[{\"meters\":815.9,\"cadence\":91,\"wide\":false},{\"meters\":700,\"cadence\":80,\"wide\":true}],\"shortcut\":\"none\",\"shortcutIndex\":-1,\"traps\":[{\"index\":3,\"state\":\"busted\"},{\"index\":4,\"state\":\"slow\"}]}");
         }
         finally { RaceMessages.FrameReceived -= Keep; }
         Assert.AreEqual(812.5f, got.dogMeters);
         Assert.IsTrue(got.inLine && got.wide);
         Assert.AreEqual(2, got.rivals.Length);
         Assert.AreEqual(815.9f, got.rivals[0].meters, 1e-3f);
-        Assert.AreEqual(1.5f, got.rivals[0].effort);
         Assert.IsTrue(got.rivals[1].wide);
         Assert.AreEqual(4, got.traps[1].index);
         Assert.AreEqual("slow", got.traps[1].state);

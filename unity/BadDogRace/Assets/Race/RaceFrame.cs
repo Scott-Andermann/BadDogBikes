@@ -6,7 +6,6 @@ public struct RivalFrame
 {
     public float meters;
     public float cadence;
-    public float effort;
     public bool wide;
 }
 

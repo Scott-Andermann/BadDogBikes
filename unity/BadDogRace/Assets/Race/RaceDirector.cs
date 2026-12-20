@@ -15,7 +15,7 @@ public class RaceDirector : MonoBehaviour
     /// A bike takes a moment to tip over, and its speed arrives in steps from the app.
     class Balance
     {
-        float lastMeters, speed, lean, leanSpeed, rock;
+        float lastMeters, speed, lean, leanSpeed;
 
         public float Speed => speed;
 
@@ -29,10 +29,6 @@ public class RaceDirector : MonoBehaviour
             else if (dt > 0f) lean = Mathf.SmoothDamp(lean, goal, ref leanSpeed, 0.2f);
             return lean;
         }
-
-        /// Standing up to sprint, and sitting down again, takes a moment too.
-        public float Rock(float effort, float cadence, bool reducedMotion) =>
-            rock = Mathf.MoveTowards(rock, reducedMotion ? 0f : Cornering.Rock(effort, cadence, lean), Time.deltaTime * 1.5f);
     }
 
     /// Degrees of lean for each meter per second a rider swings sideways.
@@ -85,9 +81,6 @@ public class RaceDirector : MonoBehaviour
 
     /// `-raceInLine` previews Race mode: a line of riders instead of one Rival.
     static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
-
-    /// `-raceEffort 1.5` previews a sprint.
-    static readonly float PreviewEffort = float.Parse(Argument("-raceEffort", "1"), System.Globalization.CultureInfo.InvariantCulture);
 
     public RaceTrack Track => track;
     public string TrackName => trackName;
@@ -240,7 +233,7 @@ public class RaceDirector : MonoBehaviour
         // Attract loop: ride at a steady pace, taking the first Shortcut each lap, with a rival nearby on a closed track.
         // A route is ridden start to finish, then starts over.
         attractMeters = track.AttractLoop(attractMeters + 15f * Time.deltaTime);
-        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = PreviewEffort, shortcut = "none", shortcutIndex = -1 };
+        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1 };
         var cut = track.AttractShortcut(attractMeters);
         if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;
@@ -250,7 +243,7 @@ public class RaceDirector : MonoBehaviour
             // One rider ahead, one on the Dog's wheel, and one swinging out to pass.
             var passing = Mathf.PingPong(Time.time * 0.9f, 14f) - 7f;
             f.shortcut = "none"; f.shortcutIndex = -1; f.inLine = true;
-            f.rivals = new[] { new RivalFrame { meters = attractMeters + 3.4f, cadence = 88 }, new RivalFrame { meters = attractMeters - 3.4f, cadence = 85 }, new RivalFrame { meters = attractMeters + passing, cadence = 100, effort = 1.5f, wide = true } };
+            f.rivals = new[] { new RivalFrame { meters = attractMeters + 3.4f, cadence = 88 }, new RivalFrame { meters = attractMeters - 3.4f, cadence = 85 }, new RivalFrame { meters = attractMeters + passing, cadence = 100, wide = true } };
         }
         else if (track.Closed) f.rivals = new[] { new RivalFrame { meters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f), cadence = 88 } };
         return f;
@@ -279,7 +272,7 @@ public class RaceDirector : MonoBehaviour
         var lean = dogBalance.Lean(f.dogMeters, bend, pack.SwingSpeed(0), snap);
         var steered = Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
         dog.transform.SetPositionAndRotation(steered.position, steered.rotation);
-        dog.Lean(lean, dogBalance.Rock(f.effort, f.cadence, f.reducedMotion));
+        dog.Lean(lean);
         dog.Animate(f.cadence, speed, f.reducedMotion);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
@@ -305,8 +298,7 @@ public class RaceDirector : MonoBehaviour
                 ridersBehind |= f.inLine && gap < -1f && gap > -11f;
                 r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
                 r.pose = Ride(i + 1, f, out var turn);
-                var tip = r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap);
-                r.rider.Lean(tip, r.balance.Rock(state.effort, state.cadence, f.reducedMotion));
+                r.rider.Lean(r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap));
                 r.pose = Steer(r.pose, pack.SwingSpeed(i + 1), r.balance.Speed);
                 r.rider.Animate(state.cadence, speed, f.reducedMotion);
             }

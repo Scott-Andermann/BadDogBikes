@@ -109,7 +109,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     const onRoad = alone ? null : trapRider(r, me)
     return {
       v: 2, type: 'frame', phase: 'race', dogMeters: me.meters, inLine: true, wide: me.wide,
-      rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: waiting ? 0 : 70 + 25 * Math.min(1.4, x.effort), effort: waiting ? 0 : x.effort, wide: x.wide })),
+      rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: waiting ? 0 : 70 + 25 * Math.min(1.4, x.effort), wide: x.wide })),
       cadence: paused.current || waiting ? 0 : legs.current ? legs.current.cadence() : held.current.push ? 100 : held.current.pedal ? 90 : 0,
       effort: paused.current || waiting ? 0 : riderRef.current.effort,
       shortcut: 'none', shortcutIndex: -1, ...(onRoad && { traps: trapSigns(onRoad) }), reducedMotion: reducedMotion.current,

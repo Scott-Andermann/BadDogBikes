@@ -46,7 +46,7 @@ describe('race protocol', () => {
 
   it('round-trips a frame', () => {
     const frame: FrameMsg = {
-      v: 2, type: 'frame', phase: 'challenge', dogMeters: 812.5, rivals: [{ meters: 815.9, cadence: 91, effort: 1.5, wide: true }], inLine: true, wide: false, cadence: 88, effort: 1.02,
+      v: 2, type: 'frame', phase: 'challenge', dogMeters: 812.5, rivals: [{ meters: 815.9, cadence: 91, wide: true }], inLine: true, wide: false, cadence: 88, effort: 1.02,
       shortcut: 'riding', shortcutIndex: 2, reducedMotion: false,
     }
     expect(JSON.parse(encode(frame))).toEqual(frame)

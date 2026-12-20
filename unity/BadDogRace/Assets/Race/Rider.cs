@@ -113,24 +113,8 @@ public class Rider : MonoBehaviour
     }
 
     /// Tips the Rig over its tires, right for positive degrees. The Dog keeps its head more level and looks into the turn.
-    /// `rock` (0 to 1) also throws the bike away from whichever foot is pushing down, under a steady head.
-    public void Lean(float degrees, float rock = 0f)
-    {
-        var away = -Mathf.Sin(CrankTurn * 2f * Mathf.PI) * rock * RockDegrees;
-        SetPose(new DogPose { roll = -degrees - away, headRoll = degrees * 0.4f + away * 0.9f, headYaw = degrees * 0.7f });
-    }
-
-    const float RockDegrees = 8f;
-
-    /// Turns of the cranks. The right foot is at the top at 0 and pushes hardest at a quarter.
-    float CrankTurn
-    {
-        get
-        {
-            if (bikeAnim) foreach (AnimationState s in bikeAnim) return s.normalizedTime;
-            return 0f;
-        }
-    }
+    public void Lean(float degrees) =>
+        SetPose(new DogPose { roll = -degrees, headRoll = degrees * 0.4f, headYaw = degrees * 0.7f });
 
     /// Newly fitted parts bounce up to size.
     public void Pop(string[] slots) { popping = slots; popAt = Time.time; PopParts(); }
