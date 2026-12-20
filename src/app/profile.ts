@@ -208,6 +208,8 @@ export type RaceResult = {
   cardsPlayed: number
   /** In finishing order. `seconds` includes Time Penalties, and is null for riders still on the road. */
   standings: { name: string; you: boolean; seconds: number | null; penaltySeconds: number; meters: number }[]
+  /** Only a Race on a trainer has one. For the FIT file only; never saved with the Profile. */
+  recording?: RideRecording
 }
 
 /** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */

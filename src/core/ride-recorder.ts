@@ -1,0 +1,42 @@
+import type { RideRecording } from './ride-fit'
+import type { TrainerTelemetry } from './trainer-link'
+
+/**
+ * Keeps what a trainer says during a Ride as a recording for the FIT file. `now` is real time: a Race's trainer
+ * runs on the Race clock, so its own timestamps are not used. Paused time records nothing.
+ */
+export function createRideRecorder(now: () => number) {
+  const samples: TrainerTelemetry[] = []
+  const pauses: { startMs: number; endMs: number }[] = []
+  let pausedAtMs: number | null = null
+  let stopped = false
+
+  return {
+    hear(heard: TrainerTelemetry) {
+      if (stopped || pausedAtMs !== null) return
+      const atMs = now()
+      // One per second is all a FIT file holds.
+      const last = samples[samples.length - 1]
+      if (!last || Math.floor(atMs / 1000) > Math.floor(last.timestampMs / 1000))
+        samples.push({ ...heard, timestampMs: atMs })
+    },
+    /** Safe to call again while paused. */
+    pause() {
+      if (!stopped && pausedAtMs === null) pausedAtMs = now()
+    },
+    resume() {
+      if (stopped || pausedAtMs === null) return
+      pauses.push({ startMs: pausedAtMs, endMs: now() })
+      pausedAtMs = null
+    },
+    /** The finish line: the seconds the finish stays on screen are not part of the Ride. */
+    stop() {
+      stopped = true
+    },
+    /** What was recorded so far; a pause still open is dropped, as nothing was recorded in it. Undefined if the trainer never spoke. */
+    recording(): RideRecording | undefined {
+      const first = samples[0]
+      return first && { startedAtMs: first.timestampMs, samples: [...samples], pauses: [...pauses] }
+    },
+  }
+}
