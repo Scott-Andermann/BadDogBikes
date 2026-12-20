@@ -1,11 +1,6 @@
 // The rider's own legs in a Race: watts come from the trainer, which follows the road's slope except on Autopilot.
 import { complianceRules } from '../core/compliance'
-import {
-  maxSlope,
-  type TrainerControl,
-  type TrainerLink,
-  type TrainerTelemetry,
-} from '../core/trainer-link'
+import type { TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
 import { cardTuning } from './cards'
 
 /** Smaller changes of slope can't be felt, and each one is a Bluetooth write. */
@@ -36,15 +31,16 @@ export function createTrainerRider(link: TrainerLink, ftp: number, nowMs: () => 
     cadence: () => (silent() ? 0 : (latest?.cadenceRpm ?? 0)),
     /**
      * Sends the road's slope as it changes. Autopilot holds half the watts ridden as it started, then gives the road
-     * back. `wall` is a Speed Trap's brake: the steepest slope there is, whatever the road or Autopilot want.
+     * back. `brake` is the slope that slows the rider for a Speed Trap, or 0: it goes over Autopilot, but never
+     * eases a climb that is steeper still.
      */
-    steer(autopilot: boolean, road = 0, wall = false) {
-      if (!wall) cruising = watts()
+    steer(autopilot: boolean, road = 0, brake = 0) {
+      if (!brake) cruising = watts()
       eased = autopilot ? (eased ?? Math.round(cruising * cardTuning.autopilotLoad)) : null
       const next: TrainerControl =
-        eased !== null && !wall
+        eased !== null && !brake
           ? { kind: 'erg', watts: eased }
-          : { kind: 'slope', slope: wall ? maxSlope : road }
+          : { kind: 'slope', slope: brake ? Math.max(brake, road) : road }
       if (next.kind === 'erg' && sent.kind === 'erg') return
       if (
         next.kind === 'slope' &&

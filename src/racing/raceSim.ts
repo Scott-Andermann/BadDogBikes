@@ -33,6 +33,10 @@ import {
   type Style,
   type View,
 } from './tactics'
+import { standardRider, type RaceTraits } from './traits'
+
+/** What everyone's gear is worth. Anyone left out rides as a `standardRider`. */
+export type FieldTraits = { rider?: RaceTraits } & Partial<Record<Style, RaceTraits>>
 
 export type Racer = {
   id: string
@@ -60,6 +64,8 @@ export type Racer = {
   traps: TrapState
   /** Seconds this NPC will brake late into its next corner. */
   late: number
+  /** What this racer's gear changes. */
+  traits: RaceTraits
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -111,12 +117,13 @@ export const createRouteRace = (
   rider: { ftp: number; riderKg: number },
   seed: number,
   trainer = false,
+  traits: FieldTraits = {},
 ): RaceState => ({
-  ...createRace(rideMeters({ layout, laps }), seed),
+  ...createRace(rideMeters({ layout, laps }), seed, traits),
   road: { ...raceRoad(layout, laps, rider), trainer },
 })
 
-export function createRace(raceMeters: number, seed: number): RaceState {
+export function createRace(raceMeters: number, seed: number, traits: FieldTraits = {}): RaceState {
   const random = draws(seed)
   const racer = (profile: RivalProfile | null, row: number): Racer => ({
     id: profile?.style ?? 'dog',
@@ -137,6 +144,7 @@ export function createRace(raceMeters: number, seed: number): RaceState {
     finishedAt: null,
     traps: startTraps(),
     late: 0,
+    traits: traits[profile?.style ?? 'rider'] ?? standardRider,
   })
   const order = (['attacker', 'engine', 'sitter'] as Style[])
     .map((style) => ({ style, at: random.next() }))
@@ -197,6 +205,8 @@ export const trapRider = (r: RaceState, x: Racer): TrapRider | null =>
     seconds: r.t,
     power: x.effort * r.road.ftp,
     traps: x.traps,
+    corner: x.traits.corner,
+    brakeSlope: x.traits.brakeSlope,
   }
 
 export const placeOf = (r: RaceState, id: string): number =>
@@ -292,7 +302,8 @@ function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, rando
   const me = trapRider(r, x)!
   const trap = upcoming(me)
   const ahead = near.ahead
-  const drag = 1 - saving
+  const own = x.traits.drag
+  const drag = own * (1 - saving)
 
   // NPCs ease off for a corner like a person does, some of them late, and then hold its target speed.
   const since = x.traps.brakingSince
@@ -318,8 +329,9 @@ function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, rando
   const faster =
     close &&
     (isDog || ahead.traps.brakingSince === null) &&
-    steadySpeed(road, counted, slope) >
-      steadySpeed(road, ahead.effort, slope, 1 - ahead.draft) * (x.wide ? 1 : raceTuning.passMargin)
+    steadySpeed(road, counted, slope, own) >
+      steadySpeed(road, ahead.effort, slope, ahead.traits.drag * (1 - ahead.draft)) *
+        (x.wide ? 1 : raceTuning.passMargin)
   const swapping = move.kind === 'swap' && ahead === null && !isDog
   const wide =
     swapping ||
@@ -327,7 +339,7 @@ function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, rando
     (!follow && faster) ||
     (x.wide && beside)
 
-  const left = wide ? 1 : drag
+  const left = wide ? own : drag
   let used = want
   let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
   if (!wide && ahead && near.gap < drafting.wheel * 4) {
@@ -383,10 +395,13 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     }
 
     const reach = drafting.reach * (isDog && slip ? cardTuning.slipstreamReach : 1)
-    let saving = x.wide || !near.ahead ? 0 : draftSaving(near.gap, near.wheels, reach)
-    if (isDog && slip) saving *= cardTuning.slipstreamSaving
+    let saving = x.wide || !near.ahead ? 0 : draftSaving(near.gap, near.wheels, reach, x.traits)
+    if (isDog && slip)
+      saving = Math.min(cardTuning.mostSaving, saving * cardTuning.slipstreamSaving)
+    if (near.ahead) saving *= near.ahead.traits.wake
     if (near.ahead?.id === 'dog' && aero) saving *= cardTuning.aeroWake
-    const drag = 1 - saving
+    const own = x.traits.drag
+    const drag = own * (1 - saving)
 
     // What this rider wants to do.
     const road = r.road
@@ -459,7 +474,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
       isDog && aero ? cardTuning.aeroSpeed : toy?.target === x.id ? cardTuning.toySlow : 1
     const pace = (d: number) =>
       isDog && autopilot ? autopilot.speed! : speedAt(counted, d) * factor
-    const alone = pace(1)
+    const alone = pace(own)
 
     // Sit on the wheel, or swing out and pass. Passing happens in the wind, so it has to be worth it alone.
     const close = near.ahead !== null && near.gap < drafting.wheel * 1.6
@@ -509,7 +524,9 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
   })
 
   const earned =
-    autopilot || raceOver(r) ? { hand: r.hand, meter: r.meter } : earn(r, effort, dt, random.next)
+    autopilot || raceOver(r)
+      ? { hand: r.hand, meter: r.meter }
+      : earn(r, effort, dt, random.next, dogOf(r).traits.cardSeconds)
   return {
     ...r,
     t,

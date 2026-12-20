@@ -28,7 +28,7 @@ public class KennelStage : MonoBehaviour
     Transform turntable, rollerFront, rollerMid, rollerBack, rails;
     Material standLight;
     Rider rider;
-    string dogId = "", framedFor;
+    string playing, framedFor;
     RaceMessages.Stage now;
     readonly string[] parts = new string[Slots.Length];
     Color accent = Color.white, accentNow = Color.white;
@@ -87,7 +87,7 @@ public class KennelStage : MonoBehaviour
         var playMove = opening ? stage.move > 0 : stage.move != now.move; // a greeting when the menu opens
         now = stage;
         Dress(stage, opening, ref playMove);
-        if (playMove && SignatureMoves.Has(dogId)) { moveAt = Time.time; cue = 0; }
+        if (playMove && SignatureMoves.Has(stage.signature)) { playing = stage.signature; moveAt = Time.time; cue = 0; }
     }
 
     /// Rebuilds the rider when a part changed, and makes the new part arrive with a pop.
@@ -101,7 +101,6 @@ public class KennelStage : MonoBehaviour
         if (rider) { rider.gameObject.SetActive(false); Destroy(rider.gameObject); }
         rider = Rider.Build("Stage rider", stage.dog, stage.bike, stage.head, stage.neck, stage.trail, new Color(0.33f, 0.87f, 0.94f));
         rider.transform.SetParent(turntable, false);
-        dogId = parts[0];
         moveAt = -1;
 
         // Rollers sit under the wheels of whichever Bike is on the stand.
@@ -185,11 +184,11 @@ public class KennelStage : MonoBehaviour
 
         // What the Dog is doing: its signature move, or idling on the rollers.
         var pose = Idle(t, calm);
-        var moving = moveAt >= 0 && t - moveAt < SignatureMoves.Seconds(dogId);
+        var moving = moveAt >= 0 && t - moveAt < SignatureMoves.Seconds(playing);
         if (moving)
         {
             var at = t - moveAt;
-            pose = SignatureMoves.At(dogId, at);
+            pose = SignatureMoves.At(playing, at);
             if (calm) { pose.offset = Vector3.zero; pose.noseUp = pose.yaw = pose.roll = pose.stretch = pose.cadence = 0; pose.hidden = false; }
             else Play(at);
         }
@@ -214,7 +213,7 @@ public class KennelStage : MonoBehaviour
 
     void Play(float at)
     {
-        var cues = SignatureMoves.Cues(dogId);
+        var cues = SignatureMoves.Cues(playing);
         while (cue < cues.Length && at >= cues[cue].time)
         {
             var c = cues[cue++];

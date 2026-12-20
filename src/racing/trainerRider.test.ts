@@ -71,16 +71,22 @@ describe('racing on a trainer', () => {
     const { rider, controls, ride } = setup()
     ride(200)
     rider.steer(false, -0.04)
-    rider.steer(false, -0.04, true)
+    rider.steer(false, -0.04, 0.11)
     ride(0) // coasting into the corner, with Autopilot played on the way
-    rider.steer(true, -0.03, true)
+    rider.steer(true, -0.03, 0.11)
     rider.steer(true, -0.03)
     rider.steer(false, -0.03)
     expect(controls.slice(1)).toEqual([
       { kind: 'slope', slope: -0.04 },
-      { kind: 'slope', slope: 0.15 },
+      { kind: 'slope', slope: 0.11 },
       { kind: 'erg', watts: 100 },
       { kind: 'slope', slope: -0.03 },
     ])
+  })
+
+  it('never eases a climb that is steeper than the brake', () => {
+    const { rider, controls } = setup()
+    rider.steer(false, 0.13, 0.1)
+    expect(controls.at(-1)).toEqual({ kind: 'slope', slope: 0.13 })
   })
 })

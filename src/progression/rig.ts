@@ -1,46 +1,48 @@
+import type { RaceTraits } from '../racing/traits'
 import { item, statNames, type Stat } from './catalog'
 import { tuning } from './tuning'
 
-export type Rig = { dog: string; bike: string; head: string | null; neck: string | null; trail: string | null }
+export type Rig = { dog: string; /** The signature move, which brings the perk for Challenge Rides. */ move: string; bike: string; head: string | null; neck: string | null; trail: string | null }
 export type Stats = Record<Stat, number>
 
-export type Effects = {
-  burstMultiplier: number
-  shortcutsPerChallenge: number
-  shields: number
-  noseChance: number
-  hustleMultiplier: number
-}
-
 export const rigItemIds = (rig: Rig): string[] =>
-  [rig.dog, rig.bike, rig.head, rig.neck, rig.trail].filter((id): id is string => id !== null)
+  [rig.dog, rig.move, rig.bike, rig.head, rig.neck, rig.trail].filter((id): id is string => id !== null)
 
 export function rigStats(rig: Rig): Stats {
-  const stats = Object.fromEntries(statNames.map((s) => [s, 0])) as Stats
+  const stats = Object.fromEntries(statNames.map((s) => [s, tuning.statBase])) as Stats
   for (const id of rigItemIds(rig)) {
     for (const [stat, value] of Object.entries(item(id).stats) as [Stat, number][]) stats[stat] += value
   }
-  for (const stat of statNames) stats[stat] = Math.min(stat === 'hustle' ? Infinity : tuning.statMax, Math.max(0, stats[stat]))
+  for (const stat of statNames) stats[stat] = Math.min(tuning.statMax, Math.max(0, stats[stat]))
   return stats
 }
 
-export function rigEffects(stats: Stats): Effects {
+/** What a Rig does in a Race. It does nothing in any other Ride. */
+export function raceTraits(stats: Stats): RaceTraits {
+  const at = (trait: keyof RaceTraits, stat: Stat) => {
+    const [low, high] = tuning.traits[trait]
+    return low + ((high - low) * stats[stat]) / tuning.statMax
+  }
   return {
-    burstMultiplier: 1 + tuning.burstPerPoint * stats.burst,
-    shortcutsPerChallenge: tuning.baseShortcuts + Math.floor(stats.lungs / tuning.lungsPerExtraShortcut),
-    shields: Math.floor(stats.grit / tuning.gritPerShield),
-    noseChance: tuning.noseChancePerPoint * stats.nose,
-    hustleMultiplier: 1 + tuning.hustlePerPoint * stats.hustle,
+    corner: at('corner', 'cornering'),
+    brakeSlope: at('brakeSlope', 'braking'),
+    cardSeconds: at('cardSeconds', 'cards'),
+    drag: at('drag', 'aero'),
+    saving: at('saving', 'drafting'),
+    lineSaving: at('lineSaving', 'drafting'),
+    wake: at('wake', 'wake'),
   }
 }
 
 export function describeEffect(stat: Stat, stats: Stats): string {
-  const e = rigEffects(stats)
+  const t = raceTraits(stats)
+  const pct = (share: number) => `${Math.round(share * 100)}%`
   switch (stat) {
-    case 'burst': return `Shortcuts gain ${Math.round((e.burstMultiplier - 1) * 100)}% more ground`
-    case 'lungs': return `${e.shortcutsPerChallenge} Shortcut${e.shortcutsPerChallenge === 1 ? '' : 's'} per Challenge`
-    case 'grit': return `${e.shields} Streak Shield${e.shields === 1 ? '' : 's'} per Run`
-    case 'nose': return `${Math.round(e.noseChance * 100)}% chance to raise a Pass one Grade`
-    case 'hustle': return `+${Math.round((e.hustleMultiplier - 1) * 100)}% Rep`
+    case 'cornering': return `Corners ${pct(t.corner - 1)} over the posted speed`
+    case 'braking': return `Brakes like a ${(t.brakeSlope * 100).toFixed(1)}% climb`
+    case 'cards': return `A card for every ${Math.round(t.cardSeconds)} s above FTP`
+    case 'aero': return `${pct(1 - t.drag)} less air drag`
+    case 'drafting': return `Saves ${pct(t.saving)} of air drag on a wheel, ${pct(t.lineSaving)} behind two`
+    case 'wake': return `${pct(1 - t.wake)} less draft for riders behind you`
   }
 }

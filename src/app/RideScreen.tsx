@@ -14,7 +14,6 @@ import { createPadTrainer } from '../game/padTrainer'
 import { createRideSession, type RideSession, type RideView } from '../game/rideSession'
 import { item } from '../progression/catalog'
 import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep'
-import { rigEffects, rigStats } from '../progression/rig'
 import { ridingMultiplier, type Profile, type RideResult } from './profile'
 import { rideTypes, type BuiltRide } from './ridePlan'
 import type { PairedTrainer } from '../ble/sensors'
@@ -57,8 +56,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   const reducedMotion = useRef(false)
   const host = useRaceHost()
   const { layout, region, track: trackId, hint } = rideTypes[ride.type]
-  const effects = rigEffects(rigStats(profile.rig))
-  const perk = item(profile.rig.dog).perk
+  const perk = item(profile.rig.move).perk
 
   const hold = (input: 'pedaling' | 'push', on: boolean) => {
     held.current = { ...held.current, [input]: on }
@@ -199,7 +197,6 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   // The same sums as the summary, without the Boss and Chain Rep that are only settled at the end.
   const repSoFar = calculateRep({
     challenges: records, repScale: ride.repScale, minutesRidden: Math.round(view.minutes), ridingMultiplier: ridingMultiplier(perk), bossDepth: null, chainLength: 0, chainBonusEligible: false,
-    hustleMultiplier: effects.hustleMultiplier,
   }).total
   const bonuses = activeBonuses(ledger)
   const challengeWatts = ride.plan.phases.filter((p) => p.kind === 'challenge').map((p) => p.targetWatts)

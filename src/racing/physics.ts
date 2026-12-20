@@ -49,7 +49,12 @@ export const effortFor = (speed: number, drag = 1): number =>
   watts(speed / scale, drag) / road.ftpWatts
 
 /** Share of air drag saved `gap` track meters behind a rider, with `wheels` riders in line ahead. */
-export function draftSaving(gap: number, wheels: number, reach: number = drafting.reach): number {
-  const most = wheels >= 2 ? drafting.lineSaving : drafting.saving
+export function draftSaving(
+  gap: number,
+  wheels: number,
+  reach: number = drafting.reach,
+  { saving, lineSaving }: { saving: number; lineSaving: number } = drafting,
+): number {
+  const most = wheels >= 2 ? lineSaving : saving
   return most * Math.min(1, Math.max(0, (reach - gap) / (reach - drafting.full)))
 }

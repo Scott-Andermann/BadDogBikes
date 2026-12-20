@@ -9,8 +9,7 @@ import { pedalStep, type Ridden } from './testRide'
 
 const pass: Outcome = { passed: true, raceWon: false, tookShortcut: false, isBoss: false }
 const loss: Outcome = { ...pass, passed: false }
-const noLuck = { roll: 0.99, chance: 0 }
-const holding = (...ids: UpgradeId[]) => ids.reduce(pickUpgrade, newLedger({ shields: 0 }))
+const holding = (...ids: UpgradeId[]) => ids.reduce(pickUpgrade, newLedger())
 
 describe('Upgrade offers', () => {
   it('always shows three different Upgrades, mixing points and race help', () => {
@@ -30,7 +29,7 @@ describe('Upgrade offers', () => {
 })
 
 describe('Dog perks in a Run', () => {
-  const ledgerFor = (perk: Perk) => newLedger({ shields: 0, perk })
+  const ledgerFor = (perk: Perk) => newLedger(perk)
 
   it('the Border Collie sees four different Upgrades', () => {
     expect(new Set(offerUpgrades([], () => 0.5, { size: ledgerFor('fourthUpgrade').offerSize })).size).toBe(4)
@@ -50,12 +49,12 @@ describe('Dog perks in a Run', () => {
 
   it('the Bulldog doubles Rep, Upgrades included, only when a Challenge is lost', () => {
     const held = pickUpgrade(ledgerFor('lossRepDouble'), 'biscuit')
-    expect(challengeRep(resolveChallenge(held, loss, noLuck).records[0]!)).toBe(40) // (10 + 10) × 2
-    expect(challengeRep(resolveChallenge(held, pass, noLuck).records[0]!)).toBe(38) // 25 × 1.1 + 10
+    expect(challengeRep(resolveChallenge(held, loss).records[0]!)).toBe(40) // (10 + 10) × 2
+    expect(challengeRep(resolveChallenge(held, pass).records[0]!)).toBe(38) // 25 × 1.1 + 10
   })
 
   it('the Shiba keeps raising the Streak multiplier to ×2.5; other Dogs stop at ×2', () => {
-    const rideOn = (perk?: Perk) => Array.from({ length: 20 }).reduce<ReturnType<typeof newLedger>>((l) => resolveChallenge(l, pass, noLuck), newLedger({ shields: 0, perk }))
+    const rideOn = (perk?: Perk) => Array.from({ length: 20 }).reduce<ReturnType<typeof newLedger>>((l) => resolveChallenge(l, pass), newLedger(perk))
     expect(challengeRep(rideOn('streakCapRaised').records[19]!)).toBe(250) // Gold 100
     expect(challengeRep(rideOn().records[19]!)).toBe(200)
   })
@@ -65,35 +64,35 @@ describe('Upgrade points', () => {
   it('adds flat Rep before the multiplier, and a miss still earns the per-Challenge bonus', () => {
     const held = holding('biscuit', 'biscuit', 'clean-paws', 'multiplier')
     // Cyan 25 × 1.1 Streak = 27.5, +20 biscuits, +25 Pass = 72.5, × 1.25
-    expect(challengeRep(resolveChallenge(held, pass, noLuck).records[0]!)).toBe(91)
+    expect(challengeRep(resolveChallenge(held, pass).records[0]!)).toBe(91)
     // Grey 10, +20 biscuits = 30, × 1.25
-    expect(challengeRep(resolveChallenge(held, loss, noLuck).records[0]!)).toBe(38)
+    expect(challengeRep(resolveChallenge(held, loss).records[0]!)).toBe(38)
   })
 
   it('pays race bounties only for a race win that counts', () => {
     const held = holding('bounty', 'comeback')
     const won = { ...pass, raceWon: true, comeback: true }
-    expect(resolveChallenge(held, won, noLuck).records[0]!.bonusRep).toBe(100)
-    expect(resolveChallenge(held, { ...won, comeback: false }, noLuck).records[0]!.bonusRep).toBe(40)
-    expect(resolveChallenge(held, { ...won, passed: false }, noLuck).records[0]!.bonusRep).toBe(0)
+    expect(resolveChallenge(held, won).records[0]!.bonusRep).toBe(100)
+    expect(resolveChallenge(held, { ...won, comeback: false }).records[0]!.bonusRep).toBe(40)
+    expect(resolveChallenge(held, { ...won, passed: false }).records[0]!.bonusRep).toBe(0)
   })
 
   it('Streak Keeper saves the Streak once', () => {
-    let ledger = resolveChallenge(holding('streak-keeper'), pass, noLuck)
-    ledger = resolveChallenge(ledger, loss, noLuck)
+    let ledger = resolveChallenge(holding('streak-keeper'), pass)
+    ledger = resolveChallenge(ledger, loss)
     expect(ledger.streak).toBe(1)
-    expect(resolveChallenge(ledger, loss, noLuck).streak).toBe(0)
+    expect(resolveChallenge(ledger, loss).streak).toBe(0)
   })
 
   it('Chrome Polish lifts only the next Pass', () => {
-    let ledger = resolveChallenge(holding('polish'), loss, noLuck)
-    ledger = resolveChallenge(resolveChallenge(ledger, pass, noLuck), pass, noLuck)
+    let ledger = resolveChallenge(holding('polish'), loss)
+    ledger = resolveChallenge(resolveChallenge(ledger, pass), pass)
     expect(ledger.records.map((r) => r.grade)).toEqual(['Grey', 'Magenta', 'Cyan'])
   })
 
   it('a second Chrome Polish is not lost while the first is unspent', () => {
     let ledger = holding('polish', 'polish')
-    ledger = resolveChallenge(resolveChallenge(ledger, pass, noLuck), pass, noLuck)
+    ledger = resolveChallenge(resolveChallenge(ledger, pass), pass)
     expect(ledger.records.map((r) => r.grade)).toEqual(['Magenta', 'Magenta'])
   })
 })
@@ -108,13 +107,14 @@ describe('active bonuses shown in Recovery', () => {
   it('drops one-time bonuses once they are used', () => {
     const held = holding('streak-keeper', 'polish')
     expect(activeBonuses(held)).toHaveLength(2)
-    const passed = resolveChallenge(held, pass, noLuck) // spends Chrome Polish
+    const passed = resolveChallenge(held, pass) // spends Chrome Polish
     expect(activeBonuses(passed).map((b) => b.id)).toEqual(['streak-keeper'])
-    expect(activeBonuses(resolveChallenge(passed, loss, noLuck))).toEqual([]) // spends the Streak Keeper
+    expect(activeBonuses(resolveChallenge(passed, loss))).toEqual([]) // spends the Streak Keeper
   })
 
   it('shows saves that came with the Rig', () => {
-    expect(activeBonuses(newLedger({ shields: 2, perk: 'firstPassBump' }))).toHaveLength(2)
+    expect(activeBonuses(newLedger('firstPassBump')).map((b) => b.id)).toEqual(['polish'])
+    expect(activeBonuses(newLedger('extraShield')).map((b) => b.id)).toEqual(['streak-keeper'])
   })
 })
 

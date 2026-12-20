@@ -44,6 +44,7 @@ public class RaceDirector : MonoBehaviour
     Light sun;
     ShortcutGate[] gates;
     TrapBanner[] banners;
+    float bannerCorner;
     ChallengeFinishLine finishLine;
     Rider dog;
     Pack pack;
@@ -163,8 +164,7 @@ public class RaceDirector : MonoBehaviour
             gates[i].transform.SetParent(world.transform, true);
         }
 
-        var layout = Resources.Load<TextAsset>($"Tracks/{name}/layout"); // Routes only
-        banners = TrapBanner.BuildAll(track, layout ? layout.text : null, world.transform);
+        banners = null; // gone with the old world
 
         RenderSettings.fogColor = theme.fog;
         RenderSettings.fogStartDistance = theme.fogStart;
@@ -177,12 +177,23 @@ public class RaceDirector : MonoBehaviour
         snapCamera = true;
     }
 
+    /// Hangs the Speed Trap banners with the rider's own corner speeds. Does nothing if they already show them.
+    void HangBanners(float corner)
+    {
+        if (banners != null && corner == bannerCorner) return;
+        bannerCorner = corner;
+        if (banners != null) foreach (var old in banners) Destroy(old.gameObject);
+        var layout = Resources.Load<TextAsset>($"Tracks/{trackName}/layout"); // Routes only
+        banners = TrapBanner.BuildAll(track, layout ? layout.text : null, world.transform, corner);
+    }
+
     void OnRig(RaceMessages.Rig rig)
     {
         var key = JsonUtility.ToJson(rig);
         if (key == rigKey) return;
         rigKey = key;
         LoadTrack(rig.track);
+        HangBanners(rig.corner > 0f ? rig.corner : 1f);
         if (dog) Destroy(dog.gameObject);
         dog = Rider.Build("Dog", rig.dog, rig.bike, rig.head, rig.neck, rig.trail, new Color(0.33f, 0.87f, 0.94f));
         dog.transform.localScale = Vector3.one * RiderScale;

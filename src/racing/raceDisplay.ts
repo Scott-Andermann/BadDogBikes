@@ -1,13 +1,6 @@
-// What the Race screen says about the sim: labels, call-outs and looks. No rules here.
-import type { RivalRig } from '../race/protocol'
+// What the Race screen says about the sim: labels and call-outs. No rules here.
 import { dogOf, type RaceState } from './raceSim'
-import type { MoveKind, Style } from './tactics'
-
-export const npcLook: Record<Style, RivalRig> = {
-  attacker: { dog: 'terrier', bike: 'paper-fixie', head: null, tint: '#FF786A' },
-  engine: { dog: 'greyhound', bike: 'alley-cruiser', head: null, tint: '#F2CB68' },
-  sitter: { dog: 'greyhound', bike: 'coral-bmx', head: null, tint: '#AC8AFF' },
-}
+import type { MoveKind } from './tactics'
 
 const shout: Partial<Record<MoveKind, string>> = {
   attack: 'attacks!',

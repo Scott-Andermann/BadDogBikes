@@ -7,7 +7,7 @@ import type { PlanPhase } from '../core/plan'
 import { startRide, type ChallengeWindow, type RideSnapshot } from '../core/ride-engine'
 import type { SimulatedLink, TrainerClock, TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
 import { item } from '../progression/catalog'
-import { rigEffects, rigStats, type Rig } from '../progression/rig'
+import type { Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import { advanceTrack, offerShortcut, slopeAt, startTrack, takeLane, type TrackState } from '../race/trackProgress'
 import { createChallenge, finishChallenge, onAutopilot, slopeSpeed, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from './challengeSim'
@@ -64,8 +64,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
 }) {
   const { layout } = rideTypes[built.type]
   const { phases } = built.plan
-  const effects = rigEffects(rigStats(rig))
-  const perk = item(rig.dog).perk
+  const perk = item(rig.move).perk
 
   let phaseIndex = 0
   let phaseStartMs = 0
@@ -79,7 +78,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   let excluded: { startMs: number; endMs: number }[] = []
   let recovery: Recovery | null = null
   let lastUnscored = false
-  let ledger = newLedger({ shields: effects.shields, perk })
+  let ledger = newLedger(perk)
   let track = startTrack()
   let sent: TrainerControl = { kind: 'slope', slope: 0 }
   let latest: TrainerTelemetry | null = null
@@ -116,7 +115,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     const rival = built.rivals[challengeIndex]!
     const isLast = challengeIndex === built.rivals.length - 1
     const boosts = raceBoosts(ledger.upgrades)
-    budget = effects.shortcutsPerChallenge + boosts.extraShortcuts + (rival.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
+    budget = tuning.baseShortcuts + boosts.extraShortcuts + (rival.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
     excluded = [{ startMs: phaseStartMs, endMs: phaseStartMs + complianceRules.settleMs }]
     sent = { kind: 'slope', slope: 0 } // what the engine sends as a Challenge starts
     race = createChallenge({
@@ -125,7 +124,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       durationS: phase.durationMs / 1000,
       // Shortcuts open as the Dog nears a Shortcut corner on the track (offerShortcut), up to this budget.
       shortcuts: [],
-      burstMultiplier: effects.burstMultiplier * boosts.burst * (perk === 'lastChallengeDouble' && isLast ? tuning.lastChallengePerk : 1),
+      burstMultiplier: boosts.burst * (perk === 'lastChallengeDouble' && isLast ? tuning.lastChallengePerk : 1),
       firstShortcutDouble: perk === 'firstShortcutDouble' && !shortcutTakenThisRun,
       rivalPace: rival.rivalPace,
       rivalQuirk: rival.quirk,
@@ -142,7 +141,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     lastUnscored = !judged || judged.outcome === 'unscored'
     if (!lastUnscored) {
       const outcome = finishChallenge(race, judged!.outcome === 'pass')
-      ledger = resolveChallenge(ledger, { ...outcome, isBoss: built.rivals[challengeIndex]!.isBoss }, { roll: random(), chance: effects.noseChance })
+      ledger = resolveChallenge(ledger, { ...outcome, isBoss: built.rivals[challengeIndex]!.isBoss })
     }
     race = null
     finish = null

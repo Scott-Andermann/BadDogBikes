@@ -5,43 +5,34 @@ import { raceBoosts } from './upgrades'
 
 const pass: Outcome = { passed: true, raceWon: false, tookShortcut: false, isBoss: false }
 const loss: Outcome = { passed: false, raceWon: false, tookShortcut: false, isBoss: false }
-const noLuck = { roll: 0.99, chance: 0 }
 
 describe('run ledger', () => {
   it('raises Grade with the Streak: Cyan, Magenta at 3, Gold at 5', () => {
-    let ledger = newLedger({ shields: 0 })
-    for (let i = 0; i < 5; i++) ledger = resolveChallenge(ledger, pass, noLuck)
+    let ledger = newLedger()
+    for (let i = 0; i < 5; i++) ledger = resolveChallenge(ledger, pass)
     expect(ledger.records.map((r) => r.grade)).toEqual(['Cyan', 'Cyan', 'Magenta', 'Magenta', 'Gold'])
   })
 
   it('a loss gives Grey and resets the Streak, unless a Shield absorbs it', () => {
-    let ledger = newLedger({ shields: 1 })
-    ledger = resolveChallenge(ledger, pass, noLuck)
-    ledger = resolveChallenge(ledger, pass, noLuck)
-    ledger = resolveChallenge(ledger, loss, noLuck) // shielded
+    let ledger = newLedger('extraShield')
+    ledger = resolveChallenge(ledger, pass)
+    ledger = resolveChallenge(ledger, pass)
+    ledger = resolveChallenge(ledger, loss) // shielded
     expect(ledger.records[2]).toMatchObject({ grade: 'Grey', streak: 2, shieldUsed: true })
-    ledger = resolveChallenge(ledger, loss, noLuck) // no shields left
+    ledger = resolveChallenge(ledger, loss) // no shields left
     expect(ledger.records[3]).toMatchObject({ grade: 'Grey', streak: 0, shieldUsed: false })
   })
 
   it('a race won after taking a Shortcut gives Magenta; a Boss race win gives Gold', () => {
-    let ledger = newLedger({ shields: 0 })
-    ledger = resolveChallenge(ledger, { ...pass, raceWon: true, tookShortcut: true }, noLuck)
-    ledger = resolveChallenge(ledger, { ...pass, raceWon: true, isBoss: true }, noLuck)
+    let ledger = newLedger()
+    ledger = resolveChallenge(ledger, { ...pass, raceWon: true, tookShortcut: true })
+    ledger = resolveChallenge(ledger, { ...pass, raceWon: true, isBoss: true })
     expect(ledger.records.map((r) => r.grade)).toEqual(['Magenta', 'Gold'])
   })
 
   it('a race win never counts without a Pass', () => {
-    const ledger = resolveChallenge(newLedger({ shields: 0 }), { ...loss, raceWon: true, tookShortcut: true, isBoss: true }, noLuck)
+    const ledger = resolveChallenge(newLedger(), { ...loss, raceWon: true, tookShortcut: true, isBoss: true })
     expect(ledger.records[0]).toMatchObject({ grade: 'Grey', raceWon: false })
-  })
-
-  it('Nose can raise a Pass one Grade but never a loss', () => {
-    const lucky = { roll: 0.01, chance: 0.3 }
-    let ledger = resolveChallenge(newLedger({ shields: 0 }), pass, lucky)
-    expect(ledger.records[0]?.grade).toBe('Magenta')
-    ledger = resolveChallenge(ledger, loss, lucky)
-    expect(ledger.records[1]?.grade).toBe('Grey')
   })
 })
 
@@ -87,7 +78,7 @@ describe('challenge sim', () => {
     expect(quit.shortcutGain).toBeLessThan(held.shortcutGain * 0.7)
   })
 
-  it('Burst and the first-Shortcut perk both add ground', () => {
+  it('Rocket Bone and the first-Shortcut perk both add ground', () => {
     const plain = ride(takeAt(base, 3), 20, true).shortcutGain
     expect(ride(takeAt({ ...base, burstMultiplier: 1.5 }, 3), 20, true).shortcutGain).toBeCloseTo(plain * 1.5, 1)
     expect(ride(takeAt({ ...base, firstShortcutDouble: true }, 3), 20, true).shortcutGain).toBeCloseTo(plain * 2, 1)

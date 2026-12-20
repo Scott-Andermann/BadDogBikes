@@ -41,14 +41,15 @@ export const routeTuning = {
    * the pads is one a trainer can meet. Seconds for the brake to reach full: measured 1.7 from write to watts, at the median.
    */
   brakeRampSeconds: 1.5,
-  /** The brake starts where slowing this gently (m/s²), after `brakeReactSeconds`, still reaches the target at the corner. */
-  brakePlanDecel: 1,
+  /** The brake starts where slowing at its full strength, after this many seconds, still reaches the target at the corner. */
   brakeReactSeconds: 2.5,
   /**
    * Slowing at full brake while coasting, in m/s², whatever the road does: the trainer's steepest slope replaces the
    * road's. Coasting measured 0.29 on a flat setting and 0.58 at 6%, which puts 15% at 1.0.
    */
   brakeDecel: 1,
+  /** The same with no slope at all. A weaker brake lies on the line between the two. */
+  coastDecel: 0.29,
   /**
    * A trainer brakes by simulating its steepest slope. Measured at the median, that reaches the wheel 1.7 s after it is
    * sent and lets go after 2.3 s, so both are sent early. The lead is 1.7 less the 0.75 the brake's own ramp costs.

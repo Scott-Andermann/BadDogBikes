@@ -252,6 +252,26 @@ public class RaceTests
         finally { Object.DestroyImmediate(world); }
     }
 
+    /// The app rounds the same speeds for its own text, so the two must agree, halves included.
+    [TestCase(1f, 25)]
+    [TestCase(1.02f, 26)] // 25.5
+    [TestCase(1.1f, 28)] // 27.5
+    public void TrapBanners_ShowTheRidersOwnCornerSpeed(float corner, int kmh)
+    {
+        var track = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-hairpin-hill/racing-line").text, "route-hairpin-hill");
+        var world = new GameObject("world");
+        RaceMessages.Rig got = null;
+        void Keep(RaceMessages.Rig r) => got = r;
+        RaceMessages.RigReceived += Keep;
+        try
+        {
+            RaceMessages.Receive("{\"v\":2,\"type\":\"rig\",\"corner\":" + corner.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}");
+            var banners = TrapBanner.BuildAll(track, "{\"traps\":[{\"cornerMeters\":100,\"targetKmh\":25}]}", world.transform, got.corner);
+            Assert.AreEqual(kmh, banners[0].Kmh);
+        }
+        finally { RaceMessages.RigReceived -= Keep; Object.DestroyImmediate(world); }
+    }
+
     [Test]
     public void Sample_InterpolatesBetweenFrames()
     {
@@ -339,11 +359,11 @@ public class RaceTests
     }
 
     [Test]
-    public void SignatureMoves_StartAndEndAtRest([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)
+    public void SignatureMoves_StartAndEndAtRest([Values("alley-backflip", "ghost-sprint", "biscuit-hop", "sausage-roll", "snort-rocket", "moon-howl", "round-up", "spot-spin", "wrecking-ball", "side-eye", "lightning-dash", "avalanche")] string move)
     {
-        foreach (var t in new[] { 0f, SignatureMoves.Seconds(dog) })
+        foreach (var t in new[] { 0f, SignatureMoves.Seconds(move) })
         {
-            var p = SignatureMoves.At(dog, t);
+            var p = SignatureMoves.At(move, t);
             Assert.That(p.hidden, Is.False);
             Assert.That(p.offset.magnitude, Is.LessThan(0.02f), $"offset at {t}");
             Assert.That(Quaternion.Angle(Quaternion.Euler(p.noseUp, p.yaw, p.roll), Quaternion.identity), Is.LessThan(1f), $"turn at {t}");

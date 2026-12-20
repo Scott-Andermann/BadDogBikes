@@ -1,4 +1,5 @@
 // Speed Traps: the speed at the corner's entry is what counts. On the way in, a rider over the target is slowed if they ease off.
+import { maxSlope } from '../core/trainer-link'
 import type { SpeedTrap } from '../race/routes'
 import type { RouteState } from './routeSim'
 import { routeTuning as t } from './routeTuning'
@@ -30,7 +31,15 @@ export type TrapRider = Pick<
 > & {
   /** On a trainer that brakes for real, so pedaling pushes against the brake instead of cancelling it. */
   trainer?: boolean
+  /** Corner speed this rider is allowed, as a share of the posted one. */
+  corner?: number
+  /** The slope this rider's brake is worth; the steepest one a trainer is sent when left out. */
+  brakeSlope?: number
 }
+
+/** Slowing at this rider's full brake, in m/s². */
+const brakeDecel = (s: TrapRider): number =>
+  t.brakeDecel - (t.brakeDecel - t.coastDecel) * (1 - (s.brakeSlope ?? maxSlope) / maxSlope)
 
 export const startTraps = (): TrapState => ({ next: 0, brakingSince: null, results: [] })
 
@@ -49,6 +58,7 @@ function trapAt(s: TrapRider, index: number): SpeedTrap | undefined {
   const before = Math.floor(index / traps.length) * lengthMeters
   return {
     ...trap,
+    targetKmh: trap.targetKmh * (s.corner ?? 1),
     brakeMeters: trap.brakeMeters + before,
     cornerMeters: trap.cornerMeters + before,
     exitMeters: trap.exitMeters + before,
@@ -66,7 +76,7 @@ function brakePoint(s: TrapRider, trap: SpeedTrap): number {
   // A descent keeps pulling until the brake is fully on.
   const pull = t.gravity * Math.max(0, -routeSlope(s.layout, s.meters))
   const top = s.speed + (pull * t.brakeRampSeconds) / 2
-  const slowing = Math.max(0, top ** 2 - target ** 2) / (2 * t.brakePlanDecel)
+  const slowing = Math.max(0, top ** 2 - target ** 2) / (2 * brakeDecel(s))
   return trap.cornerMeters - slowing - t.brakeReactSeconds * top
 }
 
@@ -103,7 +113,7 @@ export function brakedSpeed(s: TrapRider, free: number, slope: number, seconds: 
     : 0
   const natural = (s.speed - free) / seconds
   // Like the trainer's, the brake replaces the road: it doesn't add to a climb that already slows the rider more.
-  const brake = Math.max(0, t.brakeDecel - push - natural) * brakeLevel(s) * easedOff
+  const brake = Math.max(0, brakeDecel(s) - push - natural) * brakeLevel(s) * easedOff
   return Math.max(target, free - brake * seconds)
 }
 
@@ -139,7 +149,7 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
 }
 
 /**
- * Whether a trainer should simulate its steepest slope now, to slow the wheel along with the Dog. Sent a little before the
+ * Whether a trainer should simulate the rider's brake now, to slow the wheel along with the Dog. Sent a little before the
  * braking point and dropped before the target is reached, because a trainer takes seconds to follow. Slowing too
  * brief for it to follow gets none.
  */
@@ -152,7 +162,7 @@ export function wallUp(s: TrapRider): boolean {
       : 0
   if (wait > t.wallLeadSeconds) return false
   const ramp = ((1 - brakeLevel(s)) ** 2 * t.brakeRampSeconds) / 2
-  const slowing = (s.speed - trap.targetKmh / 3.6) / t.brakeDecel
+  const slowing = (s.speed - trap.targetKmh / 3.6) / brakeDecel(s)
   return slowing > 0 && wait + ramp + slowing > t.wallReleaseSeconds
 }
 

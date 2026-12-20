@@ -1,13 +1,21 @@
 // Every balance number for Rigs, Rep, Chain and Club Ranks lives here.
 export const tuning = {
-  /** Every stat but Hustle stops here. */
+  /** Every stat runs from 0 to here. */
   statMax: 10,
-  burstPerPoint: 0.05,
+  /** Every rider starts here in each stat, so an item's penalty always costs something. */
+  statBase: 3,
+  /** What each stat is worth in a Race, at level 0 and at `statMax`. */
+  traits: {
+    corner: [1, 1.1],
+    brakeSlope: [0.1, 0.15],
+    cardSeconds: [60, 40],
+    drag: [1, 0.9],
+    saving: [0.3, 0.36],
+    lineSaving: [0.38, 0.45],
+    wake: [1, 0.6],
+  },
+
   baseShortcuts: 1,
-  lungsPerExtraShortcut: 4,
-  gritPerShield: 5,
-  noseChancePerPoint: 0.03,
-  hustlePerPoint: 0.02,
 
   repByGrade: { Grey: 10, Cyan: 25, Magenta: 50, Gold: 100 },
   streakMultiplierStep: 0.1,
@@ -40,6 +48,6 @@ export const tuning = {
   rankRepFactor: 250,
   maxTieredRank: 20,
   legendRepStep: 15_000,
-  dogOfferEvery: 5,
+  moveOfferEvery: 5,
   offerSize: 3,
 } as const

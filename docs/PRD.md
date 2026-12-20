@@ -85,9 +85,9 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 52. As a rider, I want to go one Depth deeper in a Region when I beat its Boss, so that I have a clear goal for each Ride.
 53. As a rider, I want deeper Depths to bring longer or harder Plans, so that the game delivers real progressive overload.
 54. As a rider, I want to retry a lost Boss on my next Ride at the same Depth, so that a bad day doesn't set me back.
-55. As a rider, I want each Club Rank to offer me a choice of new Dogs, Bikes or Accessories, so that I have long-term goals across Runs.
-56. As a rider, I want new Dogs to come with different starting perks, so that unlocking them changes how I play.
-57. As a rider, I want Rig stats to change only race, Shortcut, Streak, Reward-luck and Rep mechanics, never the Plan or Compliance, so that better gear never means less work.
+55. As a rider, I want each Club Rank to offer me a choice of new signature moves, Bikes or Accessories, so that I have long-term goals across Runs.
+56. As a rider, I want new signature moves to come with different perks, so that unlocking them changes how I play, and every Dog from the start, so that I can ride as my own.
+57. As a rider, I want Rig stats to change only my Races, never a Ride's Plan or Compliance, so that better gear never means less work.
 58. As a rider, I want a Region screen showing my Depth and the next Boss, so that I see where I'm headed.
 59. As a rider, I want a Ride history showing past Rides, Passes and Rewards, so that I can see my training consistency.
 

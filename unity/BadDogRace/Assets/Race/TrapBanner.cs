@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// An arch over a corner's entry showing the Speed Trap's target. It lights amber on the way in, flashes
+/// An arch over a corner's entry showing the rider's target for the Speed Trap. It lights amber on the way in, flashes
 /// red while the rider has to be off the pedals, turns green once they are slow enough, and bursts green or red as they ride under it. The app decides which (src/route/speedTraps.ts).
 public class TrapBanner : MonoBehaviour
 {
@@ -19,6 +19,8 @@ public class TrapBanner : MonoBehaviour
 
     /// Where it stands, in meters along the track.
     public float Meters { get; private set; }
+    /// The number on it.
+    public int Kmh { get; private set; }
     Look look;
     MeshRenderer lights;
     string state;
@@ -27,13 +29,14 @@ public class TrapBanner : MonoBehaviour
     const float FlashRate = 2f;
 
     /// One banner for each trap in the track's layout.json, in the order the app numbers them.
-    public static TrapBanner[] BuildAll(RaceTrack track, string layoutJson, Transform parent)
+    /// `corner` is the share of the posted speeds the rider is allowed.
+    public static TrapBanner[] BuildAll(RaceTrack track, string layoutJson, Transform parent, float corner = 1f)
     {
         var traps = layoutJson == null ? null : JsonUtility.FromJson<Layout>(layoutJson).traps;
         if (traps == null) return new TrapBanner[0];
         var frame = Tinted(new Color(0.1f, 0.07f, 0.17f), 0f);
         var look = new Look { unlit = Tinted(Amber * 0.5f, 1f), amber = Tinted(Amber, 2f), green = Tinted(Green, 2f), red = Tinted(Red, 2f) };
-        return Array.ConvertAll(traps, trap => Build(track, trap, frame, look, parent));
+        return Array.ConvertAll(traps, trap => Build(track, trap, corner, frame, look, parent));
     }
 
     static Material Tinted(Color color, float emission)
@@ -45,10 +48,12 @@ public class TrapBanner : MonoBehaviour
         return m;
     }
 
-    static TrapBanner Build(RaceTrack track, Trap trap, Material frame, Look look, Transform parent)
+    static TrapBanner Build(RaceTrack track, Trap trap, float corner, Material frame, Look look, Transform parent)
     {
         var banner = new GameObject("TrapBanner").AddComponent<TrapBanner>();
         banner.Meters = trap.cornerMeters;
+        // Halves go up, as in the app's own text; the sliver keeps 25 x 1.02 from landing just under 25.5.
+        banner.Kmh = Mathf.FloorToInt(trap.targetKmh * corner + 0.501f);
         banner.look = look;
         var pose = track.Main.PoseAt(trap.cornerMeters);
         // Upright on a slope, facing along the road.
@@ -66,7 +71,7 @@ public class TrapBanner : MonoBehaviour
         Box(dark, new Vector3(0f, (Low + High) / 2f, 0f), new Vector3(2f * post, High - Low, 0.16f));
         foreach (var edge in new[] { Low + 0.07f, High - 0.07f })
             Box(lit, new Vector3(0f, edge, -0.1f), new Vector3(2f * post, 0.12f, 0.1f));
-        Number(lit, Mathf.RoundToInt(trap.targetKmh).ToString());
+        Number(lit, banner.Kmh.ToString());
 
         Part(banner.transform, "frame", dark, frame);
         banner.lights = Part(banner.transform, "lights", lit, look.unlit);
