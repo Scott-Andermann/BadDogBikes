@@ -17,7 +17,7 @@ import { calculateRep, challengeRep, streakMultiplier } from '../progression/rep
 import { rigEffects, rigStats } from '../progression/rig'
 import { ridingMultiplier, type Profile, type RideResult } from './profile'
 import { rideTypes, type BuiltRide } from './ridePlan'
-import type { PairedTrainer } from './PairingScreen'
+import type { PairedTrainer } from '../ble/sensors'
 import { driveRideClock } from './rideClock'
 import { CourseMinimap } from './CourseMinimap'
 import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
@@ -133,7 +133,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       gone = true
       stopClock()
       appState.remove()
-      if (hardware) void hardware.disconnect()
+      if (hardware) hardware.release()
       else void trainer.disconnect()
     }
   }, [])

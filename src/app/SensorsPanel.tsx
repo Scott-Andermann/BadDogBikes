@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'react'
+import { Text, View } from 'react-native'
+import type { Sensors } from '../ble/sensors'
+import type { TrainerTelemetry } from '../core/trainer-link'
+import { color, space } from '../design/theme'
+import { Button, H, P, Panel } from './ui'
+import { useSensors } from './useSensors'
+
+/** Finds, connects and shows the trainer and heart rate strap. */
+export function SensorsPanel({ sensors }: { sensors: Sensors }) {
+  const { connection, trainer, strap, devices, kind, busy, error } = useSensors(sensors)
+  const { link } = sensors
+  const [sample, setSample] = useState<TrainerTelemetry>()
+  const [hr, setHr] = useState<number>()
+
+  useEffect(() => {
+    if (!link) return
+    const unsubscribe = link.subscribeTelemetry(setSample)
+    const expiry = setInterval(() => {
+      setHr(link.getHeartRate())
+      setSample((latest) => (latest && Date.now() - latest.timestampMs <= 3000 ? latest : undefined))
+    }, 1000)
+    return () => { unsubscribe(); clearInterval(expiry) }
+  }, [link])
+
+  if (!link) {
+    return <Panel><H size="sub">Devices</H><P dim>Trainers and heart rate straps connect in the iOS and Android apps.</P></Panel>
+  }
+
+  const connected = connection === 'connected'
+  const trainerNote = connected
+    ? sample ? `${sample.powerWatts} W, ${Math.round(sample.cadenceRpm)} rpm` : 'Connected'
+    : connection === 'connecting' ? 'Connecting…'
+      : trainer ? 'Not connected. Wake it up to reconnect.' : 'Not connected'
+  const found = devices.length > 0 && (
+    <View style={{ gap: space.sm }}>
+      {devices.map((device) => <Button key={device.id} kind="secondary" label={device.name} disabled={busy} onPress={() => { void sensors.choose(device) }} />)}
+    </View>
+  )
+  const scanning = busy && <P dim>Waiting for Bluetooth…</P>
+
+  return (
+    <Panel>
+      <H size="sub">Devices</H>
+      <DeviceRow name={trainer?.name ?? 'Trainer'} note={trainerNote} on={connected}>
+        <Button kind="secondary" style={action} disabled={busy} label={trainer ? 'Change' : 'Scan'} accessibilityLabel={trainer ? 'Change trainer' : 'Scan for trainers'} onPress={() => { void sensors.scan('trainer') }} />
+      </DeviceRow>
+      {connected && <Button kind="secondary" label="Disconnect trainer" disabled={busy} onPress={() => { void sensors.disconnectTrainer() }} />}
+      {kind === 'trainer' && <>{scanning}{found}</>}
+      <DeviceRow name={strap?.name ?? 'Heart rate strap'} note={strap ? `${hr ?? '—'} bpm` : 'Not connected'} on={strap !== null}>
+        {strap
+          ? <Button kind="secondary" style={action} label="Disconnect" accessibilityLabel="Disconnect heart rate strap" disabled={busy} onPress={() => { void sensors.disconnectStrap() }} />
+          : <Button kind="secondary" style={action} label="Scan" accessibilityLabel="Scan for heart rate straps" disabled={busy} onPress={() => { void sensors.scan('heartRate') }} />}
+      </DeviceRow>
+      {kind === 'heartRate' && <>{scanning}{found}</>}
+      {error && <View accessibilityLiveRegion="polite"><P style={{ color: color.error }}>{error}</P></View>}
+    </Panel>
+  )
+}
+
+const action = { paddingHorizontal: space.lg }
+
+const DeviceRow = ({ name, note, on, children }: { name: string; note: string; on: boolean; children: React.ReactNode }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+    <View style={{ flex: 1 }}>
+      <P style={{ fontWeight: '700' }}>{name}</P>
+      <Text style={{ color: on ? color.connected : color.secondary, fontSize: 14 }}>{note}</Text>
+    </View>
+    {children}
+  </View>
+)

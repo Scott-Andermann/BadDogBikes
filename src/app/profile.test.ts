@@ -186,7 +186,7 @@ describe('Route Rides', () => {
 })
 
 describe('applying a Race', () => {
-  const race = { track: 'furnace' as const, laps: 3, lapMeters: 8003, finished: true, place: 2, seconds: 25 * 60, cardsPlayed: 0, standings: [] }
+  const race = { track: 'furnace' as const, laps: 3, lapMeters: 8003, finished: true, place: 2, seconds: 25 * 60, warmupSeconds: 0, cardsPlayed: 0, standings: [] }
 
   it('pays the place per lap, the minutes and the Chain, and leaves Depth alone', () => {
     const { profile, report } = applyRace(newProfile(), race, '2026-12-14')
@@ -201,8 +201,32 @@ describe('applying a Race', () => {
     expect(report.rep.raceRep).toBe(60)
   })
 
+  it('counts the warm-up as minutes ridden', () => {
+    const { report } = applyRace(newProfile(), { ...race, finished: false, seconds: 5 * 60, warmupSeconds: 5 * 60 }, '2026-12-14')
+    expect(report.rep.ridingRep).toBe(20)
+  })
+
   it('pays only for riding after quitting, even from the front', () => {
     const { report } = applyRace(newProfile(), { ...race, finished: false, place: 1, seconds: 10 * 60 }, '2026-12-14')
     expect(report.rep).toMatchObject({ raceRep: 0, ridingRep: 20, chainRep: 0 })
+  })
+})
+
+describe('the FTP Test highlight', () => {
+  const stopped = { minutesRidden: 5, ftp: null, bestMinuteWatts: null }
+  const finished = { minutesRidden: 20, ftp: 240, bestMinuteWatts: 320 }
+
+  it('ends with the first finished test, even if the rider keeps their old FTP', () => {
+    const start = setFtp(newProfile(), 200, 'entered')
+    expect(applyRampTest(start, stopped, '2026-12-14').profile.ftpTested).toBe(false)
+    const tested = applyRampTest(start, finished, '2026-12-14').profile
+    expect(tested).toMatchObject({ ftp: 200, ftpSource: 'entered', ftpTested: true })
+    expect(setFtp(tested, 210, 'entered').ftpTested).toBe(true)
+  })
+
+  it('counts a test taken before this was saved', () => {
+    expect(restoreProfile({ ftp: 240, ftpSource: 'tested' }).ftpTested).toBe(true)
+    expect(restoreProfile({ ftp: 240, ftpSource: 'entered' }).ftpTested).toBe(false)
+    expect(restoreProfile({ ftp: 210, ftpSource: 'entered', ftpTested: true }).ftpTested).toBe(true)
   })
 })

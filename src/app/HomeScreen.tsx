@@ -1,117 +1,76 @@
-import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import type { Sensors } from '../ble/sensors'
 import { icons } from '../design/art'
-import { color, displayFont, radius, space, touch } from '../design/theme'
+import { color, displayFont, radius, space } from '../design/theme'
 import { RigStage } from '../kennel/RigStage'
-import { signatures } from '../kennel/signatures'
-import { item, type Slot } from '../progression/catalog'
 import { chainBreaksAfter, currentChain } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import type { Profile } from './profile'
 import { localDay } from './storage'
-import { Bar, Button, Icon, IconRow, ItemPicture, s, slotLabel } from './ui'
+import { Bar, IconRow } from './ui'
+import { useSensors } from './useSensors'
 
 type Props = {
   profile: Profile
+  sensors: Sensors
   onRide: () => void
-  onKennel: (slot: Slot) => void
-  onRampTest: () => void
-  onEditFtp: () => void
-  onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
+  onGarage: () => void
+  onSettings: () => void
 }
 
-const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
-
-export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, onDemo }: Props) {
+export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings }: Props) {
   const { width, height } = useWindowDimensions()
-  const wide = width >= 860
-  const [demoOpen, setDemoOpen] = useState(false)
-  const today = localDay(profile.dayOffset)
+  const wide = width > height
+  const { connection } = useSensors(sensors)
   const offers = profile.pendingOffers.length
-  const tested = profile.ftpSource === 'tested'
-  const ftpNote = tested ? 'Tested' : profile.ftpSource === 'estimated' ? 'From weight' : 'Entered'
-
-  const dog = item(profile.rig.dog)
-
-  const stage = (
-    <RigStage rig={profile.rig} focus="dog" covered={wide ? { top: 24, bottom: 116 } : { top: 28, bottom: 92 }} style={wide ? { flex: 1 } : { height: Math.max(300, height * 0.42) }}>
-      <View pointerEvents="none" style={{ position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <RankBadge rep={profile.rep} />
-        <ChainBadge profile={profile} today={today} />
-      </View>
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: space.md, left: space.lg, right: space.lg, alignItems: 'center' }}>
-        <Text style={[s.display, { fontSize: wide ? 56 : 40, lineHeight: wide ? 62 : 46, textShadowColor: color.background, textShadowRadius: 12 }]}>{dog.name}</Text>
-        <View style={{ backgroundColor: '#180F24CC', borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs }}>
-          <Text style={{ color: color.text, fontSize: 14, fontWeight: '600' }}>Tap for the {signatures[dog.id]?.name}</Text>
-        </View>
-      </View>
-    </RigStage>
-  )
-
-  const controls = (
-    <>
-      <ScrollView style={{ flex: 1, backgroundColor: color.background }} contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xl }}>
-        {offers > 0 && (
-          <Pressable accessibilityRole="button" onPress={() => onKennel('dog')}
-            style={({ pressed }) => ({ backgroundColor: color.warning, opacity: pressed ? 0.85 : 1, borderRadius: radius.panel, padding: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Icon source={icons.offer} size={32} />
-              <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 20 }}>{offers === 1 ? 'New prize to pick' : `${offers} new prizes to pick`}</Text>
-            </View>
-            <Text style={{ color: color.onPrimary, fontSize: 17, fontWeight: '800' }}>Open</Text>
-          </Pressable>
-        )}
-
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {slots.map((slot) => {
-            const id = profile.rig[slot]
-            return (
-              <Pressable key={slot} accessibilityRole="button" accessibilityLabel={`Change ${slotLabel[slot]}: ${id ? item(id).name : 'empty'}`} onPress={() => onKennel(slot)}
-                style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: space.xs, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-                <View style={{ width: '100%', aspectRatio: 1, maxWidth: 84, borderRadius: radius.panel, backgroundColor: color.panel, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 4, borderBottomColor: id ? item(id).color : color.raised }}>
-                  {id ? <ItemPicture entry={item(id)} /> : <Text style={{ color: color.outline, fontSize: 28 }}>+</Text>}
-                </View>
-                <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>{slotLabel[slot]}</Text>
-              </Pressable>
-            )
-          })}
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.panel, backgroundColor: color.panel, borderWidth: 2, borderColor: tested ? color.panel : color.warning }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Change FTP: ${profile.ftp} watts, ${ftpNote}`} onPress={onEditFtp}
-            style={({ pressed }) => ({ flex: 1, minHeight: touch.minimum, paddingHorizontal: space.sm, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-            <Text style={{ color: color.text, fontSize: 18, fontWeight: '800' }}>FTP {profile.ftp} W</Text>
-            <Text style={{ color: color.secondary, fontSize: 14 }}>{ftpNote} · Change</Text>
-          </Pressable>
-          <Button style={{ paddingHorizontal: space.md }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test" onPress={onRampTest} />
-        </View>
-
-        <View style={{ gap: space.md }}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoOpen }} onPress={() => setDemoOpen(!demoOpen)} style={{ minHeight: touch.minimum, justifyContent: 'center' }}>
-            <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>{demoOpen ? '▾' : '▸'} Demo controls</Text>
-          </Pressable>
-          {demoOpen && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              <Button kind="secondary" label="Next day" onPress={() => onDemo('nextDay')} />
-              <Button kind="secondary" label="Skip 2 days" onPress={() => onDemo('skipDays')} />
-              <Button kind="secondary" label="+5,000 Rep" onPress={() => onDemo('addRep')} />
-              <Button kind="secondary" label="Reset save" onPress={() => onDemo('reset')} />
-            </View>
-          )}
-        </View>
-      </ScrollView>
-
-      <View style={{ padding: space.lg, paddingTop: space.md, gap: space.sm, backgroundColor: color.background }}>
-        <Button label="Ride" onPress={onRide} style={{ minHeight: 64 }} />
-      </View>
-    </>
-  )
+  const prizes = offers === 1 ? '1 new prize' : `${offers} new prizes`
+  const trainer = !sensors.available ? null
+    : connection === 'connected' ? 'Trainer connected' : connection === 'connecting' ? 'Connecting…' : 'No trainer'
 
   return (
     <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column' }}>
-      {stage}
-      <View style={wide ? { width: 440 } : { flex: 1 }}>{controls}</View>
+      <RigStage rig={profile.rig} focus="dog" covered={{ top: 28, bottom: 20 }} style={{ flex: 1 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <RankBadge rep={profile.rep} />
+          <ChainBadge profile={profile} today={localDay(profile.dayOffset)} />
+        </View>
+      </RigStage>
+      <ScrollView style={[{ backgroundColor: color.background, flexGrow: 0 }, wide && { width: '45%', maxWidth: 440 }]}
+        contentContainerStyle={{ padding: space.lg, gap: space.md, ...(wide && { flexGrow: 1, justifyContent: 'center' }) }}>
+        <MenuItem label="Ride" main onPress={onRide} />
+        <MenuItem label="Garage" note={offers > 0 ? prizes : undefined} onPress={onGarage}>
+          {offers > 0 && (
+            <View style={{ backgroundColor: color.warning, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.xs }}>
+              <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '800' }}>{prizes}</Text>
+            </View>
+          )}
+        </MenuItem>
+        <MenuItem label="Settings" note={trainer ?? undefined} onPress={onSettings}>
+          {trainer && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: connection === 'connected' ? color.connected : color.outline }} />
+              <Text style={{ color: color.secondary, fontSize: 14 }}>{trainer}</Text>
+            </View>
+          )}
+        </MenuItem>
+      </ScrollView>
     </View>
+  )
+}
+
+/** `note` says what `children` show, for screen readers. */
+function MenuItem({ label, note, main, onPress, children }: { label: string; note?: string; main?: boolean; onPress: () => void; children?: ReactNode }) {
+  const tint = main ? color.onPrimary : color.text
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={note ? `${label}, ${note}` : label} onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: main ? 98 : 72, borderRadius: radius.panel, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md,
+        backgroundColor: main ? (pressed ? color.pressed : color.primary) : pressed ? color.raised : color.panel,
+      })}>
+      <Text style={{ color: tint, fontFamily: displayFont, fontSize: main ? 40 : 24 }}>{label}</Text>
+      {main ? <Text style={{ color: tint, fontSize: 36, fontWeight: '700' }}>›</Text> : children}
+    </Pressable>
   )
 }
 
