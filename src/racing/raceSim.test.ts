@@ -10,7 +10,7 @@ import {
   type RaceState,
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
-import { styles, tactics } from './tactics'
+import { tactics } from './tactics'
 
 /** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
 function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
@@ -28,7 +28,7 @@ function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
         speed,
         move: {
           kind: 'pull',
-          effort: lead / styles.engine.threshold,
+          effort: lead / npc.profile!.ftp,
           from: 0,
           least: 1e9,
           until: 1e9,
@@ -143,6 +143,35 @@ describe('whole Races', () => {
     expect(rideRace(2000, 6, tactical).race.racers).not.toEqual(once.racers)
   })
 
+  it('uses each named engine’s own FTP and durability for the same attack', () => {
+    const engines = seeds.map((seed) =>
+      createRace(lap, seed).racers.find((x) => x.style === 'engine')!,
+    )
+    const tread = engines.find((x) => x.name === 'Tread')!
+    const biscuit = engines.find((x) => x.name === 'Biscuit')!
+    const afterAttack = (x: typeof tread) =>
+      stepRace(
+        {
+          ...createRace(lap, 1),
+          racers: [
+            {
+              ...x,
+              nextThink: 30,
+              move: { kind: 'attack', from: 0, least: 30, until: 30, effort: 1.5 },
+            },
+          ],
+        },
+        1,
+        0,
+      ).racers[0]!
+    const stronger = afterAttack(tread)
+    const moreDurable = afterAttack(biscuit)
+    expect(stronger.effort).toBeGreaterThan(moreDurable.effort)
+    expect(moreDurable.legs).toBeGreaterThan(stronger.legs)
+    for (const engine of engines)
+      expect(engine.profile).toEqual(engine.name === tread.name ? tread.profile : biscuit.profile)
+  })
+
   it('ranks finishers by time at the line, then everyone else by distance', () => {
     const race = createRace(1000, 1)
     const set = [
@@ -164,7 +193,7 @@ describe('whole Races', () => {
         x.style ? { ...x, legs: 0.1, move: { ...x.move, kind: 'attack' } } : x,
       ),
     }
-    const most = tactics.tiredCap * styles.engine.threshold + 1e-9
+    const most = tactics.tiredCap * race.racers[1]!.profile!.ftp + 1e-9
     race = ride(race, 30, 0)
     expect(race.racers[1]!.tired).toBe(true)
     for (let i = 0; i < 600 && race.racers[1]!.tired; i++) {
