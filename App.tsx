@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { ActivityIndicator, Platform, View } from 'react-native'
 import { TitanOne_400Regular, useFonts } from '@expo-google-fonts/titan-one'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
@@ -27,6 +27,7 @@ import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
 import { buildRide, type BuiltRide } from './src/app/ridePlan'
+import { IntroFilm } from './src/intro/IntroFilm'
 import { RaceHostProvider } from './src/race/RaceHost'
 import { routeById } from './src/race/routes'
 import { SceneNotice } from './src/race/SceneNotice'
@@ -53,6 +54,8 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   const [sensors] = useState(() => createSensors(createTrainerRadio(), { load: loadRememberedTrainer, save: rememberTrainer }))
   const [demo, setDemo] = useState<DemoOptions>({ short: true, rider: 'pads', fastRace: false })
+  /** The launch film covers the time the 3D scene needs. The web demo starts without it. */
+  const [intro, setIntro] = useState(Platform.OS !== 'web')
   /** The key of the Route Ride already reported, so one Ride is only ever settled once. */
   const settledRoute = useRef<number | null>(null)
 
@@ -63,6 +66,8 @@ export default function App() {
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
 
   if (!profile || !(fontsLoaded || fontError)) {
+    // Splash and film are both this coral, so the launch stays one color until the film moves.
+    if (intro) return <View style={{ flex: 1, backgroundColor: color.primary }} />
     return <View style={{ flex: 1, backgroundColor: color.background, justifyContent: 'center' }}><ActivityIndicator color={color.primary} /></View>
   }
 
@@ -245,10 +250,12 @@ export default function App() {
       {/* The race's Unity layer sits behind the screens; the race view leaves a transparent window onto it. */}
       <View style={{ flex: 1, backgroundColor: color.background }}>
         <RaceHostProvider>
-          <SafeAreaView style={{ flex: 1 }}>
+          <SafeAreaView style={{ flex: 1 }} importantForAccessibility={intro ? 'no-hide-descendants' : 'auto'}>
             <SceneNotice />
             <View style={{ flex: 1 }}>{body}</View>
           </SafeAreaView>
+          {/* A first launch opens on the FTP question, which has no 3D to wait for. */}
+          {intro && <IntroFilm waitForScene={profile.ftpSource !== null} onDone={() => setIntro(false)} />}
         </RaceHostProvider>
       </View>
     </SafeAreaProvider>

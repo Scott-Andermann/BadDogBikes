@@ -34,7 +34,8 @@
           "neverForLocation": true,
           "bluetoothAlwaysPermission": "Allow BadDogBikes to connect to your trainer and heart rate strap."
         }
-      ]
+      ],
+      "expo-video"
     ],
     "ios": {
       "bundleIdentifier": "com.baddogbikes.app",
