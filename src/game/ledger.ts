@@ -20,7 +20,7 @@ export type ChallengeResult = {
   isBoss: boolean
   shieldUsed: boolean
   bumped: boolean
-  /** Highest Streak multiplier this Dog can reach. */
+  /** Highest Streak multiplier this rider can reach. */
   streakCap?: number
 } & ScoreBonus
 
@@ -40,10 +40,10 @@ export type Ledger = {
   records: ChallengeResult[]
 }
 
-/** A Run's starting state. `shields` come from Grit; the Dog's perk adds the rest. */
-export const newLedger = ({ shields, perk }: { shields: number; perk?: Perk }): Ledger => ({
+/** A Run's starting state. Only the signature move's perk changes it. */
+export const newLedger = (perk?: Perk): Ledger => ({
   streak: 0,
-  shieldsLeft: shields + (perk === 'extraShield' ? 1 : 0),
+  shieldsLeft: perk === 'extraShield' ? 1 : 0,
   passBumps: perk === 'firstPassBump' ? 1 : 0,
   streakCap: perk === 'streakCapRaised' ? tuning.streakMultiplierCapRaised : tuning.streakMultiplierCap,
   lossMultiplier: perk === 'lossRepDouble' ? tuning.lossRepPerk : 1,
@@ -72,8 +72,7 @@ export function activeBonuses(ledger: Ledger): Bonus[] {
   return [...copies].filter(([, n]) => n > 0).map(([id, n]) => ({ id, text: upgrade(id).text(n) }))
 }
 
-/** `luck.roll` is a uniform 0–1 draw; the Pass is raised one Grade when roll < chance. */
-export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll: number; chance: number }): Ledger {
+export function resolveChallenge(ledger: Ledger, outcome: Outcome): Ledger {
   const raceWon = outcome.passed && outcome.raceWon
   const bonus = (streak: number) => scoreBonus(ledger.upgrades, {
     passed: outcome.passed, raceWon, streak, shortcutsTaken: outcome.shortcutsTaken ?? 0, comeback: outcome.comeback ?? false,
@@ -95,9 +94,8 @@ export function resolveChallenge(ledger: Ledger, outcome: Outcome, luck: { roll:
   const fromStreak = streakGrade(streak)
   const earned: Grade = fromStreak === 'Cyan' && outcome.tookShortcut && raceWon ? 'Magenta' : fromStreak
   let grade: Grade = bossWon ? 'Gold' : earned
-  const usePerk = ledger.passBumps > 0
-  const bumped = grade !== 'Gold' && (usePerk || luck.roll < luck.chance)
+  const bumped = grade !== 'Gold' && ledger.passBumps > 0
   if (bumped) grade = raise(grade)
   const record: ChallengeResult = { grade, streak, passed: true, raceWon, isBoss: outcome.isBoss, shieldUsed: false, bumped, streakCap: ledger.streakCap, ...(bossWon ? { paidGrade: earned } : {}), ...bonus(streak) }
-  return { ...ledger, streak, passBumps: ledger.passBumps - (bumped && usePerk ? 1 : 0), records: [...ledger.records, record] }
+  return { ...ledger, streak, passBumps: ledger.passBumps - (bumped ? 1 : 0), records: [...ledger.records, record] }
 }

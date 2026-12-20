@@ -75,7 +75,6 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
         {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
         {finished && row('Route', report.rep.routeRep, `${tuning.routeRepPerKm}/km + ${tuning.routeRepPerClimbMeter}/m climbed${report.isBest && report.previousBest !== null ? ` + ${tuning.routeBestRep} new best` : ''}`)}
         {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `ride ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
-        {report.rep.hustleRep > 0 && row('Hustle', report.rep.hustleRep)}
         <View style={{ height: 1, backgroundColor: color.raised }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <H size="sub">Total</H>

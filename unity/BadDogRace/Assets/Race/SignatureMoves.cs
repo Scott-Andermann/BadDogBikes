@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// Each Dog's signature move, played on the menu stage when it is picked or tapped.
-/// Names and descriptions shown in the app live in src/kennel/signatures.ts.
+/// The signature moves, played on the menu stage when one is picked or the Dog is tapped. Any Dog can do any of them.
+/// Names and descriptions shown in the app live in src/progression/catalog.ts, by the same ids.
 public static class SignatureMoves
 {
     public enum Effect { Shards, Ring, Dust }
@@ -18,25 +18,25 @@ public static class SignatureMoves
 
     static readonly Dictionary<string, Move> Moves = new()
     {
-        { "terrier", new Move { seconds = 2.6f, pose = AlleyBackflip, cues = new[] { new Cue(0.4f, Effect.Dust, 0, 0, 0), new Cue(1.45f, Effect.Dust, 0, 0, 0), new Cue(1.5f, Effect.Shards, 0, 1.5f, 0) } } },
-        { "greyhound", new Move { seconds = 2.6f, pose = GhostSprint, cues = new[] { new Cue(0.75f, Effect.Dust, 0, 0.1f, -0.7f), new Cue(0.95f, Effect.Shards, 0, 0.6f, -0.9f), new Cue(1.2f, Effect.Shards, 0, 0.6f, -0.9f) } } },
-        { "corgi", new Move { seconds = 2.7f, pose = BiscuitHop, cues = new[] { new Cue(0.65f, Effect.Dust, 0, 0, 0), new Cue(1.25f, Effect.Dust, 0, 0, 0), new Cue(1.95f, Effect.Dust, 0, 0, 0), new Cue(1.95f, Effect.Shards, 0, 1.4f, 0) } } },
-        { "husky", new Move { seconds = 3.2f, pose = MoonHowl, cues = new[] { new Cue(0.9f, Effect.Ring, 0, 2.2f, -0.1f), new Cue(1.3f, Effect.Ring, 0, 2.2f, -0.1f), new Cue(1.7f, Effect.Ring, 0, 2.2f, -0.1f), new Cue(2.75f, Effect.Dust, 0, 0, 0.6f) } } },
-        { "dalmatian", new Move { seconds = 2.8f, pose = SpotSpin, cues = new[] { new Cue(0.8f, Effect.Shards, 0, 1.3f, 0.3f), new Cue(1.4f, Effect.Shards, 0, 1.3f, 0.3f), new Cue(2.35f, Effect.Dust, 0, 0, -0.6f) } } },
-        { "whippet", new Move { seconds = 2.5f, pose = LightningDash, cues = new[] { new Cue(0.5f, Effect.Shards, 0, 0.7f, 0), new Cue(0.52f, Effect.Ring, 0, 0.8f, 0), new Cue(1.5f, Effect.Dust, 0, 0, 0.5f), new Cue(1.5f, Effect.Shards, 0, 0.5f, -0.5f) } } },
-        { "dachshund", new Move { seconds = 2.6f, pose = SausageRoll, cues = new[] { new Cue(0.55f, Effect.Dust, 0, 0, 0), new Cue(1.1f, Effect.Shards, 0, 1.6f, 0), new Cue(1.65f, Effect.Dust, 0, 0, 0) } } },
-        { "pug", new Move { seconds = 3.0f, pose = SnortRocket, cues = new[] { new Cue(1.15f, Effect.Ring, 0, 1.5f, 0.6f), new Cue(1.15f, Effect.Shards, 0, 1.4f, 0.7f), new Cue(1.2f, Effect.Dust, 0, 0, 0.5f), new Cue(2.05f, Effect.Dust, 0, 0, 0) } } },
-        { "border-collie", new Move { seconds = 2.8f, pose = RoundUp, cues = new[] { new Cue(0.6f, Effect.Dust, 0, 0, -0.5f), new Cue(1.2f, Effect.Dust, 0, 0, 0.4f), new Cue(2.1f, Effect.Shards, 0, 0.8f, 0) } } },
-        { "bulldog", new Move { seconds = 2.8f, pose = WreckingBall, cues = new[] { new Cue(1.5f, Effect.Ring, 0, 0.1f, 0), new Cue(1.5f, Effect.Dust, 0, 0, 0.4f), new Cue(1.5f, Effect.Dust, 0, 0, -0.4f), new Cue(1.55f, Effect.Shards, 0, 0.5f, 0) } } },
-        { "shiba", new Move { seconds = 3.0f, pose = SideEye, cues = new[] { new Cue(2.0f, Effect.Shards, 0, 1.4f, 0), new Cue(2.3f, Effect.Dust, 0, 0, 0) } } },
-        { "saint-bernard", new Move { seconds = 3.2f, pose = Avalanche, cues = new[] { new Cue(2.15f, Effect.Ring, 0, 0.1f, 0.5f), new Cue(2.15f, Effect.Dust, 0, 0, 0.6f), new Cue(2.3f, Effect.Dust, 0, 0, -0.5f) } } },
+        { "alley-backflip", new Move { seconds = 2.6f, pose = AlleyBackflip, cues = new[] { new Cue(0.4f, Effect.Dust, 0, 0, 0), new Cue(1.45f, Effect.Dust, 0, 0, 0), new Cue(1.5f, Effect.Shards, 0, 1.5f, 0) } } },
+        { "ghost-sprint", new Move { seconds = 2.6f, pose = GhostSprint, cues = new[] { new Cue(0.75f, Effect.Dust, 0, 0.1f, -0.7f), new Cue(0.95f, Effect.Shards, 0, 0.6f, -0.9f), new Cue(1.2f, Effect.Shards, 0, 0.6f, -0.9f) } } },
+        { "biscuit-hop", new Move { seconds = 2.7f, pose = BiscuitHop, cues = new[] { new Cue(0.65f, Effect.Dust, 0, 0, 0), new Cue(1.25f, Effect.Dust, 0, 0, 0), new Cue(1.95f, Effect.Dust, 0, 0, 0), new Cue(1.95f, Effect.Shards, 0, 1.4f, 0) } } },
+        { "moon-howl", new Move { seconds = 3.2f, pose = MoonHowl, cues = new[] { new Cue(0.9f, Effect.Ring, 0, 2.2f, -0.1f), new Cue(1.3f, Effect.Ring, 0, 2.2f, -0.1f), new Cue(1.7f, Effect.Ring, 0, 2.2f, -0.1f), new Cue(2.75f, Effect.Dust, 0, 0, 0.6f) } } },
+        { "spot-spin", new Move { seconds = 2.8f, pose = SpotSpin, cues = new[] { new Cue(0.8f, Effect.Shards, 0, 1.3f, 0.3f), new Cue(1.4f, Effect.Shards, 0, 1.3f, 0.3f), new Cue(2.35f, Effect.Dust, 0, 0, -0.6f) } } },
+        { "lightning-dash", new Move { seconds = 2.5f, pose = LightningDash, cues = new[] { new Cue(0.5f, Effect.Shards, 0, 0.7f, 0), new Cue(0.52f, Effect.Ring, 0, 0.8f, 0), new Cue(1.5f, Effect.Dust, 0, 0, 0.5f), new Cue(1.5f, Effect.Shards, 0, 0.5f, -0.5f) } } },
+        { "sausage-roll", new Move { seconds = 2.6f, pose = SausageRoll, cues = new[] { new Cue(0.55f, Effect.Dust, 0, 0, 0), new Cue(1.1f, Effect.Shards, 0, 1.6f, 0), new Cue(1.65f, Effect.Dust, 0, 0, 0) } } },
+        { "snort-rocket", new Move { seconds = 3.0f, pose = SnortRocket, cues = new[] { new Cue(1.15f, Effect.Ring, 0, 1.5f, 0.6f), new Cue(1.15f, Effect.Shards, 0, 1.4f, 0.7f), new Cue(1.2f, Effect.Dust, 0, 0, 0.5f), new Cue(2.05f, Effect.Dust, 0, 0, 0) } } },
+        { "round-up", new Move { seconds = 2.8f, pose = RoundUp, cues = new[] { new Cue(0.6f, Effect.Dust, 0, 0, -0.5f), new Cue(1.2f, Effect.Dust, 0, 0, 0.4f), new Cue(2.1f, Effect.Shards, 0, 0.8f, 0) } } },
+        { "wrecking-ball", new Move { seconds = 2.8f, pose = WreckingBall, cues = new[] { new Cue(1.5f, Effect.Ring, 0, 0.1f, 0), new Cue(1.5f, Effect.Dust, 0, 0, 0.4f), new Cue(1.5f, Effect.Dust, 0, 0, -0.4f), new Cue(1.55f, Effect.Shards, 0, 0.5f, 0) } } },
+        { "side-eye", new Move { seconds = 3.0f, pose = SideEye, cues = new[] { new Cue(2.0f, Effect.Shards, 0, 1.4f, 0), new Cue(2.3f, Effect.Dust, 0, 0, 0) } } },
+        { "avalanche", new Move { seconds = 3.2f, pose = Avalanche, cues = new[] { new Cue(2.15f, Effect.Ring, 0, 0.1f, 0.5f), new Cue(2.15f, Effect.Dust, 0, 0, 0.6f), new Cue(2.3f, Effect.Dust, 0, 0, -0.5f) } } },
     };
 
-    public static bool Has(string dog) => dog != null && Moves.ContainsKey(dog);
-    public static float Seconds(string dog) => Moves[dog].seconds;
-    public static Cue[] Cues(string dog) => Moves[dog].cues;
+    public static bool Has(string move) => move != null && Moves.ContainsKey(move);
+    public static float Seconds(string move) => Moves[move].seconds;
+    public static Cue[] Cues(string move) => Moves[move].cues;
     /// The pose `t` seconds in. It starts and ends at rest, so the Dog slides back into riding.
-    public static DogPose At(string dog, float t) => Moves[dog].pose(t);
+    public static DogPose At(string move, float t) => Moves[move].pose(t);
 
     // Building blocks: 0→1 ramps and bumps between two times.
     static float Ramp(float t, float a, float b) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));

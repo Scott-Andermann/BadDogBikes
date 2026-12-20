@@ -34,8 +34,8 @@ type TrapView = ReturnType<typeof trapView>
 export function trapBanner(v: TrapView): { text: string; tone: TrapTone } | null {
   switch (v.state) {
     case 'warn':
-    case 'braking': return { text: `Corner ahead · ${v.targetKmh} km/h · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'info' }
-    case 'ready': return { text: `Hold ${v.targetKmh} km/h or less · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'good' }
+    case 'braking': return { text: `Corner ahead · ${Math.round(v.targetKmh)} km/h · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'info' }
+    case 'ready': return { text: `Hold ${Math.round(v.targetKmh)} km/h or less · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'good' }
     case 'cleared': return { text: '✓ Cleared', tone: 'good' }
     case 'busted': return { text: `✕ Too fast · +${v.penaltySeconds.toFixed(1)} s`, tone: 'bad' }
     case 'none': return null
@@ -44,7 +44,7 @@ export function trapBanner(v: TrapView): { text: string; tone: TrapTone } | null
 
 /** The block in the middle of the screen: what to do with the pedals, in as few words as can be read while riding. */
 export function stopText(cue: StopCue, speedKmh: number): { small: string; big: string; note: string; tone: TrapTone } {
-  const note = `${Math.round(speedKmh)} → ${cue.targetKmh} km/h`
+  const note = `${Math.round(speedKmh)} → ${Math.round(cue.targetKmh)} km/h`
   switch (cue.kind) {
     case 'soon': return { small: 'Stop pedaling in', big: `${cue.seconds}`, note, tone: 'info' }
     case 'now': return { small: '', big: 'STOP PEDALING', note, tone: 'bad' }
@@ -55,9 +55,9 @@ export function stopText(cue: StopCue, speedKmh: number): { small: string; big: 
 /** Text for a screen reader's live region. It only changes when the trap's state does, so it is not read out every tick. */
 export function trapAnnouncement(v: TrapView): string {
   switch (v.state) {
-    case 'warn': return `Speed Trap ahead. Slow to ${v.targetKmh} kilometers per hour.`
-    case 'ready': return `Slow enough. Hold ${v.targetKmh} kilometers per hour or less to the corner.`
-    case 'braking': return `Braking zone. Stop pedaling to slow to ${v.targetKmh} kilometers per hour.`
+    case 'warn': return `Speed Trap ahead. Slow to ${Math.round(v.targetKmh)} kilometers per hour.`
+    case 'ready': return `Slow enough. Hold ${Math.round(v.targetKmh)} kilometers per hour or less to the corner.`
+    case 'braking': return `Braking zone. Stop pedaling to slow to ${Math.round(v.targetKmh)} kilometers per hour.`
     case 'cleared': return 'Speed Trap cleared.'
     case 'busted': return `Too fast. ${v.penaltySeconds.toFixed(1)} seconds added.`
     case 'none': return ''

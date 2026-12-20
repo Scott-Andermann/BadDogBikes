@@ -14,7 +14,7 @@ Braking starts where the rider's own speed and the slope require it. With close 
 
 They follow tests of a Wahoo KICKR CORE in the wattsUp project (`docs/research/ftms-trainer-response.md`, 2026-08-02), so the brake is no stronger than a trainer's:
 
-- Coasting from 28 to 7 km/h took about 20 s at 0% and 10 s at 6%: 0.29 and 0.58 m/s². In a straight line that puts 15%, the steepest slope we send, at 1.0 m/s². Pedaling through 14% shed 12 to 16 km/h in 6 s, which agrees once the delay is taken off. `brakeDecel` and `brakePlanDecel` are 1.0. The brake used to be 1.8, which no measured setting reached.
+- Coasting from 28 to 7 km/h took about 20 s at 0% and 10 s at 6%: 0.29 and 0.58 m/s². In a straight line that puts 15%, the steepest slope we send, at 1.0 m/s². Pedaling through 14% shed 12 to 16 km/h in 6 s, which agrees once the delay is taken off. `brakeDecel` is 1.0, and the braking point is planned with it. The brake used to be 1.8, which no measured setting reached.
 - A change of slope took 1.7 s to reach the watts (0.7 to 1.8 s), and 2.3 s at the median to be felt. `brakeReactSeconds` is 2.5, which covers that or a rider who lets go a second late.
 
 This is one belt-driven trainer, and 15% is extrapolated from 6%. Other trainers will differ.
@@ -32,6 +32,8 @@ A Race can be held on a Route. All four racers get its slopes and Speed Traps, w
 The best time with penalties wins, so the first across the line can lose. When the rider finishes, the Race is run on for everyone else to find the result. Cards change what watts are worth instead of setting a speed. A trainer is sent the slope of the road, up to 15%.
 
 ### Braking on a trainer
+
+Since 2026-12-20 the rider's Rig sets the brake in a Race, from 10% to 15%, and raises their corner speeds by up to 10% ([race traits](../superpowers/specs/2026-12-20-race-traits-design.md)). The Dog slows by the same slope the trainer gets. On a climb steeper than the brake, the trainer keeps the climb. The numbers below are for the full 15%, which Route Rides always have. Rivals get theirs from their gear.
 
 For a Speed Trap the trainer gets 15% instead of the road's slope (`wallUp`), so the wheel slows along with the Dog. It is the steepest slope whatever the road does, and it goes over Autopilot's fixed power too. wattsUp uses the same idea at 14%.
 

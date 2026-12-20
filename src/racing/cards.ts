@@ -10,7 +10,7 @@ export type CardId = Extract<
 export type Card = { id: CardId; name: string; text: string; seconds: number }
 
 export const cardTuning = {
-  /** Seconds above FTP, in total, that earn a card. */
+  /** Seconds above FTP, in total, that earn a card, before the rider's traits. */
   earnSeconds: 60,
   handSize: 2,
   aeroSpeed: 1.04,
@@ -18,6 +18,8 @@ export const cardTuning = {
   aeroWake: 0.5,
   slipstreamSaving: 1.5,
   slipstreamReach: 2,
+  /** The most air drag a draft can save, whatever the card and the rider's traits add up to. */
+  mostSaving: 0.6,
   rocketLimit: 1.6,
   toySlow: 0.94,
   autopilotLoad: 0.5,
@@ -55,11 +57,12 @@ export function earn(
   effort: number,
   dt: number,
   random: () => number,
+  seconds: number = cardTuning.earnSeconds,
 ): CardMeter {
   if (hand.length >= cardTuning.handSize) return { hand, meter: 0 }
   if (effort <= 1) return { hand, meter }
   const filled = meter + dt
-  if (filled < cardTuning.earnSeconds - 1e-6) return { hand, meter: filled }
+  if (filled < seconds - 1e-6) return { hand, meter: filled }
   const pool = cards.filter((c) => !hand.includes(c.id))
   return { hand: [...hand, pool[Math.floor(random() * pool.length)]!.id], meter: 0 }
 }

@@ -25,14 +25,14 @@ export function tierForRank(rank: number): number {
   return rank <= 4 ? 1 : Math.ceil((rank - 4) / 4) + 1
 }
 
-export const isDogRank = (rank: number): boolean =>
-  rank <= tuning.maxTieredRank && rank % tuning.dogOfferEvery === 0
+export const isMoveRank = (rank: number): boolean =>
+  rank <= tuning.maxTieredRank && rank % tuning.moveOfferEvery === 0
 
 /** The first Club Rank whose Offer can include the item. */
 export function unlockRank(entry: Item): number {
-  if (entry.slot === 'dog') return entry.tier === 0 ? 1 : tuning.dogOfferEvery
+  if (entry.slot === 'move') return entry.tier === 0 ? 1 : tuning.moveOfferEvery
   let rank = 1
-  while (entry.tier > 0 && (rank === 1 || isDogRank(rank) || tierForRank(rank) < entry.tier)) rank++
+  while (entry.tier > 0 && (rank === 1 || isMoveRank(rank) || tierForRank(rank) < entry.tier)) rank++
   return rank
 }
 
@@ -61,20 +61,20 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
   return copy
 }
 
-/** `dogs` decides whether to offer Dogs first; a Rank's own Offer does so every fifth Rank. */
-export function makeOffer(rank: number, ownedIds: readonly string[], seed: number, dogs: boolean = isDogRank(rank)): string[] {
+/** `moves` decides whether to offer signature moves first; a Rank's own Offer does so every fifth Rank. */
+export function makeOffer(rank: number, ownedIds: readonly string[], seed: number, moves: boolean = isMoveRank(rank)): string[] {
   const owned = new Set(ownedIds)
   const random = seededRandom(seed * 7919 + rank)
   const unowned = catalog.filter((i) => !owned.has(i.id))
 
-  if (dogs) {
-    const pack = unowned.filter((i) => i.slot === 'dog')
-    if (pack.length > 0) return shuffled(pack, random).slice(0, tuning.offerSize).map((i) => i.id)
+  if (moves) {
+    const left = unowned.filter((i) => i.slot === 'move')
+    if (left.length > 0) return shuffled(left, random).slice(0, tuning.offerSize).map((i) => i.id)
   }
 
   const legend = rank > tuning.maxTieredRank
   const maxTier = tierForRank(rank)
-  const pool = unowned.filter((i) => (legend ? true : i.slot !== 'dog' && i.tier <= maxTier))
+  const pool = unowned.filter((i) => (legend ? true : i.slot !== 'move' && i.tier <= maxTier))
   if (pool.length === 0) return []
 
   // Newest tier first, so a Rank shows off what it just unlocked.

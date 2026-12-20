@@ -38,22 +38,21 @@ describe('applying a finished Ride', () => {
     expect(profile.chain.length).toBe(0)
   })
 
-  it('applies the equipped Rig: Hustle multiplies Rep and the Dalmatian doubles Chain Rep', () => {
-    const plain = { ...newProfile(), owned: [...newProfile().owned, 'dalmatian'] }
-    const hustler = equip(equip(plain, 'dog', 'dalmatian'), 'bike', 'paper-fixie') // hustle 5 + 2 = 7
+  it('pays the same Rep whatever the stats, but Spot Spin doubles Chain Rep on any Dog', () => {
+    const plain = { ...newProfile(), owned: [...newProfile().owned, 'spot-spin'] }
     const ride = { type: 'Threshold' as const, records: [], repScale: 1, minutesRidden: 50, forfeited: false }
-    const a = applyRide(plain, ride, '2026-12-14').report.rep
-    const b = applyRide(hustler, ride, '2026-12-14').report.rep
-    expect(a.chainRep).toBe(25)
-    expect(b.chainRep).toBe(50)
-    expect(b.total).toBe(Math.round((100 + 50) * 1.14))
+    const rep = (p: Profile) => applyRide(p, ride, '2026-12-14').report.rep.total
+    expect(rep(plain)).toBe(125)
+    expect(rep(equip(plain, 'bike', 'paper-fixie'))).toBe(125)
+    expect(rep(equip(plain, 'dog', 'dalmatian'))).toBe(125)
+    expect(rep(equip(plain, 'move', 'spot-spin'))).toBe(150)
   })
 })
 
-it('the Saint Bernard earns half as much again for minutes ridden, and nothing extra for Challenges', () => {
-  const start = { ...newProfile(), owned: [...newProfile().owned, 'saint-bernard'] }
+it('Avalanche earns half as much again for minutes ridden, and nothing extra for Challenges', () => {
+  const start = { ...newProfile(), owned: [...newProfile().owned, 'avalanche'] }
   const ride = { type: 'Threshold' as const, records: [rec({ grade: 'Gold', streak: 0 })], repScale: 1, minutesRidden: 30, forfeited: false }
-  const { rep } = applyRide(equip(start, 'dog', 'saint-bernard'), ride, '2026-12-14').report
+  const { rep } = applyRide(equip(start, 'move', 'avalanche'), ride, '2026-12-14').report
   expect(rep.ridingRep).toBe(90)
   expect(rep.challengeRep).toBe(100)
 })
@@ -67,6 +66,31 @@ describe('Depth per Region', () => {
   it('keeps the Depth from a save made before Regions, and from one made after', () => {
     expect(restoreProfile({ rep: 900, depth: 4 })).toMatchObject({ rep: 900, depths: { Threshold: 4, Endurance: 1 } })
     expect(restoreProfile({ depths: { Threshold: 2, Endurance: 3 } }).depths).toEqual({ Threshold: 2, Endurance: 3, 'VO2 Max': 1 })
+  })
+})
+
+describe('a save from when Dogs were unlocked', () => {
+  const old = {
+    owned: ['terrier', 'greyhound', 'coral-bmx', 'corgi', 'comet-tail'],
+    rig: { dog: 'corgi', bike: 'coral-bmx', head: null, neck: null, trail: 'comet-tail' },
+    pendingOffers: [{ rank: 5, itemIds: ['pug', 'husky', 'shiba'] }],
+  }
+  const p = restoreProfile(old as never)
+
+  it('opens every Dog, and keeps the moves that came with the ones already earned', () => {
+    expect(p.owned).toEqual(expect.arrayContaining(['saint-bernard', 'comet-tail', 'biscuit-hop', 'alley-backflip', 'ghost-sprint']))
+    expect(p.owned).not.toContain('moon-howl')
+    expect(new Set(p.owned).size).toBe(p.owned.length)
+    expect(p.rig).toEqual({ ...old.rig, move: 'biscuit-hop' })
+  })
+
+  it('turns waiting Dog Offers into their moves', () => {
+    expect(p.pendingOffers).toEqual([{ rank: 5, itemIds: ['snort-rocket', 'moon-howl', 'side-eye'] }])
+  })
+
+  it('hands out no moves the second time it is read', () => {
+    expect(restoreProfile(JSON.parse(JSON.stringify(p)))).toEqual(p)
+    expect(restoreProfile(newProfile()).owned).toEqual(newProfile().owned)
   })
 })
 
@@ -219,7 +243,7 @@ describe('Rep across Regions', () => {
   const ridden = (type: RideType, minutes: number, bossWon: boolean) => {
     const ride = buildRide({ type, minutes, depth: 1, ftp: 250, seed: 1, demo: false })
     const ledger = ride.rivals.reduce((l, rival) => resolveChallenge(l,
-      { passed: true, raceWon: rival.isBoss && bossWon, tookShortcut: false, isBoss: rival.isBoss }, { roll: 1, chance: 0 }), newLedger({ shields: 0 }))
+      { passed: true, raceWon: rival.isBoss && bossWon, tookShortcut: false, isBoss: rival.isBoss }), newLedger())
     return applyRide(newProfile(), { type, records: ledger.records, repScale: ride.repScale, minutesRidden: minutes, forfeited: false }, '2026-12-14').report.rep
   }
 
@@ -251,11 +275,11 @@ describe('the Depth goal and the FTP test', () => {
     expect(ftpTestDue(beatBoss(at(7, 8)).profile)).toBe(true)
   })
 
-  it('finishing the due test pays one Dog Offer and resets every Depth', () => {
+  it('finishing the due test pays one signature move Offer and resets every Depth', () => {
     const { profile, earnings } = applyRampTest(at(8, 9), test, day)
     expect(profile.depths).toEqual(newProfile().depths)
     expect(bonuses(profile)).toMatchObject([{ bonus: 'ftpTest' }])
-    expect(bonuses(profile)[0]!.itemIds.map((id) => item(id).slot)).toEqual(['dog', 'dog', 'dog'])
+    expect(bonuses(profile)[0]!.itemIds.map((id) => item(id).slot)).toEqual(['move', 'move', 'move'])
     expect(earnings.newOffers).toEqual(profile.pendingOffers)
     expect(bonuses(applyRampTest(profile, test, '2026-12-15').profile)).toHaveLength(1)
   })

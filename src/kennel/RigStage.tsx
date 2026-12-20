@@ -5,7 +5,6 @@ import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import { useRaceHost } from '../race/RaceHost'
 import { stageMessage } from '../race/protocol'
-import { signatures } from './signatures'
 import { useReducedMotion } from './useReducedMotion'
 
 // Shared by every stage, so walking from Home to the Kennel doesn't replay the move. Starts at 1: the Dog greets the rider.
@@ -15,7 +14,7 @@ const degreesPerPoint = 0.6
 const tapSlop = 6
 
 /**
- * The Rig, live in 3D on the garage rollers. Drag to turn it, tap for the Dog's signature move.
+ * The Rig, live in 3D on the garage rollers. Drag to turn it, tap for the signature move.
  * Without Unity it shows the item pictures instead. `children` are drawn on top.
  */
 export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, children }: {
@@ -47,10 +46,17 @@ export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, c
   const top = height ? covered.top / height : 0
   const bottom = height ? covered.bottom / height : 0
   useEffect(() => {
-    if (height) host.send(stageMessage(rig, { focus, yaw, top, bottom, move, reducedMotion }))
+    if (height) host.send(stageMessage(rig, { focus: focus === 'move' ? 'dog' : focus, yaw, top, bottom, move, reducedMotion }))
   }, [rig, focus, yaw, top, bottom, move, reducedMotion, height])
 
   const perform = () => setMove(++moves)
+  // A newly picked move shows itself off.
+  const shownMove = useRef(rig.move)
+  useEffect(() => {
+    if (shownMove.current === rig.move) return
+    shownMove.current = rig.move
+    perform()
+  }, [rig.move])
   const gestures = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > tapSlop && Math.abs(g.dx) > Math.abs(g.dy),
@@ -67,7 +73,7 @@ export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, c
         accessible
         accessibilityRole="button"
         accessibilityLabel={`${item(rig.dog).name} on the ${item(rig.bike).name}`}
-        accessibilityHint={`Plays ${signatures[rig.dog]?.name ?? 'the signature move'}`}
+        accessibilityHint={`Plays ${item(rig.move).name}`}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={perform}
         style={[StyleSheet.absoluteFill, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'pan-y', userSelect: 'none' } as object)]}
@@ -94,7 +100,7 @@ function PictureStage({ rig, focus, move, still }: { rig: Rig; focus: Slot; move
     Animated.timing(flip, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start()
   }, [move, rig.dog])
 
-  const part = focus !== 'dog' ? rig[focus] : null
+  const part = focus !== 'dog' && focus !== 'move' ? rig[focus] : null
   const rotate = flip.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-360deg'] })
   return (
     <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>

@@ -1,11 +1,11 @@
 import { budgetProblems, catalog, item } from './catalog'
-import { rigEffects, rigStats, type Rig } from './rig'
+import { raceTraits, rigStats, type Rig } from './rig'
 import { changeChainGoal, currentChain, emptyChain, restoreChain, updateChain, type Chain } from './chain'
 import { calculateRep } from './rep'
 import { makeOffer, rankForRep, ranksCrossed, repForRank, unlockRank } from './club'
 
 const rig = (over: Partial<Rig> = {}): Rig => ({
-  dog: 'terrier', bike: 'coral-bmx', head: null, neck: null, trail: null, ...over,
+  dog: 'terrier', move: 'alley-backflip', bike: 'coral-bmx', head: null, neck: null, trail: null, ...over,
 })
 
 describe('catalog', () => {
@@ -18,36 +18,34 @@ describe('catalog', () => {
 })
 
 describe('rig stats', () => {
-  it('sums every equipped item', () => {
-    // Terrier burst 2, Coral BMX burst 3 grit 1, Neon Goggles burst 1, Bell Collar hustle 1
-    const stats = rigStats(rig({ head: 'neon-goggles', neck: 'bell-collar' }))
-    expect(stats).toEqual({ burst: 6, lungs: 0, grit: 1, nose: 0, hustle: 1 })
+  it('starts every rider at level 3, whatever starter items they wear', () => {
+    const level3 = { cornering: 3, braking: 3, cards: 3, aero: 3, drafting: 3, wake: 3 }
+    for (const entry of catalog.filter((i) => i.tier === 0)) expect(rigStats(rig({ [entry.slot]: entry.id }))).toEqual(level3)
   })
 
-  it('keeps adding Hustle past 10', () => {
-    // Shiba 5, Top Dog Chopper 4, Pirate Hat 3, Champion Sash 4, Rainbow Wake 3
-    const stats = rigStats(rig({ dog: 'shiba', bike: 'top-dog-chopper', head: 'pirate-hat', neck: 'champion-sash', trail: 'rainbow-wake' }))
-    expect(stats.hustle).toBe(19)
-    expect(rigEffects(stats).hustleMultiplier).toBeCloseTo(1.38)
+  it('adds every equipped item to the starting level', () => {
+    // Tangerine Trials cornering 2 braking 2 aero -1, Racing Cap aero 1 drafting 1, Medal cards 3 braking 2 wake -1
+    const stats = rigStats(rig({ bike: 'tangerine-trials', head: 'racing-cap', neck: 'medal' }))
+    expect(stats).toEqual({ cornering: 5, braking: 7, cards: 6, aero: 3, drafting: 4, wake: 2 })
   })
 
-  it('clamps the other stats at 0 and 10', () => {
-    // Whippet lungs 2 + Moonline lungs 6 grit -3 + Supernova lungs 3 → lungs 11, grit -3
-    const stats = rigStats(rig({ dog: 'whippet', bike: 'moonline-hyper', trail: 'supernova-trail' }))
-    expect(stats.lungs).toBe(10)
-    expect(stats.grit).toBe(0)
+  it('clamps stats at 0 and 10', () => {
+    // Moonline aero 7 wake 6 braking -3, Halo wake 4 aero 2 cards -2, Champion Sash cards 4 drafting 2 braking -2, Supernova aero 4 cards 2 cornering -2
+    const stats = rigStats(rig({ bike: 'moonline-hyper', head: 'halo-helmet', neck: 'champion-sash', trail: 'supernova-trail' }))
+    expect(stats).toMatchObject({ aero: 10, braking: 0, wake: 10 })
   })
 
-  it('turns stat points into effects at the documented thresholds', () => {
-    const base = { burst: 0, lungs: 0, grit: 0, nose: 0, hustle: 0 }
-    expect(rigEffects({ ...base, lungs: 3 }).shortcutsPerChallenge).toBe(1)
-    expect(rigEffects({ ...base, lungs: 4 }).shortcutsPerChallenge).toBe(2)
-    expect(rigEffects({ ...base, lungs: 8 }).shortcutsPerChallenge).toBe(3)
-    expect(rigEffects({ ...base, grit: 4 }).shields).toBe(0)
-    expect(rigEffects({ ...base, grit: 5 }).shields).toBe(1)
-    expect(rigEffects({ ...base, burst: 10 }).burstMultiplier).toBeCloseTo(1.5)
-    expect(rigEffects({ ...base, nose: 10 }).noseChance).toBeCloseTo(0.3)
-    expect(rigEffects({ ...base, hustle: 10 }).hustleMultiplier).toBeCloseTo(1.2)
+  it('is worth what the design says at both ends, in the right direction', () => {
+    const all = (n: number) => raceTraits({ cornering: n, braking: n, cards: n, aero: n, drafting: n, wake: n })
+    const close = (want: object) => Object.fromEntries(Object.entries(want).map(([k, v]) => [k, expect.closeTo(v as number, 6)]))
+    expect(all(0)).toEqual(close({ corner: 1, brakeSlope: 0.1, cardSeconds: 60, drag: 1, saving: 0.3, lineSaving: 0.38, wake: 1 }))
+    expect(all(10)).toEqual(close({ corner: 1.1, brakeSlope: 0.15, cardSeconds: 40, drag: 0.9, saving: 0.36, lineSaving: 0.45, wake: 0.6 }))
+  })
+
+  it('reads each trait from its own stat', () => {
+    const stats = { cornering: 1, braking: 2, cards: 3, aero: 4, drafting: 5, wake: 6 }
+    const t = raceTraits(stats)
+    expect([t.corner, t.brakeSlope, t.cardSeconds, t.drag, t.saving, t.wake].map((n) => Number(n.toFixed(4)))).toEqual([1.01, 0.11, 54, 0.96, 0.33, 0.76])
   })
 })
 
@@ -99,7 +97,7 @@ describe('chain', () => {
 })
 
 describe('rep', () => {
-  const base = { minutesRidden: 0, bossDepth: null, chainLength: 0, chainBonusEligible: false, hustleMultiplier: 1 }
+  const base = { minutesRidden: 0, bossDepth: null, chainLength: 0, chainBonusEligible: false }
 
   it('scales each Challenge by Grade and the Streak after it, capped at 2x', () => {
     const rep = calculateRep({
@@ -113,19 +111,18 @@ describe('rep', () => {
     expect(rep.challengeRep).toBe(238)
   })
 
-  it('adds riding, Boss and Chain Rep, then applies Hustle to the total', () => {
+  it('adds riding, Boss and Chain Rep', () => {
     const rep = calculateRep({
       challenges: [],
       minutesRidden: 30, // 60
       bossDepth: 2, // 400
       chainLength: 14, // capped 250
       chainBonusEligible: true,
-      hustleMultiplier: 1.1,
     })
     expect(rep.ridingRep).toBe(60)
     expect(rep.bossRep).toBe(400)
     expect(rep.chainRep).toBe(250)
-    expect(rep.total).toBe(781) // 710 × 1.1
+    expect(rep.total).toBe(710)
   })
 
   it('gives no Chain Rep when the Ride is not the first qualifying one today', () => {
@@ -160,21 +157,21 @@ describe('club ranks', () => {
     for (const id of offer) {
       expect(owned).not.toContain(id)
       expect(item(id).tier).toBe(1)
-      expect(item(id).slot).not.toBe('dog')
+      expect(item(id).slot).not.toBe('move')
     }
     expect(makeOffer(4, owned, 42)).toEqual(offer)
   })
 
-  it('offers Dogs every fifth Rank', () => {
+  it('offers signature moves every fifth Rank', () => {
     const offer = makeOffer(5, owned, 7)
     expect(offer).toHaveLength(3)
-    for (const id of offer) expect(item(id).slot).toBe('dog')
+    for (const id of offer) expect(item(id).slot).toBe('move')
   })
 
   // The Kennel promises this Rank on every locked item, so it has to agree with what Offers really draw from.
   it('names the first Rank whose Offer can hold each item', () => {
     const wrong = catalog.filter((i) => i.tier > 0).filter((entry) => {
-      const owned = catalog.filter((i) => i.id !== entry.id && (i.slot === 'dog') === (entry.slot === 'dog')).map((i) => i.id)
+      const owned = catalog.filter((i) => i.id !== entry.id && (i.slot === 'move') === (entry.slot === 'move')).map((i) => i.id)
       const first = Array.from({ length: 19 }, (_, i) => i + 2).find((rank) => makeOffer(rank, owned, 1).includes(entry.id))
       return unlockRank(entry) !== first
     })
@@ -192,7 +189,7 @@ describe('club ranks', () => {
   })
 
   it('offers what remains when the pool is nearly empty, and nothing when it is empty', () => {
-    // Rank 25 is a Legend Rank: any unowned item, never a Dog-only Offer.
+    // Rank 25 is a Legend Rank: any unowned item, never a move-only Offer.
     const everything = catalog.map((i) => i.id)
     const oneLeft = everything.filter((id) => id !== 'rainbow-wake')
     expect(makeOffer(25, oneLeft, 1)).toEqual(['rainbow-wake'])

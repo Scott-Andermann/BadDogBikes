@@ -10,10 +10,12 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { card, cardTuning, type CardId } from '../racing/cards'
 import { freshRider, rideDemo } from '../racing/demoRider'
-import { callout, clock, npcLook, ordinal } from '../racing/raceDisplay'
+import { callout, clock, ordinal } from '../racing/raceDisplay'
 import { createRaceGaps } from '../racing/raceGaps'
 import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, raceTime, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
 import { darkness, endWarmup, startOf, stepStart, warmupFor } from '../racing/raceStart'
+import { rankForRep } from '../progression/club'
+import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeSlope } from '../route/slope'
@@ -41,7 +43,13 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   useKeepAwake()
   const course = raceCourse(choice.track)
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
-  raceRef.current ??= course.route ? createRouteRace(course.route, choice.laps, profile, Date.now(), trainer !== null) : createRace(course.lapMeters * choice.laps, Date.now())
+  const rivals = useRef<ReturnType<typeof rivalRigs> | null>(null)
+  if (!raceRef.current) {
+    const seed = Date.now()
+    rivals.current = rivalRigs(rankForRep(profile.rep), seed)
+    const traits = fieldTraits(profile.rig, rivals.current)
+    raceRef.current = course.route ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits) : createRace(course.lapMeters * choice.laps, seed, traits)
+  }
   const startRef = useRef(startOf(choice.warmupSeconds))
   /** The rider alone on the road, before the Race. */
   const warmup = useRef(warmupFor(raceRef.current))
@@ -118,7 +126,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
-    host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => npcLook[x.style!])))
+    host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner))
     const raceClock = createSimulatedClock()
     let stopHearing: (() => void) | undefined
     if (trainer) {
@@ -135,7 +143,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       const resting = activeCard(r, 'autopilot') !== undefined && !raceOver(r)
       if (legs.current) {
         const onRoad = phase !== 'race' || raceOver(r) ? null : trapRider(r, dogOf(r))
-        legs.current.steer(resting, r.road ? routeSlope(r.road.layout, dogOf(r).meters) : 0, onRoad !== null && wallUp(onRoad))
+        legs.current.steer(resting, r.road ? routeSlope(r.road.layout, dogOf(r).meters) : 0, onRoad && wallUp(onRoad) ? dogOf(r).traits.brakeSlope : 0)
         riderRef.current = { ...riderRef.current, effort: legs.current.effort() }
       } else {
         riderRef.current = rideDemo(riderRef.current, held.current, resting ? cardTuning.autopilotLoad : 1, tick, 0.02 * Math.sin(r.t * 2.3))
@@ -219,14 +227,14 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcLook[x.style!].tint })), boosted: race.active.length > 0, window: 30 }} />
+      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcTint(x.style!) })), boosted: race.active.length > 0, window: 30 }} />
 
       <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} />
 
       {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
           {order.map((x, i) => (
-            <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcLook[x.style].tint : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900', fontVariant: ['tabular-nums'] }}>
+            <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcTint(x.style) : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900', fontVariant: ['tabular-nums'] }}>
               {i + 1} {x.name}{i > 0 ? ` +${behind[i]!.toFixed(1)} s` : ''}
             </Text>
           ))}
@@ -283,10 +291,10 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
           )}
           {racing && <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: space.sm, paddingVertical: 6, gap: 4 }}>
             <Text style={{ color: aboveFtp ? color.warning : color.secondary, fontSize: 13, fontWeight: '700' }}>
-              {race.hand.length >= cardTuning.handSize ? 'Hand full: play a card to earn more' : `Next card: ${Math.floor(race.meter)} of ${cardTuning.earnSeconds} s above FTP`}
+              {race.hand.length >= cardTuning.handSize ? 'Hand full: play a card to earn more' : `Next card: ${Math.floor(race.meter)} of ${Math.round(dog.traits.cardSeconds)} s above FTP`}
               {voice === 'listening' ? ' · Listening' : voice === 'unavailable' ? ' · Voice unavailable, tap instead' : ''}
             </Text>
-            <Bar value={race.meter} max={cardTuning.earnSeconds} height={6} tint={color.warning} />
+            <Bar value={race.meter} max={dog.traits.cardSeconds} height={6} tint={color.warning} />
           </View>}
           {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Pad label="PEDAL" hint="hold a wheel · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />

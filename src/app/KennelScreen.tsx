@@ -3,7 +3,6 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { icons } from '../design/art'
 import { color, displayFont, radius, space, touch } from '../design/theme'
 import { RigStage } from '../kennel/RigStage'
-import { signatures } from '../kennel/signatures'
 import { catalog, item, type Item, type Slot } from '../progression/catalog'
 import { rankName, unlockRank } from '../progression/club'
 import { describeEffect, rigStats, type Rig } from '../progression/rig'
@@ -12,7 +11,7 @@ import { tuning } from '../progression/tuning'
 import { equip, pickOffer, type Offer, type Profile } from './profile'
 import { Button, H, IconRow, ItemPicture, P, s, slotLabel, StatBars, StatChips, statTint } from './ui'
 
-const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
+const slots: Slot[] = ['dog', 'move', 'bike', 'head', 'neck', 'trail']
 
 /** Owned items first, then what is still to come in the order it unlocks. */
 const shelf = (slot: Slot, owned: readonly string[]): Item[] =>
@@ -95,7 +94,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
               })}
             </View>
             <ScrollView key={slot} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
-              {slot !== 'dog' && slot !== 'bike' && (
+              {slot !== 'dog' && slot !== 'move' && slot !== 'bike' && (
                 <Tile entry={null} chosen={shownId === null} onPress={() => wear(null)} note="" />
               )}
               {shelf(slot, profile.owned).map((entry) => {
@@ -110,11 +109,9 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
           {shown ? (
             <>
               <Text style={s.display}>{shown.name}</Text>
-              <StatChips stats={shown.stats} />
-              {shown.perkText && <P>{shown.perkText}.</P>}
-              {signatures[shown.id] && (
-                <P dim><Text style={{ color: shown.color, fontWeight: '800' }}>{signatures[shown.id]!.name}. </Text>{signatures[shown.id]!.line}</P>
-              )}
+              {shown.slot === 'dog' ? <P>Every Dog rides the same. Pick yours.</P> : shown.slot !== 'move' && <StatChips stats={shown.stats} />}
+              {shown.line && <P dim>{shown.line}</P>}
+              {shown.perkText && <P>In Challenge Rides: {shown.perkText}.</P>}
               {offered && <Button label={`Take the ${shown.name}`} onPress={take} />}
               {offered && <Button kind="secondary" label="Decide later" onPress={() => changeSlot(shown.slot)} />}
               {tryItem && !offered && (
@@ -133,14 +130,14 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
           <H size="sub">{tryItem ? 'Your Rig with this on' : 'Your Rig'}</H>
           <StatBars stats={stats} compare={compare ? rigStats(compare) : undefined} />
           <View style={{ gap: space.xs }}>
-            {statNames.filter((stat) => stats[stat] > 0).map((stat) => (
+            {statNames.map((stat) => (
               <View key={stat} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: statTint[stat] }} />
                 <Text style={{ color: color.secondary, fontSize: 14 }}>{describeEffect(stat, stats)}</Text>
               </View>
             ))}
           </View>
-          <P dim style={{ fontSize: 14 }}>Stats change the race, never your watts or what counts as a Pass.</P>
+          <P dim style={{ fontSize: 14 }}>Stats only count in Races. In Challenges, your signature move’s perk and your Upgrades do the work.</P>
         </View>
       </ScrollView>
     </View>
@@ -151,8 +148,8 @@ const offerTitle = (offer: Offer): string =>
   offer.bonus === 'depth' ? `Depth ${tuning.depthGoal} bonus` : offer.bonus === 'ftpTest' ? 'FTP test bonus' : `Rank ${offer.rank} prize`
 
 const unlockText = (entry: Item) =>
-  entry.slot === 'dog'
-    ? `New Dogs join at every ${tuning.dogOfferEvery}th Club Rank, up to Rank ${tuning.maxTieredRank}, and as the FTP test bonus.`
+  entry.slot === 'move'
+    ? `New moves come at every ${tuning.moveOfferEvery}th Club Rank, up to Rank ${tuning.maxTieredRank}, and as the FTP test bonus.`
     : `Can turn up as a prize from Rank ${unlockRank(entry)}, ${rankName(unlockRank(entry))}.`
 
 function Tile({ entry, chosen, locked, note, onPress, style }: { entry: Item | null; chosen: boolean; locked?: boolean; note: string; onPress: () => void; style?: object }) {

@@ -3,7 +3,7 @@ import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
 import { changeChainGoal, currentChain, emptyChain, restoreChain, updateChain, validChainGoal, type Chain } from '../progression/chain'
 import { makeOffer, rankForRep, ranksCrossed } from '../progression/club'
 import { calculateRep, type RepBreakdown, type RepInput } from '../progression/rep'
-import { rigEffects, rigStats, type Rig } from '../progression/rig'
+import type { Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
@@ -47,7 +47,7 @@ export const newProfile = (): Profile => ({
   version: 1,
   rep: 0,
   owned: [...starterIds],
-  rig: { dog: 'terrier', bike: 'coral-bmx', head: null, neck: 'red-bandana', trail: null },
+  rig: { dog: 'terrier', move: 'alley-backflip', bike: 'coral-bmx', head: null, neck: 'red-bandana', trail: null },
   chain: emptyChain,
   chainGoal: tuning.chainGoal.initial,
   pendingOffers: [],
@@ -75,6 +75,23 @@ const usableBests = (saved: unknown): Record<string, number> =>
     ? Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0))
     : {}
 
+/** Before moves were unlocked on their own, each Dog brought one, and Dogs were what riders unlocked. */
+const moveOfDog: Record<string, string> = {
+  terrier: 'alley-backflip',
+  greyhound: 'ghost-sprint',
+  corgi: 'biscuit-hop',
+  dachshund: 'sausage-roll',
+  pug: 'snort-rocket',
+  husky: 'moon-howl',
+  'border-collie': 'round-up',
+  dalmatian: 'spot-spin',
+  bulldog: 'wrecking-ball',
+  shiba: 'side-eye',
+  whippet: 'lightning-dash',
+  'saint-bernard': 'avalanche',
+}
+const asMove = (id: string): string => moveOfDog[id] ?? id
+
 /** Reads a saved profile. Saves from before Regions had one Depth, earned in Threshold Rides; later ones lack newer Regions. */
 export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth?: number; depths?: Partial<Profile['depths']> }): Profile {
   const { depth, ...rest } = saved
@@ -82,9 +99,16 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
   const riderKg = typeof rest.riderKg === 'number' && Number.isFinite(rest.riderKg)
     ? setRiderKg(fresh, rest.riderKg).riderKg
     : fresh.riderKg
+  const rig = { ...fresh.rig, ...rest.rig }
+  const before = rest.rig !== undefined && rest.rig.move === undefined
+  if (before) rig.move = asMove(rig.dog)
+  const owned = rest.owned ?? []
   return {
     ...fresh,
     ...rest,
+    rig,
+    owned: [...new Set([...fresh.owned, ...owned, ...(before ? owned.filter((id) => moveOfDog[id]).map(asMove) : [])])],
+    pendingOffers: (rest.pendingOffers ?? []).map((o) => ({ ...o, itemIds: o.itemIds.map(asMove) })),
     riderKg,
     chain: rest.chain ? restoreChain(rest.chain) : fresh.chain,
     chainGoal: validChainGoal(rest.chainGoal) ? rest.chainGoal : fresh.chainGoal,
@@ -94,7 +118,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
   }
 }
 
-/** The Saint Bernard earns more for the minutes themselves. */
+/** Avalanche earns more for the minutes themselves. */
 export const ridingMultiplier = (perk?: Perk): number => (perk === 'ridingRepBonus' ? tuning.ridingRepPerk : 1)
 
 export type RideResult = {
@@ -129,8 +153,7 @@ function earn(
   ride: { records: ChallengeResult[]; repScale?: number; minutesRidden: number; bossDepth: number | null; qualifying: boolean; route?: RepInput['route']; raceRep?: number },
   rideDay: string,
 ): { profile: Profile; earnings: Earnings } {
-  const perk = item(profile.rig.dog).perk
-  const effects = rigEffects(rigStats(profile.rig))
+  const perk = item(profile.rig.move).perk
   const chainUpdate = updateChain(profile.chain, rideDay, ride.qualifying, profile.chainGoal)
 
   const rep = calculateRep({
@@ -143,7 +166,6 @@ function earn(
     chainLength: chainUpdate.chain.length,
     chainBonusEligible: chainUpdate.bonusEligible,
     chainMultiplier: perk === 'chainRepDouble' ? 2 : 1,
-    hustleMultiplier: effects.hustleMultiplier,
     route: ride.route,
     raceRep: ride.raceRep,
   })
@@ -194,7 +216,7 @@ export function applyRide(profile: Profile, ride: RideResult, rideDay: string): 
 /** Every Region is at the goal Depth: time to measure FTP again. */
 export const ftpTestDue = (profile: Profile): boolean => Object.values(profile.depths).every((depth) => depth >= tuning.depthGoal)
 
-/** Adds the Offer for a Depth goal (gear), or for the FTP test that follows all of them (a Dog, while any are left). */
+/** Adds the Offer for a Depth goal (gear), or for the FTP test that follows all of them (a signature move, while any are left). */
 function grantBonus(profile: Profile, earnings: Earnings, bonus: 'depth' | 'ftpTest'): { profile: Profile; earnings: Earnings } {
   const rank = rankForRep(profile.rep)
   const reserved = [...profile.owned, ...profile.pendingOffers.flatMap((o) => o.itemIds)]
@@ -311,7 +333,7 @@ export function pickOffer(profile: Profile, itemId: string): Profile {
 
 export function equip(profile: Profile, slot: Slot, itemId: string | null): Profile {
   if (itemId === null) {
-    if (slot === 'dog' || slot === 'bike') return profile
+    if (slot === 'dog' || slot === 'move' || slot === 'bike') return profile
     return { ...profile, rig: { ...profile.rig, [slot]: null } }
   }
   if (!profile.owned.includes(itemId) || item(itemId).slot !== slot) return profile

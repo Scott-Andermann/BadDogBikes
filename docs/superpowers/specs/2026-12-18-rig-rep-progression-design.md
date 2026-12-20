@@ -2,6 +2,8 @@
 
 Status: built as a playable demo on 2026-12-18 while the user was away (they asked to skip review and keep building). Numbers below match `src/progression/tuning.ts`. Supplements [the PRD](../../PRD.md) and [the glossary](../../../GLOSSARY.md), and amends both (see "PRD and glossary changes"). Bound by [ADR 0001](../../adr/0001-game-never-compromises-the-workout.md).
 
+> The Stats, item budgets and Dog stats below were replaced by [race traits](2026-12-20-race-traits-design.md) on 2026-12-20. Rep, Chain, Club Ranks and Offers still apply, without Hustle.
+
 ## Intent
 
 The rider builds their own character, a **Rig**: a Dog, a Bike and Accessories. Bikes and Accessories carry stats that change how the game plays. Riding earns **Rep**, a lifetime points total. Rep milestones, called **Club Ranks**, unlock better Bikes, Accessories and Dogs.

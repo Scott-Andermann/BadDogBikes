@@ -123,15 +123,15 @@ The Run currency; earned from Rewards and spent on Upgrades in Shops. Discarded 
 _Avoid_: Coins, gold, credits
 
 **Dog**:
-A playable character and the core of a Rig; gives +2 to one Stat and a perk, and higher-tier Dogs add 1 to 4 Hustle. Unlocked through Club Ranks and the FTP test bonus.
+A playable character and the core of a Rig. Every Dog is there from the start and rides the same.
 _Avoid_: Avatar, hero, pup
 
 **Signature move**:
-The stunt a Dog performs in the menu when it is picked or tapped. Only for show.
+The stunt a Dog performs in the menu, with a perk for Challenge Rides. Any Dog can do any of them. Unlocked through Club Ranks and the FTP test bonus.
 _Avoid_: Emote, taunt
 
 **Rig**:
-The rider's build: one Dog, one Bike and up to three Accessories (Head, Neck, Trail). Locked when a Ride starts.
+The rider's build: one Dog, one Signature move, one Bike and up to three Accessories (Head, Neck, Trail). Locked when a Ride starts.
 _Avoid_: Avatar, loadout, build
 
 **Bike**:
@@ -142,7 +142,7 @@ A Rig item for the Head, Neck or Trail slot, with smaller Stats.
 _Avoid_: Cosmetic, gear (alone)
 
 **Stat**:
-One of Burst, Lungs, Grit, Nose and Hustle; changes race, Shortcut, Streak, Reward luck or Rep, never the Plan or Compliance.
+One of Cornering, Braking, Cards, Aero, Drafting and Aero wake, from 0 to 10. Changes Races and nothing else; rivals have them too.
 
 **Rep**:
 Lifetime points earned by riding; never spent or lost.

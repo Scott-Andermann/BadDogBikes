@@ -25,6 +25,8 @@ export type RigMsg = {
   trail: RigPart
   /** Everyone else on the road, in the same order as each frame's rivals. */
   rivals: { dog: RigPart; bike: RigPart; head: RigPart; tint: string }[]
+  /** Share of the posted corner speeds the rider is allowed, for the numbers on the Speed Trap banners. */
+  corner: number
 }
 
 export type RivalFrame = { meters: number; cadence: number; wide: boolean }
@@ -71,7 +73,8 @@ export type StageMsg = {
   /** Share of the view covered by labels at the top and bottom, 0 to 1; the Rig is framed between them. */
   top: number
   bottom: number
-  /** Plays the Dog's signature move whenever it changes. */
+  /** The signature move to play, and a count that plays it whenever it changes. */
+  signature: string
   move: number
   reducedMotion: boolean
 }
@@ -97,15 +100,16 @@ const rigParts = (rig: Rig) => ({
 })
 
 export const stageMessage = (rig: Rig, view: Pick<StageMsg, 'focus' | 'yaw' | 'top' | 'bottom' | 'move' | 'reducedMotion'>): StageMsg =>
-  ({ v: 2, type: 'stage', ...rigParts(rig), ...view })
+  ({ v: 2, type: 'stage', ...rigParts(rig), signature: rig.move, ...view })
 
-export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[]): RigMsg {
+export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[], corner = 1): RigMsg {
   return {
     v: 2,
     type: 'rig',
     track,
     ...rigParts(rig),
     rivals: rivals.map((r) => ({ dog: part(r.dog), bike: part(r.bike), head: part(r.head), tint: r.tint })),
+    corner,
   }
 }
 

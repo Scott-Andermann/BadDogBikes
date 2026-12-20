@@ -5,8 +5,8 @@ import { color, displayFont, grades, radius, space, touch, type Grade } from '..
 import { statNames, type Item, type Stat, type StatLine } from '../progression/catalog'
 import type { Stats } from '../progression/rig'
 
-export const statLabel: Record<Stat, string> = { burst: 'Burst', lungs: 'Lungs', grit: 'Grit', nose: 'Nose', hustle: 'Hustle' }
-export const slotLabel = { dog: 'Dog', bike: 'Bike', head: 'Head', neck: 'Neck', trail: 'Trail' } as const
+export const statLabel: Record<Stat, string> = { cornering: 'Cornering', braking: 'Braking', cards: 'Cards', aero: 'Aero', drafting: 'Drafting', wake: 'Aero wake' }
+export const slotLabel = { dog: 'Dog', move: 'Move', bike: 'Bike', head: 'Head', neck: 'Neck', trail: 'Trail' } as const
 
 export function Panel({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   return <View style={[s.panel, style]}>{children}</View>
@@ -119,7 +119,7 @@ export function StatBars({ stats, compare }: { stats: Stats; compare?: Stats }) 
 }
 
 export const statTint: Record<Stat, string> = {
-  burst: '#FF786A', lungs: '#54DDF0', grit: '#B9ACC9', nose: '#F2CB68', hustle: '#F477DC',
+  cornering: '#FF786A', braking: '#FFA45E', cards: '#F2CB68', aero: '#54DDF0', drafting: '#75E6BF', wake: '#AC8AFF',
 }
 
 export function GradeBadge({ grade }: { grade: Grade }) {
@@ -133,11 +133,13 @@ export function GradeBadge({ grade }: { grade: Grade }) {
 
 /** The item's picture on a tile; `dim` is for items not owned yet. */
 export function ItemPicture({ entry, size = 56, dim }: { entry: Item; size?: number; dim?: boolean }) {
+  if (entry.slot === 'move') return <Text style={{ color: entry.color, fontSize: size * 0.7, lineHeight: size, opacity: dim ? 0.45 : 1 }}>★</Text>
   return <Image source={itemArt[entry.id]} accessibilityIgnoresInvertColors style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }} resizeMode="contain" />
 }
 
-/** Stat changes as colored chips, e.g. "Burst +2". */
+/** Stat changes as colored chips, e.g. "Braking +2". */
 export function StatChips({ stats }: { stats: StatLine }) {
+  if (Object.keys(stats).length === 0) return <P dim>Starter item: no stats. Earn better ones by riding.</P>
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {(Object.entries(stats) as [Stat, number][]).map(([stat, value]) => (
@@ -160,7 +162,7 @@ export const s = StyleSheet.create({
   body: { color: color.text, fontSize: 16 },
   barTrack: { backgroundColor: color.raised, borderRadius: 6, overflow: 'hidden', width: '100%' },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  statName: { color: color.secondary, width: 56, fontSize: 14, fontWeight: '600' },
+  statName: { color: color.secondary, width: 76, fontSize: 14, fontWeight: '600' },
   statValue: { color: color.text, width: 22, textAlign: 'right', fontWeight: '700' },
   statDiff: { width: 26, textAlign: 'right', fontWeight: '700', fontSize: 13 },
   badge: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
