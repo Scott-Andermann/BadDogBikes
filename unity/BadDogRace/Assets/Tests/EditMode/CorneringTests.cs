@@ -47,6 +47,42 @@ public class CorneringTests
         finally { Object.DestroyImmediate(rider.gameObject); }
     }
 
+    /// Rocking towards the pushing foot looks like falling over, so the side matters.
+    [Test]
+    public void Rocking_TipsTheBikeAwayFromThePushingFootAndKeepsTheHeadSteady()
+    {
+        RaceMessages.Part Part(string id) => new() { id = id, color = "#FFFFFF" };
+        var rider = Rider.Build("test", Part("terrier"), Part("coral-bmx"), null, null, null, Color.white);
+        try
+        {
+            Transform Find(string name) => rider.GetComponentsInChildren<Transform>().First(t => t.name == name);
+            var anims = rider.GetComponentsInChildren<Animation>();
+            foreach (var turn in new[] { 0.25f, 0.75f })
+            {
+                foreach (var a in anims) foreach (AnimationState s in a) { s.enabled = true; s.weight = 1f; s.normalizedTime = turn; a.Sample(); }
+                rider.Lean(0f);
+                var rightFootPushes = Find("Foot.001").GetComponent<Renderer>().bounds.center.z > Find("Foot").GetComponent<Renderer>().bounds.center.z;
+                var bars = Find("bars").position.x;
+                var head = Find("Head").rotation;
+                rider.Lean(0f, 1f);
+                var moved = Find("bars").position.x - bars;
+                Assert.That(Mathf.Abs(moved), Is.GreaterThan(0.05f));
+                Assert.AreEqual(rightFootPushes ? -1f : 1f, Mathf.Sign(moved), $"crank at {turn}");
+                Assert.That(Quaternion.Angle(head, Find("Head").rotation), Is.LessThan(2f));
+            }
+        }
+        finally { Object.DestroyImmediate(rider.gameObject); }
+    }
+
+    [Test]
+    public void Rock_IsForSprintsOnTheStraights()
+    {
+        Assert.AreEqual(0f, Cornering.Rock(1f, 90f, 0f), "riding on target");
+        Assert.AreEqual(1f, Cornering.Rock(1.5f, 100f, 0f), "an attack");
+        Assert.AreEqual(0f, Cornering.Rock(1.5f, 100f, -18f), "leaning through a corner");
+        Assert.AreEqual(0f, Cornering.Rock(1.5f, 0f, 0f), "not pedaling");
+    }
+
     [TestCase("furnace", 5f)]
     [TestCase("blue-hour", 5f)]
     [TestCase("violet-heights", 5f)]

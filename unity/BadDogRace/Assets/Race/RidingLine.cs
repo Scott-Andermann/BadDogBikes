@@ -98,4 +98,8 @@ public static class Cornering
     /// Degrees a bike leans to balance a turn at this speed. Right is positive.
     public static float Lean(float metersPerSecond, float bend) =>
         Mathf.Clamp(Mathf.Atan(metersPerSecond * metersPerSecond * bend / Gravity) * Mathf.Rad2Deg, -MostLean, MostLean);
+
+    /// How much a rider throws the bike from side to side, 0 to 1. It starts just above a steady effort and stops in corners.
+    public static float Rock(float effort, float cadence, float lean) =>
+        Mathf.InverseLerp(1.05f, 1.4f, effort) * Mathf.InverseLerp(30f, 60f, cadence) * Mathf.InverseLerp(12f, 4f, Mathf.Abs(lean));
 }

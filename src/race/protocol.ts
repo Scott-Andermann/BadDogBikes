@@ -27,7 +27,8 @@ export type RigMsg = {
   rivals: { dog: RigPart; bike: RigPart; head: RigPart; tint: string }[]
 }
 
-export type RivalFrame = { meters: number; cadence: number; wide: boolean }
+/** `effort` is a share of the rider's FTP; Unity rocks the bike of a rider who sprints. */
+export type RivalFrame = { meters: number; cadence: number; effort: number; wide: boolean }
 
 export type FrameMsg = {
   v: 2
@@ -111,7 +112,7 @@ export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[]): Ri
 
 /** The one Rival beside the Dog in a Ride, or nobody. */
 export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'inLine' | 'wide'> =>
-  ({ rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }], inLine: false, wide: false })
+  ({ rivals: meters === null ? [] : [{ meters, cadence: 88, effort: 1, wide: false }], inLine: false, wide: false })
 
 /** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
 export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
