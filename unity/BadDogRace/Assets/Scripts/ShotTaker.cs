@@ -4,6 +4,7 @@ using System.IO;
 using UnityEngine;
 
 /// For visual checks: run a player with `-raceShots <dir>` to save screenshots during the attract loop, then quit.
+/// Add `-raceClip <meters>` to save 10 seconds of riding from there instead, as 30 frames a second.
 public class ShotTaker : MonoBehaviour
 {
     static readonly float[] Times = { 2f, 6f, 8f, 14f, 24.5f, 26f, 40f };
@@ -28,6 +29,18 @@ public class ShotTaker : MonoBehaviour
         var start = Time.time;
         var director = FindAnyObjectByType<RaceDirector>();
         yield return null;
+        var clip = Array.IndexOf(Environment.GetCommandLineArgs(), "-raceClip");
+        if (clip >= 0)
+        {
+            director.Seek(float.Parse(Environment.GetCommandLineArgs()[clip + 1], System.Globalization.CultureInfo.InvariantCulture));
+            for (var n = 0; n < 600; n++)
+            {
+                yield return null;
+                if (n % 2 == 0) Save(Camera.main, 430, 900, Path.Combine(dir, $"clip-{n / 2:D3}.png"));
+            }
+            Application.Quit();
+            yield break;
+        }
         if (director && director.Track is { Shortcuts: { Length: 0 } } route)
         {
             // A route is long: visit its climb, hairpin and Speed Trap board instead of waiting for the attract ride to get there.
