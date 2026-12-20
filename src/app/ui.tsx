@@ -12,12 +12,13 @@ export function Panel({ children, style }: { children: ReactNode; style?: ViewSt
   return <View style={[s.panel, style]}>{children}</View>
 }
 
-export function Button({ label, onPress, kind = 'primary', disabled, style }: {
-  label: string; onPress: () => void; kind?: 'primary' | 'secondary'; disabled?: boolean; style?: ViewStyle
+export function Button({ label, accessibilityLabel, onPress, kind = 'primary', disabled, style }: {
+  label: string; accessibilityLabel?: string; onPress: () => void; kind?: 'primary' | 'secondary'; disabled?: boolean; style?: ViewStyle
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

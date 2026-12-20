@@ -7,14 +7,14 @@ import { upgradeArt } from '../design/upgradeArt'
 import { streakMultiplier } from '../progression/rep'
 import { exportRideFit } from './exportRideFit'
 import type { RideReport, RideResult } from './profile'
-import { RankUp, RepPanel } from './repPanels'
+import { RankUp, RepPanel, TestDuePanel } from './repPanels'
 import { Button, GradeBadge, H, IconRow, P, Panel } from './ui'
 
 const note = { color: color.secondary, fontSize: 13 } as const
 
-type Props = { ride: RideResult; report: RideReport; onKennel: () => void; onHome: () => void }
+type Props = { ride: RideResult; report: RideReport; testDue: boolean; onRampTest: () => void; onKennel: () => void; onHome: () => void }
 
-export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
+export function SummaryScreen({ ride, report, testDue, onRampTest, onKennel, onHome }: Props) {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
   const exportFit = async (recording: RideRecording) => {
@@ -32,6 +32,15 @@ export function SummaryScreen({ ride, report, onKennel, onHome }: Props) {
       <P dim>{ride.minutesRidden} min ridden · {passes}/{ride.records.length} Passes{ride.forfeited ? ' · earned Rewards kept, no Depth' : ''}</P>
 
       <RankUp report={report} onKennel={onKennel} />
+
+      {report.newOffers.some((o) => o.bonus) && (
+        <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
+          <H>Depth {report.depthAfter} reached</H>
+          <P>You earned a bonus prize: pick new gear in the Kennel.</P>
+          <Button label="Choose now" onPress={onKennel} />
+        </Panel>
+      )}
+      {testDue && <TestDuePanel onRampTest={onRampTest} />}
 
       <Panel>
         <H size="sub">Challenges</H>

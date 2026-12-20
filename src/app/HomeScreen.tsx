@@ -5,9 +5,11 @@ import { color, displayFont, radius, space, touch } from '../design/theme'
 import { RigStage } from '../kennel/RigStage'
 import { signatures } from '../kennel/signatures'
 import { item, type Slot } from '../progression/catalog'
-import { chainBreaksAfter, currentChain } from '../progression/chain'
+import { currentChain, ridesThisWeek } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
-import type { Profile } from './profile'
+import { tuning } from '../progression/tuning'
+import { ftpTestDue, type Profile } from './profile'
+import { TestDuePanel } from './repPanels'
 import { localDay } from './storage'
 import { Bar, Button, Icon, IconRow, ItemPicture, s, slotLabel } from './ui'
 
@@ -17,17 +19,19 @@ type Props = {
   onKennel: (slot: Slot) => void
   onRampTest: () => void
   onEditFtp: () => void
+  onChainGoal: (goal: number) => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
 
 const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 
-export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, onDemo }: Props) {
+export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, onChainGoal, onDemo }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const [demoOpen, setDemoOpen] = useState(false)
   const today = localDay(profile.dayOffset)
   const offers = profile.pendingOffers.length
+  const goal = profile.chainGoal
   const tested = profile.ftpSource === 'tested'
   const ftpNote = tested ? 'Tested' : profile.ftpSource === 'estimated' ? 'From weight' : 'Entered'
 
@@ -62,6 +66,8 @@ export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, o
           </Pressable>
         )}
 
+        {ftpTestDue(profile) && <TestDuePanel onRampTest={onRampTest} />}
+
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           {slots.map((slot) => {
             const id = profile.rig[slot]
@@ -84,6 +90,16 @@ export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, o
             <Text style={{ color: color.secondary, fontSize: 14 }}>{ftpNote} · Change</Text>
           </Pressable>
           <Button style={{ paddingHorizontal: space.md }} kind={tested ? 'secondary' : 'primary'} label="Ramp Test" onPress={onRampTest} />
+        </View>
+        <Text style={{ color: color.secondary, fontSize: 14 }}>Finishing a Ramp Test starts every Depth again at 1.</Text>
+
+        <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.panel, backgroundColor: color.panel }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Text style={{ flex: 1, color: color.text, fontSize: 18, fontWeight: '800' }}>Chain goal: {goal} {goal === 1 ? 'day' : 'days'} a week</Text>
+            <Button kind="secondary" style={{ paddingHorizontal: space.md }} label="−" accessibilityLabel="Lower Chain goal" disabled={goal <= tuning.chainGoal.min} onPress={() => onChainGoal(goal - 1)} />
+            <Button kind="secondary" style={{ paddingHorizontal: space.md }} label="+" accessibilityLabel="Raise Chain goal" disabled={goal >= tuning.chainGoal.max} onPress={() => onChainGoal(goal + 1)} />
+          </View>
+          <Text style={{ color: color.secondary, fontSize: 14 }}>Meet it Monday to Sunday to keep your Chain. The week a Chain starts is free, and a higher goal counts from your next week.</Text>
         </View>
 
         <View style={{ gap: space.md }}>
@@ -130,8 +146,8 @@ function RankBadge({ rep }: { rep: number }) {
 
 function ChainBadge({ profile, today }: { profile: Profile; today: string }) {
   const chain = currentChain(profile.chain, today)
-  const breaks = chainBreaksAfter(profile.chain)
-  const note = profile.chain.lastRideDay === today ? 'Ridden today ✓' : chain > 0 && breaks ? `Ride by ${breaks.slice(5)}` : 'Ride to start one'
+  const rides = ridesThisWeek(profile.chain, today)
+  const note = chain === 0 ? 'Ride to start one' : `${rides} of ${profile.chainGoal} this week${rides >= profile.chainGoal ? ' ✓' : ''}`
   return (
     <View style={{ backgroundColor: '#180F24CC', borderRadius: radius.control, padding: space.md, alignItems: 'flex-end' }}>
       <IconRow source={icons.chain}><Text style={{ color: color.text, fontWeight: '800', fontSize: 16 }}>Chain {chain}</Text></IconRow>

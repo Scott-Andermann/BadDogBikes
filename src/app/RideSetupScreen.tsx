@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, radius, regions, space } from '../design/theme'
 import { catalog, item } from '../progression/catalog'
+import { tuning } from '../progression/tuning'
 import { routeById, routes } from '../race/routes'
 import { PairingScreen, type PairedTrainer } from './PairingScreen'
 import { RaceSetup, type RaceChoice } from './RaceSetup'
@@ -112,7 +113,7 @@ export function RideSetupScreen({ profile, onBack, onWeight, onStart }: Props) {
                         <Image source={regionArt[option]} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
                         <View style={{ backgroundColor: '#180F24DD', padding: space.sm }}>
                           <Text style={{ color: regions[option].accent, fontWeight: '800', fontSize: 17 }}>{chosen ? '✓ ' : ''}{rideTypes[option].region}</Text>
-                          <P>{option} · Depth {profile.depths[option]}</P>
+                          <P>{option} · Depth {profile.depths[option]}{profile.depths[option] >= tuning.depthGoal ? ' ✓' : ` of ${tuning.depthGoal}`}</P>
                         </View>
                       </Pressable>
                     )

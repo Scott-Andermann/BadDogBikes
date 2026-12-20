@@ -18,7 +18,7 @@ import { SummaryScreen } from './src/app/SummaryScreen'
 import { RaceScreen } from './src/app/RaceScreen'
 import type { RaceChoice } from './src/app/RaceSetup'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
-import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
+import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, localDay, saveProfile } from './src/app/storage'
 import type { BuiltRide } from './src/app/ridePlan'
 import type { Slot } from './src/progression/catalog'
@@ -88,6 +88,7 @@ export default function App() {
             onRide={() => setScreen({ name: 'rideSetup' })}
             onKennel={(slot) => setScreen({ name: 'kennel', slot })}
             onRampTest={rampTest}
+            onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
             onDemo={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
@@ -186,7 +187,7 @@ export default function App() {
         return <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
       }
       case 'summary':
-        return <SummaryScreen ride={screen.ride} report={screen.report} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
+        return <SummaryScreen ride={screen.ride} report={screen.report} testDue={ftpTestDue(profile)} onRampTest={rampTest} onKennel={() => setScreen({ name: 'kennel', slot: 'dog' })} onHome={home} />
     }
   })()
 

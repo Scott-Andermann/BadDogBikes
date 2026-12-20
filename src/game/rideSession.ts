@@ -254,6 +254,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     result = {
       type: built.type,
       records: ledger.records,
+      repScale: built.repScale,
       minutesRidden: Math.round(creditedMinutes(built, riddenMs)),
       forfeited: snapshot.status === 'forfeit',
       recording: { startedAtMs, samples, pauses },
