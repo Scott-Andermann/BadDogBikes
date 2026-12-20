@@ -18,6 +18,7 @@ import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeSlope } from '../route/slope'
 import { penaltySeconds, stopCue, trapSigns, trapView, wallUp } from '../route/speedTraps'
 import type { PairedTrainer } from '../ble/sensors'
+import { CourseMinimap } from './CourseMinimap'
 import type { Profile, RaceResult } from './profile'
 import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
@@ -219,6 +220,10 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
         </View>
         <Chip>{clock(race.t)}{penalty > 0 ? ` +${penalty.toFixed(1)} s` : ''}{race.road ? ` · ${Math.round(kmh)} km/h` : ''}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
       </View>}
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm }}>
+        <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" />
+      </View>
 
       {cue && racing && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.background, opacity: darkness(start) }]} />

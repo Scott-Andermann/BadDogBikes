@@ -224,7 +224,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       </View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm }}>
-        <CourseMinimap trackId={trackId} layout={layout} track={track} />
+        <CourseMinimap courseId={trackId} meters={track.dogMeters} lane={track.lane} />
       </View>
 
       {paused ? (

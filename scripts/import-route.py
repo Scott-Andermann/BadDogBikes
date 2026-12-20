@@ -48,18 +48,15 @@ def write_catalog(stage, routes):
     write_json(stage / REGISTRY.name, routes)
     imports = ['// Written by scripts/import-route.py']
     bindings = []
-    lines = []
     for index, route in enumerate(routes):
         binding = f'route{index}'
-        path = json.dumps(f"../../assets/runtime/{route['folder']}/layout.json")
-        imports.append(f'import {binding} from {path}')
+        for name, file in ((binding, 'layout'), (f'line{index}', 'racing-line')):
+            path = json.dumps(f"../../assets/runtime/{route['folder']}/{file}.json")
+            imports.append(f'import {name} from {path}')
         bindings.append(binding)
-        path = json.dumps(f"../../assets/runtime/{route['folder']}/racing-line.json")
-        imports.append(f'import line{index} from {path}')
-        lines.append(f"{json.dumps(route['id'])}: line{index}")
+    lines = ', '.join(f"{json.dumps(route['id'])}: line{index}" for index, route in enumerate(routes))
     imports.append(f"\nexport const routeLayouts = [{', '.join(bindings)}]")
-    imports.append('/** The road of each Route, by id. Points are in meters, north up. */')
-    imports.append('export const routeLines: Record<string, { closed: boolean; points: number[][] }> = {' + ''.join(f'\n  {line},' for line in lines) + ('\n' if lines else '') + '}\n')
+    imports.append(f'export const routeLines = {{ {lines} }}\n' if routes else 'export const routeLines = {}\n')
     (stage / GENERATED.name).write_text('\n'.join(imports), encoding='utf-8')
 
 

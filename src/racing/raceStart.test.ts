@@ -1,7 +1,15 @@
 import { routes } from '../race/routes'
 import { penaltySeconds, wallUp } from '../route/speedTraps'
 import { createRouteRace, dogOf, raceOver, stepRace, trapRider } from './raceSim'
-import { darkness, endWarmup, startOf, stepStart, warmupDuration, warmupFor, type RaceStart } from './raceStart'
+import {
+  darkness,
+  endWarmup,
+  startOf,
+  stepStart,
+  warmupDuration,
+  warmupFor,
+  type RaceStart,
+} from './raceStart'
 
 /** Steps until the phase changes, and says how long that took. */
 function ride(s: RaceStart): { s: RaceStart; seconds: number } {
