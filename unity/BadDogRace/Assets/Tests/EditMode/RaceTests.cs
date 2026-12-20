@@ -352,18 +352,34 @@ public class RaceTests
         RaceMessages.FrameReceived += Keep;
         try
         {
-            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1,\"rivals\":[{\"meters\":20}]}");
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1,\"spillTrap\":2,\"rivals\":[{\"meters\":20}]}");
             received = 0.1f;
-            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1.1,\"rivals\":[{\"meters\":21,\"spill\":\"flat\",\"spillAge\":0,\"spillRepair\":15}]}");
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1.1,\"spillTrap\":2,\"rivals\":[{\"meters\":21,\"spill\":\"flat\",\"spillAge\":0,\"spillRepair\":15,\"spillTrap\":3}]}");
         }
         finally { RaceMessages.FrameReceived -= Keep; }
         var between = buffer.Sample(0.05f);
         Assert.AreEqual("spinout", between.spill);
         Assert.AreEqual(1.05f, between.spillAge, 1e-4f);
+        Assert.AreEqual(2, between.spillTrap);
         Assert.IsTrue(string.IsNullOrEmpty(between.rivals[0].spill));
+        Assert.AreEqual(0, between.rivals[0].spillTrap);
         var rival = buffer.Sample(0.1f).rivals[0];
         Assert.AreEqual("flat", rival.spill);
         Assert.AreEqual(15f, rival.spillRepair);
+        Assert.AreEqual(3, rival.spillTrap);
+    }
+
+    [TestCase(-1f)]
+    [TestCase(1f)]
+    public void SpillMoves_FollowTheTurn(float side)
+    {
+        var road = new SplinePath(new[] { Vector3.zero, Vector3.forward * 12f, new Vector3(side * 10f, 0f, 18f) }, closed: false);
+        var turn = SpillMoves.TurnDirection(road, 12f);
+        var spin = SpillMoves.At("spinout", 0.9f, 0f, false, turn);
+        var fall = SpillMoves.At("wipeout", 1f, 0f, false, turn);
+        Assert.AreEqual(side * 180f, spin.yaw, 1e-3f);
+        Assert.AreEqual(-side * 72f, fall.roll, 1e-3f);
+        Assert.AreEqual(side * 0.62f, fall.dogOffset.x, 1e-3f);
     }
 
     [Test]

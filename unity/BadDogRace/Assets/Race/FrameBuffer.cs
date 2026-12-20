@@ -37,12 +37,15 @@ public class FrameBuffer
                 var before = a.rivals[i];
                 var after = b.rivals[i];
                 f.rivals[i].meters = Mathf.Lerp(before.meters, after.meters, k);
+                f.rivals[i].spillTrap = before.spillTrap;
                 (f.rivals[i].spill, f.rivals[i].spillAge, f.rivals[i].spillRepair) =
-                    Spill(before.spill, before.spillAge, before.spillRepair, after.spill, after.spillAge, after.spillRepair, k);
+                    Spill(before.spill, before.spillAge, before.spillRepair, after.spill, after.spillAge, after.spillRepair,
+                        before.spillTrap == after.spillTrap, k);
             }
         }
+        f.spillTrap = a.spillTrap;
         (f.spill, f.spillAge, f.spillRepair) =
-            Spill(a.spill, a.spillAge, a.spillRepair, b.spill, b.spillAge, b.spillRepair, k);
+            Spill(a.spill, a.spillAge, a.spillRepair, b.spill, b.spillAge, b.spillRepair, a.spillTrap == b.spillTrap, k);
         f.hasFinish = a.hasFinish;
         f.finishMeters = a.hasFinish && b.hasFinish ? Mathf.Lerp(a.finishMeters, b.finishMeters, k) : a.finishMeters;
         f.finishShortcutIndex = a.finishShortcutIndex;
@@ -51,9 +54,9 @@ public class FrameBuffer
         return f;
     }
 
-    static (string, float, float) Spill(string kind, float age, float repair, string next, float nextAge, float nextRepair, float k)
+    static (string, float, float) Spill(string kind, float age, float repair, string next, float nextAge, float nextRepair, bool sameTrap, float k)
     {
-        if (kind == next && nextAge >= age)
+        if (sameTrap && kind == next && nextAge >= age)
             return (kind, Mathf.Lerp(age, nextAge, k), Mathf.Lerp(repair, nextRepair, k));
         return (kind, age, repair);
     }

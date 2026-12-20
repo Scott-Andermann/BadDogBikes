@@ -6,6 +6,7 @@ export type SpillKind = 'fishtail' | 'spinout' | 'wipeout' | BikeIssue
 
 export type Spill = {
   kind: SpillKind
+  trapIndex: number
   /** Speed in m/s going in, and what is left of it after the slide. */
   from: number
   to: number
@@ -18,7 +19,8 @@ export type Spill = {
 export const isIssue = (kind: SpillKind): kind is BikeIssue => kind === 'flat' || kind === 'chain'
 
 /** What a corner taken `overKmh` above its target leads to, or null within the tolerance. */
-export function spillFor(overKmh: number, speedKmh: number, targetKmh: number): Spill | null {
+export function spillFor(trapIndex: number, speedKmh: number, targetKmh: number): Spill | null {
+  const overKmh = speedKmh - targetKmh
   if (overKmh <= t.toleranceKmh) return null
   // Either issue is as likely. It follows from the speed, so the same Race always goes the same way.
   const issue: BikeIssue = Math.floor(speedKmh * 1000) % 2 === 0 ? 'flat' : 'chain'
@@ -37,7 +39,14 @@ export function spillFor(overKmh: number, speedKmh: number, targetKmh: number): 
         ? t.spinoutSpeed
         : 0
   const from = speedKmh / 3.6
-  return { kind, from, to: Math.min(from, to), age: 0, repair: isIssue(kind) ? t.repairSeconds : 0 }
+  return {
+    kind,
+    trapIndex,
+    from,
+    to: Math.min(from, to),
+    age: 0,
+    repair: isIssue(kind) ? t.repairSeconds : 0,
+  }
 }
 
 /**

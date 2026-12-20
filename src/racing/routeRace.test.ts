@@ -44,7 +44,7 @@ describe('a Race on a Route', () => {
   it('lets the pack ride past someone who is down, without a Draft or a queue', () => {
     const flat = { ...sizzle, traps: [], slopes: sizzle.slopes.map(() => 0) }
     const r = createRouteRace(flat, 1, rider, 1)
-    const spill = { kind: 'flat' as const, from: 0, to: 0, age: 5, repair: 15 }
+    const spill = { kind: 'flat' as const, trapIndex: 0, from: 0, to: 0, age: 5, repair: 15 }
     const [dog, rival] = r.racers as [Racer, Racer]
     const down = { ...dog, meters: 510, traps: { ...dog.traps, spill } }
     const coming = { ...rival, meters: 500, speed: 10 }
@@ -72,7 +72,7 @@ describe('a Race on a Route', () => {
   it('pauses a repair for low-power pedaling on a trainer', () => {
     const r = createRouteRace(sizzle, 1, rider, 1, true)
     const dog = dogOf(r)
-    const spill = { kind: 'chain' as const, age: 5, from: 0, to: 0, repair: 10 }
+    const spill = { kind: 'chain' as const, trapIndex: 0, age: 5, from: 0, to: 0, repair: 10 }
     const repairing = { ...r, racers: [{ ...dog, traps: { ...dog.traps, spill } }] }
     const pedaling = stepRace(repairing, 0.1, 0.05, 60)
     expect(dogOf(pedaling).traps.spill?.repair).toBe(10)

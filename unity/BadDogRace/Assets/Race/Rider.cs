@@ -130,11 +130,11 @@ public class Rider : MonoBehaviour
     public void Lean(float degrees) =>
         SetPose(new DogPose { roll = -degrees, headRoll = degrees * 0.4f, headYaw = degrees * 0.7f });
 
-    public void RidePose(float lean, string spill, float age, float repair, bool reducedMotion)
+    public void RidePose(float lean, string spill, float age, float repair, bool reducedMotion, float turn)
     {
         if (SpillMoves.Active(spill))
         {
-            SetPose(SpillMoves.At(spill, age, repair, reducedMotion));
+            SetPose(SpillMoves.At(spill, age, repair, reducedMotion, turn));
             if (!reducedMotion && age < 0.5f && (spill != lastSpill || age < lastSpillAge))
                 Burst.Dust(transform.position - transform.forward * 0.55f);
         }

@@ -133,7 +133,7 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
   const kmh = s.speed * 3.6
   for (let trap = trapAt(s, next); trap; trap = trapAt(s, next)) {
     if (s.meters >= trap.cornerMeters) {
-      const fresh = spillFor(kmh - trap.targetKmh, kmh, trap.targetKmh)
+      const fresh = spillFor(next, kmh, trap.targetKmh)
       // One Spill at a time: sliding through the next corner doesn't start another.
       if (fresh) spill ??= fresh
       results = [

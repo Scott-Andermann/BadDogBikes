@@ -44,6 +44,7 @@ public class RaceDirector : MonoBehaviour
     Light sun;
     ShortcutGate[] gates;
     TrapBanner[] banners;
+    float[] spillTurns;
     float bannerCorner;
     ChallengeFinishLine finishLine;
     Rider dog;
@@ -186,6 +187,7 @@ public class RaceDirector : MonoBehaviour
         if (banners != null) foreach (var old in banners) Destroy(old.gameObject);
         var layout = Resources.Load<TextAsset>($"Tracks/{trackName}/layout"); // Routes only
         banners = TrapBanner.BuildAll(track, layout ? layout.text : null, world.transform, corner);
+        spillTurns = banners.Select(banner => SpillMoves.TurnDirection(track.Main, banner.Meters)).ToArray();
     }
 
     void OnRig(RaceMessages.Rig rig)
@@ -239,12 +241,15 @@ public class RaceDirector : MonoBehaviour
     static Pose Steer(Pose p, float swingSpeed, float speed) =>
         new Pose(p.position, p.rotation * Quaternion.Euler(0f, Mathf.Atan2(swingSpeed, Mathf.Max(speed, 4f)) * Mathf.Rad2Deg, 0f));
 
-    Pose SpillPose(int i, Pose pose, string kind, float age, float repair)
+    float SpillTurn(int trap) => trap > 0 && spillTurns.Length > 0 ? spillTurns[(trap - 1) % spillTurns.Length] : 1f;
+
+    Pose SpillPose(int i, Pose pose, string kind, float age, float repair, float turn)
     {
         var share = SpillMoves.Roadside(kind, age, repair);
         if (share == 0f) return pose;
         var meters = spots[i].meters;
-        var side = Mathf.Lerp(pack.Side(i, meters), track.OnRoad(track.WidthMeters), share);
+        var shoulder = track.DogLane + track.OnRoad(-turn * track.WidthMeters);
+        var side = Mathf.Lerp(pack.Side(i, meters), shoulder, share);
         pose.position = RaceTrack.Offset(track.Main.PoseAt(meters), side).position;
         return pose;
     }
@@ -304,9 +309,10 @@ public class RaceDirector : MonoBehaviour
         if (speed > 60f) speed = 0f; // a teleport, e.g. the first frame
         lastDogPos = pose.position;
         var lean = dogBalance.Lean(f.dogMeters, bend, pack.SwingSpeed(0), snap);
-        var steered = dogDown ? SpillPose(0, pose, f.spill, f.spillAge, f.spillRepair) : Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
+        var spillTurn = SpillTurn(f.spillTrap);
+        var steered = dogDown ? SpillPose(0, pose, f.spill, f.spillAge, f.spillRepair, spillTurn) : Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
         dog.transform.SetPositionAndRotation(steered.position, steered.rotation);
-        dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion);
+        dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion, spillTurn);
         dog.Animate(dogDown ? 0f : f.cadence, speed, f.reducedMotion || dogDown);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
@@ -334,9 +340,10 @@ public class RaceDirector : MonoBehaviour
                 r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
                 r.pose = Ride(i + 1, f, out var turn);
                 var rivalLean = r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap);
-                r.pose = down ? SpillPose(i + 1, r.pose, state.spill, state.spillAge, state.spillRepair) : Steer(r.pose, pack.SwingSpeed(i + 1), r.balance.Speed);
+                var rivalTurn = SpillTurn(state.spillTrap);
+                r.pose = down ? SpillPose(i + 1, r.pose, state.spill, state.spillAge, state.spillRepair, rivalTurn) : Steer(r.pose, pack.SwingSpeed(i + 1), r.balance.Speed);
                 r.rider.transform.SetPositionAndRotation(r.pose.position, r.pose.rotation);
-                r.rider.RidePose(rivalLean, state.spill, state.spillAge, state.spillRepair, f.reducedMotion);
+                r.rider.RidePose(rivalLean, state.spill, state.spillAge, state.spillRepair, f.reducedMotion, rivalTurn);
                 r.rider.Animate(down ? 0f : state.cadence, r.balance.Speed, f.reducedMotion || down);
             }
             else

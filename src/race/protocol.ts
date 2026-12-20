@@ -31,8 +31,9 @@ export type RigMsg = {
 }
 
 /** A Spill for Unity to draw, with the seconds since it began. Left out while riding. */
-export type SpillFrame = { spill?: SpillKind; spillAge?: number; spillRepair?: number }
-export const spillFrame = ({ spill }: TrapState): SpillFrame => (spill ? { spill: spill.kind, spillAge: spill.age, spillRepair: spill.repair } : {})
+export type SpillFrame = { spill?: SpillKind; spillAge?: number; spillRepair?: number; spillTrap?: number }
+// Trap number starts at 1 and counts across laps. Unity reads 0 if an older app omits it.
+export const spillFrame = ({ spill }: TrapState): SpillFrame => (spill ? { spill: spill.kind, spillAge: spill.age, spillRepair: spill.repair, spillTrap: spill.trapIndex + 1 } : {})
 
 export type RivalFrame = { meters: number; cadence: number; wide: boolean } & SpillFrame
 

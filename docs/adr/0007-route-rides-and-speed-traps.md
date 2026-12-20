@@ -21,6 +21,8 @@ This is one belt-driven trainer, and 15% is extrapolated from 6%. Other trainers
 
 A banner hangs over each corner's entry with the target on it. It is dim until the warning, amber while the rider is too fast, flashing red once they have to stop pedaling (steady red with Reduce Motion), and green once they are slow enough. Riding under it sets off a green burst for a cleared trap or a red one for a Spill. The app sends each rider's Spill and the banner state. Unity draws the poses and uses gentler movement with Reduce Motion.
 
+Spinouts and wipeouts turn into the bend and slide toward its outside shoulder. Each Spill keeps the corner that started it, so the pose keeps its direction as the rider slides.
+
 The braking point moves with the rider's speed, so it can't be painted on the road. A block in the middle of the screen counts down the last five seconds to it, then says to stop pedaling (`stopCue`). It is visual only: the phone is on the bike, where a buzz would not be felt.
 
 ## Racing on a Route

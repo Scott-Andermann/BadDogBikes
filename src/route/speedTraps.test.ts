@@ -1,4 +1,5 @@
 import { routeById, routes, type RouteLayout, type SpeedTrap } from '../race/routes'
+import { routeFrame } from '../race/protocol'
 import { startRoute, stepRoute, type RouteState } from './routeSim'
 import { nearTrap, stopCue, trapSigns, trapView, wallUp } from './speedTraps'
 
@@ -261,6 +262,7 @@ describe('a Spill', () => {
     expect(s.traps.results).toHaveLength(2)
     expect(s.traps.spill!.age).toBeGreaterThan(0.9)
     expect(s.traps.results[1]!.spill).toBe(s.traps.spill!.kind)
+    expect(routeFrame(s, false).spillTrap).toBe(1)
   })
 
   it('can slide across the finish line', () => {
