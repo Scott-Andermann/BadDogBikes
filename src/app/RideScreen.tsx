@@ -19,6 +19,7 @@ import { ridingMultiplier, type Profile, type RideResult } from './profile'
 import { rideTypes, type BuiltRide } from './ridePlan'
 import type { PairedTrainer } from './PairingScreen'
 import { driveRideClock } from './rideClock'
+import { CourseMinimap } from './CourseMinimap'
 import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
 import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, H, Icon, IconRow, P } from './ui'
@@ -220,6 +221,10 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           {shieldsLeft > 0 && <><Icon source={upgradeArt['streak-keeper']} /><Text style={chipText}>{shieldsLeft}</Text></>}
           {owned.filter((id) => id !== 'streak-keeper').map((id, i) => <Icon key={i} source={upgradeArt[id]} />)}
         </View>
+      </View>
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm }}>
+        <CourseMinimap trackId={trackId} layout={layout} track={track} />
       </View>
 
       {paused ? (
