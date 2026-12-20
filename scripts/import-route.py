@@ -50,10 +50,13 @@ def write_catalog(stage, routes):
     bindings = []
     for index, route in enumerate(routes):
         binding = f'route{index}'
-        path = json.dumps(f"../../assets/runtime/{route['folder']}/layout.json")
-        imports.append(f'import {binding} from {path}')
+        for name, file in ((binding, 'layout'), (f'line{index}', 'racing-line')):
+            path = json.dumps(f"../../assets/runtime/{route['folder']}/{file}.json")
+            imports.append(f'import {name} from {path}')
         bindings.append(binding)
-    imports.append(f"\nexport const routeLayouts = [{', '.join(bindings)}]\n")
+    lines = ', '.join(f"{json.dumps(route['id'])}: line{index}" for index, route in enumerate(routes))
+    imports.append(f"\nexport const routeLayouts = [{', '.join(bindings)}]")
+    imports.append(f'export const routeLines = {{ {lines} }}\n' if routes else 'export const routeLines = {}\n')
     (stage / GENERATED.name).write_text('\n'.join(imports), encoding='utf-8')
 
 

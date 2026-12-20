@@ -1,10 +1,15 @@
 import blueHour from '../../assets/runtime/track-blue-hour/v1/racing-line.json'
 import furnace from '../../assets/runtime/track-furnace/v4/racing-line.json'
 import violetHeights from '../../assets/runtime/track-violet-heights/v1/racing-line.json'
-import type { TrackId } from './layouts'
-import type { TrackLayout, TrackState } from './trackProgress'
+import { layouts, type TrackId } from './layouts'
+import type { RaceTrackId } from './protocol'
+import { routeLines } from './routes.generated'
+import type { TrackState } from './trackProgress'
 
-const lines = { furnace, 'blue-hour': blueHour, 'violet-heights': violetHeights }
+/** The shape of one lap, or of a whole Route that is not a loop. */
+type Line = { closed: boolean; points: number[][]; shortcuts: { points: number[][] }[] }
+const trackLines: Record<TrackId, Line> = { furnace, 'blue-hour': blueHour, 'violet-heights': violetHeights }
+const lines: Record<string, Line | undefined> = { ...routeLines, ...trackLines }
 
 type Point = { x: number; y: number; height: number; meters: number; run: number }
 type Path = { points: Point[]; length: number }
@@ -69,10 +74,14 @@ function pointAt({ points, length }: Path, fraction: number): Point {
   }
 }
 
-export function buildCourseMap(id: TrackId, layout: TrackLayout, width: number, height: number, profileHeight: number) {
+/** `withShortcuts` is for a Ride: a Race and a Route Ride stay on the main road. Null for a course with no drawn line. */
+export function buildCourseMap(id: RaceTrackId, withShortcuts: boolean, width: number, height: number, profileHeight: number) {
   const line = lines[id]
-  const main = measure(line.points, true)
-  const shortcuts = line.shortcuts.map((cut) => measure(cut.points, false))
+  if (!line) return null
+  const main = measure(line.points, line.closed)
+  const lapLength = layouts[id as TrackId]?.lapMeters ?? main.length
+  const cuts = withShortcuts ? (layouts[id as TrackId]?.shortcuts ?? []) : []
+  const shortcuts = cuts.map((_, i) => measure(line.shortcuts[i]!.points, false))
   const bounds = [main, ...shortcuts].flatMap((path) => path.points)
   const minX = Math.min(...bounds.map(({ x }) => x))
   const maxX = Math.max(...bounds.map(({ x }) => x))
@@ -88,19 +97,21 @@ export function buildCourseMap(id: TrackId, layout: TrackLayout, width: number, 
   const maxHeight = Math.max(...bounds.map((point) => point.height))
   const heightRange = Math.max(1, maxHeight - minHeight)
   const elevation = (meters: number, altitude: number): MapPoint => ({
-    x: 12 + (meters / layout.lapMeters) * (width - 24),
+    x: 12 + (meters / lapLength) * (width - 24),
     y: profileHeight - 7 - ((altitude - minHeight) / heightRange) * (profileHeight - 14),
   })
 
   const segments: MapSegment[] = []
-  const profile: MapSegment[] = []
+  /** The main road, then each Shortcut in layout order. */
+  const profiles: MapSegment[][] = []
   for (const [index, path] of [main, ...shortcuts].entries()) {
-    const cut = layout.shortcuts[index - 1]
+    const cut = cuts[index - 1]
     const entry = cut?.entryMeters ?? 0
-    const exit = cut?.exitMeters ?? layout.lapMeters
+    const exit = cut?.exitMeters ?? lapLength
     const profilePoint = (point: Point) => elevation(entry + (exit - entry) * point.meters / path.length, point.height)
     // Sample the authored line by distance to keep the HUD's view count bounded.
-    const count = Math.ceil(path.length / (path === main ? 50 : 20))
+    const count = path === main ? Math.min(160, Math.ceil(path.length / 10)) : Math.ceil(path.length / 20)
+    const profile: MapSegment[] = []
     let from = pointAt(path, 0)
     for (let i = 1; i <= count; i++) {
       const to = pointAt(path, i / count)
@@ -110,27 +121,35 @@ export function buildCourseMap(id: TrackId, layout: TrackLayout, width: number, 
       profile.push({ from: profilePoint(from), to: profilePoint(to), tint })
       from = to
     }
+    profiles.push(profile)
   }
 
-  const start = project(pointAt(main, 0))
-  const ahead = project(pointAt(main, 0.001))
-  const finishAngle = Math.atan2(ahead.y - start.y, ahead.x - start.x) + Math.PI / 2
+  const checkeredAt = (at: number, before: number, after: number) => {
+    const a = project(pointAt(main, before))
+    const b = project(pointAt(main, after))
+    return { ...project(pointAt(main, at)), angle: Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2 }
+  }
+  const start = checkeredAt(0, 0, 0.001)
 
   return {
     segments,
-    profile,
-    start,
-    finishAngle,
-    rider({ dogMeters, lane }: TrackState) {
-      const lapMeters = dogMeters % layout.lapMeters
+    profile: { main: profiles[0]!, shortcuts: profiles.slice(1) },
+    /** One line on a lap. A Route that is not a loop starts and finishes in different places. */
+    checkered: line.closed ? [start] : [start, checkeredAt(1, 0.999, 1)],
+    rider({ dogMeters, lane }: Pick<TrackState, 'dogMeters' | 'lane'>) {
+      // A Race lines up behind the start, at negative meters.
+      const ridden = Math.max(0, dogMeters)
+      const lapMeters = line.closed ? ridden % lapLength : Math.min(ridden, lapLength)
       let point: Point
+      let shortcut: number | null = null
       if (lane && dogMeters >= lane.entryAbs && dogMeters < lane.exitAbs) {
         const progress = (dogMeters - lane.entryAbs) / (lane.exitAbs - lane.entryAbs)
         point = pointAt(shortcuts[lane.index]!, progress)
+        shortcut = lane.index
       } else {
-        point = pointAt(main, lapMeters / layout.lapMeters)
+        point = pointAt(main, lapMeters / lapLength)
       }
-      return { map: project(point), profile: elevation(lapMeters, point.height) }
+      return { map: project(point), profile: elevation(lapMeters, point.height), shortcut }
     },
   }
 }
