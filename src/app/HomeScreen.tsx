@@ -17,12 +17,13 @@ type Props = {
   onKennel: (slot: Slot) => void
   onRampTest: () => void
   onEditFtp: () => void
+  onHistory: () => void
   onDemo: (action: 'nextDay' | 'skipDays' | 'addRep' | 'reset') => void
 }
 
 const slots: Slot[] = ['dog', 'bike', 'head', 'neck', 'trail']
 
-export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, onDemo }: Props) {
+export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, onHistory, onDemo }: Props) {
   const { width, height } = useWindowDimensions()
   const wide = width >= 860
   const [demoOpen, setDemoOpen] = useState(false)
@@ -103,6 +104,7 @@ export function HomeScreen({ profile, onRide, onKennel, onRampTest, onEditFtp, o
 
       <View style={{ padding: space.lg, paddingTop: space.md, gap: space.sm, backgroundColor: color.background }}>
         <Button label="Ride" onPress={onRide} style={{ minHeight: 64 }} />
+        <Button kind="secondary" label="Ride history" onPress={onHistory} />
       </View>
     </>
   )

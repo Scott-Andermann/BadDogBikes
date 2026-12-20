@@ -21,6 +21,10 @@ _Avoid_: Workout, program
 **FTP**:
 The rider's functional threshold power in watts, used to turn the Plan's zones into absolute targets.
 
+**Ride history**:
+The list of every finished or Forfeited Ride, kept on the phone only. A Ride recorded from a trainer keeps its FIT file there for export. Resetting the save leaves it alone.
+_Avoid_: Log, activity feed
+
 **Ramp Test**:
 A special Ride that measures FTP.
 _Avoid_: FTP test, assessment
