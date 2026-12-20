@@ -9,6 +9,7 @@
     "test": "jest",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "unity:ios": "bash scripts/build-unity-ios.sh",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "format:check": "prettier --check ."
   },
