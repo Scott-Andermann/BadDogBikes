@@ -61,11 +61,10 @@ export function useTrapSounds(enabled: boolean, voice = false) {
           })
           return () => subscription.remove()
         },
-      }, () => {
-        // A failed preparation can otherwise leave the same cue at the head of the queue.
-        queue.start(cue)
+      }, (result) => {
+        if (result === 'preparation-failed') queue.preparationFailed(cue)
         current = undefined
-        if (warningDue()) playNext()
+        if (queue.hasNewWarning(cue)) playNext()
         else timer = setTimeout(playNext, cueGapMs)
       }, Platform.OS === 'web' ? clipLengthMs + cueGapMs : nativeTimeoutMs)
       current = {

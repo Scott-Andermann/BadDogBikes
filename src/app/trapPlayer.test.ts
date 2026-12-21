@@ -44,6 +44,7 @@ it('does not start a clip whose preparation finishes after the timeout', async (
     await Promise.resolve()
     expect(start).not.toHaveBeenCalled()
     expect(done).toHaveBeenCalledTimes(1)
+    expect(done).toHaveBeenCalledWith('preparation-failed')
   } finally {
     jest.useRealTimers()
   }

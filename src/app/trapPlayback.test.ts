@@ -92,3 +92,26 @@ it.each(['cleared', 'upcoming'] as const)('plays the next warning after a stalle
     jest.useRealTimers()
   }
 })
+
+it('retries a warning whose preparation fails once, then lets the next cue proceed', async () => {
+  const queue = createTrapPlaybackQueue()
+  queue.observe(judgeTraps({ ...rider, meters: 301 }))
+  const warning = queue.peek()!
+  expect(warning.sound).toBe('upcoming')
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const completed = new Promise<void>((resolve) => {
+      playTrapClip({
+        prepare: async () => { throw new Error('Player unavailable') },
+        start: () => queue.start(warning),
+        stop() {},
+        onFinish: () => () => {},
+      }, (result) => {
+        if (result === 'preparation-failed') queue.preparationFailed(warning)
+        resolve()
+      }, 800)
+    })
+    await completed
+    expect(queue.peek()?.sound).toBe(attempt === 0 ? 'upcoming' : 'cleared')
+  }
+})

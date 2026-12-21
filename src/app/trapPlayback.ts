@@ -5,6 +5,7 @@ type Cue = { sound: TrapSound; approachIndex?: number }
 export function createTrapPlaybackQueue() {
   const track = createTrapCueTracker()
   const pending: Cue[] = []
+  const failedOnce = new WeakSet<Cue>()
   let warningIndex: number | undefined
   const peek = () => pending.find((cue) =>
     cue.approachIndex !== undefined && cue.approachIndex === warningIndex,
@@ -26,6 +27,12 @@ export function createTrapPlaybackQueue() {
     hasNewWarning(current: Cue): boolean {
       const next = peek()
       return next?.sound === 'upcoming' && next !== current
+    },
+    preparationFailed(cue: Cue) {
+      const index = pending.indexOf(cue)
+      if (index === -1) return
+      if (failedOnce.has(cue)) pending.splice(index, 1)
+      else failedOnce.add(cue)
     },
     start(cue: Cue): boolean {
       if (peek() !== cue) return false
