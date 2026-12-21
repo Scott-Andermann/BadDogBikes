@@ -5,6 +5,7 @@ import { ExportFitButton } from './ExportFitButton'
 import { shareSavedFit } from './exportRideFit'
 import { loadRides, type RideEntry } from './rideHistory'
 import { describeRide, formatMinutes } from './rideHistoryRow'
+import { formatKm, formatTime } from './routeFormat'
 import { SavedRideSummary } from './SavedRideSummary'
 import { Button, H, P, Panel } from './ui'
 
@@ -31,11 +32,13 @@ function RideRow({ entry, onOpen }: { entry: RideEntry; onOpen: () => void }) {
   )
 }
 
-export function RideHistoryScreen({ onBack }: { onBack: () => void }) {
+export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { initialRide?: RideEntry; pendingRideSaves: Promise<void>; onBack: () => void }) {
   const [rides, setRides] = useState<RideEntry[] | null>(null)
-  const [selected, setSelected] = useState<RideEntry | null>(null)
+  const [selected, setSelected] = useState<RideEntry | null>(initialRide ?? null)
   const [failed, setFailed] = useState(false)
-  useEffect(() => { loadRides().then(setRides, () => setFailed(true)) }, [])
+  useEffect(() => {
+    if (!initialRide) pendingRideSaves.then(loadRides).then(setRides, () => setFailed(true))
+  }, [initialRide, pendingRideSaves])
 
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
@@ -66,11 +69,13 @@ export function RideHistoryScreen({ onBack }: { onBack: () => void }) {
           <View style={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
             <H size="sub">{describeRide(selected).title}</H>
             <P dim>{when(selected.finishedAtMs)}{selected.averageWatts !== null ? ` · avg ${selected.averageWatts} W` : ''}</P>
+            {selected.trainerDistanceMeters != null && <P dim>Trainer distance · {formatKm(selected.trainerDistanceMeters)}</P>}
+            {selected.trainerActiveSeconds != null && <P dim>Active trainer time · {formatTime(selected.trainerActiveSeconds)}</P>}
           </View>
           <SavedRideSummary entry={selected} />
           <View style={{ padding: space.lg, gap: space.md }}>
             {selected.fitFile !== null && <ExportFitButton onExport={() => shareSavedFit(selected.fitFile!)} />}
-            <Button kind="secondary" label="Back to Ride history" onPress={() => setSelected(null)} />
+            <Button kind="secondary" label={initialRide ? 'Back to Records Hall' : 'Back to Ride history'} onPress={initialRide ? onBack : () => setSelected(null)} />
           </View>
         </>
       )}

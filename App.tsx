@@ -22,7 +22,8 @@ import { RaceScreen } from './src/app/RaceScreen'
 import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
 import { RideHistoryScreen } from './src/app/RideHistoryScreen'
-import { recordRace, recordRamp, recordRoute, recordTraining } from './src/app/rideHistory'
+import { RecordsHallScreen } from './src/app/RecordsHallScreen'
+import { recordRace, recordRamp, recordRoute, recordTraining, type RideEntry } from './src/app/rideHistory'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
@@ -41,7 +42,8 @@ type Screen =
   | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings }
   | { name: 'ride'; ride: BuiltRide; key: number; rider: Rider | PairedTrainer }
   | { name: 'ftp' }
-  | { name: 'history' }
+  | { name: 'records' }
+  | { name: 'history'; ride?: RideEntry }
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
@@ -53,6 +55,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   const [sensors] = useState(() => createSensors(createTrainerRadio(), { load: loadRememberedTrainer, save: rememberTrainer }))
   const [demo, setDemo] = useState<DemoOptions>({ short: true, rider: 'pads', fastRace: false })
+  const pendingRideSaves = useRef(Promise.resolve())
   /** The key of the Route Ride already reported, so one Ride is only ever settled once. */
   const settledRoute = useRef<number | null>(null)
 
@@ -61,6 +64,9 @@ export default function App() {
   useEffect(() => { loadProfile().then(setProfile); sensors.start() }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
+  const trackRideSave = (save: Promise<void>) => {
+    pendingRideSaves.current = Promise.allSettled([pendingRideSaves.current, save]).then(() => {})
+  }
 
   if (!profile || !(fontsLoaded || fontError)) {
     return <View style={{ flex: 1, backgroundColor: color.background, justifyContent: 'center' }}><ActivityIndicator color={color.primary} /></View>
@@ -82,7 +88,7 @@ export default function App() {
   const finishRamp = (ride: RampRide) => {
     const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
     update(next)
-    void recordRamp(ride, earnings, profile.ftp)
+    trackRideSave(recordRamp(ride, earnings, profile.ftp))
     setScreen({ name: 'rampSummary', ride, earnings })
   }
 
@@ -114,7 +120,7 @@ export default function App() {
             onGarage={() => setScreen({ name: 'kennel' })}
             onRampTest={rampTest}
             onSettings={settings}
-            onHistory={() => setScreen({ name: 'history' })}
+            onRecords={() => setScreen({ name: 'records' })}
           />
         )
       case 'settings':
@@ -137,8 +143,12 @@ export default function App() {
             }}
           />
         )
+      case 'records':
+        return <RecordsHallScreen profile={profile} pendingRideSaves={pendingRideSaves.current} onBack={home}
+          onHistory={() => setScreen({ name: 'history' })}
+          onRide={(ride) => setScreen({ name: 'history', ride })} />
       case 'history':
-        return <RideHistoryScreen onBack={home} />
+        return <RideHistoryScreen initialRide={screen.ride} pendingRideSaves={pendingRideSaves.current} onBack={() => setScreen({ name: 'records' })} />
       case 'kennel':
         return <KennelScreen profile={profile} onChange={update} onBack={home} />
       case 'rideSetup':
@@ -178,7 +188,7 @@ export default function App() {
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
-              void recordTraining(ride, report)
+              trackRideSave(recordTraining(ride, report))
               setScreen({ name: 'summary', ride, report })
             }}
           />
@@ -195,7 +205,7 @@ export default function App() {
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
-              void recordRace(race, report)
+              trackRideSave(recordRace(race, report))
               setScreen({ name: 'raceSummary', choice: screen.choice, race, report })
             }}
           />
@@ -223,7 +233,7 @@ export default function App() {
               settledRoute.current = screen.key
               const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
               update(next)
-              void recordRoute(layout, end, report)
+              trackRideSave(recordRoute(layout, end, report))
               setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
             }}
           />

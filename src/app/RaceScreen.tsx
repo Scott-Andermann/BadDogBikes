@@ -101,9 +101,14 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     if (done.current) return
     done.current = true
     const r = settled.current ?? raceRef.current!
+    const seconds = dogOf(r).finishedAt ?? r.t
+    const warmupSeconds = startRef.current.warmedSeconds
+    recorder.current?.stop()
     onFinish({
-      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: dogOf(r).finishedAt ?? r.t, warmupSeconds: startRef.current.warmedSeconds, cardsPlayed: r.cardsPlayed,
+      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds, warmupSeconds, cardsPlayed: r.cardsPlayed,
       standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
+      trainerActiveSeconds: trainer ? warmupSeconds + seconds : undefined,
+      trainerDistanceMeters: recorder.current?.distanceMeters(),
       recording: recorder.current?.recording(),
     })
   }
@@ -129,11 +134,16 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner))
     const raceClock = createSimulatedClock()
     let stopHearing: (() => void) | undefined
+    let stopDistance: (() => void) | undefined
     if (trainer) {
       trainer.link.useClock(raceClock.nowMs)
       legs.current = createTrainerRider(trainer.link, profile.ftp, raceClock.nowMs)
       recorder.current = createRideRecorder(Date.now)
       stopHearing = trainer.link.subscribeTelemetry((heard) => recorder.current?.hear(heard))
+      stopDistance = trainer.link.subscribeDistance((meters) => {
+        const { phase } = startRef.current
+        if (phase === 'warmup' || phase === 'race') recorder.current?.hearDistance(meters)
+      })
     }
     raceClock.every(tick * 1000, () => {
       if (paused.current) return
@@ -151,6 +161,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       if (phase !== 'race') {
         if (phase === 'warmup' && !raceOver(r)) warmup.current = stepRace(r, tick / clockRate, riderRef.current.effort)
         startRef.current = stepStart(startRef.current, tick / clockRate)
+        if (phase === 'warmup' && startRef.current.phase !== 'warmup') recorder.current?.breakDistanceSegment()
         if (startRef.current.phase === 'race') riderRef.current = { ...riderRef.current, legs: 1, tired: false }
         return
       }
@@ -174,6 +185,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       stopClock()
       stopWatching?.()
       stopHearing?.()
+      stopDistance?.()
       appState.remove()
       legs.current?.stop()
       trainer?.release()
@@ -211,7 +223,11 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const onRoad = over ? null : trapRider(race, dog)
   const kmh = dog.speed * 3.6
   const solo = dogOf(warmup.current)
-  const skipWarmup = () => { startRef.current = endWarmup(startRef.current); render((n) => n + 1) }
+  const skipWarmup = () => {
+    if (startRef.current.phase === 'warmup') recorder.current?.breakDistanceSegment()
+    startRef.current = endWarmup(startRef.current)
+    render((n) => n + 1)
+  }
   const cue = onRoad && stopCue(onRoad)
   const trap = onRoad && trapView(onRoad)
   const trapNews = trap && trapBanner(trap)

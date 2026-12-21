@@ -124,6 +124,18 @@ test('timestamps power in the Ride clock and never uses strap readings as traine
   expect(receive).toHaveBeenCalledTimes(1)
 })
 
+test('publishes distance-only notifications without generating a power sample', async () => {
+  const fake = testRadio()
+  const link = await connected(fake)
+  const distance = jest.fn()
+  const power = jest.fn()
+  link.subscribeDistance(distance)
+  link.subscribeTelemetry(power)
+  fake.data(0x11, 0, 0x34, 0x12, 1)
+  expect(distance).toHaveBeenCalledWith(70_196)
+  expect(power).not.toHaveBeenCalled()
+})
+
 test('a Ride pauses on a real-link drop and waits for the rider after reconnecting', async () => {
   const fake = testRadio()
   const link = await connected(fake)

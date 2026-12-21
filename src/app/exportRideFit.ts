@@ -16,7 +16,7 @@ export async function exportRideFit(ride: RideRecording): Promise<string> {
     ])
     if (ride.samples.length === 0) return 'This Ride recorded no data to export.'
     if (!(await Sharing.isAvailableAsync())) return 'Sharing is not available on this device.'
-    const { fileName, bytes } = buildRideFit(ride.startedAtMs, ride.samples, ride.pauses)
+    const { fileName, bytes } = buildRideFit(ride.startedAtMs, ride.samples, ride.pauses, ride.distanceMeters)
     const file = new File(Paths.cache, fileName)
     if (file.exists) file.delete()
     file.create()

@@ -77,6 +77,28 @@ describe('createRideRecorder', () => {
     expect(recording.pauses).toEqual([])
   })
 
+  it('counts only observed counter increments during active riding', () => {
+    const { recorder } = setup()
+    recorder.hearDistance(2000)
+    expect(recorder.distanceMeters()).toBeUndefined()
+    recorder.hearDistance(2000)
+    expect(recorder.distanceMeters()).toBe(0)
+    recorder.hearDistance(2005)
+    recorder.pause()
+    recorder.hearDistance(2050)
+    recorder.resume()
+    recorder.hearDistance(2100)
+    recorder.hearDistance(2108)
+    recorder.breakDistanceSegment()
+    recorder.hearDistance(2)
+    recorder.hearDistance(5)
+    recorder.hearDistance(1)
+    recorder.hearDistance(3)
+    recorder.stop()
+    recorder.hearDistance(100)
+    expect(recorder.distanceMeters()).toBe(18)
+  })
+
   it('has nothing to export before the trainer has spoken', () => {
     expect(setup().recorder.recording()).toBeUndefined()
   })

@@ -58,6 +58,27 @@ describe('saveRide and loadRides', () => {
     expect(fit.records).toHaveLength(2)
   })
 
+  it('saves the same trainer distance in history and the exported FIT totals', async () => {
+    const { files, written } = fakeFiles()
+    const data = recording([150, 160])
+    const ride: RideResult = {
+      type: 'Endurance', records: [], minutesRidden: 1, repScale: 1, forfeited: true,
+      trainerActiveSeconds: 2.25, trainerDistanceMeters: 21,
+      recording: { ...data, distanceMeters: 21, samples: data.samples.map((s, i) => ({ ...s, distanceMeters: i * 12 })) },
+    }
+    const report = { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport
+    await saveRide(trainingEntry(ride, report, 1_000), ride.recording, files)
+
+    const [saved] = await loadRides()
+    expect(saved).toMatchObject({ trainerActiveSeconds: 2.25, trainerDistanceMeters: 21 })
+    const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(
+      Uint8Array.from(written.get(saved!.fitFile!)!).buffer,
+    )
+    expect(fit.records?.map((record) => record.distance)).toEqual([0, 12])
+    expect(fit.laps?.[0]?.total_distance).toBe(21)
+    expect(fit.sessions?.[0]?.total_distance).toBe(21)
+  })
+
   it('reopens the saved training summary without duplicating its FIT recording', async () => {
     const common = { shieldUsed: false, bumped: false, isBoss: false, raceWon: false, bonusRep: 0, repMultiplier: 1 }
     const records: RideResult['records'] = [

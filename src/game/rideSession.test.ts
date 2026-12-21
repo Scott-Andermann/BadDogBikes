@@ -161,6 +161,33 @@ describe('a trainer that is connected but silent', () => {
     return { trainer, send: (s: TrainerTelemetry) => listeners.forEach((listen) => listen(s)) }
   }
 
+  it('keeps trainer distance and active time on a forfeit with no power samples', async () => {
+    const { trainer } = silent()
+    const distance = new Set<(meters: number) => void>()
+    trainer.subscribeDistance = (listener) => {
+      distance.add(listener)
+      return () => { distance.delete(listener) }
+    }
+    const send = (meters: number) => distance.forEach((listener) => listener(meters))
+    const { session, ride } = await start({ trainer, demo: false })
+    send(1000)
+    ride(1.5)
+    send(1007)
+    session.pause()
+    ride(10)
+    send(1100)
+    session.resume()
+    send(1200)
+    ride(2.25)
+    send(1205)
+    session.forfeit()
+    expect(session.view().result).toMatchObject({
+      forfeited: true, trainerActiveSeconds: 3.75, trainerDistanceMeters: 12,
+      recording: { distanceMeters: 12, samples: [] },
+    })
+    expect(distance.size).toBe(0)
+  })
+
   it('keeps the projected finish in place at steady watts and moves it when power changes', async () => {
     const { trainer, send } = silent()
     const s = await start({ trainer })
