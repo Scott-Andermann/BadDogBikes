@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { routeTuning } from '../route/routeTuning'
-import { trapApproach, trapView, type StopCue, type TrapRider } from '../route/speedTraps'
-import { stopText, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
+import { trapApproach, trapOutcome, type StopCue, type TrapRider } from '../route/speedTraps'
+import { createTrapAnnouncementTracker, stopText, trapBanner, type TrapTone } from './routeFormat'
 import { Bar, Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -68,28 +68,24 @@ function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof trapBann
   )
 }
 
-function trapFeedback(rider: TrapRider) {
-  const view = trapView(rider)
-  const result = view.state === 'cleared' || view.state === 'busted'
-  return { view, approach: result ? trapApproach(rider) : null }
-}
-
 export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
-  const feedback = rider && trapFeedback(rider)
-  const announcement = feedback
-    ? [trapAnnouncement(feedback.view), feedback.approach && trapAnnouncement(feedback.approach)].filter(Boolean).join(' ')
-    : ''
+  const [track] = useState(createTrapAnnouncementTracker)
   const [liveText, setLiveText] = useState('')
-  const lastPosted = useRef('')
+  const lastLiveText = useRef('')
   useEffect(() => {
-    if (lastPosted.current === announcement) return
-    lastPosted.current = announcement
+    if (!rider) return
+    const announcement = track(rider)
+    if (!announcement) return
     if (Platform.OS === 'ios') {
-      if (announcement) AccessibilityInfo.announceForAccessibilityWithOptions(announcement, { queue: true })
+      AccessibilityInfo.announceForAccessibilityWithOptions(announcement, { queue: true })
+    } else if (Platform.OS === 'android' && announcement === lastLiveText.current) {
+      // Consecutive corners can have the same wording.
+      AccessibilityInfo.announceForAccessibility(announcement)
     } else {
+      lastLiveText.current = announcement
       setLiveText(announcement)
     }
-  }, [announcement])
+  }, [rider, track])
 
   if (Platform.OS === 'ios') return null
   return (
@@ -100,8 +96,9 @@ export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
 }
 
 export function TrapFeedback({ rider }: { rider: TrapRider }) {
-  const { view, approach } = trapFeedback(rider)
-  const banner = trapBanner(view)
+  const outcome = trapOutcome(rider)
+  const approach = trapApproach(rider)
+  const banner = outcome && trapBanner(outcome)
   const nextBanner = approach && trapBanner(approach)
   return (
     <>

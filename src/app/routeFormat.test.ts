@@ -1,5 +1,7 @@
+import { startRoute } from '../route/routeSim'
+import { judgeTraps } from '../route/speedTraps'
 import type { RouteLayout } from '../race/routes'
-import { bestLine, formatDiff, formatTime, routeProfile, stopText, trapBanner, trapLine } from './routeFormat'
+import { createTrapAnnouncementTracker, bestLine, formatDiff, formatTime, routeProfile, stopText, trapBanner, trapLine } from './routeFormat'
 
 describe('route text', () => {
   it('carries a rounded-up minute and an hour over instead of showing 0:60', () => {
@@ -65,4 +67,22 @@ describe('route profile', () => {
     expect(heights).toEqual([0, 0.5, 1, 0.5, 0])
     expect(traps).toEqual([0.75])
   })
+})
+
+it('announces a close corner and previous result independently as each changes', () => {
+  const layout: RouteLayout = {
+    id: 'close', name: 'Close', lengthMeters: 500, climbMeters: 0,
+    stepMeters: 10, slopes: Array(50).fill(0), traps: [
+      { id: 'first', brakeMeters: 220, cornerMeters: 300, exitMeters: 305, targetKmh: 36 },
+      { id: 'second', brakeMeters: 240, cornerMeters: 330, exitMeters: 350, targetKmh: 25 },
+    ],
+  }
+  const rider = startRoute(layout, { ftp: 250, riderKg: 75 })
+  const tracker = createTrapAnnouncementTracker()
+  const braking = judgeTraps({ ...rider, meters: 301, speed: 10, seconds: 1 })
+  expect(tracker(braking)).toBe('Speed Trap cleared. Braking zone. Stop pedaling to slow to 25 kilometers per hour.')
+  const ready = judgeTraps({ ...braking, speed: 6, seconds: 2 })
+  expect(tracker(ready)).toBe('Slow enough. Hold 25 kilometers per hour or less to the corner.')
+  expect(tracker({ ...ready, meters: 310, seconds: 10 })).toBe('')
+  expect(tracker(ready)).toBe('')
 })

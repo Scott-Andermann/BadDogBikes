@@ -233,12 +233,10 @@ export function trapApproach(s: TrapRider): TrapView | null {
   return null
 }
 
-export function trapView(s: TrapRider): TrapView {
-  const next = upcoming(s)
+export function trapOutcome(s: TrapRider): TrapView | null {
   const last = s.traps.results.at(-1)
   const lastTrap = last && trapAt(s, last.index)
   if (lastTrap && s.traps.spill) return show(s, 'busted', lastTrap, s.traps.spill.kind)
-  if (next && braking(s)) return show(s, 'braking', next)
   if (
     last &&
     lastTrap &&
@@ -246,8 +244,18 @@ export function trapView(s: TrapRider): TrapView {
   ) {
     return show(s, last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
   }
+  return null
+}
+
+export function trapView(s: TrapRider): TrapView {
+  const approach = trapApproach(s)
+  const outcome = trapOutcome(s)
+  if (s.traps.spill && outcome) return outcome
+  if (approach?.state === 'braking') return approach
+  const next = upcoming(s)
   return (
-    trapApproach(s) ?? {
+    outcome ??
+    approach ?? {
       state: 'none',
       targetKmh: next?.targetKmh ?? 0,
       metersToCorner: next ? Math.max(0, next.cornerMeters - s.meters) : 0,
