@@ -3,6 +3,8 @@ import { AccessibilityInfo, AppState, Image, Platform, Pressable, Text, View } f
 import { useKeepAwake } from 'expo-keep-awake'
 import type { PairedTrainer } from '../ble/sensors'
 import { createRideDistance } from '../core/ride-distance'
+import { createRideRecorder } from '../core/ride-recorder'
+import type { RideRecording } from '../core/ride-fit'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
@@ -25,6 +27,7 @@ import { Bar, Button, H } from './ui'
 export type RouteRideEnd = {
   result: RouteResult
   traps: TrapResult[]
+  recording?: RideRecording
   /** Saved separately on older Rides whose finish times included penalties. */
   ridingSeconds?: number
 }
@@ -43,6 +46,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const reducedMotion = useRef(false)
   const done = useRef(false)
   const distance = useRef(createRideDistance()).current
+  const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
   const paused = useRef(false)
   const [silent, setSilent] = useState(false)
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
@@ -50,11 +54,13 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const pause = () => {
     paused.current = true
     distance.breakSegment()
+    recorder.current?.pause()
     render((n) => n + 1)
   }
   const resume = () => {
     if (trainer?.link.getConnectionState() !== 'connected') return
     paused.current = false
+    recorder.current?.resume()
     render((n) => n + 1)
   }
   const report = useRef(onFinish)
@@ -71,6 +77,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
     if (done.current) return
     done.current = true
     const s = sim.current
+    recorder.current?.stop()
     const finished = !forfeited && s.finished
     report.current({
       result: {
@@ -83,14 +90,21 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
         climbMeters: layout.climbMeters * s.laps,
         trainerActiveSeconds: trainer ? s.seconds : undefined,
         trainerDistanceMeters: distance.meters(),
+        virtualDistanceMeters: s.meters,
       },
       traps: s.traps.results,
+      recording: recorder.current?.recording(),
     })
   }
 
   useEffect(() => {
     host.send(rigMessage(trackId, profile.rig, []))
     const clock = createSimulatedClock()
+    if (trainer) {
+      recorder.current = createRideRecorder(Date.now)
+      recorder.current.setDistance(0)
+    }
+    const stopTelemetry = trainer?.link.subscribeTelemetry((heard) => recorder.current?.hear(heard))
     const routeTrainer = trainer && createRouteTrainer(trainer.link, profile.ftp, Date.now)
     const step = () => {
       if (done.current || paused.current || sim.current.finished) return
@@ -105,6 +119,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
         lapTimes.current.push(at - lapTimes.current.reduce((sum, value) => sum + value, 0))
       }
       sim.current = next
+      recorder.current?.setDistance(next.meters)
     }
     const stopStep = clock.every(demoTick * 1000, step)
     const stopClock = driveRideClock(clock, 1, () => {
@@ -130,6 +145,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
       stopStep()
       stopWatching?.()
       stopDistance?.()
+      stopTelemetry?.()
       appState?.remove()
       routeTrainer?.stop()
       trainer?.release()

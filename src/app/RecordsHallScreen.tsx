@@ -58,6 +58,7 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
           <>
             <Panel>
               <H size="sub">Trainer totals</H>
+              <P>In-app distance · {stats.virtualDistanceMeters === null ? 'Unavailable' : formatKm(stats.virtualDistanceMeters)}</P>
               <P>Trainer distance · {stats.trainerDistanceMeters === null ? 'Unavailable' : formatKm(stats.trainerDistanceMeters)}</P>
               <P>Active trainer time · {stats.trainerActiveSeconds === null ? 'Unavailable' : formatTime(stats.trainerActiveSeconds)}</P>
               {stats.trainerDistanceRides < stats.trainerRides && (

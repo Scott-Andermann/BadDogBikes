@@ -57,3 +57,11 @@ it('compares lap records across route rides and races on the same course', () =>
   expect(recordsFromRides([race, route]).raceLapBests).toEqual([{ ride: route, lap: 1, seconds: 80 }])
   expect(recordsFromRides([race, { ...route, finishSeconds: 100 }]).raceLapBests).toEqual([{ ride: race, lap: 1, seconds: 90 }])
 })
+
+test('demo rides do not contribute to trainer-backed in-app distance', () => {
+  const rides = [
+    { ...common(1), kind: 'ramp' as const, ftp: null, virtualDistanceMeters: 1000, trainerActiveSeconds: null },
+    { ...common(2), kind: 'ramp' as const, ftp: null, virtualDistanceMeters: 500, trainerActiveSeconds: 60 },
+  ]
+  expect(recordsFromRides(rides).virtualDistanceMeters).toBe(500)
+})

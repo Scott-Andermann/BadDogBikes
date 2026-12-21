@@ -183,8 +183,9 @@ describe('a trainer that is connected but silent', () => {
     session.forfeit()
     expect(session.view().result).toMatchObject({
       forfeited: true, trainerActiveSeconds: 3.75, trainerDistanceMeters: 12,
-      recording: { distanceMeters: 12, samples: [] },
+      recording: { distanceMeters: expect.any(Number), samples: [] },
     })
+    expect(session.view().result!.recording!.distanceMeters).toBeCloseTo(session.view().result!.virtualDistanceMeters!)
     expect(distance.size).toBe(0)
   })
 

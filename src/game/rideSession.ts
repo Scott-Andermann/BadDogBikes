@@ -108,7 +108,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     latest = heard
     heardAtMs = Math.max(heardAtMs, heard.timestampMs)
     if (snapshot.status !== 'riding') return
-    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs, distanceMeters: distance.meters() }
+    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs, distanceMeters: track.dogMeters }
     // One per second is all a FIT file holds.
     const last = samples[samples.length - 1]
     if (!last || Math.floor(sample.timestampMs / 1000) > Math.floor(last.timestampMs / 1000)) samples.push(sample)
@@ -264,6 +264,12 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     stopDistance?.()
     stopWatchingDistance()
     stopSteps()
+    const lastSample = samples[samples.length - 1]
+    if (lastSample) {
+      const at = pausedAtMs ?? clock.nowMs() + toRealMs
+      if (Math.floor(at / 1000) > Math.floor(lastSample.timestampMs / 1000)) samples.push({ ...lastSample, timestampMs: at, distanceOnly: true, distanceMeters: track.dogMeters })
+      else lastSample.distanceMeters = track.dogMeters
+    }
     result = {
       type: built.type,
       records: ledger.records,
@@ -272,7 +278,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       forfeited: snapshot.status === 'forfeit',
       trainerActiveSeconds: trainer.subscribeDistance ? riddenMs / 1000 : undefined,
       trainerDistanceMeters: distance.meters(),
-      recording: { startedAtMs, samples, pauses, distanceMeters: distance.meters() },
+      virtualDistanceMeters: track.dogMeters,
+      recording: { startedAtMs, samples, pauses, distanceMeters: track.dogMeters },
     }
   }
 
