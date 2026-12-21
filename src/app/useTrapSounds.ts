@@ -89,9 +89,14 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       busy = false
     }
     const appState = AppState.addEventListener('change', (state) => {
+      const returning = !active && state === 'active'
       active = state === 'active'
-      if (!active) pause()
-      else if (!busy) void playNext()
+      if (!active) {
+        pause()
+      } else if (returning) {
+        queue.discardStaleOutcomes()
+        if (!busy) playNext()
+      }
     })
     output.current = {
       observe(rider) {

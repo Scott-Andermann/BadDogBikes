@@ -1,28 +1,38 @@
-import { createTrapCueTracker, inTrapWarning, type TrapRider, type TrapSound } from '../route/speedTraps'
+import { createTrapCueTracker, inTrapWarning, trapOutcome, type TrapRider, type TrapSound } from '../route/speedTraps'
 
-type Cue = { sound: TrapSound; positionSeconds?: number; approachIndex?: number }
+type Cue = { sound: TrapSound; positionSeconds?: number; trapIndex: number }
 
 export function createTrapPlaybackQueue() {
   const track = createTrapCueTracker()
-  const pending: Cue[] = []
+  let pending: Cue[] = []
+  let latestRider: TrapRider | undefined
+  let nextOutcome = 0
   const failedOnce = new WeakSet<Cue>()
   let warningIndex: number | undefined
   const peek = () => pending.find((cue) =>
-    cue.approachIndex !== undefined && cue.approachIndex === warningIndex,
-  ) ?? pending.find((cue) => cue.approachIndex === undefined)
+    cue.sound === 'upcoming' && cue.trapIndex === warningIndex,
+  ) ?? pending.find((cue) => cue.sound !== 'upcoming')
 
   return {
     observe(rider: TrapRider) {
+      latestRider = rider
       const nextTrap = rider.traps.next
       warningIndex = inTrapWarning(rider) ? nextTrap : undefined
       const approach = pending.findIndex((cue) =>
-        cue.approachIndex !== undefined &&
-        (cue.approachIndex < nextTrap || (cue.positionSeconds !== undefined && cue.approachIndex !== warningIndex)),
+        cue.sound === 'upcoming' &&
+        (cue.trapIndex < nextTrap || (cue.positionSeconds !== undefined && cue.trapIndex !== warningIndex)),
       )
       if (approach !== -1) pending.splice(approach, 1)
       for (const sound of track(rider)) {
-        pending.push(sound === 'upcoming' ? { sound, approachIndex: nextTrap } : { sound })
+        const trapIndex = sound === 'upcoming' ? nextTrap : rider.traps.results[nextOutcome++]!.index
+        pending.push({ sound, trapIndex })
       }
+    },
+    discardStaleOutcomes() {
+      const relevantIndex = latestRider && trapOutcome(latestRider)
+        ? latestRider.traps.results.at(-1)?.index
+        : undefined
+      pending = pending.filter((cue) => cue.sound === 'upcoming' || cue.trapIndex === relevantIndex)
     },
     peek,
     hasNewWarning(current: Cue): boolean {
@@ -32,7 +42,7 @@ export function createTrapPlaybackQueue() {
     resume(cue: Cue, position: number | void, duration: number) {
       if (typeof position !== 'number' || !Number.isFinite(position) ||
           position < (cue.positionSeconds ?? 0) || position >= duration) return
-      if (cue.approachIndex !== undefined && cue.approachIndex !== warningIndex) return
+      if (cue.sound === 'upcoming' && cue.trapIndex !== warningIndex) return
       if (pending.includes(cue)) return
       cue.positionSeconds = position
       pending.unshift(cue)

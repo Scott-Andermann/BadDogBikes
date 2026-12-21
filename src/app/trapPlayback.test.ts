@@ -158,3 +158,28 @@ it('drops a paused warning when it expires and ignores completed or unknown posi
   queue.observe({ ...rider, meters: 270 })
   expect(queue.peek()).toBeUndefined()
 })
+
+it('keeps only the still-relevant outcome when returning to the foreground', () => {
+  const queue = createTrapPlaybackQueue()
+  const first = judgeTraps({ ...rider, meters: 301, seconds: 1 })
+  queue.observe(first)
+  const second = judgeTraps({ ...first, meters: 326, seconds: 2, speed: 8 })
+  queue.observe(second)
+  queue.discardStaleOutcomes()
+  const current = queue.peek()!
+  expect(current.sound).toBe('failed')
+  expect(queue.start(current)).toBe(true)
+  expect(queue.peek()).toBeUndefined()
+})
+
+it('drops an expired outcome without dropping the next approach', () => {
+  const queue = createTrapPlaybackQueue()
+  const first = judgeTraps({ ...rider, meters: 301, seconds: 1 })
+  queue.observe(first)
+  queue.observe({ ...first, meters: 315, seconds: 10 })
+  queue.discardStaleOutcomes()
+  const approach = queue.peek()!
+  expect(approach.sound).toBe('upcoming')
+  expect(queue.start(approach)).toBe(true)
+  expect(queue.peek()).toBeUndefined()
+})
