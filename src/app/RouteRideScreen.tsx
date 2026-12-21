@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Image, Platform, Pressable, Text, View } from 'react-native'
+import { Image, Platform, Pressable, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
+import { useReducedMotion } from '../kennel/useReducedMotion'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
@@ -32,14 +33,14 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   const held = useRef({ pedal: false, push: false })
   const [fast, setFastState] = useState(false)
   const fastRef = useRef(false)
-  const reducedMotion = useRef(false)
+  const reduceMotion = useReducedMotion()
+  const reducedMotion = useRef(reduceMotion)
+  reducedMotion.current = reduceMotion
   const done = useRef(false)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
   const report = useRef(onFinish)
   report.current = onFinish
   const trackId = layout.id as RaceTrackId
-
-  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
   const hold = (input: 'pedal' | 'push', on: boolean) => { held.current = { ...held.current, [input]: on }; render((n) => n + 1) }
   const setFast = (on: boolean) => { fastRef.current = on; setFastState(on) }
