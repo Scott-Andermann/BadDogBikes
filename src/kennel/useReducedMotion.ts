@@ -25,7 +25,7 @@ export function observeReducedMotion(onChange: (reduced: boolean) => void): () =
 }
 
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false)
+  const [reduced, setReduced] = useState(true)
   useEffect(() => observeReducedMotion(setReduced), [])
   return reduced
 }
