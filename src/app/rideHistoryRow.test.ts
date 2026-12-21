@@ -1,7 +1,7 @@
 import type { RideEntry } from './rideHistory'
 import { describeRide, formatMinutes } from './rideHistoryRow'
 
-const base = { version: 1, id: 1, finishedAtMs: 1, minutesRidden: 10, rep: 5, averageWatts: null, fitFile: null } as const
+const base = { version: 1, id: 1, finishedAtMs: 1, minutesRidden: 10, rep: 5, averageWatts: null, fitFile: null, trainerDistanceMeters: null, trainerActiveSeconds: null } as const
 
 describe('describeRide', () => {
   it('names a Route or track that no longer exists instead of failing', () => {

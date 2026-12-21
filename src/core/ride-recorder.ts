@@ -1,4 +1,5 @@
-import type { RideRecording } from './ride-fit'
+import { createRideDistance } from './ride-distance'
+import type { RideRecording, RideSample } from './ride-fit'
 import type { TrainerTelemetry } from './trainer-link'
 
 /**
@@ -6,7 +7,8 @@ import type { TrainerTelemetry } from './trainer-link'
  * runs on the Race clock, so its own timestamps are not used. Paused time records nothing.
  */
 export function createRideRecorder(now: () => number) {
-  const samples: TrainerTelemetry[] = []
+  const samples: RideSample[] = []
+  const distance = createRideDistance()
   const pauses: { startMs: number; endMs: number }[] = []
   let pausedAtMs: number | null = null
   let stopped = false
@@ -18,11 +20,18 @@ export function createRideRecorder(now: () => number) {
       // One per second is all a FIT file holds.
       const last = samples[samples.length - 1]
       if (!last || Math.floor(atMs / 1000) > Math.floor(last.timestampMs / 1000))
-        samples.push({ ...heard, timestampMs: atMs })
+        samples.push({ ...heard, timestampMs: atMs, distanceMeters: distance.meters() })
     },
+    hearDistance(totalMeters: number) {
+      if (!stopped && pausedAtMs === null) distance.hear(totalMeters)
+    },
+    distanceMeters: distance.meters,
+    breakDistanceSegment: distance.breakSegment,
     /** Safe to call again while paused. */
     pause() {
-      if (!stopped && pausedAtMs === null) pausedAtMs = now()
+      if (stopped || pausedAtMs !== null) return
+      pausedAtMs = now()
+      distance.breakSegment()
     },
     resume() {
       if (stopped || pausedAtMs === null) return
@@ -36,7 +45,14 @@ export function createRideRecorder(now: () => number) {
     /** What was recorded so far; a pause still open is dropped, as nothing was recorded in it. Undefined if the trainer never spoke. */
     recording(): RideRecording | undefined {
       const first = samples[0]
-      return first && { startedAtMs: first.timestampMs, samples: [...samples], pauses: [...pauses] }
+      return (
+        first && {
+          startedAtMs: first.timestampMs,
+          samples: [...samples],
+          pauses: [...pauses],
+          distanceMeters: distance.meters(),
+        }
+      )
     },
   }
 }

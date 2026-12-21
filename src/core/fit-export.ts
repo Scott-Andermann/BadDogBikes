@@ -1,9 +1,10 @@
-import type { TrainerTelemetry } from './trainer-link'
+import type { RideSample } from './ride-fit'
 
 export type FitActivity = Readonly<{
   startMs: number
   endMs: number
-  samples: readonly TrainerTelemetry[]
+  samples: readonly RideSample[]
+  distanceMeters?: number
   /** Stretches when the Ride was paused, in order, within the Ride. */
   pauses?: readonly FitPause[]
 }>
@@ -76,6 +77,10 @@ function fitTimestamp(ms: number): number {
   return seconds
 }
 
+function fitDistance(meters?: number): number {
+  return meters === undefined ? 0xffffffff : sensorValue(meters * 100, maxUint32Value, 'Distance')
+}
+
 function sensorValue(value: number, max: number, name: string): number {
   if (!Number.isFinite(value) || value < 0 || value > max) {
     throw new RangeError(`${name} must be between 0 and ${max}`)
@@ -88,6 +93,7 @@ export function encodeFitActivity({
   endMs,
   samples,
   pauses = [],
+  distanceMeters,
 }: FitActivity): Uint8Array {
   const start = fitTimestamp(startMs)
   const end = fitTimestamp(endMs)
@@ -109,7 +115,13 @@ export function encodeFitActivity({
   fileId([4, 255, 0, start]) // Activity file, development manufacturer.
   const timer = defineMessage(data, 1, 21, [timestamp, event, eventType])
   timer([start, 0, 0]) // Timer start.
-  const record = defineMessage(data, 2, 20, [timestamp, [7, uint16], [4, uint8], [3, uint8]])
+  const record = defineMessage(data, 2, 20, [
+    timestamp,
+    [7, uint16],
+    [4, uint8],
+    [3, uint8],
+    [5, uint32],
+  ])
   const events = pauses.flatMap((pause) => [
     { atMs: pause.startMs, type: 4 }, // Timer stop_all.
     { atMs: pause.endMs, type: 0 }, // Timer start.
@@ -130,6 +142,7 @@ export function encodeFitActivity({
       sample.heartRateBpm === undefined
         ? 0xff
         : sensorValue(sample.heartRateBpm, 0xfe, 'Heart rate'),
+      fitDistance(sample.distanceMeters),
     ])
     previousMs = sample.timestampMs
   }
@@ -138,8 +151,8 @@ export function encodeFitActivity({
   const riding = duration - pauses.reduce((sum, pause) => sum + pause.endMs - pause.startMs, 0)
 
   const summary = [timestamp, event, eventType, startTime, elapsedTime, timerTime] as const
-  const lap = defineMessage(data, 3, 19, [...summary, messageIndex])
-  lap([end, 9, 1, start, duration, riding, 0])
+  const lap = defineMessage(data, 3, 19, [...summary, messageIndex, [9, uint32]])
+  lap([end, 9, 1, start, duration, riding, 0, fitDistance(distanceMeters)])
   const session = defineMessage(data, 4, 18, [
     ...summary,
     messageIndex,
@@ -147,8 +160,9 @@ export function encodeFitActivity({
     [6, enumField], // Sub-sport.
     [25, uint16], // First lap index.
     [26, uint16], // Number of laps.
+    [9, uint32], // Total distance.
   ])
-  session([end, 8, 1, start, duration, riding, 0, 2, 6, 0, 1])
+  session([end, 8, 1, start, duration, riding, 0, 2, 6, 0, 1, fitDistance(distanceMeters)])
   const activity = defineMessage(data, 5, 34, [
     timestamp,
     [0, uint32], // Total timer time.

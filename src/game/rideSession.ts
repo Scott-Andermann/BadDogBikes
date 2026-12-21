@@ -4,6 +4,8 @@ import { creditedMinutes, rideTypes, type BuiltRide } from '../app/ridePlan'
 import type { RideResult } from '../app/profile'
 import { complianceRules, judgeCompliance, type ComplianceResult } from '../core/compliance'
 import type { PlanPhase } from '../core/plan'
+import { createRideDistance } from '../core/ride-distance'
+import type { RideSample } from '../core/ride-fit'
 import { startRide, type ChallengeWindow, type RideSnapshot } from '../core/ride-engine'
 import type { SimulatedLink, TrainerClock, TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
 import { item } from '../progression/catalog'
@@ -87,19 +89,26 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   // The recording is in real time, so a Ride exports with its true times.
   const startedAtMs = now()
   let toRealMs = startedAtMs - clock.nowMs()
-  const samples: TrainerTelemetry[] = []
+  const samples: RideSample[] = []
+  const distance = createRideDistance()
   const pauses: { startMs: number; endMs: number }[] = []
   let pausedAtMs: number | null = null
   let result: RideResult | null = null
 
   const engine = startRide(built.plan, trainer, clock)
   let snapshot = engine.getSnapshot()
+  const stopDistance = trainer.subscribeDistance?.((meters) => {
+    if (engine.getSnapshot().status === 'riding') distance.hear(meters)
+  })
+  const stopWatchingDistance = trainer.subscribeConnectionState((state) => {
+    if (state !== 'connected') distance.breakSegment()
+  })
 
   const unsubscribe = trainer.subscribeTelemetry((heard) => {
     latest = heard
     heardAtMs = Math.max(heardAtMs, heard.timestampMs)
     if (snapshot.status !== 'riding') return
-    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs }
+    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs, distanceMeters: distance.meters() }
     // One per second is all a FIT file holds.
     const last = samples[samples.length - 1]
     if (!last || Math.floor(sample.timestampMs / 1000) > Math.floor(last.timestampMs / 1000)) samples.push(sample)
@@ -226,7 +235,10 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     if (result) return
     const wasRiding = snapshot.status === 'riding'
     snapshot = engine.getSnapshot()
-    if (wasRiding && snapshot.status === 'paused') pausedAtMs = clock.nowMs() + toRealMs
+    if (wasRiding && snapshot.status === 'paused') {
+      pausedAtMs = clock.nowMs() + toRealMs
+      distance.breakSegment()
+    }
     if (!wasRiding && snapshot.status === 'riding') {
       heardAtMs = clock.nowMs()
       // Never backwards, or samples from before the pause could land after it.
@@ -249,6 +261,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     updateFinish()
     if (snapshot.status !== 'completed' && snapshot.status !== 'forfeit') return
     unsubscribe()
+    stopDistance?.()
+    stopWatchingDistance()
     stopSteps()
     result = {
       type: built.type,
@@ -256,7 +270,9 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       repScale: built.repScale,
       minutesRidden: Math.round(creditedMinutes(built, riddenMs)),
       forfeited: snapshot.status === 'forfeit',
-      recording: { startedAtMs, samples, pauses },
+      trainerActiveSeconds: trainer.subscribeDistance ? riddenMs / 1000 : undefined,
+      trainerDistanceMeters: distance.meters(),
+      recording: { startedAtMs, samples, pauses, distanceMeters: distance.meters() },
     }
   }
 

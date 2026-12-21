@@ -1,6 +1,7 @@
 export interface IndoorBikeData {
   speedKph?: number
   cadenceRpm?: number
+  totalDistanceMeters?: number
   watts?: number
   heartRateBpm?: number
 }
@@ -32,6 +33,10 @@ export function parseIndoorBikeData(bytes: Uint8Array): IndoorBikeData | null {
     switch (bit) {
       case 2:
         sample.cadenceRpm = data.getUint16(offset, true) / 2
+        break
+      case 4:
+        sample.totalDistanceMeters =
+          data.getUint16(offset, true) + data.getUint8(offset + 2) * 65536
         break
       case 6:
         sample.watts = data.getInt16(offset, true)

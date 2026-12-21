@@ -64,6 +64,7 @@ export function createBluetoothTrainer(radio: TrainerRadio, wallTime = Date.now)
   let strap: HeartRate | undefined
   let error: string | null = null
   const states = new Set<(value: TrainerConnectionState) => void>()
+  const distance = new Set<(totalMeters: number) => void>()
   const samples = new Set<(sample: TrainerTelemetry) => void>()
 
   function publish(value: TrainerConnectionState, message: string | null = null) {
@@ -120,6 +121,8 @@ export function createBluetoothTrainer(radio: TrainerRadio, wallTime = Date.now)
           if (data.cadenceRpm !== undefined) cadence = { rpm: data.cadenceRpm, at: now }
           if (data.heartRateBpm !== undefined)
             attempt.heartRate = { bpm: data.heartRateBpm, at: now }
+          const totalMeters = data.totalDistanceMeters
+          if (totalMeters !== undefined) distance.forEach((listener) => listener(totalMeters))
           if (data.watts === undefined) return
           const sample = {
             timestampMs: timestamp(),
@@ -257,6 +260,12 @@ export function createBluetoothTrainer(radio: TrainerRadio, wallTime = Date.now)
       states.add(listener)
       return () => {
         states.delete(listener)
+      }
+    },
+    subscribeDistance(listener) {
+      distance.add(listener)
+      return () => {
+        distance.delete(listener)
       }
     },
     subscribeTelemetry(listener) {

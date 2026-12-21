@@ -1,0 +1,52 @@
+import { recordsFromRides } from './recordsHall'
+import type { RideEntry } from './rideHistory'
+
+const common = (id: number) => ({
+  version: 1 as const, id, finishedAtMs: id, minutesRidden: 45,
+  rep: 100, averageWatts: null, fitFile: null,
+  trainerDistanceMeters: null, trainerActiveSeconds: null,
+})
+
+it('counts trainer time and measured distance on forfeits without counting their places or credited demo minutes', () => {
+  const rides: RideEntry[] = [
+    {
+      ...common(1), kind: 'race', course: 'furnace', laps: 1, finished: false,
+      seconds: 5, place: 1, fieldSize: 5, trainerDistanceMeters: 125, trainerActiveSeconds: 90,
+    },
+    {
+      ...common(2), kind: 'race', course: 'furnace', laps: 1, finished: true,
+      seconds: 45, place: 1, fieldSize: 5,
+    },
+    {
+      ...common(3), kind: 'race', course: 'furnace', laps: 1, finished: true,
+      seconds: 40, place: 2, fieldSize: 5, trainerDistanceMeters: 0, trainerActiveSeconds: 40,
+    },
+    {
+      ...common(4), kind: 'race', course: 'furnace', laps: 2, finished: true,
+      seconds: 70, place: 4, fieldSize: 5, trainerActiveSeconds: 70,
+    },
+  ]
+  const records = recordsFromRides(rides)
+  expect(records).toMatchObject({
+    trainerActiveSeconds: 200, trainerDistanceMeters: 125, trainerDistanceRides: 2, trainerRides: 3,
+    raceFinishes: 3, raceWins: 1, racePodiums: 2,
+  })
+  expect(records.raceBests.map((ride) => ride.id)).toEqual([3, 4])
+})
+
+it('keeps the deepest boss clear and fastest completed route per lap count across separate rides', () => {
+  const boss = (id: number, depth: number, bossWon: boolean): RideEntry => ({
+    ...common(id), kind: 'training', rideType: 'Threshold', depth, bossWon,
+    challenges: 5, passes: 5, forfeited: false,
+  })
+  const route = (id: number, laps: number, finishSeconds: number | null): RideEntry => ({
+    ...common(id), kind: 'route', routeId: 'road', laps, finishSeconds, isBest: false,
+  })
+  const records = recordsFromRides([
+    boss(7, 1, true), boss(6, 6, false), boss(5, 3, true), boss(4, 1, true),
+    route(3, 1, null), route(2, 1, 90), route(1, 1, 80), route(0, 2, 180),
+  ])
+  expect(records.trainerDistanceMeters).toBeNull()
+  expect(records.bosses.get('Threshold')).toMatchObject({ clears: 3, first: { id: 4 }, deepest: { id: 5 } })
+  expect(records.routeBests.map((ride) => ride.id)).toEqual([1, 0])
+})

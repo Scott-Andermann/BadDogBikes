@@ -11,12 +11,13 @@ describe('Indoor Bike Data', () => {
   test.each([
     [[0, 0, 0xc4, 9], { speedKph: 25 }],
     [[0x41, 0, 0x38, 0xff], { watts: -200 }],
+    [[0x11, 0, 0x34, 0x12, 1], { totalDistanceMeters: 70_196 }],
     [
       [
         0xff, 0x1f, 1, 2, 181, 0, 3, 4, 5, 6, 7, 8, 200, 0, 10, 11, 12, 13, 14, 15, 16, 149, 17, 18,
         19, 20, 21,
       ],
-      { cadenceRpm: 90.5, watts: 200, heartRateBpm: 149 },
+      { cadenceRpm: 90.5, totalDistanceMeters: 460_293, watts: 200, heartRateBpm: 149 },
     ],
   ])('decodes the fields present in %j', (bytes, sample) => {
     expect(parseIndoorBikeData(Uint8Array.from(bytes))).toEqual(sample)

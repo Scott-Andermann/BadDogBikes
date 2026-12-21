@@ -130,6 +130,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     return () => {
       gone = true
       stopClock()
+      sessionRef.current?.forfeit()
       appState.remove()
       if (hardware) hardware.release()
       else void trainer.disconnect()

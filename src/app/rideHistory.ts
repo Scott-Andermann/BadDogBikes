@@ -21,6 +21,8 @@ type Common = {
   /** Real time; the demo's day offset does not apply. */
   finishedAtMs: number
   minutesRidden: number
+  trainerDistanceMeters: number | null
+  trainerActiveSeconds: number | null
   /** Rep earned by this Ride. */
   rep: number
   /** Null for a Ride with no recording. */
@@ -41,13 +43,15 @@ const average = (recording?: RideRecording): number | null =>
     ? Math.round(recording.samples.reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.length)
     : null
 
-const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording): Common => ({
+const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording, metrics?: Pick<RideResult, 'trainerActiveSeconds' | 'trainerDistanceMeters'>): Common => ({
   version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, averageWatts: average(recording), fitFile: null,
+  trainerDistanceMeters: metrics?.trainerDistanceMeters ?? null,
+  trainerActiveSeconds: metrics?.trainerActiveSeconds ?? null,
 })
 
 export function trainingEntry({ recording, ...ride }: RideResult, report: RideReport, finishedAtMs: number): RideEntry {
   return {
-    ...common(finishedAtMs, ride.minutesRidden, report, recording),
+    ...common(finishedAtMs, ride.minutesRidden, report, recording, ride),
     kind: 'training', rideType: ride.type, depth: report.depthBefore, passes: ride.records.filter((r) => r.passed).length,
     challenges: ride.records.length, bossWon: report.bossWon, forfeited: ride.forfeited,
     summary: { ride, report },
@@ -56,7 +60,7 @@ export function trainingEntry({ recording, ...ride }: RideResult, report: RideRe
 
 export function raceEntry({ recording, ...race }: RaceResult, report: Earnings, finishedAtMs: number): RideEntry {
   return {
-    ...common(finishedAtMs, (race.warmupSeconds + race.seconds) / 60, report, recording),
+    ...common(finishedAtMs, (race.warmupSeconds + race.seconds) / 60, report, recording, race),
     kind: 'race', course: race.track, laps: race.laps, finished: race.finished, place: race.place, fieldSize: race.standings.length, seconds: race.seconds,
     summary: { race, report, courseName: raceCourse(race.track).name },
   }
@@ -114,7 +118,7 @@ export async function saveRide(entry: RideEntry, recording?: RideRecording, file
   if (recording && files) {
     try {
       const name = fitFileName(entry.finishedAtMs)
-      await files.write(name, buildRideFit(recording.startedAtMs, recording.samples, recording.pauses).bytes)
+      await files.write(name, buildRideFit(recording.startedAtMs, recording.samples, recording.pauses, recording.distanceMeters).bytes)
       fitFile = name
     } catch {
       // The rider still has the Ride in the list, and the summary can export from memory.
