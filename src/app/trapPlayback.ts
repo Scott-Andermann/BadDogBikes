@@ -1,6 +1,6 @@
 import { createTrapCueTracker, inTrapWarning, type TrapRider, type TrapSound } from '../route/speedTraps'
 
-type Cue = { sound: TrapSound; positionSeconds: number; approachIndex?: number }
+type Cue = { sound: TrapSound; positionSeconds?: number; approachIndex?: number }
 
 export function createTrapPlaybackQueue() {
   const track = createTrapCueTracker()
@@ -17,11 +17,11 @@ export function createTrapPlaybackQueue() {
       warningIndex = inTrapWarning(rider) ? nextTrap : undefined
       const approach = pending.findIndex((cue) =>
         cue.approachIndex !== undefined &&
-        (cue.approachIndex < nextTrap || (cue.positionSeconds > 0 && cue.approachIndex !== warningIndex)),
+        (cue.approachIndex < nextTrap || (cue.positionSeconds !== undefined && cue.approachIndex !== warningIndex)),
       )
       if (approach !== -1) pending.splice(approach, 1)
       for (const sound of track(rider)) {
-        pending.push(sound === 'upcoming' ? { sound, positionSeconds: 0, approachIndex: nextTrap } : { sound, positionSeconds: 0 })
+        pending.push(sound === 'upcoming' ? { sound, approachIndex: nextTrap } : { sound })
       }
     },
     peek,
@@ -31,7 +31,7 @@ export function createTrapPlaybackQueue() {
     },
     resume(cue: Cue, position: number | void, duration: number) {
       if (typeof position !== 'number' || !Number.isFinite(position) ||
-          position <= 0 || position < cue.positionSeconds || position >= duration) return
+          position < (cue.positionSeconds ?? 0) || position >= duration) return
       if (cue.approachIndex !== undefined && cue.approachIndex !== warningIndex) return
       if (pending.includes(cue)) return
       cue.positionSeconds = position

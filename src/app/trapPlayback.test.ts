@@ -116,29 +116,29 @@ it('retries a warning whose preparation fails once, then lets the next cue proce
   }
 })
 
-it('resumes an interrupted clip from its paused position and leaves a completed clip out of the queue', async () => {
+it.each([0, 0.09])('resumes from %s seconds and leaves a completed clip out of the queue', async (position) => {
   const queue = createTrapPlaybackQueue()
   queue.observe({ ...rider, meters: 270 })
   const cue = queue.peek()!
   const seek = jest.fn()
   let finished = () => {}
   const play = () => playTrapClip({
-    prepare: async () => { seek(cue.positionSeconds) },
+    prepare: async () => { seek(cue.positionSeconds ?? 0) },
     start: () => queue.start(cue),
-    stop: () => 0.09,
+    stop: () => position,
     onFinish(listener) { finished = listener; return () => {} },
   }, () => {}, 800)
 
   const first = play()
   await Promise.resolve()
   const pausedAt = first.pause()
-  expect(pausedAt).toBe(0.09)
+  expect(pausedAt).toBe(position)
   queue.resume(cue, pausedAt, 0.22)
   expect(queue.peek()).toBe(cue)
 
   const resumed = play()
   await Promise.resolve()
-  expect(seek.mock.calls).toEqual([[0], [0.09]])
+  expect(seek.mock.calls).toEqual([[0], [position]])
   finished()
   queue.resume(cue, resumed.pause(), 0.22)
   expect(queue.peek()).toBeUndefined()
@@ -149,11 +149,11 @@ it('drops a paused warning when it expires and ignores completed or unknown posi
   queue.observe({ ...rider, meters: 270 })
   const cue = queue.peek()!
   expect(queue.start(cue)).toBe(true)
-  queue.resume(cue, 0, 0.22)
+  queue.resume(cue, undefined, 0.22)
   queue.resume(cue, 0.22, 0.22)
   expect(queue.peek()).toBeUndefined()
 
-  queue.resume(cue, 0.09, 0.22)
+  queue.resume(cue, 0, 0.22)
   queue.observe({ ...rider, meters: 245 })
   queue.observe({ ...rider, meters: 270 })
   expect(queue.peek()).toBeUndefined()

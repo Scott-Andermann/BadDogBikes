@@ -43,11 +43,12 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       const cue = queue.peek()
       if (!active || paused || !cue) { busy = false; return }
       const player = players[cue.sound]
+      const positionSeconds = cue.positionSeconds ?? 0
       busy = true
       const playback = playTrapClip({
         async prepare() {
           await mode
-          await player.seekTo(cue.positionSeconds, 0, 0)
+          await player.seekTo(positionSeconds, 0, 0)
         },
         start() {
           if (!queue.start(cue)) return false
@@ -76,7 +77,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
           if (retain) queue.resume(cue, position, player.duration || clipLengthMs / 1000)
         },
         yieldToWarning: () => playback.yieldTo(
-          () => queue.hasNewWarning(cue), clipLengthMs - cue.positionSeconds * 1000,
+          () => queue.hasNewWarning(cue), clipLengthMs - positionSeconds * 1000,
         ),
       }
     }
