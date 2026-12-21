@@ -276,7 +276,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reducedMotion.current} />}
       {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reducedMotion.current} />}
 
-      <TrapAnnouncements rider={racing && !paused.current ? onRoad : null} />
+      <TrapAnnouncements rider={racing ? onRoad : null} />
       {paused.current ? (
         <Sheet>
           <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>

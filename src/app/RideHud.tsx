@@ -1,6 +1,6 @@
 // Pieces drawn over the race scene, shared by Rides and the Ramp Test.
-import type { ReactNode } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { routeTuning } from '../route/routeTuning'
 import { trapApproach, trapView, type StopCue, type TrapRider } from '../route/speedTraps'
@@ -79,9 +79,22 @@ export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
   const announcement = feedback
     ? [trapAnnouncement(feedback.view), feedback.approach && trapAnnouncement(feedback.approach)].filter(Boolean).join(' ')
     : ''
+  const [liveText, setLiveText] = useState('')
+  const lastPosted = useRef('')
+  useEffect(() => {
+    if (lastPosted.current === announcement) return
+    lastPosted.current = announcement
+    if (Platform.OS === 'ios') {
+      if (announcement) AccessibilityInfo.announceForAccessibilityWithOptions(announcement, { queue: true })
+    } else {
+      setLiveText(announcement)
+    }
+  }, [announcement])
+
+  if (Platform.OS === 'ios') return null
   return (
     <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
-      {announcement}
+      {liveText}
     </Text>
   )
 }
