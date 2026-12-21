@@ -1,7 +1,16 @@
 import { routeById, routes, type RouteLayout, type SpeedTrap } from '../race/routes'
 import { routeFrame } from '../race/protocol'
 import { startRoute, stepRoute, type RouteState } from './routeSim'
-import { nearTrap, stopCue, trapSigns, trapView, wallUp } from './speedTraps'
+import {
+  createTrapCueTracker,
+  judgeTraps,
+  nearTrap,
+  stopCue,
+  trapSigns,
+  trapApproach,
+  trapView,
+  wallUp,
+} from './speedTraps'
 
 type Input = { pedaling: boolean; push: boolean }
 const pedal: Input = { pedaling: true, push: false }
@@ -385,9 +394,11 @@ describe('the banners over the road', () => {
     ])
   })
 
-  it('show a bust and the next corner together when two traps are close', () => {
+  it('shows the next close corner only after the Spill ends', () => {
     const s = ride(at(two, { meters: 195, speed: 12 }), pedal, undefined, 1)
-    expect(trapSigns(s)).toEqual([
+    expect(trapSigns(s)).toEqual([{ index: 0, state: 'busted' }])
+    const recovered = { ...s, traps: { ...s.traps, spill: null } }
+    expect(trapSigns(recovered)).toEqual([
       { index: 0, state: 'busted' },
       { index: 1, state: 'slow' },
     ])
@@ -478,5 +489,45 @@ describe('what the screen shows', () => {
       results: [{ index: 0, cleared: true, speedKmh: 27, at: 10 }],
     }
     expect(trapView(where(250, 12, { traps: cleared, seconds: 10.5 })).state).toBe('cleared')
+  })
+})
+
+it('exposes the next warning while the previous clear is still displayed', () => {
+  const layout = road([trap(1, 220, 300), trap(2, 240, 340, 25)])
+  const cleared = judgeTraps(at(layout, { meters: 301, speed: 0 }))
+  expect(trapView(cleared).state).toBe('cleared')
+  expect(trapApproach(cleared)).toMatchObject({ state: 'ready', targetKmh: 25, metersToCorner: 39 })
+})
+
+describe('Speed Trap sounds', () => {
+  it('announces at the warning boundary and judges close traps separately on each Lap', () => {
+    const layout = road([trap(1, 220, 300), trap(2, 240, 320)], 0, 800)
+    const start = at(layout, { laps: 2, meters: 249, speed: 0 })
+    const cues = createTrapCueTracker()
+    expect(cues(start)).toEqual([])
+    expect(cues({ ...start, meters: 250 })).toEqual(['upcoming'])
+    expect(cues(start)).toEqual([])
+    expect(cues({ ...start, meters: 250 })).toEqual([])
+
+    const first = judgeTraps({ ...start, meters: 300 })
+    expect(cues(first)).toEqual(['cleared', 'upcoming'])
+    const second = judgeTraps({ ...first, meters: 320, speed: 10 })
+    expect(cues(second)).toEqual(['failed'])
+    expect(cues(second)).toEqual([])
+
+    expect(
+      cues({ ...second, meters: 1050, speed: 0, traps: { ...second.traps, spill: null } }),
+    ).toEqual(['upcoming'])
+    expect(createTrapCueTracker()({ ...start, meters: 250 })).toEqual(['upcoming'])
+  })
+
+  it('reports every outcome when one step crosses multiple corners', () => {
+    const layout = road([trap(1, 210, 300, 28), trap(2, 225, 302, 23)])
+    const cues = createTrapCueTracker()
+    const before = at(layout, { meters: 299, speed: 8 })
+    expect(cues(before)).toEqual(['upcoming'])
+    const after = judgeTraps({ ...before, meters: 302 })
+    expect(cues(after)).toEqual(['cleared', 'failed'])
+    expect(cues(after)).toEqual([])
   })
 })

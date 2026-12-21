@@ -36,6 +36,7 @@ export type Profile = {
   ftpTested: boolean
   riderKg: number
   /** Play cards in a Race by voice. */
+  trapSounds: boolean
   voiceCards: boolean
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
@@ -58,6 +59,7 @@ export const newProfile = (): Profile => ({
   ftpSource: null,
   ftpTested: false,
   riderKg: 75,
+  trapSounds: true,
   voiceCards: false,
   routeBests: {},
 })
@@ -110,6 +112,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
     owned: [...new Set([...fresh.owned, ...owned, ...(before ? owned.filter((id) => moveOfDog[id]).map(asMove) : [])])],
     pendingOffers: (rest.pendingOffers ?? []).map((o) => ({ ...o, itemIds: o.itemIds.map(asMove) })),
     riderKg,
+    trapSounds: rest.trapSounds !== false,
     chain: rest.chain ? restoreChain(rest.chain) : fresh.chain,
     chainGoal: validChainGoal(rest.chainGoal) ? rest.chainGoal : fresh.chainGoal,
     ftpTested: rest.ftpTested === true || rest.ftpSource === 'tested',

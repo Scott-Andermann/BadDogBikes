@@ -1,7 +1,7 @@
 // Plain-word text and numbers for the Route screens, kept apart from the views so they can be tested.
 import type { RouteLayout } from '../race/routes'
 import type { SpillKind } from '../route/spill'
-import type { StopCue, TrapResult, trapView } from '../route/speedTraps'
+import { trapApproach, trapOutcome, type StopCue, type TrapResult, type TrapRider, type trapView } from '../route/speedTraps'
 
 /** `m:ss`, or `h:mm:ss` from an hour up. Rounds to the nearest second. */
 export function formatTime(seconds: number): string {
@@ -75,6 +75,28 @@ export function trapAnnouncement(v: TrapView): string {
       return `Too fast.${what}${v.spill === 'flat' || v.spill === 'chain' ? ' Stop pedaling until it is fixed.' : ''}`
     }
     case 'none': return ''
+  }
+}
+
+/** A result and the next approach can change independently on the same tick. */
+export function createTrapAnnouncementTracker(): (rider: TrapRider) => string {
+  let lastOutcome = ''
+  let lastApproach = ''
+  return (rider) => {
+    const messages: string[] = []
+    const approach = trapApproach(rider)
+    const message = approach ? trapAnnouncement(approach) : ''
+    const key = message ? `${rider.traps.next}:${message}` : ''
+    if (key && key !== lastApproach) messages.push(message)
+    lastApproach = key
+    const outcome = trapOutcome(rider)
+    if (outcome) {
+      const message = trapAnnouncement(outcome)
+      const key = `${rider.traps.results.at(-1)?.index}:${message}`
+      if (key !== lastOutcome) messages.push(message)
+      lastOutcome = key
+    }
+    return messages.join(' ')
   }
 }
 

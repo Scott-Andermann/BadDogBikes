@@ -21,6 +21,7 @@ type Props = {
   demo: DemoOptions
   onBack: () => void
   onWeight: (kg: number) => void
+  onTrapSounds: (on: boolean) => void
   onVoice: (on: boolean) => void
   onEditFtp: () => void
   onChainGoal: (goal: number) => void
@@ -28,7 +29,7 @@ type Props = {
   onDemoAction: (action: DemoAction) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoice, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onVoice, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
@@ -79,6 +80,8 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoi
         </Panel>
 
         <Panel>
+          <Toggle label="Speed Trap sounds" on={profile.trapSounds} onPress={() => onTrapSounds(!profile.trapSounds)}
+            note="Hear when a Speed Trap is ahead, cleared, or failed." />
           <Toggle label="Voice commands" on={profile.voiceCards} onPress={() => { void toggleVoice() }}
             note={voiceNote ?? `In a Race, say “play” and the card’s name. ${Platform.OS === 'web' ? 'Your browser may send audio to its maker.' : 'Audio stays on your phone.'}`} />
         </Panel>

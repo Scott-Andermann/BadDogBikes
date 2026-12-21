@@ -131,6 +131,7 @@ export default function App() {
             demo={demo}
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
+            onTrapSounds={(trapSounds) => update({ ...profile, trapSounds })}
             onVoice={(voiceCards) => update({ ...profile, voiceCards })}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}

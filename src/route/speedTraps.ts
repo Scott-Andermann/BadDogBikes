@@ -181,44 +181,91 @@ export function wallUp(s: TrapRider): boolean {
 
 const warnMeters = (s: TrapRider): number => Math.max(t.warnMinMeters, t.warnSeconds * s.speed)
 
-export function trapView(s: TrapRider): {
+const inWarning = (s: TrapRider, trap: SpeedTrap): boolean =>
+  s.meters >= brakePoint(s, trap) - warnMeters(s)
+
+export function inTrapWarning(s: TrapRider): boolean {
+  const next = upcoming(s)
+  return !s.traps.spill && next !== undefined && inWarning(s, next)
+}
+
+export type TrapSound = 'upcoming' | 'cleared' | 'failed'
+
+/** One tracker per ride. The absolute corner index keeps warnings distinct across Laps. */
+export function createTrapCueTracker(): (s: TrapRider) => TrapSound[] {
+  let warned = -1
+  let reported = 0
+  return (s) => {
+    const sounds: TrapSound[] = []
+    while (reported < s.traps.results.length) {
+      sounds.push(s.traps.results[reported++]!.cleared ? 'cleared' : 'failed')
+    }
+    if (s.traps.next > warned && inTrapWarning(s)) {
+      warned = s.traps.next
+      sounds.push('upcoming')
+    }
+    return sounds
+  }
+}
+
+type TrapView = {
   /** `ready` is at or under the target, with the corner still to come. */
   state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted'
   targetKmh: number
   metersToCorner: number
-  /** What a busted trap led to. */
   spill: SpillKind | null
-} {
+}
+
+const show = (
+  s: TrapRider,
+  state: TrapView['state'],
+  trap: SpeedTrap,
+  spill: SpillKind | null = null,
+): TrapView => ({
+  state,
+  targetKmh: trap.targetKmh,
+  metersToCorner: Math.max(0, trap.cornerMeters - s.meters),
+  spill,
+})
+
+/** The next warning can coexist with the previous corner's result. */
+export function trapApproach(s: TrapRider): TrapView | null {
   const next = upcoming(s)
+  if (!next || s.traps.spill) return null
+  if (braking(s)) return show(s, 'braking', next)
+  if (inWarning(s, next)) return show(s, tooFast(s, next) ? 'warn' : 'ready', next)
+  return null
+}
+
+export function trapOutcome(s: TrapRider): TrapView | null {
   const last = s.traps.results.at(-1)
   const lastTrap = last && trapAt(s, last.index)
-  const show = (
-    state: 'warn' | 'ready' | 'braking' | 'cleared' | 'busted',
-    trap: SpeedTrap,
-    spill: SpillKind | null = null,
-  ) => ({
-    state,
-    targetKmh: trap.targetKmh,
-    metersToCorner: Math.max(0, trap.cornerMeters - s.meters),
-    spill,
-  })
-  if (lastTrap && s.traps.spill) return show('busted', lastTrap, s.traps.spill.kind)
-  if (next && braking(s)) return show('braking', next)
+  if (lastTrap && s.traps.spill) return show(s, 'busted', lastTrap, s.traps.spill.kind)
   if (
     last &&
     lastTrap &&
     (s.meters < lastTrap.exitMeters || s.seconds - last.at < t.resultSeconds)
   ) {
-    return show(last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
+    return show(s, last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
   }
-  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
-    return show(tooFast(s, next) ? 'warn' : 'ready', next)
-  return {
-    state: 'none',
-    targetKmh: next?.targetKmh ?? 0,
-    metersToCorner: next ? Math.max(0, next.cornerMeters - s.meters) : 0,
-    spill: null,
-  }
+  return null
+}
+
+export function trapView(s: TrapRider): TrapView {
+  const approach = trapApproach(s)
+  const outcome = trapOutcome(s)
+  if (s.traps.spill && outcome) return outcome
+  if (approach?.state === 'braking') return approach
+  const next = upcoming(s)
+  return (
+    outcome ??
+    approach ?? {
+      state: 'none',
+      targetKmh: next?.targetKmh ?? 0,
+      metersToCorner: next ? Math.max(0, next.cornerMeters - s.meters) : 0,
+      spill: null,
+    }
+  )
 }
 
 /**
@@ -268,7 +315,7 @@ export function trapSigns(s: TrapRider): TrapSign[] {
   if (last && s.seconds - last.at < t.resultSeconds)
     signs.push({ index: last.index % count, state: last.cleared ? 'cleared' : 'busted' })
   const next = upcoming(s)
-  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
+  if (next && !s.traps.spill && inWarning(s, next))
     signs.push({
       index: s.traps.next % count,
       state: !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow',
@@ -283,9 +330,5 @@ export function nearTrap(s: TrapRider): boolean {
   const lastTrap = last && trapAt(s, last.index)
   if (lastTrap && s.meters < lastTrap.exitMeters) return true
   const next = upcoming(s)
-  return (
-    next !== undefined &&
-    s.meters >= brakePoint(s, next) - warnMeters(s) &&
-    s.meters < next.exitMeters
-  )
+  return next !== undefined && inWarning(s, next) && s.meters < next.exitMeters
 }

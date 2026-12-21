@@ -1,10 +1,10 @@
 // Pieces drawn over the race scene, shared by Rides and the Ramp Test.
-import type { ReactNode } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { routeTuning } from '../route/routeTuning'
-import type { StopCue } from '../route/speedTraps'
-import { stopText } from './routeFormat'
+import { trapApproach, trapOutcome, type StopCue, type TrapRider } from '../route/speedTraps'
+import { createTrapAnnouncementTracker, stopText, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
 import { Bar, Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -52,6 +52,72 @@ export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; 
     <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
   </View>
 )
+
+const trapColor: Record<TrapTone, string> = {
+  info: color.warning, good: color.connected, bad: color.error,
+}
+
+function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof trapBanner>> }) {
+  const tint = trapColor[banner.tone]
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Text style={{ color: tint, backgroundColor: color.background, borderColor: tint, borderWidth: 2, borderRadius: 14, overflow: 'hidden', paddingHorizontal: space.lg, paddingVertical: space.sm, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>
+        {banner.text}
+      </Text>
+    </View>
+  )
+}
+
+export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
+  const [track] = useState(createTrapAnnouncementTracker)
+  const [liveText, setLiveText] = useState('')
+  const lastLiveText = useRef('')
+  useEffect(() => {
+    const announcement = rider ? track(rider) : ''
+    if (!announcement) {
+      if (!lastLiveText.current) return
+      const outcome = rider && trapOutcome(rider)
+      const approach = rider && trapApproach(rider)
+      const resultText = outcome ? trapAnnouncement(outcome) : ''
+      const approachText = approach ? trapAnnouncement(approach) : ''
+      const currentText = [resultText, approachText, `${approachText} ${resultText}`.trim()]
+      if (!currentText.includes(lastLiveText.current)) {
+        lastLiveText.current = ''
+        setLiveText('')
+      }
+      return
+    }
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(announcement)
+    } else if (Platform.OS === 'android' && announcement === lastLiveText.current) {
+      // Consecutive corners can have the same wording.
+      AccessibilityInfo.announceForAccessibility(announcement)
+    } else {
+      lastLiveText.current = announcement
+      setLiveText(announcement)
+    }
+  }, [rider, track])
+
+  if (Platform.OS === 'ios') return null
+  return (
+    <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
+      {liveText}
+    </Text>
+  )
+}
+
+export function TrapFeedback({ rider }: { rider: TrapRider }) {
+  const outcome = trapOutcome(rider)
+  const approach = trapApproach(rider)
+  const banner = outcome && trapBanner(outcome)
+  const nextBanner = approach && trapBanner(approach)
+  return (
+    <>
+      {banner && <TrapStatus banner={banner} />}
+      {nextBanner && <TrapStatus banner={nextBanner} />}
+    </>
+  )
+}
 
 /** When to stop pedaling, and how a repair is going, above the Dog where the eyes already are. The bike holds the phone, so it has to be seen. */
 export function StopBlock({ cue, kmh }: { cue: StopCue; kmh: number }) {

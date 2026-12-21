@@ -130,11 +130,13 @@ public class TrapBanner : MonoBehaviour
     /// `next` is the app's state for this trap, or null when it is unlit.
     public void Show(string next, bool reducedMotion)
     {
-        if (next == state) return;
+        bool changed = next != state;
+        bool flash = next == "stop" && !reducedMotion;
+        if (!changed && flash == flashing) return;
         state = next;
         lights.sharedMaterial = next switch { "slow" => look.amber, "ready" or "cleared" => look.green, "stop" or "busted" => look.red, _ => look.unlit };
-        flashing = next == "stop" && !reducedMotion;
-        if (reducedMotion || next is not ("cleared" or "busted")) return;
+        flashing = flash;
+        if (!changed || reducedMotion || next is not ("cleared" or "busted")) return;
         // In front of the rider, who has just passed under.
         var at = transform.position + transform.forward * 3f + Vector3.up * 2.6f;
         Burst.Shards(at, next == "cleared" ? Green : Red, 60, 6f, 0.14f);
