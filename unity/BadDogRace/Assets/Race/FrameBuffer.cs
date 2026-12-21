@@ -6,11 +6,21 @@ using UnityEngine;
 public class FrameBuffer
 {
     readonly float delay;
+    bool rideStarted;
     readonly List<(float at, RaceFrame frame)> frames = new();
 
     public FrameBuffer(float delay) { this.delay = delay; }
 
     public bool HasFrame => frames.Count > 0;
+
+    public bool ReduceMotion(bool previewPreference) =>
+        HasFrame ? frames[frames.Count - 1].frame.reducedMotion : rideStarted || previewPreference;
+
+    public void BeginRide()
+    {
+        frames.Clear();
+        rideStarted = true;
+    }
 
     public void Push(RaceFrame frame, float receivedAt)
     {
@@ -19,6 +29,13 @@ public class FrameBuffer
     }
 
     public RaceFrame Sample(float now)
+    {
+        var frame = SamplePose(now);
+        frame.reducedMotion = ReduceMotion(false);
+        return frame;
+    }
+
+    RaceFrame SamplePose(float now)
     {
         var t = now - delay;
         var next = frames.FindIndex(x => x.at > t);

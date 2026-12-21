@@ -85,6 +85,13 @@ public class RaceDirector : MonoBehaviour
     static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
     static readonly string SpillPreview = Argument("-raceSpill", "");
 
+    static readonly float PreviewSpeed = float.TryParse(Argument("-raceSpeed", ""),
+        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pace)
+        && float.IsFinite(pace) && pace >= 0f ? pace : 15f;
+    static readonly bool PreviewReducedMotion = System.Environment.GetCommandLineArgs().Contains("-raceReducedMotion");
+    static readonly bool PreviewSizzle = StartTrack() == "route-sizzle";
+    static readonly string PreviewCamera = Argument("-raceCamera", "");
+
     public RaceTrack Track => track;
     public string TrackName => trackName;
 
@@ -192,6 +199,11 @@ public class RaceDirector : MonoBehaviour
 
     void OnRig(RaceMessages.Rig rig)
     {
+        if (rig.startsRide)
+        {
+            frames.BeginRide();
+            snapCamera = true;
+        }
         var key = JsonUtility.ToJson(rig);
         if (key == rigKey) return;
         rigKey = key;
@@ -254,17 +266,19 @@ public class RaceDirector : MonoBehaviour
         return pose;
     }
 
+    bool HasLiveFrames => Time.time - lastFrameAt < 2f && frames.HasFrame;
+
     RaceFrame Current()
     {
-        if (Time.time - lastFrameAt < 2f && frames.HasFrame) return frames.Sample(Time.time);
+        if (HasLiveFrames) return frames.Sample(Time.time);
         // Attract loop: ride at a steady pace, taking the first Shortcut each lap, with a rival nearby on a closed track.
         // A route is ridden start to finish, then starts over.
         var duration = SpillMoves.Seconds(SpillPreview);
         var age = Mathf.Repeat(Time.time, duration + 3f) - 2f;
         var previewSpill = duration > 0f && age >= 0f && age < duration;
-        var pace = previewSpill ? 15f * Mathf.Clamp01(1f - age / 1.5f) : 15f;
+        var pace = previewSpill ? PreviewSpeed * Mathf.Clamp01(1f - age / 1.5f) : PreviewSpeed;
         attractMeters = track.AttractLoop(attractMeters + pace * Time.deltaTime);
-        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, shortcut = "none", shortcutIndex = -1 };
+        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, reducedMotion = frames.ReduceMotion(PreviewReducedMotion), shortcut = "none", shortcutIndex = -1 };
         var cut = track.AttractShortcut(attractMeters);
         if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;
@@ -358,7 +372,12 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind, dogDown ? 0f : lean);
+        var sizzle = trackName == "route-sizzle" && !dogDown;
+        var preview = !HasLiveFrames;
+        var foreground = sizzle && (frames.HasFrame || PreviewSizzle) && (!preview || PreviewCamera != "baseline");
+        var wideForeground = foreground && (!preview || PreviewCamera != "low");
+        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind,
+            dogDown ? 0f : lean, foreground, wideForeground);
         sky.position = cam.transform.position;
         snapCamera = false;
         lastDogMain = f.dogMeters;
