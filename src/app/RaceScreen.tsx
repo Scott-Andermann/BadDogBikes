@@ -157,7 +157,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
   }
 
   useEffect(() => {
-    host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner))
+    host.send({ ...rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner), startsRide: true })
     const raceClock = createSimulatedClock()
     let stopHearing: (() => void) | undefined
     let stopDistance: (() => void) | undefined

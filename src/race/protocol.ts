@@ -18,6 +18,8 @@ export type RaceTrackId = TrackId | `route-${string}`
 export type RigMsg = {
   v: 2
   type: 'rig'
+  /** The first rig message of a Ride or Race, before its first frame. */
+  startsRide?: true
   track: RaceTrackId
   dog: RigPart
   bike: RigPart

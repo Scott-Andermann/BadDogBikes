@@ -99,7 +99,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   }
 
   useEffect(() => {
-    host.send(rigMessage(trackId, profile.rig, []))
+    host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true })
     const clock = createSimulatedClock()
     if (trainer) {
       recorder.current = createRideRecorder(Date.now)

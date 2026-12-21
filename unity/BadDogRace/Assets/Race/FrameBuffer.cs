@@ -16,13 +16,20 @@ public class FrameBuffer
     readonly List<(double at, RaceFrame frame)> frames = new();
     double offset; // our time minus the app's; 0 for frames without `at`
     bool timed;
+    bool rideStarted;
 
     public FrameBuffer(float delay) { this.delay = delay; }
 
     public bool HasFrame => frames.Count > 0;
 
     public bool ReduceMotion(bool previewPreference) =>
-        HasFrame ? frames[frames.Count - 1].frame.reducedMotion : previewPreference;
+        HasFrame ? frames[frames.Count - 1].frame.reducedMotion : rideStarted || previewPreference;
+
+    public void BeginRide()
+    {
+        frames.Clear();
+        rideStarted = true;
+    }
 
     public void Push(RaceFrame frame, float receivedAt)
     {
