@@ -7,6 +7,7 @@ import {
   nearTrap,
   stopCue,
   trapSigns,
+  trapApproach,
   trapView,
   wallUp,
 } from './speedTraps'
@@ -487,6 +488,13 @@ describe('what the screen shows', () => {
     }
     expect(trapView(where(250, 12, { traps: cleared, seconds: 10.5 })).state).toBe('cleared')
   })
+})
+
+it('exposes the next warning while the previous clear is still displayed', () => {
+  const layout = road([trap(1, 220, 300), trap(2, 240, 340, 25)])
+  const cleared = judgeTraps(at(layout, { meters: 301, speed: 0 }))
+  expect(trapView(cleared).state).toBe('cleared')
+  expect(trapApproach(cleared)).toMatchObject({ state: 'ready', targetKmh: 25, metersToCorner: 39 })
 })
 
 describe('Speed Trap sounds', () => {

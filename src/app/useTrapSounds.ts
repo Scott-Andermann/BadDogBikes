@@ -14,7 +14,7 @@ const cueSpacingMs = 280
 
 export function useTrapSounds(enabled: boolean, voice = false) {
   const [tracker] = useState(createTrapCueTracker)
-  const output = useRef<{ enqueue: (sounds: TrapSound[]) => void; silence: () => void } | null>(null)
+  const output = useRef<{ observe: (rider: TrapRider) => void; silence: () => void } | null>(null)
 
   useEffect(() => {
     if (!enabled) return
@@ -36,7 +36,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     let timer: ReturnType<typeof setTimeout> | undefined
 
     const playNext = async () => {
-      const sound = queue.shift()
+      const sound = queue[0]
       if (!active || !sound) { busy = false; return }
       busy = true
       const started = generation
@@ -50,41 +50,46 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       } catch {
         // Audio availability does not affect the ride or its visual cues.
       }
-      if (started === generation) timer = setTimeout(() => { void playNext() }, cueSpacingMs)
+      if (started === generation) {
+        queue.shift()
+        timer = setTimeout(() => { void playNext() }, cueSpacingMs)
+      }
     }
 
-    const silence = () => {
+    const pause = () => {
       generation++
       clearTimeout(timer)
-      queue.length = 0
       busy = false
       Object.values(players).forEach((player) => player.pause())
     }
     const appState = AppState.addEventListener('change', (state) => {
       active = state === 'active'
-      if (!active) silence()
+      if (!active) pause()
+      else if (!busy) void playNext()
     })
     output.current = {
-      enqueue(sounds) {
-        if (!active || !sounds.length) return
+      observe(rider) {
+        if (!active) return
+        const sounds = tracker(rider)
+        if (!sounds.length) return
         queue.push(...sounds)
         if (!busy) void playNext()
       },
-      silence,
+      silence() {
+        queue.length = 0
+        pause()
+      },
     }
     return () => {
       output.current = null
       appState.remove()
-      silence()
+      pause()
       Object.values(players).forEach((player) => player.remove())
     }
-  }, [enabled, voice])
+  }, [enabled, tracker, voice])
 
   return {
-    observe: (rider: TrapRider) => {
-      const sounds = tracker(rider)
-      output.current?.enqueue(sounds)
-    },
+    observe: (rider: TrapRider) => output.current?.observe(rider),
     silence: () => output.current?.silence(),
   }
 }

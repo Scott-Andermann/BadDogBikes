@@ -204,43 +204,56 @@ export function createTrapCueTracker(): (s: TrapRider) => TrapSound[] {
   }
 }
 
-export function trapView(s: TrapRider): {
+type TrapView = {
   /** `ready` is at or under the target, with the corner still to come. */
   state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted'
   targetKmh: number
   metersToCorner: number
-  /** What a busted trap led to. */
   spill: SpillKind | null
-} {
+}
+
+const show = (
+  s: TrapRider,
+  state: TrapView['state'],
+  trap: SpeedTrap,
+  spill: SpillKind | null = null,
+): TrapView => ({
+  state,
+  targetKmh: trap.targetKmh,
+  metersToCorner: Math.max(0, trap.cornerMeters - s.meters),
+  spill,
+})
+
+/** The next warning can coexist with the previous corner's result. */
+export function trapApproach(s: TrapRider): TrapView | null {
+  const next = upcoming(s)
+  if (!next) return null
+  if (braking(s)) return show(s, 'braking', next)
+  if (inWarning(s, next)) return show(s, tooFast(s, next) ? 'warn' : 'ready', next)
+  return null
+}
+
+export function trapView(s: TrapRider): TrapView {
   const next = upcoming(s)
   const last = s.traps.results.at(-1)
   const lastTrap = last && trapAt(s, last.index)
-  const show = (
-    state: 'warn' | 'ready' | 'braking' | 'cleared' | 'busted',
-    trap: SpeedTrap,
-    spill: SpillKind | null = null,
-  ) => ({
-    state,
-    targetKmh: trap.targetKmh,
-    metersToCorner: Math.max(0, trap.cornerMeters - s.meters),
-    spill,
-  })
-  if (lastTrap && s.traps.spill) return show('busted', lastTrap, s.traps.spill.kind)
-  if (next && braking(s)) return show('braking', next)
+  if (lastTrap && s.traps.spill) return show(s, 'busted', lastTrap, s.traps.spill.kind)
+  if (next && braking(s)) return show(s, 'braking', next)
   if (
     last &&
     lastTrap &&
     (s.meters < lastTrap.exitMeters || s.seconds - last.at < t.resultSeconds)
   ) {
-    return show(last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
+    return show(s, last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
   }
-  if (next && inWarning(s, next)) return show(tooFast(s, next) ? 'warn' : 'ready', next)
-  return {
-    state: 'none',
-    targetKmh: next?.targetKmh ?? 0,
-    metersToCorner: next ? Math.max(0, next.cornerMeters - s.meters) : 0,
-    spill: null,
-  }
+  return (
+    trapApproach(s) ?? {
+      state: 'none',
+      targetKmh: next?.targetKmh ?? 0,
+      metersToCorner: next ? Math.max(0, next.cornerMeters - s.meters) : 0,
+      spill: null,
+    }
+  )
 }
 
 /**

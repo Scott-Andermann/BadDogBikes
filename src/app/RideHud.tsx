@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { routeTuning } from '../route/routeTuning'
-import type { StopCue } from '../route/speedTraps'
-import { stopText, type trapBanner, type TrapTone } from './routeFormat'
+import { trapApproach, trapView, type StopCue, type TrapRider } from '../route/speedTraps'
+import { stopText, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
 import { Bar, Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -57,7 +57,7 @@ const trapColor: Record<TrapTone, string> = {
   info: color.warning, good: color.connected, bad: color.error,
 }
 
-export function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof trapBanner>> }) {
+function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof trapBanner>> }) {
   const tint = trapColor[banner.tone]
   return (
     <View style={{ alignItems: 'center' }}>
@@ -65,6 +65,24 @@ export function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof t
         {banner.text}
       </Text>
     </View>
+  )
+}
+
+export function TrapFeedback({ rider }: { rider: TrapRider }) {
+  const view = trapView(rider)
+  const result = view.state === 'cleared' || view.state === 'busted'
+  const approach = result ? trapApproach(rider) : null
+  const banner = trapBanner(view)
+  const nextBanner = approach && trapBanner(approach)
+  if (!banner) return null
+  return (
+    <>
+      <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
+        {trapAnnouncement(view)}{approach ? ` ${trapAnnouncement(approach)}` : ''}
+      </Text>
+      <TrapStatus banner={banner} />
+      {nextBanner && <TrapStatus banner={nextBanner} />}
+    </>
   )
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Image, Platform, Pressable, Text, View } from 'react-native'
+import { AccessibilityInfo, AppState, Image, Platform, Pressable, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
 import { useRaceHost } from '../race/RaceHost'
@@ -7,12 +7,12 @@ import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
 import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
-import { nearTrap, stopCue, trapView, type TrapResult } from '../route/speedTraps'
+import { nearTrap, stopCue, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult } from './profile'
-import { Chip, DataRow, Pad, StopBlock, TrapStatus, glass, type Cell } from './RideHud'
+import { Chip, DataRow, Pad, StopBlock, TrapFeedback, glass, type Cell } from './RideHud'
 import { demoStep, demoTick } from './routeDemo'
-import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner } from './routeFormat'
+import { formatKm, formatTime, routeProfile } from './routeFormat'
 import { useTrapSounds } from './useTrapSounds'
 import { Bar } from './ui'
 
@@ -70,10 +70,14 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   }
 
   useEffect(() => {
-    trapAudio.observe(sim.current)
     host.send(rigMessage(trackId, profile.rig, []))
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') held.current = { pedal: false, push: false }
+    })
+    const active = () => AppState.currentState === 'active' || AppState.currentState === null
+    if (active()) trapAudio.observe(sim.current)
     timer.current = setInterval(() => {
-      if (done.current) return
+      if (done.current || !active()) return
       const next = demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
       sim.current = next
       trapAudio.observe(next)
@@ -81,7 +85,10 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
       render((n) => n + 1)
       if (next.finished) finish(false)
     }, demoTick * 1000)
-    return () => { if (timer.current) clearInterval(timer.current) }
+    return () => {
+      appState.remove()
+      if (timer.current) clearInterval(timer.current)
+    }
   }, [])
 
   // Keyboard on web: hold Space to pedal, hold P to push, F for ×5.
@@ -109,8 +116,6 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   const s = sim.current
   const kmh = s.speed * 3.6
   const slope = Math.round(routeSlope(layout, s.meters) * 100)
-  const view = trapView(s)
-  const banner = trapBanner(view)
   const cue = stopCue(s)
   const best = profile.routeBests[routeBestKey(layout.id, s.laps)]
   const slowed = fast && nearTrap(s)
@@ -143,13 +148,10 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
         <CourseMinimap courseId={trackId} meters={s.meters} />
       </View>
 
-      {/* Read out by a screen reader only when the trap's state changes, not on every tick. */}
-      <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(view)}</Text>
-
       {cue && <StopBlock cue={cue} kmh={kmh} />}
 
       <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
-        {banner && <TrapStatus banner={banner} />}
+        <TrapFeedback rider={s} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Pad label="PEDAL" hint="ride 75% FTP · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
           <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
