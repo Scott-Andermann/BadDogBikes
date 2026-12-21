@@ -186,7 +186,7 @@ const inWarning = (s: TrapRider, trap: SpeedTrap): boolean =>
 
 export function inTrapWarning(s: TrapRider): boolean {
   const next = upcoming(s)
-  return next !== undefined && inWarning(s, next)
+  return !s.traps.spill && next !== undefined && inWarning(s, next)
 }
 
 export type TrapSound = 'upcoming' | 'cleared' | 'failed'
@@ -231,7 +231,7 @@ const show = (
 /** The next warning can coexist with the previous corner's result. */
 export function trapApproach(s: TrapRider): TrapView | null {
   const next = upcoming(s)
-  if (!next) return null
+  if (!next || s.traps.spill) return null
   if (braking(s)) return show(s, 'braking', next)
   if (inWarning(s, next)) return show(s, tooFast(s, next) ? 'warn' : 'ready', next)
   return null
@@ -315,7 +315,7 @@ export function trapSigns(s: TrapRider): TrapSign[] {
   if (last && s.seconds - last.at < t.resultSeconds)
     signs.push({ index: last.index % count, state: last.cleared ? 'cleared' : 'busted' })
   const next = upcoming(s)
-  if (next && inWarning(s, next))
+  if (next && !s.traps.spill && inWarning(s, next))
     signs.push({
       index: s.traps.next % count,
       state: !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow',

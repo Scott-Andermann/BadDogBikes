@@ -1,5 +1,5 @@
 import { startRoute } from '../route/routeSim'
-import { judgeTraps } from '../route/speedTraps'
+import { createTrapCueTracker, judgeTraps, trapSigns } from '../route/speedTraps'
 import type { RouteLayout } from '../race/routes'
 import { createTrapAnnouncementTracker, bestLine, formatDiff, formatTime, routeProfile, stopText, trapBanner, trapLine } from './routeFormat'
 
@@ -69,15 +69,16 @@ describe('route profile', () => {
   })
 })
 
-it('announces a close corner and previous result independently as each changes', () => {
-  const layout: RouteLayout = {
+const closeCorners: RouteLayout = {
     id: 'close', name: 'Close', lengthMeters: 500, climbMeters: 0,
     stepMeters: 10, slopes: Array(50).fill(0), traps: [
       { id: 'first', brakeMeters: 220, cornerMeters: 300, exitMeters: 305, targetKmh: 36 },
       { id: 'second', brakeMeters: 240, cornerMeters: 330, exitMeters: 350, targetKmh: 25 },
     ],
   }
-  const rider = startRoute(layout, { ftp: 250, riderKg: 75 })
+
+it('announces a close corner and previous result independently as each changes', () => {
+  const rider = startRoute(closeCorners, { ftp: 250, riderKg: 75 })
   const tracker = createTrapAnnouncementTracker()
   const braking = judgeTraps({ ...rider, meters: 301, speed: 10, seconds: 1 })
   expect(tracker(braking)).toBe('Braking zone. Stop pedaling to slow to 25 kilometers per hour. Speed Trap cleared.')
@@ -85,4 +86,24 @@ it('announces a close corner and previous result independently as each changes',
   expect(tracker(ready)).toBe('Slow enough. Hold 25 kilometers per hour or less to the corner.')
   expect(tracker({ ...ready, meters: 310, seconds: 10 })).toBe('')
   expect(tracker(ready)).toBe('')
+})
+
+it('gives repair instructions before announcing a nearby corner', () => {
+  const rider = startRoute(closeCorners, { ftp: 250, riderKg: 75 })
+  const tracker = createTrapAnnouncementTracker()
+  const sounds = createTrapCueTracker()
+  const spill = judgeTraps({ ...rider, meters: 301, speed: 17, seconds: 1 })
+  const repairing = { ...spill, speed: 0 }
+  const announcement = tracker(repairing)
+  expect(announcement).toMatch(/^Too fast\./)
+  expect(announcement).toContain('Stop pedaling until it is fixed.')
+  expect(announcement).not.toContain('Hold')
+  expect(sounds(repairing)).toEqual(['failed'])
+  expect(trapSigns(repairing)).toEqual([{ index: 0, state: 'busted' }])
+
+  const repaired = { ...repairing, seconds: 17, traps: { ...repairing.traps, spill: null } }
+  expect(tracker(repaired)).toBe('Slow enough. Hold 25 kilometers per hour or less to the corner.')
+  expect(tracker(repaired)).toBe('')
+  expect(sounds(repaired)).toEqual(['upcoming'])
+  expect(trapSigns(repaired)).toEqual([{ index: 1, state: 'ready' }])
 })

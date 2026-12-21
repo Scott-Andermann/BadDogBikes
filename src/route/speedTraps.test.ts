@@ -394,9 +394,11 @@ describe('the banners over the road', () => {
     ])
   })
 
-  it('show a bust and the next corner together when two traps are close', () => {
+  it('shows the next close corner only after the Spill ends', () => {
     const s = ride(at(two, { meters: 195, speed: 12 }), pedal, undefined, 1)
-    expect(trapSigns(s)).toEqual([
+    expect(trapSigns(s)).toEqual([{ index: 0, state: 'busted' }])
+    const recovered = { ...s, traps: { ...s.traps, spill: null } }
+    expect(trapSigns(recovered)).toEqual([
       { index: 0, state: 'busted' },
       { index: 1, state: 'slow' },
     ])
@@ -513,7 +515,9 @@ describe('Speed Trap sounds', () => {
     expect(cues(second)).toEqual(['failed'])
     expect(cues(second)).toEqual([])
 
-    expect(cues({ ...second, meters: 1050, speed: 0 })).toEqual(['upcoming'])
+    expect(
+      cues({ ...second, meters: 1050, speed: 0, traps: { ...second.traps, spill: null } }),
+    ).toEqual(['upcoming'])
     expect(createTrapCueTracker()({ ...start, meters: 250 })).toEqual(['upcoming'])
   })
 
