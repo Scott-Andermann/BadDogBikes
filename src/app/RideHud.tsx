@@ -88,7 +88,7 @@ export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
       return
     }
     if (Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibilityWithOptions(announcement, { queue: true })
+      AccessibilityInfo.announceForAccessibility(announcement)
     } else if (Platform.OS === 'android' && announcement === lastLiveText.current) {
       // Consecutive corners can have the same wording.
       AccessibilityInfo.announceForAccessibility(announcement)
