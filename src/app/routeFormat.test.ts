@@ -80,7 +80,7 @@ it('announces a close corner and previous result independently as each changes',
   const rider = startRoute(layout, { ftp: 250, riderKg: 75 })
   const tracker = createTrapAnnouncementTracker()
   const braking = judgeTraps({ ...rider, meters: 301, speed: 10, seconds: 1 })
-  expect(tracker(braking)).toBe('Speed Trap cleared. Braking zone. Stop pedaling to slow to 25 kilometers per hour.')
+  expect(tracker(braking)).toBe('Braking zone. Stop pedaling to slow to 25 kilometers per hour. Speed Trap cleared.')
   const ready = judgeTraps({ ...braking, speed: 6, seconds: 2 })
   expect(tracker(ready)).toBe('Slow enough. Hold 25 kilometers per hour or less to the corner.')
   expect(tracker({ ...ready, meters: 310, seconds: 10 })).toBe('')

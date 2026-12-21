@@ -84,6 +84,11 @@ export function createTrapAnnouncementTracker(): (rider: TrapRider) => string {
   let lastApproach = ''
   return (rider) => {
     const messages: string[] = []
+    const approach = trapApproach(rider)
+    const message = approach ? trapAnnouncement(approach) : ''
+    const key = message ? `${rider.traps.next}:${message}` : ''
+    if (key && key !== lastApproach) messages.push(message)
+    lastApproach = key
     const outcome = trapOutcome(rider)
     if (outcome) {
       const message = trapAnnouncement(outcome)
@@ -91,11 +96,6 @@ export function createTrapAnnouncementTracker(): (rider: TrapRider) => string {
       if (key !== lastOutcome) messages.push(message)
       lastOutcome = key
     }
-    const approach = trapApproach(rider)
-    const message = approach ? trapAnnouncement(approach) : ''
-    const key = message ? `${rider.traps.next}:${message}` : ''
-    if (key && key !== lastApproach) messages.push(message)
-    lastApproach = key
     return messages.join(' ')
   }
 }

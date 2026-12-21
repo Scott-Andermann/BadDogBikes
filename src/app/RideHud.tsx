@@ -80,7 +80,7 @@ export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
       const approach = rider && trapApproach(rider)
       const resultText = outcome ? trapAnnouncement(outcome) : ''
       const approachText = approach ? trapAnnouncement(approach) : ''
-      const currentText = [resultText, approachText, `${resultText} ${approachText}`.trim()]
+      const currentText = [resultText, approachText, `${approachText} ${resultText}`.trim()]
       if (!currentText.includes(lastLiveText.current)) {
         lastLiveText.current = ''
         setLiveText('')
