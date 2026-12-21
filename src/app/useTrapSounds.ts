@@ -20,12 +20,14 @@ export function useTrapSounds(enabled: boolean, voice = false) {
   const output = useRef<{ observe: (rider: TrapRider) => void; setPaused: (paused: boolean) => void } | null>(null)
 
   useEffect(() => {
-    if (!enabled) return
+    // iOS recording uses a shared session category that plays through Silent Mode.
+    // Keep the session free for voice for the entire race, including recognition retries.
+    if (!enabled || (Platform.OS === 'ios' && voice)) return
     const mode = setAudioModeAsync({
       interruptionMode: 'mixWithOthers',
       playsInSilentMode: false,
       shouldPlayInBackground: false,
-    }).catch(() => {})
+    }).then(() => true, () => Platform.OS !== 'ios')
     const options = { keepAudioSessionActive: voice }
     const players: Partial<Record<TrapSound, ReturnType<typeof createAudioPlayer>>> = {
       upcoming: createAudioPlayer(clips.upcoming, options),
@@ -47,7 +49,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       busy = true
       const playback = playTrapClip({
         async prepare() {
-          await mode
+          if (!(await mode)) throw new Error('Could not configure Silent Mode-aware trap audio')
           await player.seekTo(positionSeconds, 0, 0)
         },
         start() {

@@ -81,7 +81,9 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTra
 
         <Panel>
           <Toggle label="Speed Trap sounds" on={profile.trapSounds} onPress={() => onTrapSounds(!profile.trapSounds)}
-            note="Hear when a Speed Trap is ahead, cleared, or failed." />
+            note={Platform.OS === 'ios'
+              ? 'Hear when a Speed Trap is ahead, cleared, or failed. Sounds are muted in races with voice commands and Race cards enabled.'
+              : 'Hear when a Speed Trap is ahead, cleared, or failed.'} />
           <Toggle label="Voice commands" on={profile.voiceCards} onPress={() => { void toggleVoice() }}
             note={voiceNote ?? `In a Race, say “play” and the card’s name. ${Platform.OS === 'web' ? 'Your browser may send audio to its maker.' : 'Audio stays on your phone.'}`} />
         </Panel>
