@@ -30,3 +30,8 @@ export const clock = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 export const ordinal = (n: number): string =>
   `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
+
+export function lapClock(seconds: number): string {
+  const centiseconds = Math.round(seconds * 100)
+  return `${clock(centiseconds / 100)}.${String(centiseconds % 100).padStart(2, '0')}`
+}

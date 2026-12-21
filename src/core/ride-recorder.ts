@@ -12,6 +12,7 @@ export function createRideRecorder(now: () => number) {
   const pauses: { startMs: number; endMs: number }[] = []
   let pausedAtMs: number | null = null
   let stopped = false
+  let virtualDistance: number | undefined
 
   return {
     hear(heard: TrainerTelemetry) {
@@ -20,7 +21,14 @@ export function createRideRecorder(now: () => number) {
       // One per second is all a FIT file holds.
       const last = samples[samples.length - 1]
       if (!last || Math.floor(atMs / 1000) > Math.floor(last.timestampMs / 1000))
-        samples.push({ ...heard, timestampMs: atMs, distanceMeters: distance.meters() })
+        samples.push({
+          ...heard,
+          timestampMs: atMs,
+          distanceMeters: virtualDistance ?? distance.meters(),
+        })
+    },
+    setDistance(meters: number) {
+      if (!stopped && pausedAtMs === null) virtualDistance = meters
     },
     hearDistance(totalMeters: number) {
       if (!stopped && pausedAtMs === null) distance.hear(totalMeters)
@@ -40,7 +48,20 @@ export function createRideRecorder(now: () => number) {
     },
     /** The finish line: the seconds the finish stays on screen are not part of the Ride. */
     stop() {
+      if (stopped) return
       stopped = true
+      const last = samples[samples.length - 1]
+      if (last && virtualDistance !== undefined) {
+        const at = pausedAtMs ?? now()
+        if (Math.floor(at / 1000) > Math.floor(last.timestampMs / 1000))
+          samples.push({
+            ...last,
+            timestampMs: at,
+            distanceOnly: true,
+            distanceMeters: virtualDistance,
+          })
+        else last.distanceMeters = virtualDistance
+      }
     },
     /** What was recorded so far; a pause still open is dropped, as nothing was recorded in it. Undefined if the trainer never spoke. */
     recording(): RideRecording | undefined {
@@ -50,7 +71,7 @@ export function createRideRecorder(now: () => number) {
           startedAtMs: first.timestampMs,
           samples: [...samples],
           pauses: [...pauses],
-          distanceMeters: distance.meters(),
+          distanceMeters: virtualDistance ?? distance.meters(),
         }
       )
     },

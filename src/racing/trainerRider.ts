@@ -26,6 +26,7 @@ export function createTrainerRider(link: TrainerLink, ftp: number, nowMs: () => 
 
   return {
     silent,
+    watts,
     /** Measured power as a share of FTP; a trainer that has fallen silent counts as 0 W. */
     effort: () => watts() / ftp,
     cadence: () => (silent() ? 0 : (latest?.cadenceRpm ?? 0)),

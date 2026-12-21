@@ -50,3 +50,18 @@ it('keeps the deepest boss clear and fastest completed route per lap count acros
   expect(records.bosses.get('Threshold')).toMatchObject({ clears: 3, first: { id: 4 }, deepest: { id: 5 } })
   expect(records.routeBests.map((ride) => ride.id)).toEqual([1, 0])
 })
+
+it('compares lap records across route rides and races on the same course', () => {
+  const route: RideEntry = { ...common(1), kind: 'route', routeId: 'furnace', laps: 1, finishSeconds: 80, isBest: false }
+  const race: RideEntry = { ...common(2), kind: 'race', course: 'furnace', laps: 1, finished: true, seconds: 90, place: 2, fieldSize: 4 }
+  expect(recordsFromRides([race, route]).raceLapBests).toEqual([{ ride: route, lap: 1, seconds: 80 }])
+  expect(recordsFromRides([race, { ...route, finishSeconds: 100 }]).raceLapBests).toEqual([{ ride: race, lap: 1, seconds: 90 }])
+})
+
+test('demo rides do not contribute to trainer-backed in-app distance', () => {
+  const rides = [
+    { ...common(1), kind: 'ramp' as const, ftp: null, virtualDistanceMeters: 1000, trainerActiveSeconds: null },
+    { ...common(2), kind: 'ramp' as const, ftp: null, virtualDistanceMeters: 500, trainerActiveSeconds: 60 },
+  ]
+  expect(recordsFromRides(rides).virtualDistanceMeters).toBe(500)
+})

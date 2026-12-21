@@ -3,7 +3,7 @@ import type { TrainerTelemetry } from './trainer-link'
 
 const minimumDurationMs = 1000
 
-export type RideSample = TrainerTelemetry & { distanceMeters?: number }
+export type RideSample = TrainerTelemetry & { distanceMeters?: number; distanceOnly?: boolean }
 
 /** What a Ride leaves behind for export. All times are on one clock. */
 export type RideRecording = Readonly<{

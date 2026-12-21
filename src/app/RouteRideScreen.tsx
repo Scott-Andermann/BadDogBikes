@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Image, Platform, Pressable, Text, View } from 'react-native'
+import { AppState, Image, Platform, Pressable, Text, View } from 'react-native'
+import { useKeepAwake } from 'expo-keep-awake'
+import type { PairedTrainer } from '../ble/sensors'
+import { createRideDistance } from '../core/ride-distance'
+import { createRideRecorder } from '../core/ride-recorder'
+import type { RideRecording } from '../core/ride-fit'
+import { createSimulatedClock } from '../core/simulated-clock'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
 import { useReducedMotion } from '../kennel/useReducedMotion'
@@ -8,28 +14,33 @@ import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
 import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
+import { createRouteTrainer } from '../route/routeTrainer'
 import { nearTrap, stopCue, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult } from './profile'
-import { Chip, DataRow, Pad, StopBlock, TrapAnnouncements, TrapFeedback, glass, type Cell } from './RideHud'
+import { Banner, Chip, DataRow, Pad, Sheet, StopBlock, TrapAnnouncements, TrapFeedback, glass, type Cell } from './RideHud'
+import { driveRideClock } from './rideClock'
 import { demoStep, demoTick } from './routeDemo'
 import { formatKm, formatTime, routeProfile } from './routeFormat'
+import { Bar, Button, H } from './ui'
 import { useTrapSounds } from './useTrapSounds'
-import { Bar } from './ui'
 
 /** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
 export type RouteRideEnd = {
   result: RouteResult
   traps: TrapResult[]
+  recording?: RideRecording
   /** Saved separately on older Rides whose finish times included penalties. */
   ridingSeconds?: number
 }
 
 
-export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; onFinish: (end: RouteRideEnd) => void }) {
+export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; trainer: PairedTrainer | null; onFinish: (end: RouteRideEnd) => void }) {
+  useKeepAwake()
   const host = useRaceHost()
   const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps))
   const [, render] = useState(0)
+  const lapTimes = useRef<number[]>([])
   const held = useRef({ pedal: false, push: false })
   const [fast, setFastState] = useState(false)
   const fastRef = useRef(false)
@@ -38,7 +49,26 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   reducedMotion.current = reduceMotion
   const trapAudio = useTrapSounds(profile.trapSounds)
   const done = useRef(false)
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const distance = useRef(createRideDistance()).current
+  const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
+  const paused = useRef(false)
+  const [silent, setSilent] = useState(false)
+  const connected = !trainer || trainer.link.getConnectionState() === 'connected'
+
+  const pause = () => {
+    paused.current = true
+    trapAudio.setPaused(true)
+    distance.breakSegment()
+    recorder.current?.pause()
+    render((n) => n + 1)
+  }
+  const resume = () => {
+    if (trainer?.link.getConnectionState() !== 'connected') return
+    paused.current = false
+    trapAudio.setPaused(false)
+    recorder.current?.resume()
+    render((n) => n + 1)
+  }
   const report = useRef(onFinish)
   report.current = onFinish
   const trackId = layout.id as RaceTrackId
@@ -51,40 +81,87 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   const finish = (forfeited: boolean) => {
     if (done.current) return
     done.current = true
-    if (timer.current) clearInterval(timer.current)
     const s = sim.current
+    recorder.current?.stop()
     const finished = !forfeited && s.finished
     report.current({
       result: {
+        lapTimes: [...lapTimes.current],
         routeId: layout.id,
         laps: s.laps,
         minutesRidden: Math.round(s.seconds / 60),
         finishSeconds: finished ? s.seconds : null,
         lengthMeters: rideMeters(s),
         climbMeters: layout.climbMeters * s.laps,
+        trainerActiveSeconds: trainer ? s.seconds : undefined,
+        trainerDistanceMeters: distance.meters(),
+        virtualDistanceMeters: s.meters,
       },
       traps: s.traps.results,
+      recording: recorder.current?.recording(),
     })
   }
 
   useEffect(() => {
     host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true })
     trapAudio.observe(sim.current)
-    timer.current = setInterval(() => {
-      if (done.current) return
-      const next = demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
+    const clock = createSimulatedClock()
+    if (trainer) {
+      recorder.current = createRideRecorder(Date.now)
+      recorder.current.setDistance(0)
+    }
+    const stopTelemetry = trainer?.link.subscribeTelemetry((heard) => recorder.current?.hear(heard))
+    const routeTrainer = trainer && createRouteTrainer(trainer.link, profile.ftp, Date.now)
+    const step = () => {
+      if (done.current || paused.current || sim.current.finished) return
+      const previous = sim.current
+      const next = routeTrainer
+        ? routeTrainer.step(sim.current, demoTick)
+        : demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
+      while (lapTimes.current.length < next.laps) {
+        const line = (lapTimes.current.length + 1) * layout.lengthMeters
+        if (next.meters < line || next.meters <= previous.meters) break
+        const at = previous.seconds + (next.seconds - previous.seconds) * (line - previous.meters) / (next.meters - previous.meters)
+        lapTimes.current.push(at - lapTimes.current.reduce((sum, value) => sum + value, 0))
+      }
       sim.current = next
       trapAudio.observe(next)
-      host.send(routeFrame(next, reducedMotion.current))
+      recorder.current?.setDistance(next.meters)
+    }
+    const stopStep = clock.every(demoTick * 1000, step)
+    const stopClock = driveRideClock(clock, 1, () => {
+      if (done.current) return
+      host.send(routeFrame(sim.current, reducedMotion.current))
+      if (sim.current.finished) { finish(false); return }
+      if (routeTrainer) setSilent(routeTrainer.silent())
       render((n) => n + 1)
-      if (next.finished) finish(false)
-    }, demoTick * 1000)
-    return () => { if (timer.current) clearInterval(timer.current) }
+    })
+    const stopWatching = trainer?.link.subscribeConnectionState((state) => {
+      if (state !== 'connected') pause()
+      else render((n) => n + 1)
+    })
+    const stopDistance = trainer?.link.subscribeDistance((meters) => {
+      if (!paused.current && !done.current) distance.hear(meters)
+    })
+    const appState = trainer && AppState.addEventListener('change', (state) => {
+      if (state !== 'active') pause()
+    })
+    if (trainer && trainer.link.getConnectionState() !== 'connected') pause()
+    return () => {
+      stopClock()
+      stopStep()
+      stopWatching?.()
+      stopDistance?.()
+      stopTelemetry?.()
+      appState?.remove()
+      routeTrainer?.stop()
+      trainer?.release()
+    }
   }, [])
 
   // Keyboard on web: hold Space to pedal, hold P to push, F for ×5.
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return
+    if (trainer || Platform.OS !== 'web' || typeof document === 'undefined') return
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space') { e.preventDefault(); if (!held.current.pedal) hold('pedal', true) }
       if (e.code === 'KeyP' && !held.current.push) hold('push', true)
@@ -101,7 +178,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
     window.addEventListener('blur', release)
     document.addEventListener('keydown', down)
     document.addEventListener('keyup', up)
-    return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
+    return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up); window.removeEventListener('blur', release) }
   }, [])
 
   const s = sim.current
@@ -126,7 +203,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
         </>
       } />
 
-      <DataRow cells={cells} onQuit={() => finish(true)}>
+      <DataRow cells={cells} onQuit={() => finish(true)} onPause={trainer && !paused.current ? pause : undefined}>
         <Bar value={s.meters} max={rideMeters(s)} height={4} />
       </DataRow>
 
@@ -140,11 +217,19 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
       </View>
 
       <TrapAnnouncements rider={s} />
-      {cue && <StopBlock cue={cue} kmh={kmh} />}
 
-      <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
+      {cue && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
+
+      {paused.current ? (
+        <Sheet>
+          <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>
+          <Button label="Resume" disabled={!connected} onPress={resume} />
+          <Button kind="secondary" label="Quit Ride" onPress={() => finish(true)} />
+        </Sheet>
+      ) : <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
+        {silent && <Banner tint={color.warning}>No data from your trainer.</Banner>}
         <TrapFeedback rider={s} />
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Pad label="PEDAL" hint="ride 75% FTP · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
           <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
           <Pressable accessibilityRole="button" accessibilityState={{ selected: fast }} accessibilityLabel={fast ? 'Demo speed ×5 on' : 'Demo speed ×5 off'} onPress={() => setFast(!fast)}
@@ -152,8 +237,8 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
             <Text style={{ color: fast ? color.onPrimary : color.warning, fontSize: 22, fontWeight: '900' }}>{slowed ? '×1' : '×5'}</Text>
             <Text style={{ color: fast ? color.onPrimary : color.secondary, fontSize: 12, fontWeight: '600' }}>{slowed ? 'trap' : fast ? 'on · F' : 'F'}</Text>
           </Pressable>
-        </View>
-      </View>
+        </View>}
+      </View>}
     </View>
   )
 }

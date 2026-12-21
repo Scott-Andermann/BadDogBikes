@@ -8,6 +8,7 @@ import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
 import type { RaceTrackId } from '../race/protocol'
+import type { LapTimeDisplay } from './lapTimeBanner'
 import type { RideType } from './ridePlan'
 
 /** `bonus` says what earned an Offer that no Club Rank granted; `rank` is then the rider's Rank at the time. */
@@ -38,6 +39,7 @@ export type Profile = {
   /** Play cards in a Race by voice. */
   trapSounds: boolean
   voiceCards: boolean
+  lapTimeDisplay: LapTimeDisplay
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
 }
@@ -61,6 +63,7 @@ export const newProfile = (): Profile => ({
   riderKg: 75,
   trapSounds: true,
   voiceCards: false,
+  lapTimeDisplay: 'all',
   routeBests: {},
 })
 
@@ -116,6 +119,9 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
     chain: rest.chain ? restoreChain(rest.chain) : fresh.chain,
     chainGoal: validChainGoal(rest.chainGoal) ? rest.chainGoal : fresh.chainGoal,
     ftpTested: rest.ftpTested === true || rest.ftpSource === 'tested',
+    lapTimeDisplay: rest.lapTimeDisplay === 'personalBest' || rest.lapTimeDisplay === 'off'
+      ? rest.lapTimeDisplay
+      : fresh.lapTimeDisplay,
     routeBests: usableBests(rest.routeBests),
     depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths },
   }
@@ -124,7 +130,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
 /** Avalanche earns more for the minutes themselves. */
 export const ridingMultiplier = (perk?: Perk): number => (perk === 'ridingRepBonus' ? tuning.ridingRepPerk : 1)
 
-type TrainerRideMetrics = { trainerActiveSeconds?: number; trainerDistanceMeters?: number }
+type TrainerRideMetrics = { trainerActiveSeconds?: number; trainerDistanceMeters?: number; virtualDistanceMeters?: number }
 
 export type RideResult = TrainerRideMetrics & {
   type: RideType
@@ -238,7 +244,7 @@ function grantBonus(profile: Profile, earnings: Earnings, bonus: 'depth' | 'ftpT
 export const routeBestKey = (routeId: string, laps: number): string => (laps > 1 ? `${routeId}@${laps}` : routeId)
 
 /** A Route Ride's distance and climb add up all its laps. A null finish time means a Forfeit. */
-export type RouteResult = { routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
+export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
 
 export type RouteReport = Earnings & { previousBest: number | null; isBest: boolean }
 
@@ -267,6 +273,7 @@ export type RaceResult = TrainerRideMetrics & {
   track: RaceTrackId
   laps: number
   lapMeters: number
+  lapTimes?: readonly number[]
   /** False if the rider quit before the finish line. */
   finished: boolean
   place: number

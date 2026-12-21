@@ -21,6 +21,7 @@ type Common = {
   /** Real time; the demo's day offset does not apply. */
   finishedAtMs: number
   minutesRidden: number
+  virtualDistanceMeters?: number | null
   trainerDistanceMeters: number | null
   trainerActiveSeconds: number | null
   /** Rep earned by this Ride. */
@@ -39,12 +40,13 @@ export type RideEntry = Common & (
 )
 
 const average = (recording?: RideRecording): number | null =>
-  recording && recording.samples.length > 0
-    ? Math.round(recording.samples.reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.length)
+  recording && recording.samples.some((sample) => !sample.distanceOnly)
+    ? Math.round(recording.samples.filter((sample) => !sample.distanceOnly).reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.filter((sample) => !sample.distanceOnly).length)
     : null
 
-const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording, metrics?: Pick<RideResult, 'trainerActiveSeconds' | 'trainerDistanceMeters'>): Common => ({
+const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording, metrics?: Pick<RideResult, 'trainerActiveSeconds' | 'trainerDistanceMeters' | 'virtualDistanceMeters'>): Common => ({
   version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, averageWatts: average(recording), fitFile: null,
+  virtualDistanceMeters: metrics?.virtualDistanceMeters ?? null,
   trainerDistanceMeters: metrics?.trainerDistanceMeters ?? null,
   trainerActiveSeconds: metrics?.trainerActiveSeconds ?? null,
 })
@@ -67,12 +69,12 @@ export function raceEntry({ recording, ...race }: RaceResult, report: Earnings, 
 }
 
 export function routeEntry(layout: SummaryRoute, end: RouteRideEnd, report: RouteReport, finishedAtMs: number): RideEntry {
-  const { result: ride } = end
+  const { result: ride, recording, ...summaryEnd } = end
   const { name, traps } = layout
   return {
-    ...common(finishedAtMs, ride.minutesRidden, report),
+    ...common(finishedAtMs, ride.minutesRidden, report, recording, ride),
     kind: 'route', routeId: ride.routeId, laps: ride.laps, finishSeconds: ride.finishSeconds, isBest: report.isBest,
-    summary: { layout: { name, traps }, end, report },
+    summary: { layout: { name, traps }, end: { ...summaryEnd, result: ride }, report },
   }
 }
 
@@ -159,5 +161,5 @@ export async function keepRide(entry: RideEntry, recording?: RideRecording): Pro
 
 export const recordTraining = (ride: RideResult, report: RideReport) => keepRide(trainingEntry(ride, report, Date.now()), ride.recording)
 export const recordRace = (race: RaceResult, report: Earnings) => keepRide(raceEntry(race, report, Date.now()), race.recording)
-export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport) => keepRide(routeEntry(layout, end, report, Date.now()))
+export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport) => keepRide(routeEntry(layout, end, report, Date.now()), end.recording)
 export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now()))

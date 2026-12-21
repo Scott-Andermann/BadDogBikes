@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
 import { icons } from '../design/art'
 import { color, space, touch } from '../design/theme'
 import { rankForRep, rankName } from '../progression/club'
 import { routeById } from '../race/routes'
+import { lapClock } from '../racing/raceDisplay'
 import type { Profile } from './profile'
 import { raceCourse } from './raceCourse'
 import { recordsFromRides } from './recordsHall'
 import { loadRides, type RideEntry } from './rideHistory'
 import { rideTypes, type RideType } from './ridePlan'
 import { formatKm, formatLaps, formatTime } from './routeFormat'
-import { Button, H, Icon, P, Panel, ScreenHeader } from './ui'
+import { Button, H, Icon, P, Panel, ScreenHeader, s } from './ui'
 
 type Props = {
   profile: Profile
@@ -57,6 +58,7 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
           <>
             <Panel>
               <H size="sub">Trainer totals</H>
+              <P>In-app distance · {stats.virtualDistanceMeters === null ? 'Unavailable' : formatKm(stats.virtualDistanceMeters)}</P>
               <P>Trainer distance · {stats.trainerDistanceMeters === null ? 'Unavailable' : formatKm(stats.trainerDistanceMeters)}</P>
               <P>Active trainer time · {stats.trainerActiveSeconds === null ? 'Unavailable' : formatTime(stats.trainerActiveSeconds)}</P>
               {stats.trainerDistanceRides < stats.trainerRides && (
@@ -101,7 +103,17 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
             </Panel>
             <Panel>
               <H size="sub">Route bests</H>
-              {stats.routeBests.length === 0 && <P dim>Finish a Route Ride to set your first best.</P>}
+              {stats.raceLapBests.map(({ ride, seconds }) => {
+                const course = ride.kind === 'race' ? ride.course : ride.routeId
+                const name = ride.kind === 'race' ? ride.summary?.courseName ?? raceCourse(ride.course).name : ride.summary?.layout.name ?? routeById(ride.routeId)?.name ?? ride.routeId
+                return (
+                  <Pressable key={`lap-${course}`} accessibilityRole="button" accessibilityHint="Opens the saved ride summary"
+                    onPress={() => onRide(ride)} style={({ pressed }) => ({ minHeight: touch.minimum, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={s.body}>{name} · {lapClock(seconds)} · {new Date(ride.finishedAtMs).toLocaleDateString()} ›</Text>
+                  </Pressable>
+                )
+              })}
+              {stats.routeBests.length === 0 && stats.raceLapBests.length === 0 && <P dim>Finish a Race or Route Ride to set your first best.</P>}
               {stats.routeBests.map((ride) => (
                 <RecordLink key={ride.id} label={ride.summary?.layout.name ?? routeById(ride.routeId)?.name ?? ride.routeId}
                   detail={`${formatLaps(ride.laps)} · ${formatTime(ride.finishSeconds)}`} onPress={() => onRide(ride)} />

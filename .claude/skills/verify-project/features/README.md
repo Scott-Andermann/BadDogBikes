@@ -7,6 +7,7 @@ Verify iOS only. Android entries are outside the current scope. Track iOS as **p
 | Journey                                                     | Issue    | iOS status       | Android status | Prerequisite                                    |
 | ----------------------------------------------------------- | -------- | ---------------- | -------------- | ----------------------------------------------- |
 | [Launch — placeholder home](launch.md)                      | #2       | passed (b79b94f) | unverified     | None                                            |
+| **Simulated distance — history, FIT, Race and Route**       | #80      | blocked          | unverified     | iOS device access and development build         |
 | **Onboarding — FTP entry and estimated FTP**                | #14      | planned          | planned        | #5, #12                                         |
 | **Trainer connection — scan, pair, reconnect**              | #8       | separate         | separate       | Physical FTMS trainer and phone, #4, #7, #16    |
 | **Ride setup — Level Type, duration, Depth**                | #7       | planned          | planned        | #3, #4, #5, #6                                  |

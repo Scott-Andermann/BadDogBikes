@@ -69,6 +69,7 @@ export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { i
           <View style={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
             <H size="sub">{describeRide(selected).title}</H>
             <P dim>{when(selected.finishedAtMs)}{selected.averageWatts !== null ? ` · avg ${selected.averageWatts} W` : ''}</P>
+            {selected.virtualDistanceMeters != null && <P dim>In-app distance · {formatKm(selected.virtualDistanceMeters)}</P>}
             {selected.trainerDistanceMeters != null && <P dim>Trainer distance · {formatKm(selected.trainerDistanceMeters)}</P>}
             {selected.trainerActiveSeconds != null && <P dim>Active trainer time · {formatTime(selected.trainerActiveSeconds)}</P>}
           </View>
