@@ -5,20 +5,29 @@ import { createRouteTrainer } from './routeTrainer'
 
 it('uses measured watts and cadence to climb and sends the grade to the trainer', () => {
   const road: RouteLayout = {
-    id: 'route-climb', name: 'Climb', lengthMeters: 500, climbMeters: 40,
-    stepMeters: 500, slopes: [0.08], traps: [],
+    id: 'route-climb',
+    name: 'Climb',
+    lengthMeters: 500,
+    climbMeters: 40,
+    stepMeters: 500,
+    slopes: [0.08],
+    traps: [],
   }
   const controls: TrainerControl[] = []
   const stop = jest.fn()
   let hear: (sample: TrainerTelemetry) => void = () => {}
   let now = 0
-  const rider = createRouteTrainer({
-    setControl: (control: TrainerControl) => controls.push(control),
-    subscribeTelemetry(listener: typeof hear) {
-      hear = listener
-      return stop
-    },
-  } as unknown as TrainerLink, 200, () => now)
+  const rider = createRouteTrainer(
+    {
+      setControl: (control: TrainerControl) => controls.push(control),
+      subscribeTelemetry(listener: typeof hear) {
+        hear = listener
+        return stop
+      },
+    } as unknown as TrainerLink,
+    200,
+    () => now,
+  )
 
   const start = startRoute(road, { ftp: 200, riderKg: 75 })
   expect(rider.step(start, 0.1).meters).toBe(0)

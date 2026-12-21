@@ -73,7 +73,8 @@ export function acceleration(
 type RouteInput = { pedaling: boolean; push: boolean } | { power: number; cadence: number }
 
 function riderInput(s: RouteState, h: number, input: RouteInput) {
-  if ('power' in input) return { power: input.power, cadence: input.cadence, legs: s.legs, trainer: true }
+  if ('power' in input)
+    return { power: input.power, cadence: input.cadence, legs: s.legs, trainer: true }
 
   const effort = input.push ? Math.min(1, s.legs / t.pushFullLegs) : 0
   const goal =
@@ -83,7 +84,10 @@ function riderInput(s: RouteState, h: number, input: RouteInput) {
   return {
     power: s.power + (goal - s.power) * k,
     cadence: s.cadence + (cadenceGoal - s.cadence) * k,
-    legs: Math.min(1, Math.max(0, s.legs + h * ((1 - effort) / t.pushRecovery - effort / t.pushSeconds))),
+    legs: Math.min(
+      1,
+      Math.max(0, s.legs + h * ((1 - effort) / t.pushRecovery - effort / t.pushSeconds)),
+    ),
     trainer: false,
   }
 }
@@ -117,11 +121,7 @@ function slice(s: RouteState, h: number, input: RouteInput): RouteState {
 }
 
 /** Rides `dt` seconds in slices of at most 0.1 s, so the step size never changes the result. */
-export function stepRoute(
-  s: RouteState,
-  dt: number,
-  input: RouteInput,
-): RouteState {
+export function stepRoute(s: RouteState, dt: number, input: RouteInput): RouteState {
   if (s.finished || dt <= 0) return s
   const slices = Math.ceil(dt / t.maxSliceSeconds - 1e-9)
   for (let i = 0; i < slices && !s.finished; i++) s = slice(s, dt / slices, input)
