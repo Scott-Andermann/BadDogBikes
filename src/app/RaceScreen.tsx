@@ -10,7 +10,8 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { card, cardTuning, type CardId } from '../racing/cards'
 import { freshRider, rideDemo } from '../racing/demoRider'
-import { callout, clock, ordinal } from '../racing/raceDisplay'
+import { callout, clock, lapClock, ordinal } from '../racing/raceDisplay'
+import { createLapTimer } from '../racing/lapTimer'
 import { createRaceGaps } from '../racing/raceGaps'
 import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
 import { darkness, endWarmup, startOf, stepStart, warmupFor } from '../racing/raceStart'
@@ -22,6 +23,9 @@ import { routeSlope } from '../route/slope'
 import { stopCue, trapSigns, trapView, wallUp } from '../route/speedTraps'
 import type { PairedTrainer } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
+import { visibleLapTime } from './lapTimeBanner'
+import { recordsFromRides } from './recordsHall'
+import { loadRides } from './rideHistory'
 import type { Profile, RaceResult } from './profile'
 import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
@@ -39,7 +43,7 @@ const goSeconds = 1.2
 const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
 /** `trainer` is null on the demo's pads. */
-export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; onFinish: (r: RaceResult) => void }) {
+export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; pendingRideSaves: Promise<void>; onFinish: (r: RaceResult) => void }) {
   useKeepAwake()
   const course = raceCourse(choice.track)
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
@@ -59,6 +63,20 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   /** The Race with every rider in, once the Dog is, for the others' finish times. */
   const settled = useRef<RaceState | null>(null)
   const gaps = useRef(createRaceGaps()).current
+  const [lapTimer] = useState(() => createLapTimer(course.lapMeters, choice.laps))
+  const lapShownFrom = useRef(0)
+  const [courseBest, setCourseBest] = useState<number | null>()
+  useEffect(() => {
+    if (profile.lapTimeDisplay !== 'personalBest') return
+    let active = true
+    void pendingRideSaves.then(loadRides).then((rides) => {
+      if (!active) return
+      const record = recordsFromRides(rides).raceLapBests.find(({ ride }) => (ride.kind === 'race' ? ride.course : ride.routeId) === choice.track)
+      setCourseBest(record?.seconds ?? null)
+    }, () => {})
+    return () => { active = false }
+  }, [choice.track, pendingRideSaves, profile.lapTimeDisplay])
+
   const riderRef = useRef(freshRider())
   const held = useRef({ pedal: false, push: false })
   const reducedMotion = useRef(false)
@@ -109,7 +127,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     recorder.current?.stop()
     onFinish({
       track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds, warmupSeconds,
-      cardsEnabled: r.cardsEnabled, cardsPlayed: r.cardsPlayed,
+      cardsEnabled: r.cardsEnabled, cardsPlayed: r.cardsPlayed, lapTimes: [...lapTimer.times],
       standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
       trainerActiveSeconds: trainer ? warmupSeconds + seconds : undefined,
       trainerDistanceMeters: recorder.current?.distanceMeters(),
@@ -170,6 +188,9 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
         return
       }
       raceRef.current = stepRace(r, tick, riderRef.current.effort, legs.current?.cadence())
+      const previousLaps = lapTimer.times.length
+      lapTimer.record(r, raceRef.current)
+      if (lapTimer.times.length > previousLaps) lapShownFrom.current = performance.now()
       gaps.record(raceRef.current)
       if (raceOver(raceRef.current)) {
         recorder.current?.stop()
@@ -221,6 +242,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const place = placeOf(settled.current ?? race, 'dog')
   const over = raceOver(race)
   const lap = Math.min(choice.laps, Math.max(1, Math.floor(dog.meters / course.lapMeters) + 1))
+  const lastLap = visibleLapTime(profile.lapTimeDisplay, lapTimer.times, performance.now() - lapShownFrom.current, courseBest)
   const news = callout(race)
   const aboveFtp = rider.effort > 1
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
@@ -263,7 +285,8 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       </View>}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm }}>
-        <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" />
+        <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" showProfileMarker={false}
+          rivals={warmingUp ? [] : race.racers.slice(1).map((rival) => ({ id: rival.id, meters: rival.meters, tint: npcTint(rival.style!) }))} />
       </View>
 
       {cue && racing && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
@@ -286,6 +309,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
           {legs.current?.silent() && !over && <Banner tint={color.warning}>No data from your trainer. Your Dog has stopped.</Banner>}
           {start.phase === 'warmup' && <Button kind="secondary" label="Skip to the start" onPress={skipWarmup} style={{ backgroundColor: glass }} />}
           <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
+            {lastLap !== undefined && <Banner tint={color.connected}>Lap {lapTimer.times.length} · {lapClock(lastLap)}</Banner>}
             {over ? <Banner tint={place === 1 ? color.connected : color.warning}>{place === 1 ? 'You win the Race!' : `You finish ${ordinal(place)}`}</Banner>
               : news ? <Banner tint={color.warning}>{news}</Banner> : null}
           </View>

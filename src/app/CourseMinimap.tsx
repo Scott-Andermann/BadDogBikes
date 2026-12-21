@@ -13,7 +13,14 @@ const square = 3
 const finishWidth = square * 6
 type Map = NonNullable<ReturnType<typeof buildCourseMap>>
 /** `lane` is the Shortcut a Ride is on. A Race or Route Ride has none, so it leaves it out. */
-type Props = { courseId: RaceTrackId; meters: number; lane?: TrackState['lane']; align?: 'flex-start' | 'flex-end' }
+type Props = {
+  courseId: RaceTrackId
+  meters: number
+  lane?: TrackState['lane']
+  align?: 'flex-start' | 'flex-end'
+  rivals?: { id: string; meters: number; tint: string }[]
+  showProfileMarker?: boolean
+}
 
 export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
   const [visible, setVisible] = useState(true)
@@ -35,20 +42,25 @@ export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
   )
 }
 
-function CourseMap({ courseId, meters, lane }: Props) {
+function CourseMap({ courseId, meters, lane, rivals = [], showProfileMarker = true }: Props) {
   const withShortcuts = lane !== undefined
   const map = useMemo(() => buildCourseMap(courseId, withShortcuts, width, height, profileHeight), [courseId, withShortcuts])
   if (!map) return null
   const rider = map.rider({ dogMeters: meters, lane: lane ?? null })
+  const markers = rivals.map((rival) => ({
+    ...rival,
+    point: map.rider({ dogMeters: rival.meters, lane: null }).map,
+  }))
   return (
     <View
       pointerEvents="none"
       accessible
-      accessibilityLabel="Course map and elevation profile with your position and a checkered start and finish line. Grade runs from blue at minus 15 percent to red at plus 15 percent."
+      accessibilityLabel={`Course map with your position${markers.length ? ' and your rivals' : ''}, a checkered start and finish line, and an elevation profile. Grade runs from blue at minus 15 percent to red at plus 15 percent.`}
       style={{ width, backgroundColor: glass, borderRadius: 12, paddingBottom: space.sm }}
     >
       <View style={{ width, height }}>
         <CourseLines map={map} />
+        {markers.map(({ id, point, tint }) => <RiderMarker key={id} point={point} size={8} tint={tint} />)}
         <RiderMarker point={rider.map} size={9} />
       </View>
       <View style={{ marginHorizontal: space.md, borderTopWidth: 1, borderColor: color.raised, paddingTop: space.xs }}>
@@ -61,7 +73,7 @@ function CourseMap({ courseId, meters, lane }: Props) {
             <GradeLines segments={segments} thickness={2} />
           </View>
         ))}
-        <RiderMarker point={rider.profile} size={7} />
+        {showProfileMarker && <RiderMarker point={rider.profile} size={7} />}
       </View>
     </View>
   )
@@ -104,11 +116,11 @@ const GradeLines = memo(function GradeLines({ segments, thickness }: { segments:
   })
 })
 
-function RiderMarker({ point, size }: { point: MapPoint; size: number }) {
+function RiderMarker({ point, size, tint = color.text }: { point: MapPoint; size: number; tint?: string }) {
   return (
     <View style={{
       position: 'absolute', left: point.x - size / 2, top: point.y - size / 2, width: size, height: size,
-      borderRadius: size / 2, backgroundColor: color.text, borderWidth: 2, borderColor: color.background,
+      borderRadius: size / 2, backgroundColor: tint, borderWidth: tint === color.text ? 2 : 1, borderColor: color.background,
     }} />
   )
 }

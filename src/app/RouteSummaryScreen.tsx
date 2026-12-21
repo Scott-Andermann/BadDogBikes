@@ -2,6 +2,7 @@ import { ScrollView, Text, View } from 'react-native'
 import { icons } from '../design/art'
 import { color, space } from '../design/theme'
 import type { RouteLayout } from '../race/routes'
+import { lapClock } from '../racing/raceDisplay'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { tuning } from '../progression/tuning'
 import type { RouteReport } from './profile'
@@ -73,6 +74,17 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
         </Panel>
       )}
 
+      {!!result.lapTimes?.length && (
+        <Panel>
+          <H size="sub">Your lap times</H>
+          {result.lapTimes.map((seconds, index) => (
+            <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P>Lap {index + 1}{seconds === Math.min(...result.lapTimes!) ? ' · Best lap' : ''}</P>
+              <P>{lapClock(seconds)}</P>
+            </View>
+          ))}
+        </Panel>
+      )}
       <Panel>
         <H size="sub">Rep earned</H>
         {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}

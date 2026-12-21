@@ -4,6 +4,7 @@ import type { Sensors } from '../ble/sensors'
 import { color, space, touch } from '../design/theme'
 import { tuning } from '../progression/tuning'
 import { enableVoice } from '../voice/useVoiceCards'
+import type { LapTimeDisplay } from './lapTimeBanner'
 import { ftpNote, riderKgRange, type Profile } from './profile'
 import type { Rider } from './RideScreen'
 import { SensorsPanel } from './SensorsPanel'
@@ -15,6 +16,12 @@ export type DemoAction = 'nextDay' | 'skipDays' | 'addRep' | 'reset'
 
 const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
 
+const lapTimeOptions = [
+  { value: 'all', label: 'Every lap' },
+  { value: 'personalBest', label: 'Personal bests only' },
+  { value: 'off', label: 'Off' },
+] as const
+
 type Props = {
   profile: Profile
   sensors: Sensors
@@ -22,13 +29,14 @@ type Props = {
   onBack: () => void
   onWeight: (kg: number) => void
   onVoice: (on: boolean) => void
+  onLapTimeDisplay: (mode: LapTimeDisplay) => void
   onEditFtp: () => void
   onChainGoal: (goal: number) => void
   onDemo: (change: Partial<DemoOptions>) => void
   onDemoAction: (action: DemoAction) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoice, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
@@ -81,6 +89,22 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoi
         <Panel>
           <Toggle label="Voice commands" on={profile.voiceCards} onPress={() => { void toggleVoice() }}
             note={voiceNote ?? `In a Race, say “play” and the card’s name. ${Platform.OS === 'web' ? 'Your browser may send audio to its maker.' : 'Audio stays on your phone.'}`} />
+        </Panel>
+
+        <Panel>
+          <H size="sub">Race lap-time banner</H>
+          <View style={wrap} accessibilityRole="radiogroup" accessibilityLabel="Race lap-time banner">
+            {lapTimeOptions.map(({ value, label }) => {
+              const checked = profile.lapTimeDisplay === value
+              return (
+                <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked }}
+                  onPress={() => onLapTimeDisplay(value)}
+                  style={[s.button, { paddingHorizontal: space.sm, borderWidth: 1.5, borderColor: checked ? color.primary : color.outline, backgroundColor: color.raised }]}>
+                  <P>{checked ? '✓ ' : ''}{label}</P>
+                </Pressable>
+              )
+            })}
+          </View>
         </Panel>
 
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoOpen }} onPress={() => setDemoOpen(!demoOpen)} style={{ minHeight: touch.minimum, justifyContent: 'center' }}>

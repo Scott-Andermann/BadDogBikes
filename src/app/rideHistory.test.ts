@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
 import { loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
+import { recordsFromRides } from './recordsHall'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -135,4 +136,20 @@ describe('saveRide and loadRides', () => {
     expect(a!.fitFile).not.toBe(b!.fitFile)
     expect(written.size).toBe(2)
   })
+})
+
+it('keeps player splits in saved races and ranks the fastest lap independently of total time', async () => {
+  const race = { track: 'furnace', laps: 2, lapMeters: 1000, finished: true, place: 2, seconds: 90, warmupSeconds: 0, cardsPlayed: 0, standings: [] } satisfies RaceResult
+  const fastestRace = raceEntry({ ...race, lapTimes: [44, 46] }, earnings(40), 1700000010000)
+  const fastestLap = raceEntry({ ...race, laps: 3, seconds: 145, lapTimes: [57, 39, 49] }, earnings(40), 1700000020000)
+  const unfinished = raceEntry({ ...race, finished: false, lapTimes: [20] }, earnings(40), 1700000030000)
+  await saveRide(fastestRace)
+  await saveRide(fastestLap)
+  await saveRide(unfinished)
+
+  const rides = (await loadRides()).filter((ride) => [fastestRace.id, fastestLap.id, unfinished.id].includes(ride.id))
+  expect(rides.find((ride) => ride.id === fastestLap.id)).toMatchObject({
+    summary: { race: { lapTimes: [57, 39, 49] } },
+  })
+  expect(recordsFromRides(rides).raceLapBests).toEqual([{ ride: fastestLap, lap: 2, seconds: 39 }])
 })

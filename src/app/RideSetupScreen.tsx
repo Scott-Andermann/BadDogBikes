@@ -18,7 +18,7 @@ export type RideStart =
   | { mode: 'ftp' }
   | { mode: 'training'; type: RideType; minutes: number; trainer: PairedTrainer | null }
   | { mode: 'race'; pick: RacePick; trainer: PairedTrainer | null }
-  | { mode: 'route'; routeId: string; laps: number }
+  | { mode: 'route'; routeId: string; laps: number; trainer: PairedTrainer | null }
 
 type Props = {
   profile: Profile
@@ -50,12 +50,11 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
   function start(trainer: PairedTrainer | null) {
     if (mode === 'training') onStart({ mode, type, minutes: rideDurations[type][length]!, trainer })
     else if (mode === 'race') onStart({ mode, pick: { ...race, laps: Math.min(race.laps, raceCourse(race.track).maxLaps) }, trainer })
-    else if (route) onStart({ mode, routeId: route.id, laps })
+    else if (route) onStart({ mode, routeId: route.id, laps, trainer })
   }
-  /** Route Rides only have the demo's pads so far, so they never ask for a trainer. */
   function ready() {
     const trainer = sensors.trainer()
-    if (mode !== 'route' && sensors.available && !trainer) setStep('connect')
+    if (sensors.available && !trainer) setStep('connect')
     else start(trainer)
   }
 
