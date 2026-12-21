@@ -1,6 +1,8 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class RaceTests
 {
@@ -29,6 +31,42 @@ public class RaceTests
             Assert.That(camera.fieldOfView, Is.EqualTo(fov));
         }
         finally { Object.DestroyImmediate(go); }
+    }
+
+    [Test]
+    public void IdenticalStartupRigClearsAnEnhancedFrameFromThePreviousRide()
+    {
+        const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var scene = SceneManager.GetActiveScene();
+        var originalRoots = scene.GetRootGameObjects();
+        var go = new GameObject("Race director");
+        try
+        {
+            var director = go.AddComponent<RaceDirector>();
+            var type = typeof(RaceDirector);
+            type.GetMethod("BuildStage", privateInstance).Invoke(director, null);
+            var onRig = type.GetMethod("OnRig", privateInstance);
+            var rig = new RaceMessages.Rig
+            {
+                track = "route-sizzle", startsRide = true,
+                dog = new RaceMessages.Part { id = "terrier" },
+                bike = new RaceMessages.Part { id = "coral-bmx" }
+            };
+            onRig.Invoke(director, new object[] { rig });
+            var frames = (FrameBuffer)type.GetField("frames", privateInstance).GetValue(director);
+            frames.Push(new RaceFrame { reducedMotion = false }, Time.time);
+            Assert.That(frames.ReduceMotion(true), Is.False);
+
+            onRig.Invoke(director, new object[] { rig });
+            Assert.That(frames.HasFrame, Is.False);
+            var next = (RaceFrame)type.GetMethod("Current", privateInstance).Invoke(director, null);
+            Assert.That(next.reducedMotion, Is.True);
+        }
+        finally
+        {
+            foreach (var root in scene.GetRootGameObjects().Except(originalRoots))
+                Object.DestroyImmediate(root);
+        }
     }
 
     [Test]
