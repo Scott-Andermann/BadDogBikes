@@ -21,6 +21,29 @@ cd unity/BadDogRace
 
 `ArtSync` takes every `dog-`, `bike-`, `head-` and `neck-` model in `assets/runtime` at its newest revision, and pins the tracks (`Tracks`). How to model a part: `assets/source/riders/README.md`. A new item also needs a line in `src/design/itemArt.ts`; `src/kennel/rigArt.test.ts` fails when a catalog item has no model or picture. The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
 
+## Compare the Sizzle chase camera
+
+Build the Mac preview player, then capture the same stretch at a fixed 4 m/s (14.4 km/h).
+Run these commands from the repo root.
+
+```sh
+PLAYER=unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace
+for view in baseline low wide; do
+  "$PLAYER" -batchmode -raceTrack route-sizzle -raceClip 35 -raceSpeed 4 \
+    -raceCamera "$view" -raceShots "/tmp/sizzle-$view"
+done
+"$PLAYER" -batchmode -raceTrack route-sizzle -raceClip 35 -raceSpeed 12 -raceShots /tmp/sizzle-fast
+"$PLAYER" -batchmode -raceTrack route-sizzle -raceClip 35 -raceSpeed 4 \
+  -raceReducedMotion -raceShots /tmp/sizzle-reduced
+```
+
+The baseline uses the original chase view. The low view lowers the camera to emphasize near-road scenery.
+The wide view also widens the lens to bring more scenery into the frame. This is the default for Sizzle
+at low speed. The view eases back to the standard framing between 5 and 10 m/s. Reduce Motion
+uses the original framing at every speed. These previews use the same
+rider, distance and time step. They show Unity road guidance in a phone-shaped frame.
+Check the Expo HUD and compare frame rate separately in matched device builds.
+
 ## The menu stage
 
 Home and the Kennel show the Rig live through the same Unity player. The app sends a `stage` message (`src/race/protocol.ts`); `KennelStage.cs` pauses the race, shows the garage, and gives the screen back on the next `rig` or `frame` message. Signature moves are C# poses in `SignatureMoves.cs`, applied to the Dogs' separate joints.

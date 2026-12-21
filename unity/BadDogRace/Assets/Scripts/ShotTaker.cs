@@ -32,6 +32,7 @@ public class ShotTaker : MonoBehaviour
         var clip = Array.IndexOf(Environment.GetCommandLineArgs(), "-raceClip");
         if (clip >= 0)
         {
+            Camera.main.aspect = 430f / 900f;
             director.Seek(float.Parse(Environment.GetCommandLineArgs()[clip + 1], System.Globalization.CultureInfo.InvariantCulture));
             for (var n = 0; n < 600; n++)
             {
@@ -111,15 +112,19 @@ public class ShotTaker : MonoBehaviour
     /// Renders into a texture: works even when the window is hidden or occluded.
     static void Save(Camera cam, int width, int height, string path)
     {
+        var aspect = cam.aspect;
+        cam.aspect = (float)width / height;
         var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.Default, RenderTextureReadWrite.Default, 4);
         cam.targetTexture = rt;
         cam.Render();
         cam.targetTexture = null;
+        cam.aspect = aspect;
         RenderTexture.active = rt;
         var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
         RenderTexture.active = null;
         RenderTexture.ReleaseTemporary(rt);
         File.WriteAllBytes(path, tex.EncodeToPNG());
+        Destroy(tex);
     }
 }
