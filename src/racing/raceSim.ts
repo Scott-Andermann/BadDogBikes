@@ -373,7 +373,8 @@ function stepOnRoad({
       const paceAhead = stopped
         ? ahead.speed
         : steadySpeed(road, ahead.effort, slope, ahead.traits.drag * (1 - ahead.draft))
-      faster = steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
+      faster =
+        steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
     }
   }
   const swapping = move.kind === 'swap' && ahead === null && !isDog

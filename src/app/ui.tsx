@@ -131,10 +131,9 @@ export function GradeBadge({ grade }: { grade: Grade }) {
   )
 }
 
-/** The item's picture on a tile; `dim` is for items not owned yet. */
-export function ItemPicture({ entry, size = 56, dim }: { entry: Item; size?: number; dim?: boolean }) {
-  if (entry.slot === 'move') return <Text style={{ color: entry.color, fontSize: size * 0.7, lineHeight: size, opacity: dim ? 0.45 : 1 }}>★</Text>
-  return <Image source={itemArt[entry.id]} accessibilityIgnoresInvertColors style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }} resizeMode="contain" />
+export function ItemPicture({ entry, size = 56, silhouette }: { entry: Item; size?: number; silhouette?: boolean }) {
+  if (entry.slot === 'move') return <Text style={{ color: silhouette ? color.outline : entry.color, fontSize: size * 0.7, lineHeight: size }}>★</Text>
+  return <Image source={itemArt[entry.id]} accessibilityIgnoresInvertColors style={{ width: size, height: size, tintColor: silhouette ? color.outline : undefined }} resizeMode="contain" />
 }
 
 /** Stat changes as colored chips, e.g. "Braking +2". */

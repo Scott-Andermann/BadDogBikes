@@ -3,10 +3,13 @@ import type { TrainerTelemetry } from './trainer-link'
 
 const minimumDurationMs = 1000
 
+export type RideSample = TrainerTelemetry & { distanceMeters?: number }
+
 /** What a Ride leaves behind for export. All times are on one clock. */
 export type RideRecording = Readonly<{
   startedAtMs: number
-  samples: readonly TrainerTelemetry[]
+  samples: readonly RideSample[]
+  distanceMeters?: number
   pauses: readonly FitPause[]
 }>
 
@@ -19,8 +22,9 @@ export type RideFit = Readonly<{ fileName: string; bytes: Uint8Array }>
  */
 export function buildRideFit(
   startedAtMs: number,
-  samples: readonly TrainerTelemetry[],
+  samples: readonly RideSample[],
   pauses: readonly FitPause[] = [],
+  distanceMeters?: number,
 ): RideFit {
   const ordered = [...samples].sort((a, b) => a.timestampMs - b.timestampMs)
   const first = ordered[0]
@@ -32,6 +36,7 @@ export function buildRideFit(
   const bytes = encodeFitActivity({
     startMs: startedAtMs,
     endMs,
+    distanceMeters,
     samples: ordered.map((sample) => ({ ...sample, timestampMs: sample.timestampMs + offset })),
     pauses: pauses
       .map((pause) => ({

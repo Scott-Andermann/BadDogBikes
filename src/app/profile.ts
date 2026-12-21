@@ -121,7 +121,9 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
 /** Avalanche earns more for the minutes themselves. */
 export const ridingMultiplier = (perk?: Perk): number => (perk === 'ridingRepBonus' ? tuning.ridingRepPerk : 1)
 
-export type RideResult = {
+type TrainerRideMetrics = { trainerActiveSeconds?: number; trainerDistanceMeters?: number }
+
+export type RideResult = TrainerRideMetrics & {
   type: RideType
   records: ChallengeResult[]
   /** `BuiltRide.repScale` of the Ride. */
@@ -258,7 +260,7 @@ export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: str
   }
 }
 
-export type RaceResult = {
+export type RaceResult = TrainerRideMetrics & {
   track: RaceTrackId
   laps: number
   lapMeters: number

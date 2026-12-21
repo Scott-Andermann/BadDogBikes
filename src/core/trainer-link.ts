@@ -33,6 +33,7 @@ export interface TrainerLink {
   disconnect(): Promise<void>
   getConnectionState(): TrainerConnectionState
   subscribeConnectionState(listener: (state: TrainerConnectionState) => void): () => void
+  subscribeDistance?(listener: (totalMeters: number) => void): () => void
   subscribeTelemetry(listener: (sample: TrainerTelemetry) => void): () => void
   /** Set the desired control, including during a temporary connection loss. */
   setControl(control: TrainerControl): void
