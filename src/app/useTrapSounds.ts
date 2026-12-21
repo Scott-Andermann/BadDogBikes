@@ -1,7 +1,8 @@
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio'
 import { useEffect, useRef, useState } from 'react'
 import { AppState, Platform } from 'react-native'
-import { createTrapCueTracker, type TrapRider, type TrapSound } from '../route/speedTraps'
+import { type TrapRider, type TrapSound } from '../route/speedTraps'
+import { createTrapPlaybackQueue } from './trapPlayback'
 
 const clips: Record<TrapSound, number> = {
   upcoming: require('../../assets/runtime/trap-sounds/upcoming.wav'),
@@ -13,7 +14,7 @@ const cueGapMs = 60
 const clipLengthMs = 220
 
 export function useTrapSounds(enabled: boolean, voice = false) {
-  const [tracker] = useState(createTrapCueTracker)
+  const [queue] = useState(createTrapPlaybackQueue)
   const output = useRef<{ observe: (rider: TrapRider) => void; setPaused: (paused: boolean) => void } | null>(null)
 
   useEffect(() => {
@@ -29,7 +30,6 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       cleared: createAudioPlayer(clips.cleared, options),
       failed: createAudioPlayer(clips.failed, options),
     }
-    const queue: TrapSound[] = []
     let active = AppState.currentState === 'active' || AppState.currentState === null
     let paused = false
     let playing: TrapSound | undefined
@@ -38,8 +38,9 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     let timer: ReturnType<typeof setTimeout> | undefined
 
     const playNext = async () => {
-      const sound = queue[0]
-      if (!active || paused || !sound) { busy = false; return }
+      const cue = queue.peek()
+      if (!active || paused || !cue) { busy = false; return }
+      const { sound } = cue
       busy = true
       const started = generation
       try {
@@ -48,19 +49,25 @@ export function useTrapSounds(enabled: boolean, voice = false) {
         if (started !== generation) return
         await player.seekTo(0)
         if (started !== generation) return
+        if (!queue.start(cue)) {
+          void playNext()
+          return
+        }
         playing = sound
         player.play()
         // The web player does not emit a status update from its ended handler.
         if (Platform.OS === 'web' && playing === sound) timer = setTimeout(finishCue, clipLengthMs)
       } catch {
         // Audio availability does not affect the ride or its visual cues.
-        if (started === generation) finishCue()
+        if (started === generation) {
+          queue.start(cue)
+          finishCue()
+        }
       }
     }
 
     const finishCue = () => {
       playing = undefined
-      queue.shift()
       timer = setTimeout(() => { void playNext() }, cueGapMs)
     }
     const subscriptions = (Object.keys(players) as TrapSound[]).map((sound) =>
@@ -82,9 +89,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     })
     output.current = {
       observe(rider) {
-        const sounds = tracker(rider)
-        if (!sounds.length) return
-        queue.push(...sounds)
+        queue.observe(rider)
         if (!busy) void playNext()
       },
       setPaused(value) {
@@ -100,7 +105,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       subscriptions.forEach((subscription) => subscription.remove())
       Object.values(players).forEach((player) => player.remove())
     }
-  }, [enabled, tracker, voice])
+  }, [enabled, queue, voice])
 
   return {
     observe: (rider: TrapRider) => output.current?.observe(rider),

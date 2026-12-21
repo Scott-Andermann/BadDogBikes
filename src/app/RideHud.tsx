@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from '
 import { color, space } from '../design/theme'
 import { routeTuning } from '../route/routeTuning'
 import { trapApproach, trapOutcome, type StopCue, type TrapRider } from '../route/speedTraps'
-import { createTrapAnnouncementTracker, stopText, trapBanner, type TrapTone } from './routeFormat'
+import { createTrapAnnouncementTracker, stopText, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
 import { Bar, Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -73,9 +73,20 @@ export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
   const [liveText, setLiveText] = useState('')
   const lastLiveText = useRef('')
   useEffect(() => {
-    if (!rider) return
-    const announcement = track(rider)
-    if (!announcement) return
+    const announcement = rider ? track(rider) : ''
+    if (!announcement) {
+      if (!lastLiveText.current) return
+      const outcome = rider && trapOutcome(rider)
+      const approach = rider && trapApproach(rider)
+      const resultText = outcome ? trapAnnouncement(outcome) : ''
+      const approachText = approach ? trapAnnouncement(approach) : ''
+      const currentText = [resultText, approachText, `${resultText} ${approachText}`.trim()]
+      if (!currentText.includes(lastLiveText.current)) {
+        lastLiveText.current = ''
+        setLiveText('')
+      }
+      return
+    }
     if (Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibilityWithOptions(announcement, { queue: true })
     } else if (Platform.OS === 'android' && announcement === lastLiveText.current) {
