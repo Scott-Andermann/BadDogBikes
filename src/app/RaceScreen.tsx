@@ -27,8 +27,9 @@ import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
 import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
-import { Banner, Chip, DataRow, glass, Pad, Sheet, StopBlock, type Cell } from './RideHud'
-import { trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
+import { Banner, Chip, DataRow, glass, Pad, Sheet, StopBlock, TrapStatus, type Cell } from './RideHud'
+import { trapAnnouncement, trapBanner } from './routeFormat'
+import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H, P } from './ui'
 
 const tick = 0.1
@@ -36,7 +37,6 @@ const tick = 0.1
 const finishSeconds = 6
 /** How long GO! stays up, in race time. */
 const goSeconds = 1.2
-const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
 /** `trainer` is null on the demo's pads. */
 export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; onFinish: (r: RaceResult) => void }) {
@@ -62,6 +62,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const riderRef = useRef(freshRider())
   const held = useRef({ pedal: false, push: false })
   const reducedMotion = useRef(false)
+  const trapAudio = useTrapSounds(profile.trapSounds && !!course.route, choice.voice && choice.cardsEnabled)
   const done = useRef(false)
   const sinceFinish = useRef(0)
   const legs = useRef<TrainerRider | null>(null)
@@ -83,6 +84,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const pause = () => {
     if (raceOver(raceRef.current!)) return
     paused.current = true
+    trapAudio.silence()
     recorder.current?.pause()
     held.current = { pedal: false, push: false }
     render((n) => n + 1)
@@ -134,6 +136,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   }
 
   useEffect(() => {
+    const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => { reducedMotion.current = on })
     AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
     host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner))
     const raceClock = createSimulatedClock()
@@ -170,6 +173,10 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
         return
       }
       raceRef.current = stepRace(r, tick, riderRef.current.effort, legs.current?.cadence())
+      if (!raceOver(r)) {
+        const onRoad = trapRider(raceRef.current, dogOf(raceRef.current))
+        if (onRoad) trapAudio.observe(onRoad)
+      }
       gaps.record(raceRef.current)
       if (raceOver(raceRef.current)) {
         recorder.current?.stop()
@@ -191,6 +198,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       stopHearing?.()
       stopDistance?.()
       appState.remove()
+      motion.remove()
       legs.current?.stop()
       trainer?.release()
     }
@@ -234,8 +242,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   }
   const cue = onRoad && stopCue(onRoad)
   const trap = onRoad && trapView(onRoad)
-  const cornerWarning = trap && trap.state !== 'cleared' && trap.state !== 'busted' ? trap : null
-  const trapNews = cornerWarning && trapBanner(cornerWarning)
+  const trapNews = trap && trapBanner(trap)
   const cells: Cell[] = warmingUp ? [
     { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },
     { label: 'Power', value: `${Math.round(rider.effort * profile.ftp)} W`, tint: color.text },
@@ -272,7 +279,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reducedMotion.current} />}
 
       {/* Read out only when the trap's state changes, not on every tick. */}
-      {racing && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{cornerWarning ? trapAnnouncement(cornerWarning) : ''}</Text>}
+      {racing && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trap ? trapAnnouncement(trap) : ''}</Text>}
 
       {paused.current ? (
         <Sheet>
@@ -289,7 +296,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
             {over ? <Banner tint={place === 1 ? color.connected : color.warning}>{place === 1 ? 'You win the Race!' : `You finish ${ordinal(place)}`}</Banner>
               : news ? <Banner tint={color.warning}>{news}</Banner> : null}
           </View>
-          {racing && trapNews && <Banner tint={toneColor[trapNews.tone]}>{trapNews.text}</Banner>}
+          {racing && trapNews && <TrapStatus banner={trapNews} />}
           {race.active.map((a) => (
             <Banner key={a.id} tint={color.connected} icon={upgradeArt[a.id]}>
               {card(a.id).name}{a.target ? ` on ${race.racers.find((x) => x.id === a.target)?.name}` : ''} · {Math.ceil(a.until - race.t)} s

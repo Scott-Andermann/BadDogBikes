@@ -11,6 +11,13 @@
       "@azesmway/react-native-unity",
       "./tooling/withUnityFramework",
       [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "badDogBikes listens for \"play\" and a card's name during a Race, only if you turn Voice commands on.",

@@ -181,6 +181,29 @@ export function wallUp(s: TrapRider): boolean {
 
 const warnMeters = (s: TrapRider): number => Math.max(t.warnMinMeters, t.warnSeconds * s.speed)
 
+const inWarning = (s: TrapRider, trap: SpeedTrap): boolean =>
+  s.meters >= brakePoint(s, trap) - warnMeters(s)
+
+export type TrapSound = 'upcoming' | 'cleared' | 'failed'
+
+/** One tracker per ride. The absolute corner index keeps warnings distinct across Laps. */
+export function createTrapCueTracker(): (s: TrapRider) => TrapSound[] {
+  let warned = -1
+  let reported = 0
+  return (s) => {
+    const sounds: TrapSound[] = []
+    while (reported < s.traps.results.length) {
+      sounds.push(s.traps.results[reported++]!.cleared ? 'cleared' : 'failed')
+    }
+    const next = upcoming(s)
+    if (next && s.traps.next > warned && inWarning(s, next)) {
+      warned = s.traps.next
+      sounds.push('upcoming')
+    }
+    return sounds
+  }
+}
+
 export function trapView(s: TrapRider): {
   /** `ready` is at or under the target, with the corner still to come. */
   state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted'
@@ -211,8 +234,7 @@ export function trapView(s: TrapRider): {
   ) {
     return show(last.cleared ? 'cleared' : 'busted', lastTrap, last.spill ?? null)
   }
-  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
-    return show(tooFast(s, next) ? 'warn' : 'ready', next)
+  if (next && inWarning(s, next)) return show(tooFast(s, next) ? 'warn' : 'ready', next)
   return {
     state: 'none',
     targetKmh: next?.targetKmh ?? 0,
@@ -268,7 +290,7 @@ export function trapSigns(s: TrapRider): TrapSign[] {
   if (last && s.seconds - last.at < t.resultSeconds)
     signs.push({ index: last.index % count, state: last.cleared ? 'cleared' : 'busted' })
   const next = upcoming(s)
-  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
+  if (next && inWarning(s, next))
     signs.push({
       index: s.traps.next % count,
       state: !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow',
@@ -283,9 +305,5 @@ export function nearTrap(s: TrapRider): boolean {
   const lastTrap = last && trapAt(s, last.index)
   if (lastTrap && s.meters < lastTrap.exitMeters) return true
   const next = upcoming(s)
-  return (
-    next !== undefined &&
-    s.meters >= brakePoint(s, next) - warnMeters(s) &&
-    s.meters < next.exitMeters
-  )
+  return next !== undefined && inWarning(s, next) && s.meters < next.exitMeters
 }

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { routeTuning } from '../route/routeTuning'
 import type { StopCue } from '../route/speedTraps'
-import { stopText } from './routeFormat'
+import { stopText, type trapBanner, type TrapTone } from './routeFormat'
 import { Bar, Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -52,6 +52,21 @@ export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; 
     <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
   </View>
 )
+
+const trapColor: Record<TrapTone, string> = {
+  info: color.warning, good: color.connected, bad: color.error,
+}
+
+export function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof trapBanner>> }) {
+  const tint = trapColor[banner.tone]
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Text style={{ color: tint, backgroundColor: color.background, borderColor: tint, borderWidth: 2, borderRadius: 14, overflow: 'hidden', paddingHorizontal: space.lg, paddingVertical: space.sm, fontSize: 22, fontWeight: '900', textAlign: 'center' }}>
+        {banner.text}
+      </Text>
+    </View>
+  )
+}
 
 /** When to stop pedaling, and how a repair is going, above the Dog where the eyes already are. The bike holds the phone, so it has to be seen. */
 export function StopBlock({ cue, kmh }: { cue: StopCue; kmh: number }) {

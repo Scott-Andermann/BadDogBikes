@@ -319,3 +319,8 @@ describe('the FTP Test highlight', () => {
     expect(restoreProfile({ ftp: 210, ftpSource: 'entered', ftpTested: true }).ftpTested).toBe(true)
   })
 })
+
+it('defaults old profiles to audible Speed Traps and preserves a saved mute', () => {
+  expect(restoreProfile({}).trapSounds).toBe(true)
+  expect(restoreProfile(JSON.parse(JSON.stringify({ ...newProfile(), trapSounds: false }))).trapSounds).toBe(false)
+})

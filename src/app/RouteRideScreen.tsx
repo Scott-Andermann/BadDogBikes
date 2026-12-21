@@ -10,9 +10,10 @@ import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from 
 import { nearTrap, stopCue, trapView, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult } from './profile'
-import { Banner, Chip, DataRow, Pad, StopBlock, glass, type Cell } from './RideHud'
+import { Chip, DataRow, Pad, StopBlock, TrapStatus, glass, type Cell } from './RideHud'
 import { demoStep, demoTick } from './routeDemo'
-import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
+import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner } from './routeFormat'
+import { useTrapSounds } from './useTrapSounds'
 import { Bar } from './ui'
 
 /** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
@@ -23,7 +24,6 @@ export type RouteRideEnd = {
   ridingSeconds?: number
 }
 
-const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
 
 export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; onFinish: (end: RouteRideEnd) => void }) {
   const host = useRaceHost()
@@ -33,13 +33,18 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   const [fast, setFastState] = useState(false)
   const fastRef = useRef(false)
   const reducedMotion = useRef(false)
+  const trapAudio = useTrapSounds(profile.trapSounds)
   const done = useRef(false)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
   const report = useRef(onFinish)
   report.current = onFinish
   const trackId = layout.id as RaceTrackId
 
-  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
+  useEffect(() => {
+    const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => { reducedMotion.current = on })
+    AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
+    return () => motion.remove()
+  }, [])
 
   const hold = (input: 'pedal' | 'push', on: boolean) => { held.current = { ...held.current, [input]: on }; render((n) => n + 1) }
   const setFast = (on: boolean) => { fastRef.current = on; setFastState(on) }
@@ -65,11 +70,13 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   }
 
   useEffect(() => {
+    trapAudio.observe(sim.current)
     host.send(rigMessage(trackId, profile.rig, []))
     timer.current = setInterval(() => {
       if (done.current) return
       const next = demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
       sim.current = next
+      trapAudio.observe(next)
       host.send(routeFrame(next, reducedMotion.current))
       render((n) => n + 1)
       if (next.finished) finish(false)
@@ -142,7 +149,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
       {cue && <StopBlock cue={cue} kmh={kmh} />}
 
       <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
-        {banner && <Banner tint={toneColor[banner.tone]}>{banner.text}</Banner>}
+        {banner && <TrapStatus banner={banner} />}
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Pad label="PEDAL" hint="ride 75% FTP · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
           <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
