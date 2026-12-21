@@ -6,11 +6,11 @@ import { raceStart, warmupDuration } from '../racing/raceStart'
 import { raceCourse, raceCourses, raceLaps, raceMinutes } from './raceCourse'
 import { formatKm } from './routeFormat'
 import { TrackRibbon } from './TrackRibbon'
-import { ScreenHeader, Step } from './ui'
+import { ScreenHeader, Step, Toggle } from './ui'
 import { Wheel } from './Wheel'
 import type { RaceTrackId } from '../race/protocol'
 
-export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number }
+export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number; cardsEnabled: boolean }
 export type RaceChoice = RacePick & { voice: boolean; clock: 1 | 3; onTrainer: boolean }
 
 /** Picks a course, a number of laps and a warm-up. A Race is never set by time. */
@@ -63,6 +63,7 @@ export function RaceSetup({ rider, pick, onPick, onBack, onStart }: {
                 if (value !== null) setWarmup(value)
               }} onStep={(by) => setWarmup(Math.max(0, Math.min(raceStart.mostWarmupSeconds, pick.warmupSeconds + by * raceStart.warmupStepSeconds)))} />
           </View>
+          <Toggle label="Race cards" note="Earn power-ups by riding above FTP." on={pick.cardsEnabled} onPress={() => onPick({ ...pick, cardsEnabled: !pick.cardsEnabled })} />
           <Pressable accessibilityRole="button" accessibilityLabel={`Race, ${formatKm(course.lapMeters * laps)}, about ${minutes} minutes`} onPress={onStart}
             style={({ pressed }) => ({ minHeight: 64, borderRadius: radius.panel, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? color.pressed : color.primary })}>
             <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 23 }}>Race</Text>

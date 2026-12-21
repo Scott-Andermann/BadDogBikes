@@ -270,6 +270,7 @@ export type RaceResult = TrainerRideMetrics & {
   seconds: number
   /** Ridden alone before the start. Not part of the Race's time. */
   warmupSeconds: number
+  cardsEnabled?: boolean
   cardsPlayed: number
   /** In finishing order. `seconds` is null for riders still on the road. */
   standings: { name: string; you: boolean; seconds: number | null; meters: number; /** Only on Races saved before Spills, and part of `seconds`. */ penaltySeconds?: number }[]
@@ -279,10 +280,13 @@ export type RaceResult = TrainerRideMetrics & {
 
 /** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */
 export function applyRace(profile: Profile, race: RaceResult, rideDay: string): { profile: Profile; report: Earnings } {
-  const minutesRidden = (race.warmupSeconds + race.seconds) / 60
+  const raceMinutes = race.seconds / 60
+  const minutesRidden = race.warmupSeconds / 60 + raceMinutes
+  const finishRep = raceMinutes * (tuning.challengeRepPerMinute + tuning.bossRepPerDepth / tuning.raceRepBenchmarkMinutes)
+  const placeMultiplier = tuning.racePlaceMultiplier[race.place - 1] ?? 0
   const { profile: next, earnings } = earn(profile, {
     records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
-    raceRep: race.finished ? Math.round(tuning.raceRepPerLap[race.place - 1]! * race.laps * Math.min(1, race.lapMeters / tuning.raceLapMeters)) : 0,
+    raceRep: race.finished ? Math.round(finishRep * placeMultiplier) : 0,
   }, rideDay)
   return { profile: next, report: earnings }
 }

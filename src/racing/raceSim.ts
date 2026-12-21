@@ -78,6 +78,7 @@ export type RaceState = {
   road: RaceRoad | null
   /** Index 0 is always the rider. */
   racers: Racer[]
+  cardsEnabled: boolean
   hand: CardId[]
   meter: number
   active: ActiveCard[]
@@ -92,6 +93,8 @@ export const raceTuning = {
   brake: 0.7,
   /** Passing needs a rider to be this much faster alone than the wheel ahead. */
   passMargin: 1.012,
+  /** Below this speed (m/s), an unpowered Dog is too slow for rivals to follow. */
+  stoppedSpeed: 1,
   /** Seconds between an NPC's decisions: between `thinkLeast` and `thinkMost`. */
   thinkLeast: 1,
   thinkMost: 3,
@@ -156,6 +159,7 @@ export function createRace(raceMeters: number, seed: number, traits: FieldTraits
     raceMeters,
     road: null,
     racers: [racer(null, 0), ...npcs],
+    cardsEnabled: true,
     hand: [],
     meter: 0,
     active: [],
@@ -218,7 +222,7 @@ function toyTarget(r: RaceState): string {
 
 /** Plays a card from the hand. A card that isn't held does nothing. */
 export function playCard(r: RaceState, id: CardId): RaceState {
-  if (!r.hand.includes(id) || raceOver(r)) return r
+  if (!r.cardsEnabled || !r.hand.includes(id) || raceOver(r)) return r
   const played: ActiveCard = { id, until: r.t + card(id).seconds }
   if (id === 'squeaky-toy') played.target = toyTarget(r)
   if (id === 'autopilot') played.speed = dogOf(r).speed
@@ -272,6 +276,10 @@ function around(racers: Racer[], self: Racer): Around {
     gapBehind: behind ? self.meters - behind.meters : Infinity,
     wheels,
   }
+}
+
+function stoppedDog(ahead: Racer | null): boolean {
+  return ahead?.style === null && ahead.effort <= 0 && ahead.speed < raceTuning.stoppedSpeed
 }
 
 type RoadStep = {
@@ -357,13 +365,18 @@ function stepOnRoad({
       !o.traps.spill &&
       Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
   )
-  // Compared by effort, not speed: out of a corner everyone is slower than they are about to be.
-  const faster =
-    close &&
-    (isDog || ahead.traps.brakingSince === null) &&
-    steadySpeed(road, counted, slope, own) >
-      steadySpeed(road, ahead.effort, slope, ahead.traits.drag * (1 - ahead.draft)) *
-        (x.wide ? 1 : raceTuning.passMargin)
+  // Use steady speed after a corner, where moving riders are still getting back up to pace.
+  let faster = false
+  if (close) {
+    const stopped = stoppedDog(ahead)
+    if (stopped || isDog || ahead.traps.brakingSince === null) {
+      const paceAhead = stopped
+        ? ahead.speed
+        : steadySpeed(road, ahead.effort, slope, ahead.traits.drag * (1 - ahead.draft))
+      faster =
+        steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
+    }
+  }
   const swapping = move.kind === 'swap' && ahead === null && !isDog
   const wide =
     swapping ||
@@ -480,7 +493,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       }
       const ridden = rideMove(x.profile, view, move, drag)
       want = ridden.effort
-      follow = ridden.follow
+      follow = ridden.follow && !stoppedDog(near.ahead)
     }
 
     if (road) {
@@ -568,7 +581,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   })
 
   const earned =
-    autopilot || raceOver(r)
+    !r.cardsEnabled || autopilot || raceOver(r)
       ? { hand: r.hand, meter: r.meter }
       : earn(r, effort, dt, random.next, dogOf(r).traits.cardSeconds)
   return {
