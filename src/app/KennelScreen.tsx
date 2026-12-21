@@ -3,10 +3,9 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { icons } from '../design/art'
 import { color, displayFont, radius, space, touch } from '../design/theme'
 import { RigStage } from '../kennel/RigStage'
-import { catalog, item, type Item, type Slot } from '../progression/catalog'
-import { rankName, unlockRank } from '../progression/club'
+import { catalog, item, statNames, type Item, type Slot } from '../progression/catalog'
+import { unlockRank } from '../progression/club'
 import { describeEffect, rigStats, type Rig } from '../progression/rig'
-import { statNames } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
 import { equip, pickOffer, type Offer, type Profile } from './profile'
 import { Button, H, IconRow, ItemPicture, P, s, slotLabel, StatBars, StatChips, statTint } from './ui'
@@ -22,19 +21,18 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
   const wide = width >= 860
   const offer = profile.pendingOffers[0]
   const [slot, setSlot] = useState<Slot>('dog')
-  /** An item being tried on that the rider doesn't own (yet). */
+  /** A prize from the current Offer being tried on. */
   const [trying, setTrying] = useState<string | null>(offer?.itemIds[0] ?? null)
   /** The Rig before the last change, so the stat bars can show the difference. */
   const [before, setBefore] = useState<Rig | null>(null)
 
-  const tryItem = trying ? item(trying) : null
+  const tryItem = trying && offer?.itemIds.includes(trying) ? item(trying) : null
   const shownRig: Rig = tryItem ? { ...profile.rig, [tryItem.slot]: tryItem.id } : profile.rig
   const shownSlot = tryItem?.slot ?? slot
   const shownId = shownRig[shownSlot]
   const shown = shownId ? item(shownId) : null
   const stats = rigStats(shownRig)
   const compare = tryItem ? profile.rig : before
-  const offered = offer !== undefined && trying !== null && offer.itemIds.includes(trying)
 
   const wear = (id: string | null) => {
     setTrying(null)
@@ -42,10 +40,9 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
     setBefore(profile.rig)
     onChange(equip(profile, slot, id))
   }
-  const select = (entry: Item) => (profile.owned.includes(entry.id) ? wear(entry.id) : setTrying(entry.id))
   const changeSlot = (next: Slot) => { setSlot(next); setTrying(null); setBefore(null) }
   const take = () => {
-    if (!offer || !tryItem) return
+    if (!tryItem) return
     setBefore(profile.rig)
     const next = equip(pickOffer(profile, tryItem.id), tryItem.slot, tryItem.id)
     onChange(next)
@@ -80,7 +77,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
           </View>
         )}
 
-        {!offered && (
+        {!tryItem && (
           <>
             <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: space.xs, paddingHorizontal: space.lg }}>
               {slots.map((option) => {
@@ -99,7 +96,7 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
               )}
               {shelf(slot, profile.owned).map((entry) => {
                 const owned = profile.owned.includes(entry.id)
-                return <Tile key={entry.id} entry={entry} locked={!owned} chosen={shownId === entry.id} onPress={() => select(entry)} note={owned ? '' : `Rank ${unlockRank(entry)}`} />
+                return <Tile key={entry.id} entry={entry} locked={!owned} chosen={owned && shownId === entry.id} onPress={owned ? () => wear(entry.id) : undefined} note={owned ? '' : `Rank ${unlockRank(entry)}`} />
               })}
             </ScrollView>
           </>
@@ -112,14 +109,8 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
               {shown.slot === 'dog' ? <P>Every Dog rides the same. Pick yours.</P> : shown.slot !== 'move' && <StatChips stats={shown.stats} />}
               {shown.line && <P dim>{shown.line}</P>}
               {shown.perkText && <P>In Challenge Rides: {shown.perkText}.</P>}
-              {offered && <Button label={`Take the ${shown.name}`} onPress={take} />}
-              {offered && <Button kind="secondary" label="Decide later" onPress={() => changeSlot(shown.slot)} />}
-              {tryItem && !offered && (
-                <>
-                  <P dim>{unlockText(shown)}</P>
-                  <Button kind="secondary" label="Back to my Rig" onPress={() => setTrying(null)} />
-                </>
-              )}
+              {tryItem && <Button label={`Take the ${shown.name}`} onPress={take} />}
+              {tryItem && <Button kind="secondary" label="Decide later" onPress={() => changeSlot(shown.slot)} />}
             </>
           ) : (
             <P dim>Nothing on. Pick something above.</P>
@@ -147,17 +138,14 @@ export function KennelScreen({ profile, onChange, onBack }: { profile: Profile; 
 const offerTitle = (offer: Offer): string =>
   offer.bonus === 'depth' ? `Depth ${tuning.depthGoal} bonus` : offer.bonus === 'ftpTest' ? 'FTP test bonus' : `Rank ${offer.rank} prize`
 
-const unlockText = (entry: Item) =>
-  entry.slot === 'move'
-    ? `New moves come at every ${tuning.moveOfferEvery}th Club Rank, up to Rank ${tuning.maxTieredRank}, and as the FTP test bonus.`
-    : `Can turn up as a prize from Rank ${unlockRank(entry)}, ${rankName(unlockRank(entry))}.`
-
-function Tile({ entry, chosen, locked, note, onPress, style }: { entry: Item | null; chosen: boolean; locked?: boolean; note: string; onPress: () => void; style?: object }) {
+function Tile({ entry, chosen, locked, note, onPress, style }: { entry: Item | null; chosen: boolean; locked?: boolean; note: string; onPress?: () => void; style?: object }) {
+  const name = locked ? '???' : entry?.name ?? 'Nothing'
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: chosen }}
-      accessibilityLabel={entry ? `${entry.name}${locked ? `, unlocks from ${note}` : ''}` : 'Nothing'}
+      accessibilityState={{ selected: chosen, disabled: locked }}
+      accessibilityLabel={locked ? `Unknown item, unlocks from ${note}` : name}
+      disabled={locked}
       onPress={onPress}
       style={({ pressed }) => [{
         width: 108, padding: space.sm, gap: space.xs, alignItems: 'center', borderRadius: radius.panel, borderWidth: 3,
@@ -166,9 +154,9 @@ function Tile({ entry, chosen, locked, note, onPress, style }: { entry: Item | n
       }, style]}
     >
       <View style={{ height: 76, justifyContent: 'center' }}>
-        {entry ? <ItemPicture entry={entry} size={76} dim={locked && !chosen} /> : <Text style={{ color: color.outline, fontSize: 34 }}>∅</Text>}
+        {entry ? <ItemPicture entry={entry} size={76} silhouette={locked} /> : <Text style={{ color: color.outline, fontSize: 34 }}>∅</Text>}
       </View>
-      <Text numberOfLines={2} style={{ color: locked ? color.secondary : color.text, fontSize: 14, fontWeight: '700', textAlign: 'center', minHeight: 36 }}>{entry?.name ?? 'Nothing'}</Text>
+      <Text numberOfLines={2} style={{ color: locked ? color.secondary : color.text, fontSize: 14, fontWeight: '700', textAlign: 'center', minHeight: 36 }}>{name}</Text>
       <Text style={{ color: color.secondary, fontSize: 14 }}>{locked ? note : chosen ? '✓' : note || ' '}</Text>
     </Pressable>
   )
