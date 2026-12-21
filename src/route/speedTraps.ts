@@ -184,6 +184,11 @@ const warnMeters = (s: TrapRider): number => Math.max(t.warnMinMeters, t.warnSec
 const inWarning = (s: TrapRider, trap: SpeedTrap): boolean =>
   s.meters >= brakePoint(s, trap) - warnMeters(s)
 
+export function inTrapWarning(s: TrapRider): boolean {
+  const next = upcoming(s)
+  return next !== undefined && inWarning(s, next)
+}
+
 export type TrapSound = 'upcoming' | 'cleared' | 'failed'
 
 /** One tracker per ride. The absolute corner index keeps warnings distinct across Laps. */
@@ -195,8 +200,7 @@ export function createTrapCueTracker(): (s: TrapRider) => TrapSound[] {
     while (reported < s.traps.results.length) {
       sounds.push(s.traps.results[reported++]!.cleared ? 'cleared' : 'failed')
     }
-    const next = upcoming(s)
-    if (next && s.traps.next > warned && inWarning(s, next)) {
+    if (s.traps.next > warned && inTrapWarning(s)) {
       warned = s.traps.next
       sounds.push('upcoming')
     }

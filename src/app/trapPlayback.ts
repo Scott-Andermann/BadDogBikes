@@ -1,31 +1,31 @@
-import { createTrapCueTracker, type TrapRider, type TrapSound } from '../route/speedTraps'
+import { createTrapCueTracker, inTrapWarning, type TrapRider, type TrapSound } from '../route/speedTraps'
 
 type Cue = { sound: TrapSound; approachIndex?: number }
 
 export function createTrapPlaybackQueue() {
   const track = createTrapCueTracker()
   const pending: Cue[] = []
-  let nextTrap = 0
-
-  const peek = () => {
-    while (pending[0]?.approachIndex !== undefined && pending[0].approachIndex < nextTrap) {
-      pending.shift()
-    }
-    return pending[0]
-  }
+  let warningIndex: number | undefined
+  const peek = () => pending.find((cue) =>
+    cue.approachIndex === undefined || cue.approachIndex === warningIndex,
+  )
 
   return {
     observe(rider: TrapRider) {
-      nextTrap = rider.traps.next
+      const nextTrap = rider.traps.next
+      warningIndex = inTrapWarning(rider) ? nextTrap : undefined
+      const approach = pending.findIndex((cue) =>
+        cue.approachIndex !== undefined && cue.approachIndex < nextTrap,
+      )
+      if (approach !== -1) pending.splice(approach, 1)
       for (const sound of track(rider)) {
         pending.push(sound === 'upcoming' ? { sound, approachIndex: nextTrap } : { sound })
       }
-      peek()
     },
     peek,
     start(cue: Cue): boolean {
       if (peek() !== cue) return false
-      pending.shift()
+      pending.splice(pending.indexOf(cue), 1)
       return true
     },
   }

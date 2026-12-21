@@ -35,3 +35,20 @@ it('rejects a prepared approach after its corner passes and preserves results an
   expect(queue.start(clear)).toBe(true)
   expect(queue.peek()?.sound).toBe('upcoming')
 })
+
+it('waits for re-entry to play an unplayed warning and gives a started warning only once', () => {
+  const queue = createTrapPlaybackQueue()
+  const fast = { ...rider, meters: 215, speed: 13 }
+  const slow = { ...fast, speed: 2 }
+  queue.observe(fast)
+  const warning = queue.peek()!
+  expect(warning.sound).toBe('upcoming')
+  queue.observe(slow)
+  expect(queue.peek()).toBeUndefined()
+  expect(queue.start(warning)).toBe(false)
+  queue.observe(fast)
+  expect(queue.start(queue.peek()!)).toBe(true)
+  queue.observe(slow)
+  queue.observe(fast)
+  expect(queue.peek()).toBeUndefined()
+})
