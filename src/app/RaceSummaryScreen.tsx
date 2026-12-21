@@ -38,7 +38,7 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain, cou
           <H size="sub">Your lap times</H>
           {race.lapTimes.map((seconds, index) => (
             <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <P>Lap {index + 1}</P>
+              <P>Lap {index + 1}{seconds === Math.min(...race.lapTimes!) ? ' · Best lap' : ''}</P>
               <P>{lapClock(seconds)}</P>
             </View>
           ))}

@@ -95,10 +95,6 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
             <Panel>
               <H size="sub">Races</H>
               <P>{countLabel(stats.raceWins, 'win')} · {countLabel(stats.racePodiums, 'podium')} · {countLabel(stats.raceFinishes, 'finish')}</P>
-              {stats.raceLapBests.map(({ ride, lap, seconds }) => (
-                <RecordLink key={`lap-${ride.course}`} label={ride.summary?.courseName ?? raceCourse(ride.course).name}
-                  detail={`Best lap · ${lapClock(seconds)} · Lap ${lap}`} onPress={() => onRide(ride)} />
-              ))}
               {stats.raceBests.map((ride) => (
                 <RecordLink key={ride.id} label={ride.summary?.courseName ?? raceCourse(ride.course).name}
                   detail={`${formatLaps(ride.laps)} · Best ${formatTime(ride.seconds)}`} onPress={() => onRide(ride)} />
@@ -106,6 +102,12 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
             </Panel>
             <Panel>
               <H size="sub">Route bests</H>
+              {stats.raceLapBests.map(({ ride, lap, seconds }) => {
+                const course = ride.kind === 'race' ? ride.course : ride.routeId
+                const name = ride.kind === 'race' ? ride.summary?.courseName ?? raceCourse(ride.course).name : ride.summary?.layout.name ?? routeById(ride.routeId)?.name ?? ride.routeId
+                return <RecordLink key={`lap-${course}`} label={name}
+                  detail={`All-time best lap · ${lapClock(seconds)} · Lap ${lap}`} onPress={() => onRide(ride)} />
+              })}
               {stats.routeBests.length === 0 && <P dim>Finish a Route Ride to set your first best.</P>}
               {stats.routeBests.map((ride) => (
                 <RecordLink key={ride.id} label={ride.summary?.layout.name ?? routeById(ride.routeId)?.name ?? ride.routeId}

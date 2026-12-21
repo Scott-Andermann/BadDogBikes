@@ -36,6 +36,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const host = useRaceHost()
   const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps))
   const [, render] = useState(0)
+  const lapTimes = useRef<number[]>([])
   const held = useRef({ pedal: false, push: false })
   const [fast, setFastState] = useState(false)
   const fastRef = useRef(false)
@@ -73,6 +74,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
     const finished = !forfeited && s.finished
     report.current({
       result: {
+        lapTimes: [...lapTimes.current],
         routeId: layout.id,
         laps: s.laps,
         minutesRidden: Math.round(s.seconds / 60),
@@ -92,9 +94,16 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
     const routeTrainer = trainer && createRouteTrainer(trainer.link, profile.ftp, Date.now)
     const step = () => {
       if (done.current || paused.current || sim.current.finished) return
+      const previous = sim.current
       const next = routeTrainer
         ? routeTrainer.step(sim.current, demoTick)
         : demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
+      while (lapTimes.current.length < next.laps) {
+        const line = (lapTimes.current.length + 1) * layout.lengthMeters
+        if (next.meters < line || next.meters <= previous.meters) break
+        const at = previous.seconds + (next.seconds - previous.seconds) * (line - previous.meters) / (next.meters - previous.meters)
+        lapTimes.current.push(at - lapTimes.current.reduce((sum, value) => sum + value, 0))
+      }
       sim.current = next
     }
     const stopStep = clock.every(demoTick * 1000, step)

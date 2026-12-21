@@ -71,7 +71,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
     let active = true
     void pendingRideSaves.then(loadRides).then((rides) => {
       if (!active) return
-      const record = recordsFromRides(rides).raceLapBests.find(({ ride }) => ride.course === choice.track)
+      const record = recordsFromRides(rides).raceLapBests.find(({ ride }) => (ride.kind === 'race' ? ride.course : ride.routeId) === choice.track)
       setCourseBest(record?.seconds ?? null)
     }, () => {})
     return () => { active = false }

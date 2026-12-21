@@ -22,8 +22,6 @@ type Props = {
   showProfileMarker?: boolean
 }
 
-const markerOffsets = [[0, 0], [-9, 0], [9, 0], [0, -9], [0, 9], [-9, -9], [9, -9], [-9, 9], [9, 9]] as const
-
 export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
   const [visible, setVisible] = useState(true)
   return (
@@ -49,16 +47,10 @@ function CourseMap({ courseId, meters, lane, rivals = [], showProfileMarker = tr
   const map = useMemo(() => buildCourseMap(courseId, withShortcuts, width, height, profileHeight), [courseId, withShortcuts])
   if (!map) return null
   const rider = map.rider({ dogMeters: meters, lane: lane ?? null })
-  const occupied = [rider.map]
-  const markers = rivals.map((rival) => {
-    const at = map.rider({ dogMeters: rival.meters, lane: null }).map
-    // Spread a tight pack enough to keep each rider's color visible.
-    const point = markerOffsets.map(([dx, dy]) => ({ x: at.x + dx, y: at.y + dy }))
-      .find(({ x, y }) => x >= 4 && x <= width - 4 && y >= 4 && y <= height - 4 &&
-        occupied.every((other) => Math.hypot(other.x - x, other.y - y) >= 8)) ?? at
-    occupied.push(point)
-    return { ...rival, point }
-  })
+  const markers = rivals.map((rival) => ({
+    ...rival,
+    point: map.rider({ dogMeters: rival.meters, lane: null }).map,
+  }))
   return (
     <View
       pointerEvents="none"
