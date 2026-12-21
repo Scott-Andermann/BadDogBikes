@@ -72,3 +72,34 @@ it('yields a stalled result after its normal clip length when a warning is due',
     jest.useRealTimers()
   }
 })
+
+it('gives playback a fresh deadline after slow preparation', async () => {
+  jest.useFakeTimers()
+  try {
+    let prepared!: () => void
+    let finished = () => {}
+    const start = jest.fn(() => true)
+    const stop = jest.fn()
+    const done = jest.fn()
+    playTrapClip({
+      prepare: () => new Promise<void>((resolve) => { prepared = resolve }),
+      start,
+      stop,
+      onFinish(listener) { finished = listener; return jest.fn() },
+    }, done, 600)
+
+    jest.advanceTimersByTime(590)
+    prepared()
+    await Promise.resolve()
+    expect(start).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(220)
+    expect(stop).not.toHaveBeenCalled()
+    expect(done).not.toHaveBeenCalled()
+    finished()
+    expect(done).toHaveBeenCalledWith('finished')
+    jest.advanceTimersByTime(600)
+    expect(done).toHaveBeenCalledTimes(1)
+  } finally {
+    jest.useRealTimers()
+  }
+})

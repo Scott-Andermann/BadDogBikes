@@ -29,14 +29,13 @@ export function playTrapClip(clip: Clip, done: (result: ClipResult) => void, tim
     close()
     try { clip.stop() } finally { done('finished') }
   }
-  const timer = setTimeout(() => {
-    if (startedAt === undefined) finish('preparation-failed')
-    else stopAndFinish()
-  }, timeoutMs)
+  let timer = setTimeout(() => finish('preparation-failed'), timeoutMs)
 
   void clip.prepare().then(() => {
     if (!active) return
+    clearTimeout(timer)
     startedAt = performance.now()
+    timer = setTimeout(stopAndFinish, timeoutMs)
     if (!clip.start()) finish()
   }, () => finish('preparation-failed')).catch(() => finish())
 
