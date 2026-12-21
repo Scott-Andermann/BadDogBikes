@@ -214,17 +214,12 @@ describe('Route Rides', () => {
 describe('applying a Race', () => {
   const race = { track: 'furnace' as const, laps: 3, lapMeters: 8003, finished: true, place: 2, seconds: 25 * 60, warmupSeconds: 0, cardsPlayed: 0, standings: [] }
 
-  it('pays the place per lap, the minutes and the Chain, and leaves Depth alone', () => {
+  it('pays for finishing place, the minutes and the Chain, and leaves Depth alone', () => {
     const { profile, report } = applyRace(newProfile(), race, '2026-12-14')
-    expect(report.rep).toMatchObject({ raceRep: 120, ridingRep: 50, chainRep: 25 })
+    expect(report.rep).toMatchObject({ raceRep: 286, ridingRep: 50, chainRep: 25 })
     expect(profile.rep).toBe(report.rep.total)
     expect(profile.chain).toMatchObject({ length: 1, lastRideDay: '2026-12-14' })
     expect(profile.depths).toEqual(newProfile().depths)
-  })
-
-  it('pays a short lap its share, so laps of a small loop are not worth a Region lap each', () => {
-    const { report } = applyRace(newProfile(), { ...race, place: 1, laps: 4, lapMeters: 1975 }, '2026-12-14')
-    expect(report.rep.raceRep).toBe(60)
   })
 
   it('counts the warm-up as minutes ridden', () => {
@@ -246,6 +241,18 @@ describe('Rep across Regions', () => {
       { passed: true, raceWon: rival.isBoss && bossWon, tookShortcut: false, isBoss: rival.isBoss }), newLedger())
     return applyRide(newProfile(), { type, records: ledger.records, repScale: ride.repScale, minutesRidden: minutes, forfeited: false }, '2026-12-14').report.rep
   }
+
+  it('pays second place in a 45-minute Race the same as a passed VO2 Max Ride with a Boss win', () => {
+    const race = { track: 'furnace' as const, laps: 3, lapMeters: 8003, finished: true, place: 2, seconds: 45 * 60, warmupSeconds: 0, cardsPlayed: 0, standings: [] }
+    const rep = (place: number, warmupSeconds = 0) =>
+      applyRace(newProfile(), { ...race, place, warmupSeconds }, '2026-12-14').report.rep
+
+    expect(rep(2).total).toBe(ridden('VO2 Max', 45, true).total)
+    expect(rep(2, 300).raceRep).toBe(rep(2).raceRep)
+    expect(rep(1).raceRep).toBeGreaterThan(rep(2).raceRep)
+    expect(rep(3).raceRep).toBeLessThan(rep(2).raceRep)
+    expect(rep(4).raceRep).toBeLessThan(rep(3).raceRep)
+  })
 
   it('the same minutes with every Challenge passed pay the same everywhere, Boss won or not', () => {
     // 60 min: 420 Challenge + 120 riding + 25 Chain, and 200 for the Boss

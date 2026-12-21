@@ -1,7 +1,9 @@
 import { cardTuning, earn, type CardId } from './cards'
+import { routes } from '../race/routes'
 import { speedAt } from './physics'
 import {
   createRace,
+  createRouteRace,
   dogOf,
   placeOf,
   playCard,
@@ -56,6 +58,26 @@ describe('drafting in a Race', () => {
     expect(gapTo(ride(behindOne(3.4, 1), 60, 0.65))).toBeGreaterThan(15)
   })
 
+  it.each(['a Region track', 'a Route'])('lets the following pack pass a stopped Dog on %s', (course) => {
+    const layout = routes[0]!
+    const race = course === 'a Route'
+      ? createRouteRace({ ...layout, traps: [], slopes: layout.slopes.map(() => 0) }, 1, { ftp: 250, riderKg: 75 }, 1)
+      : createRace(8000, 1)
+    const queued: RaceState = {
+      ...race,
+      t: 30,
+      racers: race.racers.map((x, i) => ({
+        ...x,
+        meters: 500 - 3 * i,
+        nextThink: 60,
+        move: { ...x.move, until: 60 },
+      })),
+    }
+    const after = ride(queued, 10, 0)
+    expect(dogOf(after).meters).toBe(500)
+    expect(placeOf(after, 'dog')).toBe(4)
+  })
+
   it('lets a rider pass who is stronger than the wheel ahead', () => {
     // The passed NPC then jumps on the Dog's wheel.
     expect(gapTo(ride(behindOne(3.4, 1), 60, 1.2))).toBeLessThan(-2)
@@ -73,6 +95,12 @@ describe('cards', () => {
     }
     expect(m.hand).toEqual([])
     expect(earn(m, 1.1, 1, first)).toEqual({ hand: ['aero'], meter: 0 })
+  })
+
+  it('leaves the card meter and hand empty throughout a cards-off Race', () => {
+    const race = { ...createRace(1e6, 1), cardsEnabled: false }
+    expect(ride(race, 75, 1.2)).toMatchObject({ hand: [], meter: 0, cardsPlayed: 0 })
+    expect(ride(createRace(1e6, 1), 75, 1.2).hand).toHaveLength(1)
   })
 
   it('earns nothing with two cards in hand, and never draws one already held', () => {

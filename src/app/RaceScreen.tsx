@@ -48,7 +48,10 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     const seed = Date.now()
     rivals.current = rivalRigs(rankForRep(profile.rep), seed)
     const traits = fieldTraits(profile.rig, rivals.current)
-    raceRef.current = course.route ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits) : createRace(course.lapMeters * choice.laps, seed, traits)
+    const race = course.route
+      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits)
+      : createRace(course.lapMeters * choice.laps, seed, traits)
+    raceRef.current = { ...race, cardsEnabled: choice.cardsEnabled }
   }
   const startRef = useRef(startOf(choice.warmupSeconds))
   /** The rider alone on the road, before the Race. */
@@ -95,14 +98,15 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
     raceRef.current = playCard(raceRef.current!, id)
     render((n) => n + 1)
   }
-  const voice = useVoiceCards(choice.voice && racing && !paused.current && !raceOver(race), race.hand, play)
+  const voice = useVoiceCards(race.cardsEnabled && choice.voice && racing && !paused.current && !raceOver(race), race.hand, play)
 
   const finish = () => {
     if (done.current) return
     done.current = true
     const r = settled.current ?? raceRef.current!
     onFinish({
-      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: dogOf(r).finishedAt ?? r.t, warmupSeconds: startRef.current.warmedSeconds, cardsPlayed: r.cardsPlayed,
+      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds: dogOf(r).finishedAt ?? r.t, warmupSeconds: startRef.current.warmedSeconds,
+      cardsEnabled: r.cardsEnabled, cardsPlayed: r.cardsPlayed,
       standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
       recording: recorder.current?.recording(),
     })
@@ -214,7 +218,8 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const skipWarmup = () => { startRef.current = endWarmup(startRef.current); render((n) => n + 1) }
   const cue = onRoad && stopCue(onRoad)
   const trap = onRoad && trapView(onRoad)
-  const trapNews = trap && trapBanner(trap)
+  const cornerWarning = trap && trap.state !== 'cleared' && trap.state !== 'busted' ? trap : null
+  const trapNews = cornerWarning && trapBanner(cornerWarning)
   const cells: Cell[] = warmingUp ? [
     { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },
     { label: 'Power', value: `${Math.round(rider.effort * profile.ftp)} W`, tint: color.text },
@@ -251,7 +256,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reducedMotion.current} />}
 
       {/* Read out only when the trap's state changes, not on every tick. */}
-      {racing && trap && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(trap)}</Text>}
+      {racing && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{cornerWarning ? trapAnnouncement(cornerWarning) : ''}</Text>}
 
       {paused.current ? (
         <Sheet>
@@ -288,7 +293,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
               ))}
             </View>
           )}
-          {racing && <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: space.sm, paddingVertical: 6, gap: 4 }}>
+          {racing && race.cardsEnabled && <View style={{ backgroundColor: glass, borderRadius: 10, paddingHorizontal: space.sm, paddingVertical: 6, gap: 4 }}>
             <Text style={{ color: aboveFtp ? color.warning : color.secondary, fontSize: 13, fontWeight: '700' }}>
               {race.hand.length >= cardTuning.handSize ? 'Hand full: play a card to earn more' : `Next card: ${Math.floor(race.meter)} of ${Math.round(dog.traits.cardSeconds)} s above FTP`}
               {voice === 'listening' ? ' · Listening' : voice === 'unavailable' ? ' · Voice unavailable, tap instead' : ''}

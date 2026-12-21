@@ -35,7 +35,7 @@ export function RepPanel({ report, depth }: { report: Earnings; depth?: number }
     <Panel>
       <H size="sub">Rep earned</H>
       {report.rep.challengeRep > 0 && row('Challenges', report.rep.challengeRep, 'Grade × Streak')}
-      {report.rep.raceRep > 0 && row('Finish', report.rep.raceRep, 'place × laps')}
+      {report.rep.raceRep > 0 && row('Finish', report.rep.raceRep, 'place × race time')}
       {report.rep.upgradeRep > 0 && row('Bonuses', report.rep.upgradeRep)}
       {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
       {report.rep.bossRep > 0 && row('Boss', report.rep.bossRep, `Depth ${depth}`)}

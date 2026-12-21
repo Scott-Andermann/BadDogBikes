@@ -40,7 +40,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
   const [mode, setMode] = useState<typeof modes[number]['id']>('training')
   const [type, setType] = useState<RideType>('Threshold')
   const [length, setLength] = useState(1)
-  const [race, setRace] = useState<RacePick>({ track: 'furnace', laps: 3, warmupSeconds: raceStart.defaultWarmupSeconds })
+  const [race, setRace] = useState<RacePick>({ track: 'furnace', laps: 3, warmupSeconds: raceStart.defaultWarmupSeconds, cardsEnabled: true })
   const [routeId, setRouteId] = useState<string | null>(routes[0]?.id ?? null)
   const [laps, setLaps] = useState(1)
 
