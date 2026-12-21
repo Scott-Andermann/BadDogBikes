@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Image, Platform, Pressable, Text, View } from 'react-native'
+import { AccessibilityInfo, Image, Platform, Pressable, Text, View } from 'react-native'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
 import { useRaceHost } from '../race/RaceHost'
@@ -10,7 +10,7 @@ import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from 
 import { nearTrap, stopCue, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult } from './profile'
-import { Chip, DataRow, Pad, StopBlock, TrapFeedback, glass, type Cell } from './RideHud'
+import { Chip, DataRow, Pad, StopBlock, TrapAnnouncements, TrapFeedback, glass, type Cell } from './RideHud'
 import { demoStep, demoTick } from './routeDemo'
 import { formatKm, formatTime, routeProfile } from './routeFormat'
 import { useTrapSounds } from './useTrapSounds'
@@ -71,13 +71,9 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
 
   useEffect(() => {
     host.send(rigMessage(trackId, profile.rig, []))
-    const appState = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') held.current = { pedal: false, push: false }
-    })
-    const active = () => AppState.currentState === 'active' || AppState.currentState === null
-    if (active()) trapAudio.observe(sim.current)
+    trapAudio.observe(sim.current)
     timer.current = setInterval(() => {
-      if (done.current || !active()) return
+      if (done.current) return
       const next = demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
       sim.current = next
       trapAudio.observe(next)
@@ -85,10 +81,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
       render((n) => n + 1)
       if (next.finished) finish(false)
     }, demoTick * 1000)
-    return () => {
-      appState.remove()
-      if (timer.current) clearInterval(timer.current)
-    }
+    return () => { if (timer.current) clearInterval(timer.current) }
   }, [])
 
   // Keyboard on web: hold Space to pedal, hold P to push, F for ×5.
@@ -148,6 +141,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
         <CourseMinimap courseId={trackId} meters={s.meters} />
       </View>
 
+      <TrapAnnouncements rider={s} />
       {cue && <StopBlock cue={cue} kmh={kmh} />}
 
       <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>

@@ -68,19 +68,31 @@ function TrapStatus({ banner }: { banner: NonNullable<ReturnType<typeof trapBann
   )
 }
 
-export function TrapFeedback({ rider }: { rider: TrapRider }) {
+function trapFeedback(rider: TrapRider) {
   const view = trapView(rider)
   const result = view.state === 'cleared' || view.state === 'busted'
-  const approach = result ? trapApproach(rider) : null
+  return { view, approach: result ? trapApproach(rider) : null }
+}
+
+export function TrapAnnouncements({ rider }: { rider: TrapRider | null }) {
+  const feedback = rider && trapFeedback(rider)
+  const announcement = feedback
+    ? [trapAnnouncement(feedback.view), feedback.approach && trapAnnouncement(feedback.approach)].filter(Boolean).join(' ')
+    : ''
+  return (
+    <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
+      {announcement}
+    </Text>
+  )
+}
+
+export function TrapFeedback({ rider }: { rider: TrapRider }) {
+  const { view, approach } = trapFeedback(rider)
   const banner = trapBanner(view)
   const nextBanner = approach && trapBanner(approach)
-  if (!banner) return null
   return (
     <>
-      <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
-        {trapAnnouncement(view)}{approach ? ` ${trapAnnouncement(approach)}` : ''}
-      </Text>
-      <TrapStatus banner={banner} />
+      {banner && <TrapStatus banner={banner} />}
       {nextBanner && <TrapStatus banner={nextBanner} />}
     </>
   )

@@ -27,7 +27,7 @@ import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
 import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
-import { Banner, Chip, DataRow, glass, Pad, Sheet, StopBlock, TrapFeedback, type Cell } from './RideHud'
+import { Banner, Chip, DataRow, glass, Pad, Sheet, StopBlock, TrapAnnouncements, TrapFeedback, type Cell } from './RideHud'
 import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H, P } from './ui'
 
@@ -83,7 +83,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const pause = () => {
     if (raceOver(raceRef.current!)) return
     paused.current = true
-    trapAudio.silence()
+    trapAudio.setPaused(true)
     recorder.current?.pause()
     held.current = { pedal: false, push: false }
     render((n) => n + 1)
@@ -91,6 +91,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
   const resume = () => {
     if (trainer && trainer.link.getConnectionState() !== 'connected') return
     paused.current = false
+    trapAudio.setPaused(false)
     recorder.current?.resume()
     render((n) => n + 1)
   }
@@ -275,6 +276,7 @@ export function RaceScreen({ profile, choice, trainer, onFinish }: { profile: Pr
       {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reducedMotion.current} />}
       {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reducedMotion.current} />}
 
+      <TrapAnnouncements rider={racing && !paused.current ? onRoad : null} />
       {paused.current ? (
         <Sheet>
           <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>
