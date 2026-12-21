@@ -6,12 +6,14 @@ type Clip = {
 }
 
 /** Bounds both preparation and playback. A late native event cannot finish a cancelled clip. */
-export function playTrapClip(clip: Clip, done: () => void, timeoutMs: number): () => void {
+export function playTrapClip(clip: Clip, done: () => void, timeoutMs: number) {
   let active = true
-  let started = false
+  let startedAt: number | undefined
+  let yieldTimer: ReturnType<typeof setTimeout> | undefined
   const close = () => {
     active = false
     clearTimeout(timer)
+    clearTimeout(yieldTimer)
     unsubscribe()
   }
   const finish = () => {
@@ -19,22 +21,37 @@ export function playTrapClip(clip: Clip, done: () => void, timeoutMs: number): (
     close()
     done()
   }
-  const unsubscribe = clip.onFinish(() => { if (started) finish() })
-  const timer = setTimeout(() => {
+  const unsubscribe = clip.onFinish(() => { if (startedAt !== undefined) finish() })
+  const stopAndFinish = () => {
     if (!active) return
     close()
     try { clip.stop() } finally { done() }
-  }, timeoutMs)
+  }
+  const timer = setTimeout(stopAndFinish, timeoutMs)
 
   void clip.prepare().then(() => {
     if (!active) return
-    started = true
+    startedAt = performance.now()
     if (!clip.start()) finish()
   }).catch(finish)
 
-  return () => {
-    if (!active) return
-    close()
-    if (started) clip.stop()
+  return {
+    cancel() {
+      if (!active) return
+      close()
+      if (startedAt !== undefined) clip.stop()
+    },
+    yieldTo(isDue: () => boolean, clipLengthMs: number) {
+      if (!active || yieldTimer !== undefined || !isDue()) return
+      if (startedAt === undefined) {
+        finish()
+        return
+      }
+      const remaining = Math.max(0, clipLengthMs - (performance.now() - startedAt))
+      yieldTimer = setTimeout(() => {
+        yieldTimer = undefined
+        if (isDue()) stopAndFinish()
+      }, remaining)
+    },
   }
 }

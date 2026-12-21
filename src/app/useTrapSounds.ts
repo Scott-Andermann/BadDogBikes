@@ -36,14 +36,15 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     let paused = false
     let busy = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    let cancelClip: (() => void) | undefined
+    let current: { sound: TrapSound; playback: ReturnType<typeof playTrapClip> } | undefined
+    const warningDue = () => queue.peek()?.sound === 'upcoming'
 
     const playNext = () => {
       const cue = queue.peek()
       if (!active || paused || !cue) { busy = false; return }
       const player = players[cue.sound]
       busy = true
-      cancelClip = playTrapClip({
+      const playback = playTrapClip({
         async prepare() {
           await mode
           await player.seekTo(0)
@@ -63,13 +64,17 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       }, () => {
         // A failed preparation can otherwise leave the same cue at the head of the queue.
         queue.start(cue)
-        timer = setTimeout(playNext, cueGapMs)
+        current = undefined
+        if (warningDue()) playNext()
+        else timer = setTimeout(playNext, cueGapMs)
       }, Platform.OS === 'web' ? clipLengthMs + cueGapMs : nativeTimeoutMs)
+      current = { sound: cue.sound, playback }
     }
 
     const pause = () => {
       clearTimeout(timer)
-      cancelClip?.()
+      current?.playback.cancel()
+      current = undefined
       busy = false
     }
     const appState = AppState.addEventListener('change', (state) => {
@@ -80,7 +85,12 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     output.current = {
       observe(rider) {
         queue.observe(rider)
-        if (!busy) void playNext()
+        if (!busy || (!current && warningDue())) {
+          clearTimeout(timer)
+          playNext()
+        } else if (current && current.sound !== 'upcoming') {
+          current.playback.yieldTo(warningDue, clipLengthMs)
+        }
       },
       setPaused(value) {
         paused = value

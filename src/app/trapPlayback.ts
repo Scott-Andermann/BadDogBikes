@@ -7,8 +7,8 @@ export function createTrapPlaybackQueue() {
   const pending: Cue[] = []
   let warningIndex: number | undefined
   const peek = () => pending.find((cue) =>
-    cue.approachIndex === undefined || cue.approachIndex === warningIndex,
-  )
+    cue.approachIndex !== undefined && cue.approachIndex === warningIndex,
+  ) ?? pending.find((cue) => cue.approachIndex === undefined)
 
   return {
     observe(rider: TrapRider) {

@@ -48,3 +48,26 @@ it('does not start a clip whose preparation finishes after the timeout', async (
     jest.useRealTimers()
   }
 })
+
+it('yields a stalled result after its normal clip length when a warning is due', async () => {
+  jest.useFakeTimers()
+  try {
+    const stop = jest.fn()
+    const done = jest.fn()
+    const playback = playTrapClip({
+      prepare: async () => {},
+      start: () => true,
+      stop,
+      onFinish: () => jest.fn(),
+    }, done, 800)
+    await Promise.resolve()
+    playback.yieldTo(() => true, 220)
+    jest.advanceTimersByTime(219)
+    expect(done).not.toHaveBeenCalled()
+    jest.advanceTimersByTime(1)
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(done).toHaveBeenCalledTimes(1)
+  } finally {
+    jest.useRealTimers()
+  }
+})
