@@ -89,6 +89,7 @@ public class RaceDirector : MonoBehaviour
         System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pace)
         && float.IsFinite(pace) && pace >= 0f ? pace : 15f;
     static readonly bool PreviewReducedMotion = System.Environment.GetCommandLineArgs().Contains("-raceReducedMotion");
+    static readonly bool PreviewSizzle = StartTrack() == "route-sizzle";
     static readonly string PreviewCamera = Argument("-raceCamera", "");
 
     public RaceTrack Track => track;
@@ -368,7 +369,7 @@ public class RaceDirector : MonoBehaviour
 
         var sizzle = trackName == "route-sizzle" && !dogDown;
         var preview = !HasLiveFrames;
-        var foreground = sizzle && (!preview || PreviewCamera != "baseline");
+        var foreground = sizzle && (frames.HasFrame || PreviewSizzle) && (!preview || PreviewCamera != "baseline");
         var wideForeground = foreground && (!preview || PreviewCamera != "low");
         cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind,
             dogDown ? 0f : lean, foreground, wideForeground);
