@@ -59,3 +59,18 @@ export function playTrapClip(clip: Clip, done: (result: ClipResult) => void, tim
     },
   }
 }
+
+
+/** Remove the native player from the set iOS can resume after a session interruption. */
+export function retireTrapPlayer(player: {
+  currentTime: number
+  pause: () => void
+  replace: (source: null) => void
+  remove: () => void
+}): number {
+  player.pause()
+  const position = player.currentTime
+  player.replace(null)
+  player.remove()
+  return position
+}

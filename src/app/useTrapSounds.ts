@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { type TrapRider, type TrapSound } from '../route/speedTraps'
 import { createTrapPlaybackQueue } from './trapPlayback'
-import { playTrapClip } from './trapPlayer'
+import { playTrapClip, retireTrapPlayer } from './trapPlayer'
 
 const clips: Record<TrapSound, number> = {
   upcoming: require('../../assets/runtime/trap-sounds/upcoming.wav'),
@@ -27,7 +27,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       shouldPlayInBackground: false,
     }).catch(() => {})
     const options = { keepAudioSessionActive: voice }
-    const players = {
+    const players: Partial<Record<TrapSound, ReturnType<typeof createAudioPlayer>>> = {
       upcoming: createAudioPlayer(clips.upcoming, options),
       cleared: createAudioPlayer(clips.cleared, options),
       failed: createAudioPlayer(clips.failed, options),
@@ -42,7 +42,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     const playNext = () => {
       const cue = queue.peek()
       if (!active || paused || !cue) { busy = false; return }
-      const player = players[cue.sound]
+      const player = players[cue.sound] ??= createAudioPlayer(clips[cue.sound], options)
       const positionSeconds = cue.positionSeconds ?? 0
       busy = true
       const playback = playTrapClip({
@@ -56,6 +56,10 @@ export function useTrapSounds(enabled: boolean, voice = false) {
           return true
         },
         stop() {
+          if (Platform.OS === 'ios') {
+            delete players[cue.sound]
+            return retireTrapPlayer(player)
+          }
           player.pause()
           return player.currentTime
         },
@@ -73,8 +77,9 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       }, Platform.OS === 'web' ? clipLengthMs + cueGapMs : nativeTimeoutMs)
       current = {
         pause(retain) {
+          const duration = player.duration || clipLengthMs / 1000
           const position = playback.pause()
-          if (retain) queue.resume(cue, position, player.duration || clipLengthMs / 1000)
+          if (retain) queue.resume(cue, position, duration)
         },
         yieldToWarning: () => playback.yieldTo(
           () => queue.hasNewWarning(cue), clipLengthMs - positionSeconds * 1000,

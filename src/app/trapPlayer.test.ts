@@ -1,4 +1,4 @@
-import { playTrapClip } from './trapPlayer'
+import { playTrapClip, retireTrapPlayer } from './trapPlayer'
 
 it('stops a player that never reports completion and releases playback for the next cue', async () => {
   jest.useFakeTimers()
@@ -99,6 +99,31 @@ it('gives playback a fresh deadline after slow preparation', async () => {
     expect(done).toHaveBeenCalledWith('finished')
     jest.advanceTimersByTime(600)
     expect(done).toHaveBeenCalledTimes(1)
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+it('unregisters an interrupted native player before advancing after a playback timeout', async () => {
+  jest.useFakeTimers()
+  try {
+    const calls: string[] = []
+    const player = {
+      currentTime: 0.09,
+      pause: () => { calls.push('pause') },
+      replace: (source: null) => { calls.push(`replace:${source}`) },
+      remove: () => { calls.push('remove') },
+    }
+    playTrapClip({
+      prepare: async () => {},
+      start: () => true,
+      stop: () => retireTrapPlayer(player),
+      onFinish: () => () => {},
+    }, () => { calls.push('next') }, 600)
+
+    await Promise.resolve()
+    jest.advanceTimersByTime(600)
+    expect(calls).toEqual(['pause', 'replace:null', 'remove', 'next'])
   } finally {
     jest.useRealTimers()
   }
