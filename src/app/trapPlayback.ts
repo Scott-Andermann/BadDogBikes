@@ -19,8 +19,7 @@ export function createTrapPlaybackQueue() {
       const nextTrap = rider.traps.next
       warningIndex = inTrapWarning(rider) ? nextTrap : undefined
       const approach = pending.findIndex((cue) =>
-        cue.sound === 'upcoming' &&
-        (cue.trapIndex < nextTrap || (cue.positionSeconds !== undefined && cue.trapIndex !== warningIndex)),
+        cue.sound === 'upcoming' && cue.trapIndex < nextTrap,
       )
       if (approach !== -1) pending.splice(approach, 1)
       for (const sound of track(rider)) {
@@ -42,7 +41,7 @@ export function createTrapPlaybackQueue() {
     resume(cue: Cue, position: number | void, duration: number) {
       if (typeof position !== 'number' || !Number.isFinite(position) ||
           position < (cue.positionSeconds ?? 0) || position >= duration) return
-      if (cue.sound === 'upcoming' && cue.trapIndex !== warningIndex) return
+      if (cue.sound === 'upcoming' && cue.trapIndex < (latestRider?.traps.next ?? 0)) return
       if (pending.includes(cue)) return
       cue.positionSeconds = position
       pending.unshift(cue)

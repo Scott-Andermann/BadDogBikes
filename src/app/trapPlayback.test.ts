@@ -144,19 +144,33 @@ it.each([0, 0.09])('resumes from %s seconds and leaves a completed clip out of t
   expect(queue.peek()).toBeUndefined()
 })
 
-it('drops a paused warning when it expires and ignores completed or unknown positions', () => {
+it('keeps a paused warning across the warning boundary until its trap is judged', () => {
   const queue = createTrapPlaybackQueue()
-  queue.observe({ ...rider, meters: 270 })
+  const fast = { ...rider, meters: 215, speed: 13 }
+  const slow = { ...fast, speed: 2 }
+  queue.observe(fast)
   const cue = queue.peek()!
   expect(queue.start(cue)).toBe(true)
   queue.resume(cue, undefined, 0.22)
   queue.resume(cue, 0.22, 0.22)
   expect(queue.peek()).toBeUndefined()
 
-  queue.resume(cue, 0, 0.22)
-  queue.observe({ ...rider, meters: 245 })
-  queue.observe({ ...rider, meters: 270 })
+  queue.observe(slow)
+  queue.resume(cue, 0.09, 0.22)
   expect(queue.peek()).toBeUndefined()
+  queue.observe(fast)
+  expect(queue.peek()).toMatchObject({ sound: 'upcoming', positionSeconds: 0.09 })
+
+  expect(queue.start(cue)).toBe(true)
+  queue.resume(cue, 0.12, 0.22)
+  queue.observe(slow)
+  expect(queue.peek()).toBeUndefined()
+  queue.observe(fast)
+  expect(queue.peek()).toMatchObject({ sound: 'upcoming', positionSeconds: 0.12 })
+
+  queue.observe(judgeTraps({ ...rider, meters: 301 }))
+  expect(queue.start(cue)).toBe(false)
+  expect(queue.peek()).toMatchObject({ sound: 'upcoming', trapIndex: 1 })
 })
 
 it('keeps only the still-relevant outcome when returning to the foreground', () => {
