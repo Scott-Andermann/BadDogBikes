@@ -1,12 +1,5 @@
 import type { RouteLayout } from '../race/routes'
-import {
-  currentLap,
-  finishSeconds,
-  routeSlope,
-  startRoute,
-  stepRoute,
-  type RouteState,
-} from './routeSim'
+import { currentLap, routeSlope, startRoute, stepRoute, type RouteState } from './routeSim'
 
 const kmh = (mps: number) => mps * 3.6
 
@@ -112,7 +105,7 @@ describe('route speed', () => {
       slopes: Array.from({ length: 150 }, (_, i) => (i % 40 < 20 ? 0.06 : -0.05)),
     }
     const time = (dt: number) =>
-      finishSeconds(ride(startRoute(hilly, { ftp: 250, riderKg: 75 }), 600, pedal, dt))
+      ride(startRoute(hilly, { ftp: 250, riderKg: 75 }), 600, pedal, dt).seconds
     const base = time(0.1)
     expect(time(0.5)).toBeCloseTo(base, 0)
     expect(Math.abs(time(0.37) - base) / base).toBeLessThan(0.005)

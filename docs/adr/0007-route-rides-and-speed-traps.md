@@ -4,9 +4,9 @@ A Route Ride is a timed effort, from start to finish or for a chosen number of L
 
 Speed in a Route Ride uses power, rider and bike mass, slope, rolling resistance, air resistance and momentum. Cadence is displayed independently. Regions use the Plan-relative speed rule in [ADR 0006](0006-speed-from-watts-and-slope.md). This keeps the physics of real climbs and descents separate from the pacing of Region Challenges.
 
-A Speed Trap is judged once per Lap, by the speed at the corner's entry. It was first judged anywhere in the Braking Zone, so a trap could clear 90 m before its corner and the rider could speed up again unpunished. Crossing into the corner above the target plus its tolerance adds a Time Penalty. Best times include all penalties, and every number of Laps has its own.
+A Speed Trap is judged once per Lap, by the speed at the corner's entry. It was first judged anywhere in the Braking Zone, so a trap could clear 90 m before its corner and the rider could speed up again unpunished. Crossing into the corner more than 1 km/h over the target causes a Spill. Every number of Laps has its own best time.
 
-A Time Penalty is 2 s plus 0.75 s for each km/h over, up to 30 s. It was 0.5 s per km/h up to 10 s, until braking was matched to a real trainer. Slowing for a corner then cost up to 17 s on Hairpin Hill, so ignoring the traps was the fastest way round. Riding through them must always cost more than braking.
+The rider fishtails up to 6 km/h over the target, spins out up to 12, and wipes out up to 20. Over 20 causes a wipeout and a flat tire or dropped chain. The repair takes 15 seconds with the pedals still and pauses if the rider pedals again. The trainer goes to a flat slope during a Spill, including during Autopilot. Saved results from earlier rides retain the time penalties included in their recorded times.
 
 Braking starts where the rider's own speed and the slope require it. With close corners that can be before the painted zone, or even in the corner before. From there, easing off the pedals applies simulated braking. It ramps up over 1.5 seconds, replaces the road's slope, slows the Dog to the target and holds it there until the corner.
 
@@ -19,17 +19,17 @@ They follow tests of a Wahoo KICKR CORE in the wattsUp project (`docs/research/f
 
 This is one belt-driven trainer, and 15% is extrapolated from 6%. Other trainers will differ.
 
-A banner hangs over each corner's entry with the target on it. It is dim until the warning, amber while the rider is too fast, flashing red once they have to stop pedaling (steady red with Reduce Motion), and green once they are slow enough. Riding under it sets off a green burst for a cleared trap or a red one for a Time Penalty. The app decides the state and sends it with each frame (`trapSigns`); Unity only draws it.
+A banner hangs over each corner's entry with the target on it. It is dim until the warning, amber while the rider is too fast, flashing red once they have to stop pedaling (steady red with Reduce Motion), and green once they are slow enough. Riding under it sets off a green burst for a cleared trap or a red one for a Spill. The app sends each rider's Spill and the banner state. Unity draws the poses and uses gentler movement with Reduce Motion.
+
+Spinouts and wipeouts turn into the bend and slide toward its outside shoulder. Each Spill keeps the corner that started it, so the pose keeps its direction as the rider slides.
 
 The braking point moves with the rider's speed, so it can't be painted on the road. A block in the middle of the screen counts down the last five seconds to it, then says to stop pedaling (`stopCue`). It is visual only: the phone is on the bike, where a buzz would not be felt.
 
-Virtual speed follows the watts and the road. Getting a trap wrong costs seconds and never speed, so the Dog does not slow down when the rider's wheel has not.
-
 ## Racing on a Route
 
-A Race can be held on a Route. All four racers get its slopes and Speed Traps, weigh the same and share the rider's FTP, so equal effort is equal speed. NPCs ease off at the same braking point, hold the target, and now and then brake late and get a Time Penalty. They choose moves with the tactics tuned on the flat Region tracks, by seeing distances and speeds scaled to those (`flatView`).
+A Race can be held on a Route. All four racers get its slopes and Speed Traps, weigh the same and share the rider's FTP, so equal effort is equal speed. NPCs ease off at the braking point, hold the target, and now and then brake late and spill. A rider in a Spill gives no Draft and riders can pass freely. NPCs choose moves with the tactics tuned on the flat Region tracks, by seeing distances and speeds scaled to those (`flatView`).
 
-The best time with penalties wins, so the first across the line can lose. When the rider finishes, the Race is run on for everyone else to find the result. Cards change what watts are worth instead of setting a speed. A trainer is sent the slope of the road, up to 15%.
+The first rider across the line wins. When the rider finishes, the Race is run on for everyone else to find their finish times. Cards change what watts are worth instead of setting a speed. A trainer is sent the slope of the road, up to 15%.
 
 ### Braking on a trainer
 
@@ -41,7 +41,7 @@ For a Speed Trap the trainer gets 15% instead of the road's slope (`wallUp`), so
 - It is dropped 2.3 s before the Dog should reach the target, the median time the trainer took to let go. Slowing briefer than that gets no wall.
 - It goes up once per corner. After the target is reached, pedaling speeds up the wheel and the Dog again.
 
-Pedaling can't cancel this brake as it does on the pads, because the wheel slows anyway. The rider's watts push against it, so riding on through is a smaller mistake here than on the pads: the trainer takes the speed, and the Time Penalty is for what is left. The lead times are the medians of one trainer and have not been tried in a Race yet.
+Pedaling can't cancel this brake as it does on the pads, because the wheel slows anyway. The rider's watts push against it, and the speed left at corner entry determines the Spill. The lead times are the medians of one trainer and have not been tried in a Race yet.
 
 ## Braking without a trainer
 

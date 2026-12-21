@@ -32,15 +32,16 @@ export function createTrainerRider(link: TrainerLink, ftp: number, nowMs: () => 
     /**
      * Sends the road's slope as it changes. Autopilot holds half the watts ridden as it started, then gives the road
      * back. `brake` is the slope that slows the rider for a Speed Trap, or 0: it goes over Autopilot, but never
-     * eases a climb that is steeper still.
+     * eases a climb that is steeper still. A rider who is `down` after a Spill gets a flat road, as the trainer can't
+     * ask for watts from someone who has to stop pedaling.
      */
-    steer(autopilot: boolean, road = 0, brake = 0) {
-      if (!brake) cruising = watts()
+    steer(autopilot: boolean, road = 0, brake = 0, down = false) {
+      if (!brake && !down) cruising = watts()
       eased = autopilot ? (eased ?? Math.round(cruising * cardTuning.autopilotLoad)) : null
       const next: TrainerControl =
-        eased !== null && !brake
+        eased !== null && !brake && !down
           ? { kind: 'erg', watts: eased }
-          : { kind: 'slope', slope: brake ? Math.max(brake, road) : road }
+          : { kind: 'slope', slope: down ? 0 : brake ? Math.max(brake, road) : road }
       if (next.kind === 'erg' && sent.kind === 'erg') return
       if (
         next.kind === 'slope' &&

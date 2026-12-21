@@ -343,6 +343,64 @@ public class RaceTests
         Assert.AreEqual(120f, second[1].meters);
     }
 
+    [Test]
+    public void Receive_SynchronizesEachSpillWithItsRider()
+    {
+        var buffer = new FrameBuffer(delay: 0f);
+        float received = 0f;
+        void Keep(RaceFrame f) => buffer.Push(f, received);
+        RaceMessages.FrameReceived += Keep;
+        try
+        {
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1,\"spillTrap\":2,\"rivals\":[{\"meters\":20}]}");
+            received = 0.1f;
+            RaceMessages.Receive("{\"v\":2,\"type\":\"frame\",\"spill\":\"spinout\",\"spillAge\":1.1,\"spillTrap\":2,\"rivals\":[{\"meters\":21,\"spill\":\"flat\",\"spillAge\":0,\"spillRepair\":15,\"spillTrap\":3}]}");
+        }
+        finally { RaceMessages.FrameReceived -= Keep; }
+        var between = buffer.Sample(0.05f);
+        Assert.AreEqual("spinout", between.spill);
+        Assert.AreEqual(1.05f, between.spillAge, 1e-4f);
+        Assert.AreEqual(2, between.spillTrap);
+        Assert.IsTrue(string.IsNullOrEmpty(between.rivals[0].spill));
+        Assert.AreEqual(0, between.rivals[0].spillTrap);
+        var rival = buffer.Sample(0.1f).rivals[0];
+        Assert.AreEqual("flat", rival.spill);
+        Assert.AreEqual(15f, rival.spillRepair);
+        Assert.AreEqual(3, rival.spillTrap);
+    }
+
+    [TestCase(-1f)]
+    [TestCase(1f)]
+    public void SpillMoves_FollowTheTurn(float side)
+    {
+        var road = new SplinePath(new[] { Vector3.zero, Vector3.forward * 12f, new Vector3(side * 10f, 0f, 18f) }, closed: false);
+        var turn = SpillMoves.TurnDirection(road, 12f);
+        var spin = SpillMoves.At("spinout", 0.9f, 0f, false, turn);
+        var fall = SpillMoves.At("wipeout", 1f, 0f, false, turn);
+        Assert.AreEqual(side * 180f, spin.yaw, 1e-3f);
+        Assert.AreEqual(-side * 72f, fall.roll, 1e-3f);
+        Assert.AreEqual(side * 0.62f, fall.dogOffset.x, 1e-3f);
+    }
+
+    [Test]
+    public void SpillMoves_ComeBackUpright([Values("fishtail", "spinout", "wipeout", "flat", "chain")] string kind)
+    {
+        foreach (var age in new[] { 0f, SpillMoves.Seconds(kind) })
+        {
+            var p = SpillMoves.At(kind, age, 0f, false);
+            Assert.That(Quaternion.Angle(Quaternion.Euler(-p.noseUp, p.yaw, p.roll), Quaternion.identity), Is.LessThan(0.1f));
+            Assert.AreEqual(0f, SpillMoves.Roadside(kind, age, 0f), 1e-4f);
+            Assert.AreEqual(Vector3.zero, p.dogOffset);
+        }
+    }
+
+    [Test]
+    public void Spinout_ReduceMotionAvoidsTheFullTurn()
+    {
+        Assert.AreEqual(180f, SpillMoves.At("spinout", 0.9f, 0f, false).yaw, 1e-3f);
+        Assert.That(Mathf.Abs(SpillMoves.At("spinout", 0.9f, 0f, true).yaw), Is.LessThan(15f));
+    }
+
     /// Jointed heads once tipped every hat and collar 90° forward.
     [Test]
     public void Accessories_SitUprightOnEveryDog([Values("terrier", "greyhound", "corgi", "husky", "dalmatian", "whippet", "dachshund", "pug", "border-collie", "bulldog", "shiba", "saint-bernard")] string dog)

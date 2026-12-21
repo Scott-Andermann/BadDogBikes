@@ -232,7 +232,7 @@ function grantBonus(profile: Profile, earnings: Earnings, bonus: 'depth' | 'ftpT
 /** Every lap count has its own best. One lap keeps the plain id, which is also how bests were saved before laps. */
 export const routeBestKey = (routeId: string, laps: number): string => (laps > 1 ? `${routeId}@${laps}` : routeId)
 
-/** A Route Ride: no Challenges or Boss. Distance and climb are totals over the laps. `finishSeconds` includes penalties; null is a Forfeit. */
+/** A Route Ride's distance and climb add up all its laps. A null finish time means a Forfeit. */
 export type RouteResult = { routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
 
 export type RouteReport = Earnings & { previousBest: number | null; isBest: boolean }
@@ -269,8 +269,8 @@ export type RaceResult = {
   /** Ridden alone before the start. Not part of the Race's time. */
   warmupSeconds: number
   cardsPlayed: number
-  /** In finishing order. `seconds` includes Time Penalties, and is null for riders still on the road. */
-  standings: { name: string; you: boolean; seconds: number | null; penaltySeconds: number; meters: number }[]
+  /** In finishing order. `seconds` is null for riders still on the road. */
+  standings: { name: string; you: boolean; seconds: number | null; meters: number; /** Only on Races saved before Spills, and part of `seconds`. */ penaltySeconds?: number }[]
   /** Only a Race on a trainer has one. For the FIT file only; never saved with the Profile. */
   recording?: RideRecording
 }

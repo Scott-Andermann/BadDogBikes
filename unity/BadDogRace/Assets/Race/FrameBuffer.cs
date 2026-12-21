@@ -32,13 +32,32 @@ public class FrameBuffer
         if (b.rivals != null && a.rivals != null && a.rivals.Length == b.rivals.Length)
         {
             f.rivals = (RivalFrame[])b.rivals.Clone(); // the buffered frame must stay as it was sent
-            for (var i = 0; i < f.rivals.Length; i++) f.rivals[i].meters = Mathf.Lerp(a.rivals[i].meters, b.rivals[i].meters, k);
+            for (var i = 0; i < f.rivals.Length; i++)
+            {
+                var before = a.rivals[i];
+                var after = b.rivals[i];
+                f.rivals[i].meters = Mathf.Lerp(before.meters, after.meters, k);
+                f.rivals[i].spillTrap = before.spillTrap;
+                (f.rivals[i].spill, f.rivals[i].spillAge, f.rivals[i].spillRepair) =
+                    Spill(before.spill, before.spillAge, before.spillRepair, after.spill, after.spillAge, after.spillRepair,
+                        before.spillTrap == after.spillTrap, k);
+            }
         }
+        f.spillTrap = a.spillTrap;
+        (f.spill, f.spillAge, f.spillRepair) =
+            Spill(a.spill, a.spillAge, a.spillRepair, b.spill, b.spillAge, b.spillRepair, a.spillTrap == b.spillTrap, k);
         f.hasFinish = a.hasFinish;
         f.finishMeters = a.hasFinish && b.hasFinish ? Mathf.Lerp(a.finishMeters, b.finishMeters, k) : a.finishMeters;
         f.finishShortcutIndex = a.finishShortcutIndex;
         f.cadence = Mathf.Lerp(a.cadence, b.cadence, k);
         f.effort = Mathf.Lerp(a.effort, b.effort, k);
         return f;
+    }
+
+    static (string, float, float) Spill(string kind, float age, float repair, string next, float nextAge, float nextRepair, bool sameTrap, float k)
+    {
+        if (sameTrap && kind == next && nextAge >= age)
+            return (kind, Mathf.Lerp(age, nextAge, k), Mathf.Lerp(repair, nextRepair, k));
+        return (kind, age, repair);
     }
 }

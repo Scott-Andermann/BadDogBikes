@@ -6,7 +6,7 @@ using UnityEngine;
 /// Rider 0 is the Dog.
 public class Pack
 {
-    public struct Spot { public float meters; public bool wide, present; }
+    public struct Spot { public float meters; public bool wide, present, down; }
 
     class Rider
     {
@@ -42,7 +42,6 @@ public class Pack
         {
             riders[i] = new Rider { copies = new float[count] };
             riders[i].copies[i] = 1f;
-            order.Add(i);
         }
         if (before?.track == track)
         {
@@ -65,7 +64,13 @@ public class Pack
     public void Step(Spot[] spots, bool inLine, float seconds, bool snap)
     {
         this.inLine = inLine;
-        for (var i = 0; i < riders.Length; i++) riders[i].spot = spots[i];
+        order.Clear();
+        for (var i = 0; i < riders.Length; i++)
+        {
+            riders[i].spot = spots[i];
+            if (spots[i].present && !spots[i].down) order.Add(i);
+            else Settle(i, i, false, snap ? 1f : seconds / SettleSeconds);
+        }
         order.Sort((a, b) => riders[b].spot.meters.CompareTo(riders[a].spot.meters));
         for (var from = 0; from < order.Count;)
         {

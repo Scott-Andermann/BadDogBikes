@@ -6,8 +6,8 @@ import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
   brakedSpeed,
   judgeTraps,
-  penaltySeconds,
   startTraps,
+  tumble,
   upcoming,
   type TrapRider,
   type TrapState,
@@ -48,6 +48,7 @@ export type Racer = {
   speed: number
   /** Share of the rider's FTP being ridden. */
   effort: number
+  cadence?: number
   /** Share of air drag saved right now. */
   draft: number
   /** Out of the line and into the wind, passing or dropping back. */
@@ -58,7 +59,7 @@ export type Racer = {
   nextThink: number
   frontSince: number | null
   lastAttackEnd: number
-  /** Race time at the finish line, before any Time Penalty. */
+  /** Race time at the finish line. */
   finishedAt: number | null
   /** Speed Traps taken, on a Route. */
   traps: TrapState
@@ -168,24 +169,18 @@ export const activeCard = (r: RaceState, id: CardId): ActiveCard | undefined =>
   r.active.find((a) => a.id === id && r.t < a.until)
 export const raceOver = (r: RaceState): boolean => dogOf(r).finishedAt !== null
 
-/** Race time at the line plus Time Penalties, or null while still riding. */
-export const raceTime = (x: Racer): number | null =>
-  x.finishedAt === null ? null : x.finishedAt + penaltySeconds(x)
-
-/** Riders in race order: finishers by time, then everyone else by distance. Penalties count as the road they cost. */
+/** Riders in race order: finishers by time, then everyone else by distance. */
 export function standings(r: RaceState): Racer[] {
-  const place = (x: Racer) =>
-    x.meters - (penaltySeconds(x) * Math.max(0, x.meters)) / Math.max(r.t, 1)
   return [...r.racers].sort((a, b) => {
-    const at = raceTime(a),
-      bt = raceTime(b)
+    const at = a.finishedAt,
+      bt = b.finishedAt
     if (at !== null && bt !== null) return at - bt
     if (at !== null || bt !== null) return at !== null ? -1 : 1
-    return place(b) - place(a)
+    return b.meters - a.meters
   })
 }
 
-/** Rides everyone else to the line: with Time Penalties, who won is only known once they are all in. */
+/** Rides everyone else to the line, for their finish times. */
 export function settleRace(r: RaceState): RaceState {
   const limit = r.t + 900
   while (r.t < limit && r.racers.some((x) => x.finishedAt === null)) r = stepRace(r, 0.1, 0)
@@ -204,6 +199,7 @@ export const trapRider = (r: RaceState, x: Racer): TrapRider | null =>
     speed: x.speed,
     seconds: r.t,
     power: x.effort * r.road.ftp,
+    cadence: x.cadence,
     traps: x.traps,
     corner: x.traits.corner,
     brakeSlope: x.traits.brakeSlope,
@@ -242,12 +238,12 @@ type Around = {
   wheels: number
 }
 
-/** Who is around a rider. Riders out in the wind don't count as a wheel until they are clear ahead. */
+/** Who is around a rider. Someone in a Spill is off the line: no Draft, nothing to pass. Riders out in the wind don't count as a wheel until they are clear ahead. */
 function around(racers: Racer[], self: Racer): Around {
   let ahead: Racer | null = null,
     behind: Racer | null = null
   for (const x of racers) {
-    if (x === self || x.finishedAt !== null) continue
+    if (x === self || x.finishedAt !== null || x.traps.spill) continue
     const gap = x.meters - self.meters
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
       if ((x.wide || self.wide) && gap < drafting.wheel * 0.6) continue
@@ -262,6 +258,7 @@ function around(racers: Racer[], self: Racer): Around {
           x !== ahead &&
           x !== self &&
           !x.wide &&
+          !x.traps.spill &&
           x.meters > ahead!.meters &&
           x.meters - ahead!.meters < drafting.wheel * 1.6,
       )
@@ -286,6 +283,7 @@ type RoadStep = {
   near: Around
   /** Share of FTP this rider means to ride at, and whether it is happy behind the wheel ahead. */
   want: number
+  cadence?: number
   follow: boolean
   saving: number
   move: Move
@@ -293,13 +291,43 @@ type RoadStep = {
 }
 
 /**
- * One rider's step on a Route. Speed comes from watts, mass and slope, as on a Route Ride, and nobody is ever slowed
- * for a mistake: a Speed Trap taken too fast only adds a Time Penalty.
+ * One rider's step on a Route. Speed comes from watts, mass and slope, as on a Route Ride. A Speed Trap
+ * taken too fast ends in a Spill, for the rider and the NPCs alike.
  */
-function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, random }: RoadStep) {
+function stepOnRoad({
+  r,
+  road,
+  x,
+  t,
+  dt,
+  near,
+  want,
+  cadence,
+  follow,
+  saving,
+  move,
+  random,
+}: RoadStep) {
   const isDog = x.style === null
   const slope = routeSlope(road.layout, x.meters)
   const me = trapRider(r, x)!
+
+  const enter = (speed: number, taken: TrapState) => {
+    const meters = x.meters + speed * dt
+    const finishedAt =
+      meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
+    const { traps } = judgeTraps({ ...me, traps: taken, speed, meters, seconds: t })
+    const late =
+      traps.next !== x.traps.next && x.profile
+        ? lateBrake(x.profile.aggression, random.next)
+        : x.late
+    return { speed, meters, finishedAt, traps, late }
+  }
+  // Down or sliding: watts do nothing, and NPCs rest.
+  const effort = isDog ? want : 0
+  const fall = tumble({ ...me, power: effort * road.ftp, cadence }, dt)
+  if (fall) return { ...enter(fall.speed, fall.traps), effort, draft: 0, wide: false }
+
   const trap = upcoming(me)
   const ahead = near.ahead
   const own = x.traits.drag
@@ -323,7 +351,11 @@ function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, rando
 
   const close = ahead !== null && near.gap < drafting.wheel * 1.6
   const beside = r.racers.some(
-    (o) => o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
+    (o) =>
+      o !== x &&
+      o.finishedAt === null &&
+      !o.traps.spill &&
+      Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
   )
   // Compared by effort, not speed: out of a corner everyone is slower than they are about to be.
   const faster =
@@ -358,13 +390,7 @@ function stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, rando
     routeTuning.maxKmh / 3.6,
     brakedSpeed({ ...me, power: used * road.ftp }, free, slope, dt),
   )
-  const meters = x.meters + speed * dt
-  const finishedAt =
-    meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
-  const { traps } = judgeTraps({ ...me, speed, meters, seconds: t })
-  const late =
-    traps.next !== x.traps.next && x.profile ? lateBrake(x.profile.aggression, random.next) : x.late
-  return { speed, meters, effort: used, draft: wide ? 0 : saving, wide, finishedAt, traps, late }
+  return { ...enter(speed, x.traps), effort: used, draft: wide ? 0 : saving, wide }
 }
 
 /** Debit the power the rival actually used, including any savings from sitting in the draft. */
@@ -375,7 +401,7 @@ function rivalLegs(x: Racer, effort: number, dt: number) {
 }
 
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
-export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
+export function stepRace(r: RaceState, dt: number, effort: number, cadence?: number): RaceState {
   const random = draws(r.seed)
   const t = r.t + dt
   const aero = activeCard(r, 'aero'),
@@ -389,6 +415,9 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     const isDog = x.style === null
 
     if (x.finishedAt !== null) {
+      const road = trapRider(r, x)
+      const fall = road && tumble({ ...road, trainer: false, power: 0 }, dt)
+      if (fall) return { ...x, ...fall, meters: x.meters + fall.speed * dt, draft: 0, wide: false }
       const roll = r.road ? Math.min(x.speed, 5) : speedAt(0.4)
       const speed = x.speed + (roll - x.speed) * Math.min(1, dt / raceTuning.coast)
       return { ...x, speed, meters: x.meters + speed * dt, draft: 0, wide: false }
@@ -405,7 +434,7 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
 
     // What this rider wants to do.
     const road = r.road
-    const turning = road !== null && x.traps.brakingSince !== null
+    const turning = road !== null && (x.traps.brakingSince !== null || !!x.traps.spill)
     const frontSince = near.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd } = x
     let want = effort,
@@ -455,10 +484,25 @@ export function stepRace(r: RaceState, dt: number, effort: number): RaceState {
     }
 
     if (road) {
-      const ridden = stepOnRoad({ r, road, x, t, dt, near, want, follow, saving, move, random })
+      const rpm = isDog ? cadence : undefined
+      const ridden = stepOnRoad({
+        r,
+        road,
+        x,
+        t,
+        dt,
+        near,
+        want,
+        cadence: rpm,
+        follow,
+        saving,
+        move,
+        random,
+      })
       return {
         ...x,
         ...ridden,
+        cadence: rpm,
         ...rivalLegs(x, ridden.effort, dt),
         move,
         nextThink,

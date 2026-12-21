@@ -2,7 +2,7 @@
 import { maxLaps, type RouteLayout } from '../race/routes'
 import { routeTuning as t } from './routeTuning'
 import { routeSlope } from './slope'
-import { brakedSpeed, judgeTraps, penaltySeconds, startTraps, type TrapState } from './speedTraps'
+import { brakedSpeed, judgeTraps, startTraps, tumble, type TrapState } from './speedTraps'
 
 export { routeTuning } from './routeTuning'
 export { routeSlope }
@@ -17,7 +17,6 @@ export type RouteState = {
   meters: number
   /** Meters per second. */
   speed: number
-  /** Riding time. Penalties are added by `finishSeconds`. */
   seconds: number
   power: number
   cadence: number
@@ -53,9 +52,6 @@ export const rideMeters = (s: Pick<RouteState, 'layout' | 'laps'>): number =>
 export const currentLap = (s: RouteState): number =>
   Math.min(s.laps, Math.floor(s.meters / s.layout.lengthMeters) + 1)
 
-/** Riding time plus the time penalties from Speed Traps. */
-export const finishSeconds = (s: RouteState): number => s.seconds + penaltySeconds(s)
-
 /**
  * Acceleration in m/s² from the wheel power, gravity, rolling and air. `slope` is the sine of the road's angle, and
  * `drag` the share of air drag left in a draft.
@@ -89,11 +85,22 @@ function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boole
   const slope = routeSlope(s.layout, s.meters)
   const pushed = { ...s, power }
   const free = Math.max(0, s.speed + acceleration(pushed, slope) * h)
-  const speed = Math.min(t.maxKmh / 3.6, brakedSpeed(pushed, free, slope, h))
+  const fall = tumble(pushed, h)
+  const speed = fall?.speed ?? Math.min(t.maxKmh / 3.6, brakedSpeed(pushed, free, slope, h))
+  const traps = fall?.traps ?? s.traps
   const length = rideMeters(s)
   const reach = s.meters + speed * h
   if (reach < length)
-    return judgeTraps({ ...s, power, cadence, legs, speed, meters: reach, seconds: s.seconds + h })
+    return judgeTraps({
+      ...s,
+      power,
+      cadence,
+      legs,
+      speed,
+      traps,
+      meters: reach,
+      seconds: s.seconds + h,
+    })
   const used = speed > 0 ? (length - s.meters) / speed : 0
   return judgeTraps({
     ...s,
@@ -101,6 +108,7 @@ function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boole
     cadence,
     legs,
     speed,
+    traps,
     meters: length,
     seconds: s.seconds + used,
     finished: true,

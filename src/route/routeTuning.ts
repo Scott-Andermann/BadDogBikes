@@ -61,8 +61,22 @@ export const routeTuning = {
   /** A result stays on screen at least this long, in seconds. */
   resultSeconds: 2.5,
   toleranceKmh: 1,
-  /** Riding through a trap has to cost more than slowing for it, which is up to 17 s on Hairpin Hill (ADR 0007). */
-  penaltyBase: 2,
-  penaltyPerKmh: 0.75,
-  penaltyMax: 30,
+
+  /** Spills: the most km/h over the target for each kind. Anything faster also breaks the bike. */
+  fishtailKmh: 6,
+  spinoutKmh: 12,
+  wipeoutKmh: 20,
+  /** Every Spill leaves less speed than braking would have: a share of the target, or this many m/s. */
+  fishtailKeeps: 0.6,
+  spinoutSpeed: 1.5,
+  /** How long each one slides, and then stays down before riding on or starting the repair. SpillMoves.cs uses the same times. */
+  spillSeconds: {
+    fishtail: { slide: 1, down: 0 },
+    spinout: { slide: 1.8, down: 0.6 },
+    wipeout: { slide: 1.5, down: 4 },
+    flat: { slide: 1.5, down: 1.5 },
+    chain: { slide: 1.5, down: 1.5 },
+  },
+  /** A flat tire or dropped chain takes this long to fix, off the pedals. */
+  repairSeconds: 15,
 } as const

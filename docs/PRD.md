@@ -131,7 +131,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 
 - As a rider, I want to turn a GPX file with elevation into a Route and select it from Home. The importer caps the route at 20 km and lets me select a section of a longer file.
 - As a rider, I want to ride the road at its recorded scale, feel the difference between climbs and descents in the simulation, and get a finish time and personal best.
-- As a rider, I want advance notice of sharp corners and a clear Speed Trap result so I can ease off to avoid Time Penalties.
+- As a rider, I want advance notice of sharp corners and a clear Speed Trap result so I can ease off and avoid losing speed or road position in a Spill.
 
 Route Rides use simulated pedal input. The importer runs locally from the repo and requires a Unity rebuild to show newly imported 3D assets. In-app GPX imports and physical trainer braking are out of scope for this release.
 

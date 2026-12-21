@@ -1,5 +1,6 @@
 // Plain-word text and numbers for the Route screens, kept apart from the views so they can be tested.
 import type { RouteLayout } from '../race/routes'
+import type { SpillKind } from '../route/spill'
 import type { StopCue, TrapResult, trapView } from '../route/speedTraps'
 
 /** `m:ss`, or `h:mm:ss` from an hour up. Rounds to the nearest second. */
@@ -27,6 +28,10 @@ export function bestLine(finishSeconds: number | null, previousBest: number | nu
   return `Best stays ${formatTime(previousBest)} · ${formatDiff(finishSeconds - previousBest)}`
 }
 
+export const spillName: Record<SpillKind, string> = {
+  fishtail: 'Fishtail', spinout: 'Spinout', wipeout: 'Wipeout', flat: 'Flat tire', chain: 'Dropped chain',
+}
+
 export type TrapTone = 'info' | 'good' | 'bad'
 type TrapView = ReturnType<typeof trapView>
 
@@ -37,13 +42,19 @@ export function trapBanner(v: TrapView): { text: string; tone: TrapTone } | null
     case 'braking': return { text: `Corner ahead · ${Math.round(v.targetKmh)} km/h · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'info' }
     case 'ready': return { text: `Hold ${Math.round(v.targetKmh)} km/h or less · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'good' }
     case 'cleared': return { text: '✓ Cleared', tone: 'good' }
-    case 'busted': return { text: `✕ Too fast · +${v.penaltySeconds.toFixed(1)} s`, tone: 'bad' }
+    case 'busted': return { text: v.spill ? `✕ Too fast · ${spillName[v.spill]}` : '✕ Too fast', tone: 'bad' }
     case 'none': return null
   }
 }
 
 /** The block in the middle of the screen: what to do with the pedals, in as few words as can be read while riding. */
 export function stopText(cue: StopCue, speedKmh: number): { small: string; big: string; note: string; tone: TrapTone } {
+  if (cue.kind === 'repair') {
+    const small = spillName[cue.issue]
+    return cue.pedaling
+      ? { small, big: 'STOP PEDALING', note: `Repair paused · ${cue.seconds} s left`, tone: 'bad' }
+      : { small, big: `${cue.seconds}`, note: 'Fixing it · legs still', tone: 'info' }
+  }
   const note = `${Math.round(speedKmh)} → ${Math.round(cue.targetKmh)} km/h`
   switch (cue.kind) {
     case 'soon': return { small: 'Stop pedaling in', big: `${cue.seconds}`, note, tone: 'info' }
@@ -59,7 +70,10 @@ export function trapAnnouncement(v: TrapView): string {
     case 'ready': return `Slow enough. Hold ${Math.round(v.targetKmh)} kilometers per hour or less to the corner.`
     case 'braking': return `Braking zone. Stop pedaling to slow to ${Math.round(v.targetKmh)} kilometers per hour.`
     case 'cleared': return 'Speed Trap cleared.'
-    case 'busted': return `Too fast. ${v.penaltySeconds.toFixed(1)} seconds added.`
+    case 'busted': {
+      const what = v.spill ? ` ${spillName[v.spill]}.` : ''
+      return `Too fast.${what}${v.spill === 'flat' || v.spill === 'chain' ? ' Stop pedaling until it is fixed.' : ''}`
+    }
     case 'none': return ''
   }
 }
@@ -69,9 +83,11 @@ export function trapLine(passes: TrapResult[]): string {
   const [first] = passes
   if (!first) return 'not reached'
   const cleared = passes.filter((r) => r.cleared).length
-  const penalty = passes.reduce((sum, r) => sum + r.penaltySeconds, 0)
-  if (passes.length === 1) return first.cleared ? '✓ Cleared' : `✕ ${Math.round(first.speedKmh)} km/h · +${penalty.toFixed(1)} s`
-  return cleared === passes.length ? `✓ Cleared ${cleared}×` : `✕ Cleared ${cleared} of ${passes.length} · +${penalty.toFixed(1)} s`
+  // Rides saved before Spills have penalties instead.
+  const penalty = passes.reduce((sum, r) => sum + (r.penaltySeconds ?? 0), 0)
+  const cost = penalty > 0 ? ` · +${penalty.toFixed(1)} s` : ''
+  if (passes.length === 1) return first.cleared ? '✓ Cleared' : `✕ ${Math.round(first.speedKmh)} km/h${first.spill ? ` · ${spillName[first.spill]}` : cost}`
+  return cleared === passes.length ? `✓ Cleared ${cleared}×` : `✕ Cleared ${cleared} of ${passes.length}${cost}`
 }
 
 /** The road's height along the Route as bars from 0 to 1, with the traps' places from 0 to 1 along it. */

@@ -1,14 +1,7 @@
 import { routeById, routes, type RouteLayout, type SpeedTrap } from '../race/routes'
-import { finishSeconds, startRoute, stepRoute, type RouteState } from './routeSim'
-import {
-  nearTrap,
-  penaltySeconds,
-  stopCue,
-  trapPenalty,
-  trapSigns,
-  trapView,
-  wallUp,
-} from './speedTraps'
+import { routeFrame } from '../race/protocol'
+import { startRoute, stepRoute, type RouteState } from './routeSim'
+import { nearTrap, stopCue, trapSigns, trapView, wallUp } from './speedTraps'
 
 type Input = { pedaling: boolean; push: boolean }
 const pedal: Input = { pedaling: true, push: false }
@@ -65,7 +58,7 @@ describe('Speed Trap judging', () => {
       if (judgedAt < 0 && s.traps.results.length) judgedAt = s.meters
     })
     expect(end.traps.results).toHaveLength(1)
-    expect(end.traps.results[0]).toMatchObject({ index: 0, cleared: true, penaltySeconds: 0 })
+    expect(end.traps.results[0]).toMatchObject({ index: 0, cleared: true, spill: null })
     expect(end.traps.results[0]!.speedKmh).toBeLessThanOrEqual(28)
     expect(judgedAt).toBeGreaterThanOrEqual(corner)
     expect(judgedAt).toBeLessThan(corner + 1)
@@ -76,45 +69,32 @@ describe('Speed Trap judging', () => {
     const layout = road([trap(1, corner - zone(80, 28), corner)], -0.15, 900)
     const end = ride(at(layout, { speed: 70 / 3.6 }), coast)
     expect(end.traps.results).toHaveLength(1)
-    expect(end.traps.results[0]).toMatchObject({ cleared: true, penaltySeconds: 0 })
+    expect(end.traps.results[0]).toMatchObject({ cleared: true, spill: null })
   })
 
   it('clears a trap on a 25% road too, where gravity alone out-pulls the brake', () => {
     const corner = 700
     const layout = road([trap(1, corner - zone(80, 28), corner)], -0.25, 1000)
     const end = ride(at(layout, { speed: 70 / 3.6 }), coast)
-    expect(end.traps.results).toMatchObject([{ cleared: true, penaltySeconds: 0 }])
-  })
-
-  it('pedaling at 75% FTP through it from 45 km/h busts it with the spec penalty', () => {
-    const layout = road([trap(1, 100, 170)])
-    const end = ride(at(layout, { speed: 45 / 3.6, power: 187 }), pedal)
-    const [r] = end.traps.results
-    expect(r).toMatchObject({ index: 0, cleared: false })
-    expect(r!.speedKmh).toBeGreaterThan(29)
-    expect(r!.penaltySeconds).toBeCloseTo(Math.min(30, 2 + 0.75 * (r!.speedKmh - 28)), 6)
-    expect(penaltySeconds(end)).toBe(r!.penaltySeconds)
-  })
-
-  it('caps the penalty at 30 s and forgives 1 km/h', () => {
-    expect(trapPenalty(0.4)).toBe(0)
-    expect(trapPenalty(1)).toBe(0)
-    expect(trapPenalty(3)).toBe(4.25)
-    expect(trapPenalty(60)).toBe(30)
+    expect(end.traps.results).toMatchObject([{ cleared: true, spill: null }])
   })
 
   it.each(routes)(
-    'costs more time to ride through the traps of $name than to brake for them',
+    'costs more time to ride through the traps of $name, at any excess, than to brake for them',
     (route) => {
-      const finish = (heeds: boolean) => {
+      /** Takes every corner `over` km/h too fast; all of them at full speed for Infinity. */
+      const finish = (over: number) => {
         let s = startRoute(route, { ftp: 250, riderKg: 90 })
         while (!s.finished) {
           const cue = stopCue(s)
-          s = stepRoute(s, 0.1, heeds && cue && cue.kind !== 'soon' ? coast : pedal)
+          const slowEnough = cue?.kind !== 'repair' && cue && s.speed * 3.6 <= cue.targetKmh + over
+          s = stepRoute(s, 0.1, cue && cue.kind !== 'soon' && !slowEnough ? coast : pedal)
         }
-        return finishSeconds(s)
+        return s.seconds
       }
-      expect(finish(false)).toBeGreaterThan(finish(true) + 10)
+      const braking = finish(0)
+      for (const over of [3, 9, 16, 25]) expect(finish(over)).toBeGreaterThan(braking)
+      expect(finish(80)).toBeGreaterThan(braking + 10)
     },
   )
 
@@ -167,7 +147,7 @@ describe('Speed Trap judging', () => {
       expect(entered[i]).toBeLessThan(corner + 2)
     })
     expect(end.traps.results[0]!.cleared).toBe(true) // from a standing start
-    expect(end.traps.results[2]!.cleared).toBe(false) // the same corner at speed
+    expect(end.traps.results[3]!.cleared).toBe(false) // at speed, a lap later
   })
 
   it('judges a trap once', () => {
@@ -188,7 +168,7 @@ describe('Speed Trap judging', () => {
     expect(brakedAfterClear).toBe(false)
     const after = ride(end, { pedaling: true, push: true }, undefined, 30)
     expect(after.traps.results).toHaveLength(1)
-    expect(penaltySeconds(after)).toBe(0)
+    expect(after.traps.spill ?? null).toBeNull()
   })
 
   it('a rider already under the target is cleared and never feels the brake', () => {
@@ -204,7 +184,7 @@ describe('Speed Trap judging', () => {
     )
     expect(braked).toBe(false)
     expect(end.meters).toBeGreaterThan(170)
-    expect(end.traps.results).toMatchObject([{ index: 0, cleared: true, penaltySeconds: 0 }])
+    expect(end.traps.results).toMatchObject([{ index: 0, cleared: true, spill: null }])
   })
 
   it('a trap that starts at 0 m is judged from a standing start', () => {
@@ -227,25 +207,73 @@ describe('Speed Trap judging', () => {
   it('judges a zone and corner crossed inside one long step exactly once, and both of two close traps', () => {
     const one = road([trap(1, 50, 70)])
     const big = stepRoute(at(one, { meters: 10, speed: 20 }), 5, coast)
-    expect(big.meters).toBeGreaterThan(90)
+    expect(big.meters).toBeGreaterThan(70)
     expect(big.traps.results).toHaveLength(1)
     expect(stepRoute(big, 5, coast).traps.results).toHaveLength(1)
 
-    const two = road([trap(1, 50, 70), trap(2, 90, 110)])
+    const two = road([trap(1, 50, 70, 75), trap(2, 90, 110, 75)])
     const both = stepRoute(at(two, { meters: 10, speed: 20 }), 6, pedal)
     expect(both.traps.results.map((r) => r.index)).toEqual([0, 1])
+    expect(both.traps.results.every((r) => r.cleared)).toBe(true)
+  })
+})
+
+describe('a Spill', () => {
+  const corner = 100
+  /** One step across a corner with a 28 km/h target. */
+  const enter = (kmh: number, layout = road([trap(1, 50, corner)])) =>
+    stepRoute(at(layout, { meters: corner - 0.1, speed: kmh / 3.6 }), 0.1, coast)
+
+  it('gets worse the further over the target the rider is', () => {
+    expect(enter(28.9).traps.spill ?? null).toBeNull()
+    expect(enter(33).traps.spill!.kind).toBe('fishtail')
+    expect(enter(39).traps.spill!.kind).toBe('spinout')
+    expect(enter(47).traps.spill!.kind).toBe('wipeout')
+    const issues = new Set([60, 60.001, 60.002, 60.003].map((v) => enter(v).traps.spill!.kind))
+    expect(issues).toEqual(new Set(['flat', 'chain']))
   })
 
-  it('judges separate traps separately and adds every penalty to the finish time', () => {
-    const layout = road([trap(1, 50, 120, 20), trap(2, 220, 290, 20)], 0, 500)
-    const end = ride(at(layout, { speed: 45 / 3.6, power: 187 }), pedal)
-    expect(end.finished).toBe(true)
-    const [a, b] = end.traps.results
-    expect(end.traps.results.map((r) => r.index)).toEqual([0, 1])
-    expect(a!.cleared || b!.cleared).toBe(false)
-    expect(penaltySeconds(end)).toBeCloseTo(a!.penaltySeconds + b!.penaltySeconds, 9)
-    expect(penaltySeconds(end)).toBeGreaterThan(4)
-    expect(finishSeconds(end)).toBeCloseTo(end.seconds + a!.penaltySeconds + b!.penaltySeconds, 9)
+  it('slows every kind to less than braking would have, whatever the rider does', () => {
+    for (const kmh of [33, 39, 47, 60]) {
+      let s = enter(kmh)
+      let slowest = Infinity
+      for (let i = 0; i < 40; i++) {
+        s = stepRoute(s, 0.1, pedal)
+        slowest = Math.min(slowest, s.speed * 3.6)
+      }
+      expect(slowest).toBeLessThan(28 * 0.7)
+    }
+  })
+
+  it('only repairs the bike while the pedals are still', () => {
+    const broken = ride(enter(60), pedal, undefined, 60)
+    expect(broken.speed).toBe(0)
+    expect(stopCue(broken)).toMatchObject({ kind: 'repair', seconds: 15, pedaling: true })
+    const half = ride(broken, coast, undefined, 10)
+    expect(stopCue(half)).toMatchObject({ kind: 'repair', pedaling: false })
+    expect(ride(half, pedal, undefined, 20).speed).toBe(0) // paused, not started again
+    const fixed = ride(half, coast, undefined, 8)
+    expect(fixed.traps.spill).toBeNull()
+    expect(ride(fixed, pedal, undefined, 5).speed).toBeGreaterThan(2)
+  })
+
+  it('carries through a second corner without starting again', () => {
+    const s = ride(enter(60, road([trap(1, 50, corner), trap(2, 101, 103)])), coast, undefined, 1)
+    expect(s.traps.results).toHaveLength(2)
+    expect(s.traps.spill!.age).toBeGreaterThan(0.9)
+    expect(s.traps.results[1]!.spill).toBe(s.traps.spill!.kind)
+    expect(routeFrame(s, false).spillTrap).toBe(1)
+  })
+
+  it('can slide across the finish line', () => {
+    const s = ride(enter(60, road([trap(1, 50, corner)], 0, 105)), coast, undefined, 5)
+    expect(s.finished).toBe(true)
+  })
+
+  it('leaves the trainer unbraked, and says what happened until the rider is up', () => {
+    const s = ride(enter(60, road([trap(1, 50, corner), trap(2, 110, 125)])), coast, undefined, 10)
+    expect(wallUp(s)).toBe(false)
+    expect(trapView(s)).toMatchObject({ state: 'busted', spill: s.traps.spill!.kind })
   })
 })
 
@@ -361,7 +389,7 @@ describe('the banners over the road', () => {
     const s = ride(at(two, { meters: 195, speed: 12 }), pedal, undefined, 1)
     expect(trapSigns(s)).toEqual([
       { index: 0, state: 'busted' },
-      { index: 1, state: 'stop' },
+      { index: 1, state: 'slow' },
     ])
   })
 
@@ -407,7 +435,7 @@ describe('what the screen shows', () => {
           traps: {
             next: 1,
             brakingSince: null,
-            results: [{ index: 0, cleared: true, penaltySeconds: 0, speedKmh: 27, at: 5 }],
+            results: [{ index: 0, cleared: true, speedKmh: 27, at: 5 }],
           },
         }),
       ),
@@ -419,7 +447,7 @@ describe('what the screen shows', () => {
           traps: {
             next: 1,
             brakingSince: null,
-            results: [{ index: 0, cleared: true, penaltySeconds: 0, speedKmh: 27, at: 5 }],
+            results: [{ index: 0, cleared: true, speedKmh: 27, at: 5 }],
           },
         }),
       ),
@@ -434,11 +462,11 @@ describe('what the screen shows', () => {
     const busted = {
       next: 1,
       brakingSince: null,
-      results: [{ index: 0, cleared: false, penaltySeconds: 6.5, speedKmh: 37, at: 10 }],
+      results: [{ index: 0, cleared: false, spill: 'spinout' as const, speedKmh: 37, at: 10 }],
     }
     expect(trapView(where(271, 12, { traps: busted, seconds: 10 }))).toMatchObject({
       state: 'busted',
-      penaltySeconds: 6.5,
+      spill: 'spinout',
       targetKmh: 28,
     })
     expect(trapView(where(285, 12, { traps: busted, seconds: 20 })).state).toBe('busted') // still in the corner
@@ -447,7 +475,7 @@ describe('what the screen shows', () => {
 
     const cleared = {
       ...busted,
-      results: [{ index: 0, cleared: true, penaltySeconds: 0, speedKmh: 27, at: 10 }],
+      results: [{ index: 0, cleared: true, speedKmh: 27, at: 10 }],
     }
     expect(trapView(where(250, 12, { traps: cleared, seconds: 10.5 })).state).toBe('cleared')
   })

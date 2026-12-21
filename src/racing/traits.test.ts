@@ -2,14 +2,13 @@ import { newProfile } from '../app/profile'
 import { item } from '../progression/catalog'
 import { raceTraits, rigStats, type Rig } from '../progression/rig'
 import { routes } from '../race/routes'
-import { penaltySeconds, stopCue, trapView, upcoming, wallUp } from '../route/speedTraps'
+import { stopCue, trapView, upcoming, wallUp } from '../route/speedTraps'
 import { speedAt } from './physics'
 import {
   createRace,
   createRouteRace,
   dogOf,
   raceOver,
-  raceTime,
   stepRace,
   trapRider,
   type FieldTraits,
@@ -36,7 +35,8 @@ function solo(layout: (typeof routes)[number], traits: RaceTraits, heeds: boolea
     const me = trapRider(r, dogOf(r))!
     const cue = stopCue(me)
     if (wallUp(me)) walls++
-    r = stepRace(r, 0.1, heeds && cue && cue.kind !== 'soon' ? 0 : 0.9)
+    const rest = cue?.kind === 'repair' || (heeds && cue && cue.kind !== 'soon')
+    r = stepRace(r, 0.1, rest ? 0 : 0.9)
   }
   return { dog: dogOf(r), walls }
 }
@@ -54,10 +54,10 @@ describe('cornering', () => {
     expect(text).toContain(`Hold ${Math.round(posted * 1.07)} km/h`)
   })
 
-  it('costs less time in penalties for the same ride', () => {
-    const penalty = (corner: number) =>
-      penaltySeconds(solo(sizzle, { ...standardRider, corner }, false, false).dog)
-    expect(penalty(1.1)).toBeLessThan(penalty(1))
+  it('costs a careful rider less time', () => {
+    const time = (corner: number) =>
+      solo(sizzle, { ...standardRider, corner }, true).dog.finishedAt!
+    expect(time(1.1)).toBeLessThan(time(1))
   })
 })
 
@@ -69,7 +69,7 @@ describe('braking', () => {
       expect(heeded.dog.traps.results.filter((x) => !x.cleared)).toEqual([])
       // On the pads nothing slows a rider who keeps pedaling, so this is the fastest way to ignore the traps.
       const ignored = solo(layout, worst, false, false)
-      expect(raceTime(heeded.dog)!).toBeLessThan(raceTime(ignored.dog)!)
+      expect(heeded.dog.finishedAt!).toBeLessThan(ignored.dog.finishedAt!)
     },
   )
 

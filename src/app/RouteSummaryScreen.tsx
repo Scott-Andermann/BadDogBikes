@@ -18,7 +18,8 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
   const rank = rankForRep(report.repAfter)
   const floor = repForRank(rank)
   const next = repForRank(rank + 1)
-  const penalty = traps.reduce((sum, t) => sum + t.penaltySeconds, 0)
+  // Only Rides saved before Spills have penalties; their finish time includes them.
+  const penalty = traps.reduce((sum, t) => sum + (t.penaltySeconds ?? 0), 0)
   const best = bestLine(result.finishSeconds, report.previousBest, report.isBest)
   const row = (label: string, value: number, note?: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -46,9 +47,11 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
           <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{formatTime(result.finishSeconds ?? 0)}</Text>
           {best && <P style={{ color: report.isBest ? color.warning : color.secondary, fontWeight: '700' }}>{best}</P>}
           <View style={{ height: 1, backgroundColor: color.raised }} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <P dim>Riding time</P><P style={{ fontWeight: '700' }}>{formatTime(ridingSeconds)}</P>
-          </View>
+          {ridingSeconds !== undefined && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P dim>Riding time</P><P style={{ fontWeight: '700' }}>{formatTime(ridingSeconds)}</P>
+            </View>
+          )}
           {layout.traps.length === 0 && <P dim>This Route has no Speed Traps.</P>}
           {layout.traps.map((trap, i) => {
             const passes = traps.filter((r) => r.index % layout.traps.length === i)

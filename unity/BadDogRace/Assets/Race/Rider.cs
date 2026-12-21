@@ -12,10 +12,15 @@ public class Rider : MonoBehaviour
     Material solid;
     Transform stunt, body; // stunt carries poses; body carries the model's own placement
     DogJoints joints;
+    Transform dogModel;
+    Vector3 seatPosition;
+    bool dismounted;
     readonly Dictionary<string, Transform> parts = new();
     readonly Dictionary<string, Vector3> partScale = new();
     string[] popping = new string[0];
     float popAt;
+    string lastSpill;
+    float lastSpillAge;
 
     public static Rider Build(string name, RaceMessages.Part dog, RaceMessages.Part bike, RaceMessages.Part head,
         RaceMessages.Part neck, RaceMessages.Part trail, Color rim)
@@ -51,7 +56,12 @@ public class Rider : MonoBehaviour
             var socket = Find(bikeGo, "socket_trail");
             if (RaceMessages.IsSet(trail) && socket) root.trail = TrailEffect.Attach(socket, trail.id, RaceMessages.ColorOf(trail, Color.cyan));
         }
-        if (dogGo) root.joints = new DogJoints(dogGo, root.transform);
+        if (dogGo)
+        {
+            root.joints = new DogJoints(dogGo, root.transform);
+            root.dogModel = dogGo.transform;
+            root.seatPosition = root.dogModel.localPosition;
+        }
         root.dogAnim = dogGo ? dogGo.GetComponentInChildren<Animation>() : null;
         root.bikeAnim = bikeGo ? bikeGo.GetComponentInChildren<Animation>() : null;
         foreach (var a in new[] { root.dogAnim, root.bikeAnim }.Where(a => a))
@@ -110,11 +120,28 @@ public class Rider : MonoBehaviour
         stunt.localScale = scale;
         stunt.localRotation = turn;
         stunt.localPosition = p.offset + p.pivot - turn * p.pivot;
+        var offBike = p.dogOffset.sqrMagnitude > 0f;
+        if (dogModel && (offBike || dismounted))
+            dogModel.localPosition = seatPosition + Quaternion.Inverse(turn * body.localRotation) * p.dogOffset;
+        dismounted = offBike;
     }
 
     /// Tips the Rig over its tires, right for positive degrees. The Dog keeps its head more level and looks into the turn.
     public void Lean(float degrees) =>
         SetPose(new DogPose { roll = -degrees, headRoll = degrees * 0.4f, headYaw = degrees * 0.7f });
+
+    public void RidePose(float lean, string spill, float age, float repair, bool reducedMotion, float turn)
+    {
+        if (SpillMoves.Active(spill))
+        {
+            SetPose(SpillMoves.At(spill, age, repair, reducedMotion, turn));
+            if (!reducedMotion && age < 0.5f && (spill != lastSpill || age < lastSpillAge))
+                Burst.Dust(transform.position - transform.forward * 0.55f);
+        }
+        else Lean(lean);
+        lastSpill = spill;
+        lastSpillAge = age;
+    }
 
     /// Newly fitted parts bounce up to size.
     public void Pop(string[] slots) { popping = slots; popAt = Time.time; PopParts(); }
