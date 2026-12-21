@@ -28,6 +28,7 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
   let racePodiums = 0
   let raceFinishes = 0
   const raceBests = new Map<string, Race>()
+  const raceLapBests = new Map<string, { ride: Race; lap: number; seconds: number }>()
   const routeBests = new Map<string, Route>()
   const bosses = new Map<RideType, BossRecord>()
 
@@ -45,6 +46,15 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
       if (ride.place === 1) raceWins++
       if (ride.place >= 1 && ride.place <= 3) racePodiums++
       keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
+      const lapTimes = ride.summary?.race.lapTimes ?? (ride.laps === 1 ? [ride.seconds] : [])
+      lapTimes.forEach((seconds, index) => {
+        if (!isMeasurement(seconds) || seconds === 0) return
+        const previous = raceLapBests.get(ride.course)
+        if (!previous || seconds < previous.seconds ||
+            (seconds === previous.seconds && ride.finishedAtMs < previous.ride.finishedAtMs)) {
+          raceLapBests.set(ride.course, { ride, lap: index + 1, seconds })
+        }
+      })
     }
     if (ride.kind === 'route' && ride.finishSeconds !== null) {
       keepBest(routeBests, routeBestKey(ride.routeId, ride.laps), { ...ride, finishSeconds: ride.finishSeconds }, (route) => route.finishSeconds)
@@ -64,6 +74,7 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
     trainerActiveSeconds: trainerRides > 0 ? trainerActiveSeconds : null,
     trainerRides,
     raceWins, racePodiums, raceFinishes,
+    raceLapBests: [...raceLapBests.values()],
     raceBests: [...raceBests.values()],
     routeBests: [...routeBests.values()],
     bosses,

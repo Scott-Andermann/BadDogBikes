@@ -47,7 +47,7 @@ type Screen =
   | { name: 'ramp'; key: number }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
-  | { name: 'route'; routeId: string; laps: number; key: number }
+  | { name: 'route'; routeId: string; laps: number; key: number; trainer: PairedTrainer | null }
   | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
 
 export default function App() {
@@ -132,6 +132,7 @@ export default function App() {
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
             onVoice={(voiceCards) => update({ ...profile, voiceCards })}
+            onLapTimeDisplay={(lapTimeDisplay) => update({ ...profile, lapTimeDisplay })}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
             onDemo={(change) => setDemo((current) => ({ ...current, ...change }))}
@@ -172,7 +173,7 @@ export default function App() {
                   startRace(start.pick, start.trainer)
                   break
                 case 'route':
-                  setScreen({ name: 'route', routeId: start.routeId, laps: start.laps, key: Date.now() })
+                  setScreen({ name: 'route', routeId: start.routeId, laps: start.laps, trainer: start.trainer, key: Date.now() })
                   break
               }
             }}
@@ -201,6 +202,7 @@ export default function App() {
             key={screen.key}
             profile={profile}
             choice={screen.choice}
+            pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
@@ -228,6 +230,7 @@ export default function App() {
             profile={profile}
             layout={layout}
             laps={screen.laps}
+            trainer={screen.trainer}
             onFinish={(end) => {
               if (settledRoute.current === screen.key) return
               settledRoute.current = screen.key

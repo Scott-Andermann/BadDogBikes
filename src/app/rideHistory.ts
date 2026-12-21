@@ -70,7 +70,7 @@ export function routeEntry(layout: SummaryRoute, end: RouteRideEnd, report: Rout
   const { result: ride } = end
   const { name, traps } = layout
   return {
-    ...common(finishedAtMs, ride.minutesRidden, report),
+    ...common(finishedAtMs, ride.minutesRidden, report, undefined, ride),
     kind: 'route', routeId: ride.routeId, laps: ride.laps, finishSeconds: ride.finishSeconds, isBest: report.isBest,
     summary: { layout: { name, traps }, end, report },
   }

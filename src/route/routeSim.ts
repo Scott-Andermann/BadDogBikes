@@ -19,6 +19,7 @@ export type RouteState = {
   speed: number
   seconds: number
   power: number
+  trainer?: boolean
   cadence: number
   /** Simulated rider's freshness, 0–1. */
   legs: number
@@ -69,21 +70,27 @@ export function acceleration(
   return Math.min(t.maxAcceleration, (drive - gravity - rolling - air) / mass)
 }
 
-function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boolean }): RouteState {
+type RouteInput = { pedaling: boolean; push: boolean } | { power: number; cadence: number }
+
+function riderInput(s: RouteState, h: number, input: RouteInput) {
+  if ('power' in input) return { power: input.power, cadence: input.cadence, legs: s.legs, trainer: true }
+
   const effort = input.push ? Math.min(1, s.legs / t.pushFullLegs) : 0
   const goal =
     input.pedaling || input.push ? s.ftp * (t.pedalFtp + (t.pushFtp - t.pedalFtp) * effort) : 0
   const cadenceGoal = input.push ? t.pushCadence : input.pedaling ? t.pedalCadence : t.idleCadence
   const k = Math.min(1, h / t.responseSeconds)
-  const power = s.power + (goal - s.power) * k
-  const cadence = s.cadence + (cadenceGoal - s.cadence) * k
-  const legs = Math.min(
-    1,
-    Math.max(0, s.legs + h * ((1 - effort) / t.pushRecovery - effort / t.pushSeconds)),
-  )
+  return {
+    power: s.power + (goal - s.power) * k,
+    cadence: s.cadence + (cadenceGoal - s.cadence) * k,
+    legs: Math.min(1, Math.max(0, s.legs + h * ((1 - effort) / t.pushRecovery - effort / t.pushSeconds))),
+    trainer: false,
+  }
+}
 
+function slice(s: RouteState, h: number, input: RouteInput): RouteState {
+  const pushed = { ...s, ...riderInput(s, h, input) }
   const slope = routeSlope(s.layout, s.meters)
-  const pushed = { ...s, power }
   const free = Math.max(0, s.speed + acceleration(pushed, slope) * h)
   const fall = tumble(pushed, h)
   const speed = fall?.speed ?? Math.min(t.maxKmh / 3.6, brakedSpeed(pushed, free, slope, h))
@@ -92,10 +99,7 @@ function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boole
   const reach = s.meters + speed * h
   if (reach < length)
     return judgeTraps({
-      ...s,
-      power,
-      cadence,
-      legs,
+      ...pushed,
       speed,
       traps,
       meters: reach,
@@ -103,10 +107,7 @@ function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boole
     })
   const used = speed > 0 ? (length - s.meters) / speed : 0
   return judgeTraps({
-    ...s,
-    power,
-    cadence,
-    legs,
+    ...pushed,
     speed,
     traps,
     meters: length,
@@ -119,7 +120,7 @@ function slice(s: RouteState, h: number, input: { pedaling: boolean; push: boole
 export function stepRoute(
   s: RouteState,
   dt: number,
-  input: { pedaling: boolean; push: boolean },
+  input: RouteInput,
 ): RouteState {
   if (s.finished || dt <= 0) return s
   const slices = Math.ceil(dt / t.maxSliceSeconds - 1e-9)

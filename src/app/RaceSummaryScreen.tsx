@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native'
 import { color, space } from '../design/theme'
-import { clock, ordinal } from '../racing/raceDisplay'
+import { clock, lapClock, ordinal } from '../racing/raceDisplay'
 import { ExportFitButton } from './ExportFitButton'
 import { exportRideFit } from './exportRideFit'
 import type { RaceResult, Earnings } from './profile'
@@ -29,6 +29,17 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain, cou
             <View key={x.name} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <P style={{ fontWeight: x.you ? '800' : '500', color: x.you ? color.primary : color.text }}>{i + 1}. {x.name}</P>
               <P dim>{result(x)}{x.penaltySeconds ? ` · incl. +${x.penaltySeconds.toFixed(1)} s penalty` : ''}</P>
+            </View>
+          ))}
+        </Panel>
+      )}
+      {!!race.lapTimes?.length && (
+        <Panel>
+          <H size="sub">Your lap times</H>
+          {race.lapTimes.map((seconds, index) => (
+            <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P>Lap {index + 1}</P>
+              <P>{lapClock(seconds)}</P>
             </View>
           ))}
         </Panel>

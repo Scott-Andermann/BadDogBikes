@@ -4,6 +4,7 @@ import { icons } from '../design/art'
 import { color, space, touch } from '../design/theme'
 import { rankForRep, rankName } from '../progression/club'
 import { routeById } from '../race/routes'
+import { lapClock } from '../racing/raceDisplay'
 import type { Profile } from './profile'
 import { raceCourse } from './raceCourse'
 import { recordsFromRides } from './recordsHall'
@@ -94,6 +95,10 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
             <Panel>
               <H size="sub">Races</H>
               <P>{countLabel(stats.raceWins, 'win')} · {countLabel(stats.racePodiums, 'podium')} · {countLabel(stats.raceFinishes, 'finish')}</P>
+              {stats.raceLapBests.map(({ ride, lap, seconds }) => (
+                <RecordLink key={`lap-${ride.course}`} label={ride.summary?.courseName ?? raceCourse(ride.course).name}
+                  detail={`Best lap · ${lapClock(seconds)} · Lap ${lap}`} onPress={() => onRide(ride)} />
+              ))}
               {stats.raceBests.map((ride) => (
                 <RecordLink key={ride.id} label={ride.summary?.courseName ?? raceCourse(ride.course).name}
                   detail={`${formatLaps(ride.laps)} · Best ${formatTime(ride.seconds)}`} onPress={() => onRide(ride)} />
