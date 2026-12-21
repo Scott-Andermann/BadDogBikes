@@ -23,6 +23,10 @@ export function createTrapPlaybackQueue() {
       }
     },
     peek,
+    hasNewWarning(current: Cue): boolean {
+      const next = peek()
+      return next?.sound === 'upcoming' && next !== current
+    },
     start(cue: Cue): boolean {
       if (peek() !== cue) return false
       pending.splice(pending.indexOf(cue), 1)

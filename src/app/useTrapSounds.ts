@@ -36,7 +36,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     let paused = false
     let busy = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    let current: { sound: TrapSound; playback: ReturnType<typeof playTrapClip> } | undefined
+    let current: { cancel: () => void; yieldToWarning: () => void } | undefined
     const warningDue = () => queue.peek()?.sound === 'upcoming'
 
     const playNext = () => {
@@ -68,12 +68,15 @@ export function useTrapSounds(enabled: boolean, voice = false) {
         if (warningDue()) playNext()
         else timer = setTimeout(playNext, cueGapMs)
       }, Platform.OS === 'web' ? clipLengthMs + cueGapMs : nativeTimeoutMs)
-      current = { sound: cue.sound, playback }
+      current = {
+        cancel: playback.cancel,
+        yieldToWarning: () => playback.yieldTo(() => queue.hasNewWarning(cue), clipLengthMs),
+      }
     }
 
     const pause = () => {
       clearTimeout(timer)
-      current?.playback.cancel()
+      current?.cancel()
       current = undefined
       busy = false
     }
@@ -88,8 +91,8 @@ export function useTrapSounds(enabled: boolean, voice = false) {
         if (!busy || (!current && warningDue())) {
           clearTimeout(timer)
           playNext()
-        } else if (current && current.sound !== 'upcoming') {
-          current.playback.yieldTo(warningDue, clipLengthMs)
+        } else {
+          current?.yieldToWarning()
         }
       },
       setPaused(value) {

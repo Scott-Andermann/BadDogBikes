@@ -57,21 +57,21 @@ it('waits for re-entry to play an unplayed warning and gives a started warning o
   expect(queue.peek()).toBeUndefined()
 })
 
-it('plays the next warning after a stalled clear, before the next corner is crossed', async () => {
+it.each(['cleared', 'upcoming'] as const)('plays the next warning after a stalled %s cue', async (sound) => {
   jest.useFakeTimers()
   try {
     const road = { ...layout, traps: [layout.traps[0]!, { ...layout.traps[1]!, cornerMeters: 380, exitMeters: 390 }] }
     const cleared = judgeTraps({ ...rider, layout: road, meters: 301 })
     const queue = createTrapPlaybackQueue()
-    queue.observe(cleared)
-    const result = queue.peek()!
-    expect(result.sound).toBe('cleared')
+    queue.observe(sound === 'cleared' ? cleared : { ...cleared, traps: rider.traps, meters: 270 })
+    const first = queue.peek()!
+    expect(first.sound).toBe(sound)
     const played: string[] = []
     const playback = playTrapClip({
       prepare: async () => {},
       start() {
-        if (!queue.start(result)) return false
-        played.push(result.sound)
+        if (!queue.start(first)) return false
+        played.push(first.sound)
         return true
       },
       stop() {},
@@ -82,11 +82,12 @@ it('plays the next warning after a stalled clear, before the next corner is cros
     }, 800)
     await Promise.resolve()
     jest.advanceTimersByTime(100)
+    expect(queue.hasNewWarning(first)).toBe(false)
     queue.observe({ ...cleared, speed: 13 })
-    playback.yieldTo(() => queue.peek()?.sound === 'upcoming', 220)
+    playback.yieldTo(() => queue.hasNewWarning(first), 220)
     jest.advanceTimersByTime(120)
-    expect(played).toEqual(['cleared', 'upcoming'])
-    expect(queue.peek()).toBeUndefined()
+    expect(played).toEqual([sound, 'upcoming'])
+    expect(queue.peek()?.sound).toBe(sound === 'upcoming' ? 'cleared' : undefined)
   } finally {
     jest.useRealTimers()
   }
