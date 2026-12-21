@@ -36,7 +36,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     let paused = false
     let busy = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    let current: { cancel: () => void; yieldToWarning: () => void } | undefined
+    let current: { pause: (retain: boolean) => void; yieldToWarning: () => void } | undefined
     const warningDue = () => queue.peek()?.sound === 'upcoming'
 
     const playNext = () => {
@@ -47,14 +47,17 @@ export function useTrapSounds(enabled: boolean, voice = false) {
       const playback = playTrapClip({
         async prepare() {
           await mode
-          await player.seekTo(0)
+          await player.seekTo(cue.positionSeconds, 0, 0)
         },
         start() {
           if (!queue.start(cue)) return false
           player.play()
           return true
         },
-        stop: () => player.pause(),
+        stop() {
+          player.pause()
+          return player.currentTime
+        },
         onFinish(listener) {
           const subscription = player.addListener('playbackStatusUpdate', (status) => {
             if (status.didJustFinish) listener()
@@ -68,14 +71,19 @@ export function useTrapSounds(enabled: boolean, voice = false) {
         else timer = setTimeout(playNext, cueGapMs)
       }, Platform.OS === 'web' ? clipLengthMs + cueGapMs : nativeTimeoutMs)
       current = {
-        cancel: playback.cancel,
-        yieldToWarning: () => playback.yieldTo(() => queue.hasNewWarning(cue), clipLengthMs),
+        pause(retain) {
+          const position = playback.pause()
+          if (retain) queue.resume(cue, position, player.duration || clipLengthMs / 1000)
+        },
+        yieldToWarning: () => playback.yieldTo(
+          () => queue.hasNewWarning(cue), clipLengthMs - cue.positionSeconds * 1000,
+        ),
       }
     }
 
-    const pause = () => {
+    const pause = (retain = true) => {
       clearTimeout(timer)
-      current?.cancel()
+      current?.pause(retain)
       current = undefined
       busy = false
     }
@@ -103,7 +111,7 @@ export function useTrapSounds(enabled: boolean, voice = false) {
     return () => {
       output.current = null
       appState.remove()
-      pause()
+      pause(false)
       Object.values(players).forEach((player) => player.remove())
     }
   }, [enabled, queue, voice])

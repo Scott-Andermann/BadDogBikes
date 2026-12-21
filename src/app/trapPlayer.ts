@@ -1,7 +1,7 @@
 type Clip = {
   prepare: () => Promise<void>
   start: () => boolean
-  stop: () => void
+  stop: () => number | void
   onFinish: (listener: () => void) => () => void
 }
 
@@ -40,10 +40,10 @@ export function playTrapClip(clip: Clip, done: (result: ClipResult) => void, tim
   }, () => finish('preparation-failed')).catch(() => finish())
 
   return {
-    cancel() {
+    pause() {
       if (!active) return
       close()
-      if (startedAt !== undefined) clip.stop()
+      if (startedAt !== undefined) return clip.stop()
     },
     yieldTo(isDue: () => boolean, clipLengthMs: number) {
       if (!active || yieldTimer !== undefined || !isDue()) return
