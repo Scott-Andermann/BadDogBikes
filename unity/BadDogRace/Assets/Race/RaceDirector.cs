@@ -272,7 +272,7 @@ public class RaceDirector : MonoBehaviour
         var previewSpill = duration > 0f && age >= 0f && age < duration;
         var pace = previewSpill ? PreviewSpeed * Mathf.Clamp01(1f - age / 1.5f) : PreviewSpeed;
         attractMeters = track.AttractLoop(attractMeters + pace * Time.deltaTime);
-        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, reducedMotion = PreviewReducedMotion, shortcut = "none", shortcutIndex = -1 };
+        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, reducedMotion = frames.ReduceMotion(PreviewReducedMotion), shortcut = "none", shortcutIndex = -1 };
         var cut = track.AttractShortcut(attractMeters);
         if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;

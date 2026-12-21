@@ -21,6 +21,9 @@ public class FrameBuffer
 
     public bool HasFrame => frames.Count > 0;
 
+    public bool ReduceMotion(bool previewPreference) =>
+        HasFrame ? frames[frames.Count - 1].frame.reducedMotion : previewPreference;
+
     public void Push(RaceFrame frame, float receivedAt)
     {
         var stamped = frame.at > 0;
@@ -46,6 +49,13 @@ public class FrameBuffer
     }
 
     public RaceFrame Sample(float now)
+    {
+        var frame = SamplePose(now);
+        frame.reducedMotion = ReduceMotion(false);
+        return frame;
+    }
+
+    RaceFrame SamplePose(float now)
     {
         var t = now - delay - offset;
         var next = frames.FindIndex(x => x.at > t);
