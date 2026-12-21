@@ -20,6 +20,8 @@ function keepBest<T extends RideEntry>(records: Map<string, T>, key: string, rid
 }
 
 export function recordsFromRides(rides: readonly RideEntry[]) {
+  let virtualDistanceMeters = 0
+  let virtualDistanceRides = 0
   let trainerDistanceMeters = 0
   let trainerDistanceRides = 0
   let trainerActiveSeconds = 0
@@ -33,7 +35,11 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
   const bosses = new Map<RideType, BossRecord>()
 
   for (const ride of rides) {
-    if (isMeasurement(ride.trainerDistanceMeters)) {
+    if (isMeasurement(ride.trainerActiveSeconds) && isMeasurement(ride.virtualDistanceMeters ?? null)) {
+      virtualDistanceMeters += ride.virtualDistanceMeters!
+      virtualDistanceRides++
+    }
+    if (isMeasurement(ride.trainerActiveSeconds) && isMeasurement(ride.trainerDistanceMeters)) {
       trainerDistanceMeters += ride.trainerDistanceMeters
       trainerDistanceRides++
     }
@@ -74,6 +80,7 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
   }
 
   return {
+    virtualDistanceMeters: virtualDistanceRides > 0 ? virtualDistanceMeters : null,
     trainerDistanceMeters: trainerDistanceRides > 0 ? trainerDistanceMeters : null,
     trainerDistanceRides,
     trainerActiveSeconds: trainerRides > 0 ? trainerActiveSeconds : null,

@@ -85,6 +85,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
   const legs = useRef<TrainerRider | null>(null)
   /** Real time, for the FIT file: the trainer itself runs on the Race clock. Only a real trainer has one. */
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
+  const virtualDistance = useRef(0)
   const paused = useRef(false)
   const [, render] = useState(0)
   const host = useRaceHost()
@@ -131,6 +132,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
       standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
       trainerActiveSeconds: trainer ? warmupSeconds + seconds : undefined,
       trainerDistanceMeters: recorder.current?.distanceMeters(),
+      virtualDistanceMeters: virtualDistance.current,
       recording: recorder.current?.recording(),
     })
   }
@@ -161,7 +163,11 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
       trainer.link.useClock(raceClock.nowMs)
       legs.current = createTrainerRider(trainer.link, profile.ftp, raceClock.nowMs)
       recorder.current = createRideRecorder(Date.now)
-      stopHearing = trainer.link.subscribeTelemetry((heard) => recorder.current?.hear(heard))
+      recorder.current.setDistance(0)
+      stopHearing = trainer.link.subscribeTelemetry((heard) => {
+        const { phase } = startRef.current
+        if (phase === 'warmup' || phase === 'race') recorder.current?.hear(heard)
+      })
       stopDistance = trainer.link.subscribeDistance((meters) => {
         const { phase } = startRef.current
         if (phase === 'warmup' || phase === 'race') recorder.current?.hearDistance(meters)
@@ -171,6 +177,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
       if (paused.current) return
       const { phase } = startRef.current
       const alone = phase === 'warmup' || phase === 'fade'
+      if (phase === 'warmup' || phase === 'race') recorder.current?.resume()
+      else recorder.current?.pause()
       const r = alone ? warmup.current : raceRef.current!
       const resting = activeCard(r, 'autopilot') !== undefined && !raceOver(r)
       if (legs.current) {
@@ -181,13 +189,19 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
         riderRef.current = rideDemo(riderRef.current, held.current, resting ? cardTuning.autopilotLoad : 1, tick, 0.02 * Math.sin(r.t * 2.3))
       }
       if (phase !== 'race') {
-        if (phase === 'warmup' && !raceOver(r)) warmup.current = stepRace(r, tick / clockRate, riderRef.current.effort)
+        if (phase === 'warmup' && !raceOver(r)) {
+          warmup.current = stepRace(r, tick / clockRate, riderRef.current.effort)
+          virtualDistance.current += Math.max(0, dogOf(warmup.current).meters - dogOf(r).meters)
+          recorder.current?.setDistance(virtualDistance.current)
+        }
         startRef.current = stepStart(startRef.current, tick / clockRate)
         if (phase === 'warmup' && startRef.current.phase !== 'warmup') recorder.current?.breakDistanceSegment()
         if (startRef.current.phase === 'race') riderRef.current = { ...riderRef.current, legs: 1, tired: false }
         return
       }
       raceRef.current = stepRace(r, tick, riderRef.current.effort, legs.current?.cadence())
+      virtualDistance.current += Math.max(0, dogOf(raceRef.current).meters - dogOf(r).meters)
+      recorder.current?.setDistance(virtualDistance.current)
       const previousLaps = lapTimer.times.length
       lapTimer.record(r, raceRef.current)
       if (lapTimer.times.length > previousLaps) lapShownFrom.current = performance.now()

@@ -137,9 +137,9 @@ export function encodeFitActivity({
     }
     record([
       fitTimestamp(sample.timestampMs),
-      sensorValue(sample.powerWatts, 0xfffe, 'Power'),
-      sensorValue(sample.cadenceRpm, 0xfe, 'Cadence'),
-      sample.heartRateBpm === undefined
+      sample.distanceOnly ? 0xffff : sensorValue(sample.powerWatts, 0xfffe, 'Power'),
+      sample.distanceOnly ? 0xff : sensorValue(sample.cadenceRpm, 0xfe, 'Cadence'),
+      sample.distanceOnly || sample.heartRateBpm === undefined
         ? 0xff
         : sensorValue(sample.heartRateBpm, 0xfe, 'Heart rate'),
       fitDistance(sample.distanceMeters),
