@@ -199,6 +199,11 @@ public class RaceDirector : MonoBehaviour
 
     void OnRig(RaceMessages.Rig rig)
     {
+        if (rig.startsRide)
+        {
+            frames.BeginRide();
+            snapCamera = true;
+        }
         var key = JsonUtility.ToJson(rig);
         if (key == rigKey) return;
         rigKey = key;

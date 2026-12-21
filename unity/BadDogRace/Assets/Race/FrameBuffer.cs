@@ -6,6 +6,7 @@ using UnityEngine;
 public class FrameBuffer
 {
     readonly float delay;
+    bool rideStarted;
     readonly List<(float at, RaceFrame frame)> frames = new();
 
     public FrameBuffer(float delay) { this.delay = delay; }
@@ -13,7 +14,13 @@ public class FrameBuffer
     public bool HasFrame => frames.Count > 0;
 
     public bool ReduceMotion(bool previewPreference) =>
-        HasFrame ? frames[frames.Count - 1].frame.reducedMotion : previewPreference;
+        HasFrame ? frames[frames.Count - 1].frame.reducedMotion : rideStarted || previewPreference;
+
+    public void BeginRide()
+    {
+        frames.Clear();
+        rideStarted = true;
+    }
 
     public void Push(RaceFrame frame, float receivedAt)
     {

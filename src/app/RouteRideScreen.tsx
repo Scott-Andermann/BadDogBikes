@@ -66,7 +66,7 @@ export function RouteRideScreen({ profile, layout, laps, onFinish }: { profile: 
   }
 
   useEffect(() => {
-    host.send(rigMessage(trackId, profile.rig, []))
+    host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true })
     timer.current = setInterval(() => {
       if (done.current) return
       const next = demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)

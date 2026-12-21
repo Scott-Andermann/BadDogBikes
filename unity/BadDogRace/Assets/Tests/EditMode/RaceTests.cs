@@ -32,6 +32,24 @@ public class RaceTests
     }
 
     [Test]
+    public void NewRideKeepsStandardCameraUntilItsFirstFrame()
+    {
+        var frames = new FrameBuffer(delay: 0.15f);
+        frames.Push(new RaceFrame { dogMeters = 300f, reducedMotion = false }, 1f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "a gap within the ride retains its preference");
+
+        frames.BeginRide();
+        Assert.That(frames.HasFrame, Is.False, "the last ride must not supply poses to the next");
+        Assert.That(frames.ReduceMotion(false), Is.True, "a new ride starts with standard framing even after an enhanced ride");
+
+        frames.Push(new RaceFrame { dogMeters = 2f, reducedMotion = true }, 4f);
+        Assert.That(frames.Sample(4f).dogMeters, Is.EqualTo(2f));
+        Assert.That(frames.ReduceMotion(false), Is.True);
+        frames.Push(new RaceFrame { reducedMotion = false }, 4.1f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "the new ride owns the preference once its frame arrives");
+    }
+
+    [Test]
     public void ReduceMotionUsesTheLatestPreferenceThroughFrameGaps()
     {
         var frames = new FrameBuffer(delay: 0.15f);
