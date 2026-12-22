@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// Things close to Sizzle's road, so that slow riding still looks like moving: posts and paving joints every few meters,
+/// Things close to Sizzle's road, so that slow riding still looks like moving: trees, posts and paving joints every few meters,
 /// and a landmark or two to look forward to each lap. It only decorates; the road and its Speed Traps are in the track model.
 /// Landmarks stand clear of every Braking Zone. Replacing Sizzle's GPX means placing them again.
 public class SizzleScenery : MonoBehaviour
@@ -21,10 +21,16 @@ public class SizzleScenery : MonoBehaviour
     static readonly Color32 Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), Violet = Hex(0xA072CB);
     static Color32 Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
+    /// A tree beside the road at `meters`, taking the place of a post.
+    public struct Tree { public Pose pose; public float meters, side, radius, height; public bool pine; }
+
+    /// Trees keep this far back from a Speed Trap, so its signs are in plain view while the rider slows.
+    const float TrapSight = 32f;
+
     class Fan { public Transform body; public Vector3 rest; public float phase; }
 
     RaceTrack track;
-    GameObject posts, crowd;
+    GameObject posts, trees, crowd;
     readonly List<Fan> fans = new();
     readonly List<Material> materials = new();
     readonly List<Mesh> meshes = new();
@@ -36,14 +42,51 @@ public class SizzleScenery : MonoBehaviour
         return Enumerable.Range(0, count).Select(i => i * track.Main.Length / count).ToArray();
     }
 
-    /// Both roadsides at each joint, leaving out posts that would land on the road inside a tight turn.
-    public static Pose[] PostPlaces(RaceTrack track, float spacing)
+    /// A tree in every other post's place, wherever it fits clear of the road, the camera, Speed Traps and landmarks.
+    public static Tree[] TreePlaces(RaceTrack track, float[] traps, float spacing)
+    {
+        var random = new System.Random(75); // the same trees every ride
+        float Between(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
+        var length = track.Main.Length;
+        var kept = new List<Vector2>(); // where the road runs, and where the camera goes
+        var road = new List<Vector2>();
+        for (var m = 0f; m < length; m += 1f)
+        {
+            var pose = track.Main.PoseAt(m);
+            road.Add(Flat(pose.position));
+            foreach (var back in new[] { 6f, 9.5f }) kept.Add(Flat(pose.position - pose.rotation * Vector3.forward * back));
+        }
+        var trees = new List<Tree>();
+        var joints = JointMeters(track, spacing);
+        for (var i = 0; i < joints.Length; i++)
+        {
+            var side = i % 2 == 0 ? -1f : 1f; // opposite sides take turns, so one passes at every joint
+            var tree = new Tree { meters = joints[i], side = side, radius = Between(0.8f, 1.5f), pine = random.Next(3) > 0 };
+            tree.height = tree.radius * Between(2.6f, 3.4f);
+            tree.pose = RaceTrack.Offset(Upright(track, tree.meters), side * (track.WidthMeters / 2f + tree.radius + Between(0.45f, 1.6f)));
+            if (Landmark(tree.meters) || traps.Any(trap => Mathf.Repeat(trap - tree.meters, length) < TrapSight)) continue;
+            var at = Flat(tree.pose.position);
+            if (road.Any(p => Vector2.Distance(p, at) < track.WidthMeters / 2f + tree.radius + 0.3f)) continue;
+            if (kept.Any(p => Vector2.Distance(p, at) < tree.radius + 0.7f)) continue;
+            trees.Add(tree);
+        }
+        return trees.ToArray();
+    }
+
+    static bool Landmark(float meters) =>
+        meters > TunnelStart - 6f && meters < TunnelEnd + 6f || meters > ArchAt - 6f && meters < CanopyEnd + 6f || meters > CrowdStart - 6f || meters < 4f;
+
+    static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
+
+    /// Both roadsides at each joint, leaving out posts that would land on the road inside a tight turn, and those a tree replaces.
+    public static Pose[] PostPlaces(RaceTrack track, float spacing, Tree[] trees = null)
     {
         var clear = track.WidthMeters / 2f + 0.1f;
         var places = new List<Pose>();
         foreach (var meters in JointMeters(track, spacing))
             foreach (var side in new[] { -1f, 1f })
             {
+                if (trees != null && trees.Any(t => t.meters == meters && t.side == side)) continue;
                 var place = RaceTrack.Offset(Upright(track, meters), side * (track.WidthMeters / 2f + 0.17f));
                 var blocked = false;
                 for (var near = -14f; near <= 14f && !blocked; near += 0.25f)
@@ -63,7 +106,7 @@ public class SizzleScenery : MonoBehaviour
         return new Pose(pose.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(pose.rotation * Vector3.forward, Vector3.up), Vector3.up));
     }
 
-    /// `spacing` is the distance between posts; 0 leaves out the posts and joints.
+    /// `spacing` is the distance between posts; 0 leaves out the posts, trees and joints.
     public static SizzleScenery Build(RaceTrack track, Transform parent, float spacing)
     {
         var scenery = new GameObject("Sizzle scenery").AddComponent<SizzleScenery>();
@@ -72,10 +115,14 @@ public class SizzleScenery : MonoBehaviour
         var solid = scenery.Paint(0f);
         var glow = scenery.Paint(2f);
         scenery.posts = scenery.Group("posts");
+        scenery.trees = scenery.Group("trees");
         var joints = scenery.Group("joints");
         if (spacing > 0f)
         {
-            scenery.AddPosts(spacing, solid, glow);
+            var layout = Resources.Load<TextAsset>($"Tracks/{Track}/layout");
+            var trees = TreePlaces(track, layout ? TrapBanner.CornerMeters(layout.text) : new float[0], spacing);
+            scenery.AddTrees(trees, solid);
+            scenery.AddPosts(spacing, trees, solid, glow);
             scenery.AddJoints(joints.transform, spacing, solid);
         }
         var landmarks = scenery.Group("landmarks").transform;
@@ -107,10 +154,32 @@ public class SizzleScenery : MonoBehaviour
     void Add(SceneryMesh shape, string name, Transform parent, Material material) =>
         meshes.Add(shape.Build(name, parent, material).GetComponent<MeshFilter>().sharedMesh);
 
-    void AddPosts(float spacing, Material solid, Material glow)
+    void AddTrees(Tree[] places, Material solid)
+    {
+        foreach (var stretch in places.GroupBy(t => (int)(t.meters / ChunkMeters)))
+        {
+            var mesh = new SceneryMesh();
+            foreach (var tree in stretch)
+            {
+                float r = tree.radius, h = tree.height, turn = tree.meters;
+                mesh.Box(tree.pose, new Vector3(0f, (h * 0.6f - Deep) / 2f, 0f), new Vector3(0.2f, h * 0.6f + Deep, 0.2f), Trunk);
+                if (tree.pine)
+                    for (var tier = 0; tier < 3; tier++)
+                        mesh.Cone(tree.pose, new Vector3(0f, h * (0.2f + 0.24f * tier), 0f), r * (1f - 0.24f * tier), h * 0.42f, turn + tier, tier % 2 == 0 ? LeafDark : Leaf);
+                else
+                {
+                    mesh.Clump(tree.pose, new Vector3(0f, h * 0.62f, 0f), r, turn, Leaf);
+                    mesh.Clump(tree.pose, new Vector3(r * 0.2f, h * 0.62f + r * 0.65f, 0f), r * 0.65f, turn + 1f, LeafDark);
+                }
+            }
+            Add(mesh, "trees", trees.transform, solid);
+        }
+    }
+
+    void AddPosts(float spacing, Tree[] instead, Material solid, Material glow)
     {
         // In stretches, so the camera skips the ones it can't see.
-        foreach (var stretch in PostPlaces(track, spacing).Select((pose, i) => (pose, i)).GroupBy(p => (int)(p.i * spacing / 2f / ChunkMeters)))
+        foreach (var stretch in PostPlaces(track, spacing, instead).Select((pose, i) => (pose, i)).GroupBy(p => (int)(p.i * spacing / 2f / ChunkMeters)))
         {
             SceneryMesh body = new(), tip = new();
             foreach (var (pose, _) in stretch)
@@ -250,6 +319,7 @@ public class SizzleScenery : MonoBehaviour
     public void Step(float meters, bool reducedMotion)
     {
         posts.SetActive(!reducedMotion);
+        trees.SetActive(!reducedMotion);
         var lead = Mathf.Repeat(CrowdStart + 9f - meters, track.Main.Length);
         crowd.SetActive(lead < CrowdSight || lead > track.Main.Length - 25f);
         if (!crowd.activeSelf) return;

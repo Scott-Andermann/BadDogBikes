@@ -37,7 +37,7 @@ done
   -raceReducedMotion -raceShots /tmp/sizzle-reduced
 ```
 
-Sizzle's roadside posts and paving joints are 4 m apart. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them out.
+Sizzle's roadside posts and paving joints are 4 m apart, with trees in place of about half the posts on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
 the canopy (1150 m) and the crowd before the finish line (1450 m); `SizzleScenery.cs` places them.
 

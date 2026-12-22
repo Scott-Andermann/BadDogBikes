@@ -62,6 +62,19 @@ public class SceneryMesh
         }
     }
 
+    /// A tier of a pine, wide at `centre` and coming to a point `height` above it.
+    public void Cone(Pose at, Vector3 centre, float radius, float height, float turn, Color32 color)
+    {
+        const int sides = 6;
+        Vector3 P(int i) { var a = turn + i * 2f * Mathf.PI / sides; return at.position + at.rotation * (centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius); }
+        Vector3 top = at.position + at.rotation * (centre + Vector3.up * height), middle = at.position + at.rotation * centre;
+        for (var i = 0; i < sides; i++)
+        {
+            Triangle(top, P(i + 1), P(i), color);
+            Triangle(middle, P(i), P(i + 1), color);
+        }
+    }
+
     public GameObject Build(string name, Transform parent, Material material)
     {
         var mesh = new Mesh { name = name };

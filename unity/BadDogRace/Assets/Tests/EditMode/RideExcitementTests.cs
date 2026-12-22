@@ -30,6 +30,27 @@ public class RideExcitementTests
     }
 
     [Test]
+    public void TreesLineTheRoadButStayOffItAndOutOfTheCameraAndTrapSigns()
+    {
+        var track = Sizzle();
+        var traps = TrapBanner.CornerMeters(Resources.Load<TextAsset>("Tracks/route-sizzle/layout").text);
+        Assert.That(traps.Length, Is.EqualTo(9));
+        var trees = SizzleScenery.TreePlaces(track, traps, 4f);
+        Assert.That(trees.Length, Is.GreaterThan(150));
+        var riders = Enumerable.Range(0, (int)(track.Main.Length * 2)).Select(i => track.Main.PoseAt(i / 2f)).ToArray();
+        foreach (var tree in trees)
+        {
+            var at = Flat(tree.pose.position);
+            Assert.That(riders.Min(p => Vector2.Distance(at, Flat(p.position))) - tree.radius, Is.GreaterThan(track.WidthMeters / 2f), $"on the road at {tree.meters:F0} m");
+            // The camera follows 6 m behind, or 9.5 m in a pack, and swings wide of the road in tight turns.
+            foreach (var back in new[] { 6f, 9.5f })
+                Assert.That(riders.Min(p => Vector2.Distance(at, Flat(p.position - p.rotation * Vector3.forward * back))) - tree.radius, Is.GreaterThan(0.4f), $"in the camera at {tree.meters:F0} m");
+            foreach (var trap in traps)
+                Assert.That(Mathf.Repeat(trap - tree.meters, track.Main.Length), Is.GreaterThan(30f), "in front of a Speed Trap sign");
+        }
+    }
+
+    [Test]
     public void SceneryLeavesRoomForRidersAndTheCameraAllTheWayRound()
     {
         var track = Sizzle();
@@ -65,10 +86,10 @@ public class RideExcitementTests
             var scenery = SizzleScenery.Build(Sizzle(), parent.transform, 4f);
             bool Shown(string part) => scenery.transform.Find(part).gameObject.activeInHierarchy;
             scenery.Step(100f, reducedMotion: true);
-            Assert.That(Shown("posts"), Is.False);
+            Assert.That(Shown("posts") || Shown("trees"), Is.False);
             Assert.That(Shown("joints") && Shown("landmarks"), Is.True);
             scenery.Step(100f, reducedMotion: false);
-            Assert.That(Shown("posts"), Is.True);
+            Assert.That(Shown("posts") && Shown("trees"), Is.True);
         }
         finally { Object.DestroyImmediate(parent); }
     }
