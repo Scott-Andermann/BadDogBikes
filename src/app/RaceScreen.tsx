@@ -34,7 +34,7 @@ import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
 import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
 import { trapCard } from './trapCard'
-import { TrapCardView, useCardCoversCorners } from './TrapCardView'
+import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
 import { SpeakerButton } from './TrapSoundControls'
 import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H, P } from './ui'
@@ -297,7 +297,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
       <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} />
 
       {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ opacity: covered ? 0 : 1, backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
+        <View style={{ marginTop: covered ? belowCard - 72 : 0, backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
           {order.map((x, i) => (
             <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcTint(x.style) : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900', fontVariant: ['tabular-nums'] }}>
               {i + 1} {x.name}{i > 0 ? ` +${behind[i]!.toFixed(1)} s` : ''}

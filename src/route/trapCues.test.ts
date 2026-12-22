@@ -71,6 +71,19 @@ describe('Speed Trap cues', () => {
     expect(all).toEqual(['upcoming', 'failed', 'upcomingEasy'])
   })
 
+  it('warns during a slide when the next trap needs braking', () => {
+    const layout = loop([trap(1, 250, 30), trap(2, 300, 10)])
+    const cues = createTrapCues()
+    let s = start(layout, 1, { meters: 235, speed: 9.5 })
+    let duringSpill: TrapCue[] = []
+    for (let i = 0; i < 100 && (s.traps.results.length < 1 || s.traps.spill); i++) {
+      s = stepRoute(s, 0.1, { pedaling: true, push: false })
+      const now = cues(s)
+      if (s.traps.spill) duringSpill = [...duringSpill, ...now]
+    }
+    expect(duringSpill).toEqual(['failed', 'upcoming'])
+  })
+
   it('reports both results when one long step crosses two corners', () => {
     const layout = loop([trap(1, 250, 40), trap(2, 256, 15)])
     const cues = createTrapCues()

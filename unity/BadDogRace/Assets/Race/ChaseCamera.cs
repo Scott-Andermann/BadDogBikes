@@ -7,6 +7,11 @@ public class ChaseCamera : MonoBehaviour
     const float crowdBack = 3.5f, crowdUp = 2.4f;
     /// How much of the Dog's lean the view takes on.
     const float LeanShare = 0.08f;
+    /// How far it moves with a Dog that slides to the roadside: all the way would take it through a sign's post.
+    const float SpillShare = 0.35f;
+    /// How many degrees it looks away from the Dog at most. An upright phone shows about 20 to each side.
+    /// A Dog spinning at the roadside is a whole bike wide, so it gets more room.
+    const float MostAside = 9f, MostAsideInSpill = 2f;
     Vector3 velocity;
     float fovVelocity, crowd;
 
@@ -17,17 +22,21 @@ public class ChaseCamera : MonoBehaviour
         crowd = Mathf.MoveTowards(crowd, ridersBehind ? 1f : 0f, snap ? 1f : Time.deltaTime * 0.7f);
         var ease = Mathf.SmoothStep(0f, 1f, crowd);
         float back = this.back + crowdBack * ease, up = this.up + crowdUp * ease;
-        // Round a hairpin the road ahead is off to the side, and looking there would lose a Dog on the far roadside.
-        lookAt = Vector3.Lerp(lookAt, dogAt + road.rotation * Vector3.forward * 10f, Vector3.Distance(dogAt, road.position));
-        var target = dogAt - road.rotation * Vector3.forward * back + Vector3.up * up;
+        var target = Vector3.Lerp(road.position, dogAt, SpillShare) - road.rotation * Vector3.forward * back + Vector3.up * up;
         if (snap) velocity = Vector3.zero;
         transform.position = snap ? target : Vector3.SmoothDamp(transform.position, target, ref velocity, 0.12f);
         var look = Quaternion.LookRotation((lookAt + Vector3.up * 1.0f) - transform.position, Vector3.up);
         if (!reducedMotion) look *= Quaternion.Euler(0f, 0f, -lean * LeanShare);
         transform.rotation = snap ? look : Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-6f * Time.deltaTime));
+        // Round a hairpin the road ahead is far to the side, and looking all the way there would lose the Dog.
+        var aside = Vector3.SignedAngle(Flat(dogAt - transform.position), Flat(transform.forward), Vector3.up);
+        var most = Mathf.Lerp(MostAside, MostAsideInSpill, Vector3.Distance(dogAt, road.position) / 2f);
+        transform.rotation = Quaternion.AngleAxis(Mathf.Clamp(aside, -most, most) - aside, Vector3.up) * transform.rotation;
         var cam = GetComponent<Camera>();
         var fov = cam.aspect < 1f ? portraitFov : landscapeFov;
         if (!reducedMotion) fov += speedFov * (Mathf.Clamp01(metersPerSecond / fullSpeed) - 0.5f) + (onShortcut ? 4f : 0f);
         cam.fieldOfView = snap ? fov : Mathf.SmoothDamp(cam.fieldOfView, fov, ref fovVelocity, 0.5f);
     }
+
+    static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
 }

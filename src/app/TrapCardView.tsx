@@ -8,6 +8,8 @@ import { trapAnnouncements, type TrapCard, type TrapSymbol } from './trapCard'
 const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.alarm }
 const ink = color.onPrimary
 const widest = 430
+/** Where the card and its result badge end on a phone held upright. */
+export const belowCard = 268
 /** The panels in the top corners need this much on each side of the card to stay in view. */
 const cornerPanel = 200
 

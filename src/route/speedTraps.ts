@@ -267,6 +267,16 @@ export function approach(s: TrapRider): 'slow' | 'stop' | 'ready' | null {
   return !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow'
 }
 
+/**
+ * The approach the rider should be told about. A Spill holds back all but a corner they still have to slow for, and a
+ * repair holds that back too: it needs their legs still, and the Dog isn't moving.
+ */
+export function warning(s: TrapRider): ReturnType<typeof approach> {
+  const state = approach(s)
+  const { spill } = s.traps
+  return spill && (spill.repair > 0 || state === 'ready') ? null : state
+}
+
 /** The lit banners: the corner just taken, and the next one once its warning starts. The rest are unlit. */
 export function trapSigns(s: TrapRider): TrapSign[] {
   const signs: TrapSign[] = []

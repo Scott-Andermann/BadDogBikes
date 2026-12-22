@@ -1,6 +1,6 @@
 // What the Speed Trap card says at this moment, kept apart from the view so it can be tested. Color always comes with a symbol and words.
 import { routeTuning } from '../route/routeTuning'
-import { approach, stopCue, trapView, upcoming, type TrapRider } from '../route/speedTraps'
+import { stopCue, trapView, upcoming, warning, type TrapRider } from '../route/speedTraps'
 import { spillName, type TrapTone } from './routeFormat'
 
 /** The same shapes as on the sign over the corner (TrapBanner.cs). */
@@ -19,7 +19,7 @@ export type TrapCard = {
   targetKmh: number | null
 }
 
-/** The card for the trap that matters now, or null when none is near. A Spill comes first, then the next corner, then the last result. */
+/** The card for the trap that matters now, or null when none is near. A repair comes first, then a corner to slow for, then a Spill, then the last result. */
 export function trapCard(s: TrapRider): TrapCard | null {
   const view = trapView(s)
   const last = s.traps.results.at(-1)
@@ -32,7 +32,7 @@ export function trapCard(s: TrapRider): TrapCard | null {
       : { ...plain, symbol: 'cross', tone: 'info', small: spillName[cue.issue], big: 'FIXING IT', count: cue.seconds }
 
   const next = upcoming(s)
-  const state = s.traps.spill ? null : approach(s)
+  const state = warning(s)
   if (next && state) {
     const targetKmh = Math.round(next.targetKmh)
     const change = `${Math.round(s.speed * 3.6)} → ${targetKmh} km/h`

@@ -38,9 +38,15 @@ describe('the Speed Trap card', () => {
     expect(trapCard(at({ meters: 280, speed: 5 }))).toMatchObject({ symbol: 'check', big: 'HOLD IT', small: '22 km/h or less' })
   })
 
-  it('names the Spill and how far over the target it was, even with the next corner close', () => {
+  it('keeps a warning the rider has to act on in sight during a slide', () => {
+    const spill = spillFor(0, 26, 22)!
+    const s = at({ meters: 305, speed: 7, seconds: 50.4, traps: { next: 1, brakingSince: null, spill, results: [passed({ cleared: false, spill: spill.kind, speedKmh: 26 })] } })
+    expect(trapCard(s)).toMatchObject({ symbol: 'slow', result: { text: 'Fishtail', cleared: false } })
+  })
+
+  it('names the Spill and how far over the target it was when the next corner needs nothing yet', () => {
     const spill = spillFor(0, 31, 22)!
-    const s = at({ meters: 303, speed: 6, seconds: 50.4, traps: { next: 1, brakingSince: null, spill, results: [passed({ cleared: false, spill: spill.kind, speedKmh: 31 })] } })
+    const s = at({ meters: 303, speed: 4, seconds: 50.4, traps: { next: 1, brakingSince: null, spill, results: [passed({ cleared: false, spill: spill.kind, speedKmh: 31 })] } })
     expect(trapCard(s)).toMatchObject({ symbol: 'cross', small: '9 km/h too fast', big: 'SPINOUT' })
   })
 

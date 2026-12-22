@@ -310,9 +310,9 @@ public class RaceTests
         finally { Object.DestroyImmediate(world); }
     }
 
-    /// A Spill slides the Dog to the outside of the corner while the road ahead bends away from it.
+    /// Round a hairpin the road ahead is off to the side, and a Spill slides the Dog to the other side.
     [Test]
-    public void ChaseCamera_KeepsASpillingDogInView([Values("route-sizzle", "route-hairpin-hill")] string name)
+    public void ChaseCamera_KeepsTheDogInViewRoundACorner([Values("route-sizzle", "route-hairpin-hill")] string name, [Values] bool spilling)
     {
         var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
         var world = new GameObject("world");
@@ -324,10 +324,11 @@ public class RaceTests
             foreach (var trap in TrapBanner.BuildAll(track, Resources.Load<TextAsset>($"Tracks/{name}/layout").text, world.transform))
                 for (var m = trap.Meters; m <= trap.Meters + 14f; m += 2f)
                 {
-                    var road = track.Main.PoseAt(m);
+                    var centre = track.Main.PoseAt(m);
+                    var road = RaceTrack.Offset(centre, track.DogLane);
                     var turn = SpillMoves.TurnDirection(track.Main, trap.Meters);
-                    var dog = RaceTrack.Offset(road, track.DogLane + track.OnRoad(-turn * track.WidthMeters)).position;
-                    eye.GetComponent<ChaseCamera>().Follow(road, dog, track.Main.PoseAt(m + 10f).position, 5f, false, true, snap: true);
+                    var dog = !spilling ? road.position : RaceTrack.Offset(centre, track.DogLane + track.OnRoad(-turn * track.WidthMeters)).position;
+                    eye.GetComponent<ChaseCamera>().Follow(road, dog, RaceTrack.Offset(track.Main.PoseAt(m + 10f), track.DogLane).position, 5f, false, true, snap: true);
                     var seen = view.WorldToViewportPoint(dog + Vector3.up);
                     Assert.That(seen.z, Is.GreaterThan(0f), $"behind the camera at {m} m");
                     Assert.That(seen.x, Is.InRange(0.1f, 0.9f), $"out of the side of the view at {m} m");
