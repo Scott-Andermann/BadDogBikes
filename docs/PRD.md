@@ -21,7 +21,7 @@ An app for phones and desktop Chrome that controls the rider's smart trainer in 
 3. As a new rider, I want the app to strongly suggest a Ramp Test as my first Ride, so that my FTP becomes accurate quickly.
 4. As a new rider, I want every Level Type unlocked from the start, so that I'm not forced through a tutorial before training.
 5. As a rider, I want to scan for and connect to my FTMS smart trainer over Bluetooth, so that the app can control resistance.
-6. As a rider, I want the app to remember my trainer, so that it reconnects automatically next time.
+6. As a rider, I want the app to remember my trainer, so that it reconnects automatically next time. In Chrome this lasts while the page is open; after a reload I may have to pair again.
 7. As a rider, I want to optionally pair a Bluetooth heart rate strap, so that I can see my heart rate during the Ride.
 8. As a rider, I want a clear message when my trainer doesn't support FTMS control, so that I understand why the app can't drive it.
 9. As a rider, I want to see live power, cadence and (if paired) heart rate before starting, so that I know the sensors work.
@@ -141,8 +141,8 @@ Route Rides use simulated pedal input. The importer runs locally from the repo a
 
 - Expo + React Native, TypeScript throughout, targeting iOS and Android phones and desktop Chrome ([ADR 0010](adr/0010-support-desktop-chrome.md)).
 - A Unity scene inside the Expo app for the 3D race ([ADR 0003](adr/0003-unity-race-scene-in-expo.md)). React Native draws the data, pads and menus on top.
-- A native BLE library for FTMS trainer control and heart rate on phones. Web Bluetooth does the same in Chrome.
-- On-device persistence only; no accounts or backend in v1. In Chrome, saves live in that browser at that address.
+- A native BLE library for FTMS trainer control and heart rate on phones. Web Bluetooth does the same in Chrome, over HTTPS and through Chrome's own device picker.
+- On-device persistence only; no accounts or backend in v1. In Chrome, saves live in that browser at that address, and the rider can back them up to a file.
 
 ### Modules
 
@@ -198,7 +198,7 @@ A good test catches a plausible bug by asserting observable behavior at a module
 
 - PvP (live races or ghost replays).
 - Native desktop builds (Mac, Windows).
-- Browsers other than desktop Chrome. Chrome on Android is unverified. iPhone and iPad are not supported in a browser.
+- Browsers on iPhone and iPad, which have no Web Bluetooth. Chrome on Android has it but is unverified.
 - Accounts, cloud sync and any backend.
 - Direct Strava/Garmin upload (FIT export only).
 - Monetization (paid app, subscription or real-money cosmetics).
