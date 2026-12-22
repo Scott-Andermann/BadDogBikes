@@ -44,13 +44,13 @@ Write the settings file (step 5) first if the theme is `race-night`: the importe
 `assets/scenery/<route-id>.json`:
 
 ```json
-{ "theme": "woods", "landmarks": [ { "type": "arch", "atMeters": 400 } ] }
+{ "theme": "woods", "landmarks": [{ "type": "arch", "atMeters": 400 }] }
 ```
 
-| Theme | Look | Landmarks |
-| --- | --- | --- |
-| `woods` | trees, posts, paving joints; suits narrow trails | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
-| `race-night` | barriers, shopfronts, bulb strings; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at) |
+| Theme        | Look                                              | Landmarks                                                                                                                                      |
+| ------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `woods`      | trees, posts, paving joints; suits narrow trails  | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
+| `race-night` | barriers, shopfronts, bulb strings; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at)                                                             |
 
 Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). Keep the `woods` tunnel and canopy to roads under 5 m wide: they are built for a trail.
 
