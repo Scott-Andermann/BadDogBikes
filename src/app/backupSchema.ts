@@ -34,7 +34,8 @@ const regions: RideType[] = ['Threshold', 'Endurance', 'VO2 Max']
 const count = integer(0, 1_000_000_000)
 
 const offer: Parse<Offer> = object({
-  rank: integer(1, 1000),
+  // Legend Ranks go on for ever.
+  rank: integer(1, 1_000_000_000),
   itemIds: array(anyItem, 12),
   bonus: optional(oneOf('depth', 'ftpTest')),
 })
@@ -84,6 +85,10 @@ const seconds = number(0, 10_000_000)
 const meters = number(0, 100_000_000)
 const grade: Parse<Grade> = oneOf('Grey', 'Cyan', 'Magenta', 'Gold')
 const name = text(500, 1)
+/** A trainer reports a signed 16-bit number of watts, never below 0, so no figure made from them is higher. */
+const watts = number(0, 32_767)
+/** A Race has as many laps as the rider typed, on a Region track or a loop. */
+const raceLapCount = integer(1, Number.MAX_SAFE_INTEGER)
 
 const trainerMetrics = {
   trainerActiveSeconds: optional(seconds),
@@ -133,7 +138,8 @@ const challenge: Parse<ChallengeResult> = object({
 const trainingResult: Parse<Omit<RideResult, 'recording'>> = object({
   type: oneOf(...regions),
   records: array(challenge, 10_000),
-  repScale: number(0, 1000),
+  // The first saved summaries had none; nothing shown from history uses it.
+  repScale: optional(number(0, 1000)) as Parse<number>,
   minutesRidden: number(0, 100_000),
   forfeited: boolean,
   ...trainerMetrics,
@@ -141,7 +147,7 @@ const trainingResult: Parse<Omit<RideResult, 'recording'>> = object({
 
 const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
   track: text(100, 1) as Parse<RaceResult['track']>,
-  laps: integer(1, 10_000),
+  laps: raceLapCount,
   lapMeters: meters,
   lapTimes: optional(array(seconds, 10_000)),
   finished: boolean,
@@ -152,7 +158,8 @@ const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
   cardsPlayed: integer(0, 1_000_000),
   // The Race summary shows the winner and the rider, so a Race without both would crash it.
   standings: check(
-    array(object({ name, you: boolean, seconds: nullable(seconds), meters, penaltySeconds: optional(seconds) }), 100, 1),
+    // Rivals line up behind the start line, so a Race left there has distances below 0.
+    array(object({ name, you: boolean, seconds: nullable(seconds), meters: number(-1000, 100_000_000), penaltySeconds: optional(seconds) }), 100, 1),
     (rows) => rows.filter((row) => row.you).length === 1,
     'the rider exactly once',
   ),
@@ -185,8 +192,8 @@ const speedTrap: Parse<SpeedTrap> = object({ id: text(100, 1), brakeMeters: alon
 
 const rampResult: Parse<Omit<RampRide, 'recording'>> = object({
   minutesRidden: number(0, 100_000),
-  ftp: nullable(number(0, 10_000)),
-  bestMinuteWatts: nullable(number(0, 10_000)),
+  ftp: nullable(watts),
+  bestMinuteWatts: nullable(watts),
   demo: optional(boolean),
   ...trainerMetrics,
 })
@@ -208,7 +215,7 @@ const entryCommon = {
   trainerDistanceMeters: optional(nullable(meters)),
   trainerActiveSeconds: optional(nullable(seconds)),
   rep: amount,
-  averageWatts: nullable(number(0, 10_000)),
+  averageWatts: nullable(watts),
   /** Exactly what `fitFileName` makes: nothing else may name a file in this browser. */
   fitFile: nullable(pattern(fitFilePattern, 'a FIT file name this app makes')),
 }
@@ -229,7 +236,7 @@ const entryKinds = {
     ...entryCommon,
     kind: oneOf('race'),
     course: text(100, 1) as Parse<RaceResult['track']>,
-    laps: integer(1, 10_000),
+    laps: raceLapCount,
     finished: boolean,
     place: integer(1, 100),
     fieldSize: integer(1, 100),
@@ -248,8 +255,8 @@ const entryKinds = {
   ramp: object({
     ...entryCommon,
     kind: oneOf('ramp'),
-    ftp: nullable(number(0, 10_000)),
-    summary: optional(object({ ride: rampResult, earnings, currentFtp: number(0, 10_000) })),
+    ftp: nullable(watts),
+    summary: optional(object({ ride: rampResult, earnings, currentFtp: watts })),
   }),
 }
 

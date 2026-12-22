@@ -306,12 +306,16 @@ describe('progress an older version saved', () => {
     const saved: object[] = [
       // Saved before summaries existed.
       { ...rides.training, summary: undefined, id: at(1), finishedAtMs: at(1) },
+      // One of the first Rides with a summary.
+      { ...rides.training, id: at(5), finishedAtMs: at(5), summary: JSON.parse(JSON.stringify(rides.training.summary)) },
       // A Race with penalties instead of Spills, on a course this version has since lost.
       { ...rides.race, id: at(2), finishedAtMs: at(2), course: 'route-removed', summary: { ...raceSummary, race: { ...raceSummary.race, track: 'route-removed', standings: [{ name: 'You', you: true, seconds: 100, meters: 2000, penaltySeconds: 5 }] } } },
       // A Route that is no longer in the app, with a time penalty on a Speed Trap.
       { ...rides.route, id: at(3), finishedAtMs: at(3), routeId: 'route-vanished', summary: { ...routeSummary, end: { ...routeSummary.end, traps: [{ index: 0, cleared: false, penaltySeconds: 5, speedKmh: 31, at: 200 }] } } },
       { ...rides.ramp, id: at(4), finishedAtMs: at(4) },
     ].map((entry) => {
+      // The first saved training summaries had no repScale.
+      if ('summary' in entry && entry.summary && 'ride' in (entry.summary as object)) delete (entry.summary as { ride: { repScale?: number } }).ride.repScale
       // Rides saved before trainers reported distance have none of these.
       const old = Object.fromEntries(Object.entries(entry).filter(([key]) => !['trainerActiveSeconds', 'trainerDistanceMeters', 'virtualDistanceMeters'].includes(key)))
       return JSON.parse(JSON.stringify(old)) as object
@@ -323,7 +327,7 @@ describe('progress an older version saved', () => {
     }))
     const profile = await loadProfile()
     const before = await loadRides()
-    expect(before).toHaveLength(4)
+    expect(before).toHaveLength(5)
 
     const file = await made()
     await AsyncStorage.clear()
@@ -333,7 +337,7 @@ describe('progress an older version saved', () => {
     expect(profile.rig.move).toBe('spot-spin')
     const after = await loadRides()
     expect(after).toEqual(before)
-    expect(after.map((entry) => describeRide(entry).title)).toHaveLength(4)
+    expect(after.map((entry) => describeRide(entry).title)).toHaveLength(5)
     expect(after.map((entry) => (entry.kind === 'race' ? entry.course : entry.kind === 'route' ? entry.routeId : null))).toEqual(expect.arrayContaining(['route-removed', 'route-vanished']))
   })
 })
