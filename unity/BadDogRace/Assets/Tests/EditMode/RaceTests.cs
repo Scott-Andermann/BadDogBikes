@@ -1,9 +1,105 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class RaceTests
 {
+    [Test]
+    public void EnablingReduceMotionImmediatelyRestoresTheStandardCamera()
+    {
+        var go = new GameObject("Chase camera");
+        try
+        {
+            var camera = go.AddComponent<Camera>();
+            var chase = go.AddComponent<ChaseCamera>();
+            var dog = new Pose(Vector3.zero, Quaternion.identity);
+            var ahead = Vector3.forward * 10f;
+            chase.Follow(dog, ahead, 4f, false, true, true);
+            var position = go.transform.position;
+            var rotation = go.transform.rotation;
+            var fov = camera.fieldOfView;
+
+            chase.Follow(dog, ahead, 4f, false, false, true, lean: 20f, showForeground: true, wideForeground: true);
+            Assert.That(go.transform.position.y, Is.LessThan(position.y));
+            Assert.That(camera.fieldOfView, Is.GreaterThan(fov));
+
+            chase.Follow(dog, ahead, 4f, false, true, false, lean: 20f, showForeground: true, wideForeground: true);
+            Assert.That(go.transform.position, Is.EqualTo(position));
+            Assert.That(Quaternion.Angle(go.transform.rotation, rotation), Is.LessThan(0.001f));
+            Assert.That(camera.fieldOfView, Is.EqualTo(fov));
+        }
+        finally { Object.DestroyImmediate(go); }
+    }
+
+    [Test]
+    public void IdenticalStartupRigClearsAnEnhancedFrameFromThePreviousRide()
+    {
+        const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var scene = SceneManager.GetActiveScene();
+        var originalRoots = scene.GetRootGameObjects();
+        var go = new GameObject("Race director");
+        try
+        {
+            var director = go.AddComponent<RaceDirector>();
+            var type = typeof(RaceDirector);
+            type.GetMethod("BuildStage", privateInstance).Invoke(director, null);
+            var onRig = type.GetMethod("OnRig", privateInstance);
+            var rig = new RaceMessages.Rig
+            {
+                track = "route-sizzle", startsRide = true,
+                dog = new RaceMessages.Part { id = "terrier" },
+                bike = new RaceMessages.Part { id = "coral-bmx" }
+            };
+            onRig.Invoke(director, new object[] { rig });
+            var frames = (FrameBuffer)type.GetField("frames", privateInstance).GetValue(director);
+            frames.Push(new RaceFrame { reducedMotion = false }, Time.time);
+            Assert.That(frames.ReduceMotion(true), Is.False);
+
+            onRig.Invoke(director, new object[] { rig });
+            Assert.That(frames.HasFrame, Is.False);
+            var next = (RaceFrame)type.GetMethod("Current", privateInstance).Invoke(director, null);
+            Assert.That(next.reducedMotion, Is.True);
+        }
+        finally
+        {
+            foreach (var root in scene.GetRootGameObjects().Except(originalRoots))
+                Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void NewRideKeepsStandardCameraUntilItsFirstFrame()
+    {
+        var frames = new FrameBuffer(delay: 0.15f);
+        frames.Push(new RaceFrame { dogMeters = 300f, reducedMotion = false }, 1f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "a gap within the ride retains its preference");
+
+        frames.BeginRide();
+        Assert.That(frames.HasFrame, Is.False, "the last ride must not supply poses to the next");
+        Assert.That(frames.ReduceMotion(false), Is.True, "a new ride starts with standard framing even after an enhanced ride");
+
+        frames.Push(new RaceFrame { dogMeters = 2f, reducedMotion = true }, 4f);
+        Assert.That(frames.Sample(4f).dogMeters, Is.EqualTo(2f));
+        Assert.That(frames.ReduceMotion(false), Is.True);
+        frames.Push(new RaceFrame { reducedMotion = false }, 4.1f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "the new ride owns the preference once its frame arrives");
+    }
+
+    [Test]
+    public void ReduceMotionUsesTheLatestPreferenceThroughFrameGaps()
+    {
+        var frames = new FrameBuffer(delay: 0.15f);
+        Assert.That(frames.ReduceMotion(true), Is.True, "the preview supplies the preference before live frames");
+        frames.Push(new RaceFrame { reducedMotion = false }, 1f);
+        frames.Push(new RaceFrame { reducedMotion = true }, 1.1f);
+        Assert.That(frames.Sample(1.1f).reducedMotion, Is.True, "the preference takes effect before the delayed pose");
+        Assert.That(frames.ReduceMotion(false), Is.True, "a timeout keeps the live preference");
+        frames.Push(new RaceFrame { reducedMotion = false }, 4f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "a resumed ride can clear the preference");
+    }
+
     static SplinePath Square() => new SplinePath(new[]
     {
         new Vector3(0, 0, 0), new Vector3(10, 0, 0), new Vector3(10, 0, 10), new Vector3(0, 0, 10),

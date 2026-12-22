@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AppState, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import { createRideRecorder } from '../core/ride-recorder'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { rigMessage, spillFrame, type FrameMsg } from '../race/protocol'
+import { useReducedMotion } from '../kennel/useReducedMotion'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { card, cardTuning, type CardId } from '../racing/cards'
@@ -79,7 +80,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
 
   const riderRef = useRef(freshRider())
   const held = useRef({ pedal: false, push: false })
-  const reducedMotion = useRef(false)
+  const reduceMotion = useReducedMotion()
+  const reducedMotion = useRef(reduceMotion)
+  reducedMotion.current = reduceMotion
   const done = useRef(false)
   const sinceFinish = useRef(0)
   const legs = useRef<TrainerRider | null>(null)
@@ -154,8 +157,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
   }
 
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {})
-    host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner))
+    host.send({ ...rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner), startsRide: true })
     const raceClock = createSimulatedClock()
     let stopHearing: (() => void) | undefined
     let stopDistance: (() => void) | undefined
@@ -305,8 +307,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
 
       {cue && racing && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.background, opacity: darkness(start) }]} />
-      {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reducedMotion.current} />}
-      {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reducedMotion.current} />}
+      {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reduceMotion} />}
+      {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reduceMotion} />}
 
       {/* Read out only when the trap's state changes, not on every tick. */}
       {racing && <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{cornerWarning ? trapAnnouncement(cornerWarning) : ''}</Text>}

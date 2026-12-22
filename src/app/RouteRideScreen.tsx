@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Image, Platform, Pressable, Text, View } from 'react-native'
+import { AppState, Image, Platform, Pressable, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import type { PairedTrainer } from '../ble/sensors'
 import { createRideDistance } from '../core/ride-distance'
@@ -8,6 +8,7 @@ import type { RideRecording } from '../core/ride-fit'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
+import { useReducedMotion } from '../kennel/useReducedMotion'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
@@ -43,7 +44,9 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const held = useRef({ pedal: false, push: false })
   const [fast, setFastState] = useState(false)
   const fastRef = useRef(false)
-  const reducedMotion = useRef(false)
+  const reduceMotion = useReducedMotion()
+  const reducedMotion = useRef(reduceMotion)
+  reducedMotion.current = reduceMotion
   const done = useRef(false)
   const distance = useRef(createRideDistance()).current
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
@@ -66,8 +69,6 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const report = useRef(onFinish)
   report.current = onFinish
   const trackId = layout.id as RaceTrackId
-
-  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
   const hold = (input: 'pedal' | 'push', on: boolean) => { held.current = { ...held.current, [input]: on }; render((n) => n + 1) }
   const setFast = (on: boolean) => { fastRef.current = on; setFastState(on) }
@@ -98,7 +99,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   }
 
   useEffect(() => {
-    host.send(rigMessage(trackId, profile.rig, []))
+    host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true })
     const clock = createSimulatedClock()
     if (trainer) {
       recorder.current = createRideRecorder(Date.now)
@@ -124,7 +125,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
     const stopStep = clock.every(demoTick * 1000, step)
     const stopClock = driveRideClock(clock, 1, (at) => {
       if (done.current) return
-      host.send({ ...routeFrame(sim.current, reducedMotion.current), at })
+      host.send({ ...routeFrame(sim.current, reducedMotion.current, paused.current), at })
       if (sim.current.finished) { finish(false); return }
       if (routeTrainer) setSilent(routeTrainer.silent())
       render((n) => n + 1)
