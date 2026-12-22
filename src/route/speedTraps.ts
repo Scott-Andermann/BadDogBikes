@@ -106,7 +106,7 @@ export const upcoming = (s: TrapRider): SpeedTrap | undefined => trapAt(s, s.tra
  * Where a rider at this speed has to start slowing to reach the target at the corner. Two close corners can put it before
  * the painted zone, even in the corner before, which a trainer needs: it brakes far more gently than a bike.
  */
-function brakePoint(s: TrapRider, trap: SpeedTrap): number {
+export function brakePoint(s: TrapRider, trap: SpeedTrap): number {
   const target = trap.targetKmh / 3.6
   // A descent keeps pulling until the brake is fully on.
   const pull = t.gravity * Math.max(0, -routeSlope(s.layout, s.meters))

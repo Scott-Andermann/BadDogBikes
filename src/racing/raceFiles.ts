@@ -47,6 +47,7 @@ export function fileSteps(
   layout: RouteLayout | undefined,
   width: number,
   dt: number,
+  brakingAt: (rider: Racer) => number,
 ) {
   const order = [...racers].sort((a, b) => b.meters - a.meters || (a.id < b.id ? -1 : 1))
   const moved = new Map<Racer, Racer>()
@@ -54,12 +55,15 @@ export function fileSteps(
   const stepFor = (rider: Racer): FileStep => {
     const current = rider.lateral!
     const pinch = fileEnd(layout, rider.meters, twoFileWidth)
+    const merging = Math.min(pinch, brakingAt(rider))
     const outsideEnd = fileEnd(layout, rider.meters, passingWidth)
     const lookahead = Math.max(mergeLookahead, rider.speed * 2)
-    const neighbors = order.filter(
-      (other) => other !== rider && other.finishedAt === null && !other.traps.spill,
-    )
+    const joining = merging - rider.meters <= lookahead
     const nextOf = (other: Racer) => moved.get(other) ?? other
+    const neighbors = order.filter((other) => {
+      const next = nextOf(other)
+      return other !== rider && other.finishedAt === null && !next.traps.spill
+    })
     const projected = (other: Racer) => moved.get(other)?.meters ?? other.meters + other.speed * dt
     const canEnter = (target: number, ahead = clearance) =>
       neighbors.every((other) => {
@@ -86,7 +90,7 @@ export function fileSteps(
       choose(passing) {
         const side = Math.sign(current) || (racers.indexOf(rider) % 2 === 0 ? 1 : -1)
         const own = side * fileOffset
-        if (pinch - rider.meters <= lookahead) return canEnter(0) ? 0 : current
+        if (joining) return canEnter(0) ? 0 : current
         if (current === 0) {
           if (canEnter(own)) return own
           return canEnter(-own) ? -own : 0
@@ -121,7 +125,6 @@ export function fileSteps(
       },
       limit(lateral, speed) {
         let end = lateral === 0 ? Infinity : (outsideFile(lateral) ? outsideEnd : pinch) - 0.01
-        const joining = pinch - rider.meters <= lookahead
         for (const other of order) {
           if (other === rider) break
           const next = moved.get(other)

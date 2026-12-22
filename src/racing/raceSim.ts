@@ -4,6 +4,7 @@ import { card, cardTuning, earn, type CardId } from './cards'
 import type { RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
+  brakePoint,
   brakedSpeed,
   judgeTraps,
   startTraps,
@@ -142,22 +143,15 @@ export const createRouteRace = (
   easeOff = false,
   widthMeters = layout.widthMeters ?? 0,
 ): RaceState => {
-  const wide = widthMeters >= twoFileWidth
-  const twoWideStart = wide && fileEnd(layout, 0, twoFileWidth) > mergeLookahead
-  const race = createRace(
-    rideMeters({ layout, laps }),
-    seed,
-    traits,
-    fieldSize,
-    twoWideStart ? widthMeters : 0,
-  )
+  const race = createRace(rideMeters({ layout, laps }), seed, traits, fieldSize, widthMeters)
+  const back = race.racers.at(-1)!.meters
+  const restrictedGrid =
+    race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= mergeLookahead
   return {
     ...race,
-    ...(wide &&
-      !twoWideStart && {
-        widthMeters,
-        racers: race.racers.map((x) => ({ ...x, lateral: 0 })),
-      }),
+    ...(restrictedGrid && {
+      racers: race.racers.map((x, i) => ({ ...x, meters: -i * drafting.wheel, lateral: 0 })),
+    }),
     road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
   }
 }
@@ -672,7 +666,13 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   }
   const racers =
     r.widthMeters !== undefined
-      ? fileSteps(r.racers, r.road?.layout, r.widthMeters, dt)(ride)
+      ? fileSteps(r.racers, r.road?.layout, r.widthMeters, dt, (x) => {
+          const rider = trapRider(r, x)
+          const trap = rider && upcoming(rider)
+          if (!rider || !trap) return Infinity
+          if (x.traps.brakingSince !== null) return x.meters
+          return x.speed * 3.6 > trap.targetKmh ? brakePoint(rider, trap) : Infinity
+        })(ride)
       : r.racers.map((x) => ride(x))
 
   const earned =

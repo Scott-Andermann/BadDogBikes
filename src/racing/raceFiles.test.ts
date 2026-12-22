@@ -1,3 +1,5 @@
+import { routeById } from '../race/routes'
+
 import { createRace, createRouteRace, raceOver, settleRace, standings, stepRace } from './raceSim'
 
 test('a ten-rider wide grid starts in five rows, with two distinct positions in each row', () => {
@@ -184,4 +186,86 @@ test('a rider finishing a Spill waits for a passing wheel to clear before rejoin
   for (let i = 0; i < 30; i++) race = stepRace(race, 0.1, 1)
   expect(race.racers[0]!.traps.spill).toBeFalsy()
   expect(race.racers[1]!.meters).toBeGreaterThan(passing + 10)
+})
+
+test('the bundled Crit and Sizzle courses use their authored road widths', () => {
+  const rider = { ftp: 250, riderKg: 75 }
+  const crit = createRouteRace(routeById('route-crit')!, 1, rider, 7)
+  const sizzle = createRouteRace(routeById('route-sizzle')!, 1, rider, 7)
+  expect(crit.racers[0]!.meters).toBe(crit.racers[1]!.meters)
+  expect(sizzle.racers[1]!.meters).toBe(-3.4)
+})
+
+test('a loop starts single file if a narrowing is under the back rows before the line', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    loop: true,
+    lengthMeters: 400,
+    climbMeters: 0,
+    stepMeters: 400,
+    slopes: [0],
+    traps: [],
+    widthSections: [{ fromMeters: 375, toMeters: 397, widthMeters: 4 }],
+  }
+  const race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7, false, {}, 10)
+  expect(race.racers.every((x) => x.lateral === 0)).toBe(true)
+  expect(race.racers.at(-1)!.meters).toBeCloseTo(-30.6)
+})
+
+test('the pack merges before real braking when it starts upstream of the painted approach', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    lengthMeters: 450,
+    climbMeters: 0,
+    stepMeters: 450,
+    slopes: [0],
+    traps: [{ id: 'bend', brakeMeters: 275, cornerMeters: 300, exitMeters: 350, targetKmh: 30 }],
+  }
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  race.racers = race.racers.map((x) => ({ ...x, meters: x.meters + 25, speed: 17 }))
+  for (let i = 0; i < 180; i++) {
+    race = stepRace(race, 0.1, 1.4)
+    const dog = race.racers[0]!
+    if (dog.traps.brakingSince !== null) {
+      expect(dog.meters).toBeLessThan(250)
+      expect(dog.lateral).toBe(0)
+      return
+    }
+  }
+  throw new Error('The Dog did not reach the real braking point')
+})
+
+test('two riders recovering from Spills in the same tick rejoin with wheel clearance', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    lengthMeters: 400,
+    climbMeters: 0,
+    stepMeters: 400,
+    slopes: [0],
+    traps: [{ id: 'bend', brakeMeters: 80, cornerMeters: 100, exitMeters: 150, targetKmh: 30 }],
+  }
+  const race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  for (const i of [0, 1]) {
+    const rider = race.racers[i]!
+    race.racers[i] = {
+      ...rider,
+      lateral: 0,
+      meters: 110 - 2 * i,
+      speed: 5,
+      traps: {
+        ...rider.traps,
+        next: 1,
+        spill: { kind: 'fishtail', trapIndex: 0, from: 10, to: 5, age: 0.95, repair: 0 },
+      },
+    }
+  }
+  const next = stepRace(race, 0.1, 1)
+  expect(next.racers[0]!.traps.spill).toBeFalsy()
+  expect(next.racers[1]!.traps.spill).toBeTruthy()
 })
