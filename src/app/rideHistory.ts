@@ -1,18 +1,18 @@
 // Every finished or Forfeited Ride, kept on the phone: one AsyncStorage entry each, plus a FIT file where the Ride was recorded.
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { Alert, Platform } from 'react-native'
 import { buildRideFit, type RideRecording } from '../core/ride-fit'
 import type { RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
 import type { Earnings, RaceResult, RampRide, RideReport, RideResult, RouteReport } from './profile'
+import { deviceFiles } from './deviceFiles'
 import { raceCourse } from './raceCourse'
 import type { RideType } from './ridePlan'
+import { tellRider } from './tellRider'
 import type { RouteRideEnd } from './RouteRideScreen'
 
 type SummaryRoute = Pick<RouteLayout, 'name' | 'traps'>
 
 const keyPrefix = 'badDogBikes.ride.v1.'
-const folder = 'rides'
 
 type Common = {
   version: 1
@@ -88,22 +88,9 @@ export const rampEntry = ({ recording, ...ride }: RampRide, earnings: Earnings, 
 export type RideFiles = {
   write(name: string, bytes: Uint8Array): Promise<void>
   uri(name: string): Promise<string>
-}
-
-/** Null on the web, which has no document folder: Rides still save, without a FIT file. */
-export const deviceFiles: RideFiles | null = Platform.OS === 'web' ? null : {
-  async write(name, bytes) {
-    const { Directory, File, Paths } = await import('expo-file-system')
-    new Directory(Paths.document, folder).create({ idempotent: true, intermediates: true })
-    const file = new File(Paths.document, folder, name)
-    if (file.exists) file.delete()
-    file.create()
-    file.write(bytes)
-  },
-  async uri(name) {
-    const { File, Paths } = await import('expo-file-system')
-    return new File(Paths.document, folder, name).uri
-  },
+  read(name: string): Promise<Uint8Array>
+  has(name: string): Promise<boolean>
+  remove(name: string): Promise<void>
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -154,9 +141,9 @@ export async function loadRides(): Promise<RideEntry[]> {
 }
 
 /** Saves a finished Ride as it ends, and says so if it could not be kept. The summary opens either way. */
-export async function keepRide(entry: RideEntry, recording?: RideRecording): Promise<void> {
+export async function keepRide(entry: RideEntry, recording?: RideRecording, tell: (title: string, message: string) => void = tellRider): Promise<void> {
   if (await saveRide(entry, recording)) return
-  Alert.alert('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
+  tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
 }
 
 export const recordTraining = (ride: RideResult, report: RideReport) => keepRide(trainingEntry(ride, report, Date.now()), ride.recording)
