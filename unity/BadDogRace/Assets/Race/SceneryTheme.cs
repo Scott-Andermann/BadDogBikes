@@ -6,6 +6,7 @@ public abstract class SceneryTheme
     {
         "woods" => new WoodsTheme(),
         "race-night" => new RaceNightTheme(),
+        "drive-in" => new DriveInTheme(),
         _ => null,
     };
 

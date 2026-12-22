@@ -46,11 +46,13 @@ Check the Expo HUD and compare frame rate separately in matched device builds.
 
 ## Route scenery
 
-`assets/scenery/<route-id>.json` gives a Route a theme (`woods` or `race-night`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
+`assets/scenery/<route-id>.json` gives a Route a theme (`woods`, `race-night` or `drive-in`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
 
-On a `woods` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
+The theme also picks the model's sky and ground (`assets/source/route-kit/looks.py`) and the fog and light (`RaceTheme.cs`), so a change of theme needs a re-import. `drive-in` also has tumbleweeds and dust, kept in a small pool that moves with the rider (`SceneryDrift.cs`).
 
-Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`.
+On a `woods` or `drive-in` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
+
+Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12 and Rattlesnake with 10.
 
 Sizzle's roadside posts and paving joints are 4 m apart, with trees in place of about half the posts on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),

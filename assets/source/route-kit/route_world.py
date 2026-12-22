@@ -28,9 +28,30 @@ def make_sky(look=DEFAULT):
     sky.disc(*colors['disc'], depth=.94, sides=32)
     stars = random.Random(914)
     for _ in range(132):
-        sky.disc(stars.uniform(0, 360), stars.uniform(12, 79), stars.uniform(.03, .13),
+        sky.disc(stars.uniform(0, 360), stars.uniform(colors.get('starsFrom', 12), 79), stars.uniform(.03, .13),
                  stars.choice(colors['stars']), sides=4)
+    azimuth, elevation, radius = colors['disc'][:3]
+    for low, high, color in colors.get('stripes', ()):  # bands of haze across a low sun
+        half = radius * math.sqrt(max(0, 1 - ((low + high / 2 - elevation) / radius) ** 2)) * 1.04
+        sky.inward([(azimuth - half, low), (azimuth + half, low), (azimuth + half, low + high),
+                    (azimuth - half, low + high)], color, depth=.935)
+    rng = random.Random(1957)
+    for layer, (color, count, lowest, highest) in enumerate(colors.get('ridges', ())):
+        for k in range(count):
+            mesa(sky, (k + rng.uniform(.1, .9)) * 360 / count, rng.uniform(7, 24), rng.uniform(lowest, highest),
+                 color, .92 - .01 * layer, rng)
     return sky
+
+
+def mesa(sky, azimuth, wide, top, color, depth, rng):
+    """A flat-topped silhouette standing on the horizon, sometimes with a second step on it."""
+    def block(centre, half, low, high, slant):
+        sky.inward([(centre - half, low), (centre + half, low), (centre + half - slant, high),
+                    (centre - half + slant, high)], color, depth)
+    block(azimuth, wide / 2 + top * .9, -1.6, top * .35, top * .9)
+    block(azimuth, wide / 2, top * .35, top, top * .12)
+    if rng.random() < .5:
+        block(azimuth + rng.uniform(-.25, .25) * wide, wide * rng.uniform(.14, .28), top, top + rng.uniform(.5, 1.3), .15)
 
 
 class Terrain:
@@ -71,6 +92,23 @@ class Terrain:
             color = rng.choice(world.look['ground'])
             world.poly([a, b, c], color)
             world.poly([a, c, d], color)
+        if 'cliffs' in world.look:
+            self.add_cliffs(world, cells)
+
+    def add_cliffs(self, world, cells):
+        """Faces round the edge of the ground, reaching down below all of it. Without them, high ground seen from a
+        lower stretch of road hangs in the air and shows its underside."""
+        lip, *faces = world.look['cliffs']
+        floor = min(self.heights.values()) - 8
+        for x, y in sorted(cells):
+            corners = ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1))
+            for k, out in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+                if (x + out[0], y + out[1]) in cells:
+                    continue
+                a, b = ((i * self.grid, j * self.grid, self.heights[i, j]) for i, j in (corners[k], corners[(k + 1) % 4]))
+                low_a, low_b = (a[0], a[1], a[2] - 1.6), (b[0], b[1], b[2] - 1.6)
+                world.facing([a, b, low_b, low_a], out, lip)
+                world.facing([low_a, low_b, (b[0], b[1], floor), (a[0], a[1], floor)], out, faces[(x + y) % len(faces)])
 
     def cell(self, point):
         return math.floor(point.x / self.grid), math.floor(point.y / self.grid)
@@ -236,7 +274,60 @@ class RouteWorld(Mesh):
             for z in (top - 2, top - 4):
                 self.box(face, d, .08, across * .64, z, z + .42, 'FFD69D', True)
 
+    def desert(self, offset):
+        return 2.6, self.desert_thing
+
+    def desert_thing(self, point, d, rng):
+        choice = rng.random()
+        if choice < .3:
+            self.saguaro(point, rng)
+        elif choice < .55:
+            self.boulder(point, rng.uniform(.9, 2.2), rng)
+        else:  # dry brush
+            ground = self.terrain.at(point)
+            for _ in range(3):
+                spot = point + Vector((rng.uniform(-1.2, 1.2), rng.uniform(-1.2, 1.2)))
+                self.tower(spot, rng.uniform(.3, .7), ground - .4, ground + rng.uniform(.25, .7),
+                           rng.choice(('B8743F', '96603A', '6E6A45')), sides=5, top=.05)
+        if rng.random() < .07:
+            self.butte(point, rng)
+
+    def saguaro(self, point, rng):
+        ground, height = self.terrain.at(point), rng.uniform(2.8, 5.5)
+        self.tower(point, .34, ground - .8, ground + height, '2C6E66', sides=6, top=.28)
+        across = Vector((math.cos(angle := rng.uniform(0, math.tau)), math.sin(angle)))
+        for side in (-1, 1)[:rng.randrange(3)]:
+            arm, low = point + across * side * .85, ground + height * rng.uniform(.35, .55)
+            self.box((point + arm) / 2, across, .9, .34, low, low + .34, '245C58')
+            self.tower(arm, .22, low, low + height * rng.uniform(.22, .36), '2C6E66', sides=6, top=.17)
+
+    def boulder(self, point, size, rng):
+        ground = self.terrain.at(point)
+        for k in range(rng.randrange(2, 4)):
+            spot = point + Vector((rng.uniform(-size, size), rng.uniform(-size, size))) * .45
+            radius = size * (.75 - .16 * k)
+            self.tower(spot, radius, ground - 1, ground + radius * rng.uniform(.6, 1.1),
+                       rng.choice(('733047', '8A3A48', 'A04C45')), sides=6, top=radius * .55)
+
+    def butte(self, point, rng):
+        """A flat-topped hill of red rock, farther from the road than `point`."""
+        nearest = self.positions[self.road.find(v3(point, 0))[1]]
+        q = point + (point - nearest).normalized() * rng.uniform(16, 28)
+        radius = rng.uniform(6, 10)
+        if not self.clear(q, radius + 6):
+            return
+        base = min(self.terrain.at(q + Vector((x, y)) * radius) for x in (-1, 0, 1) for y in (-1, 0, 1)) - 1
+        height = max(self.terrain.at(q) - base, 0) + rng.uniform(6, 13)
+        self.tower(q, radius * 1.3, base, base + 3, '7A3248', sides=7, top=radius)
+        self.tower(q, radius, base + 3, base + height, '8E384C', sides=7, top=radius * .88)
+        self.tower(q, radius * .93, base + height, base + height + .9, 'BC5A4E', sides=7, top=radius * .84)
+
     # What stands beside the road, every third place along it.
+    def boulders(self, p, d):
+        point = p + right(d) * (self.half + 4.2)
+        if self.clear(point, 1.4):
+            self.boulder(point, 1.3, random.Random(round(point.x * 7 + point.y * 13)))
+
     def lamps(self, p, d):
         point = p + right(d) * (self.half + 3.2)
         if self.clear(point, .4):

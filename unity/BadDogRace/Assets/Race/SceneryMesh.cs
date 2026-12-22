@@ -75,6 +75,32 @@ public class SceneryMesh
         }
     }
 
+    /// A post with `sides` flat faces from `from` up to `to`, narrowing to `topRadius`, its faces taking the two colors in turn.
+    public void Prism(Pose at, Vector3 from, Vector3 to, float radius, float topRadius, int sides, float turn, Color32 color, Color32 other)
+    {
+        var lean = Quaternion.FromToRotation(Vector3.up, to - from);
+        Vector3 P(Vector3 centre, float r, int i)
+        {
+            var a = turn + i * 2f * Mathf.PI / sides;
+            return at.position + at.rotation * (centre + lean * new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r);
+        }
+        var top = at.position + at.rotation * to;
+        for (var i = 0; i < sides; i++)
+        {
+            var paint = i % 2 == 0 ? color : other;
+            Quad(P(from, radius, i), P(to, topRadius, i), P(to, topRadius, i + 1), P(from, radius, i + 1), paint);
+            Triangle(top, P(to, topRadius, i + 1), P(to, topRadius, i), paint);
+        }
+    }
+
+    /// A flat round shape facing `at`'s forward.
+    public void Disc(Pose at, Vector3 centre, float radius, int sides, Color32 color)
+    {
+        Vector3 P(float a) => at.position + at.rotation * (centre + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * radius);
+        for (var i = 0; i < sides; i++)
+            Triangle(at.position + at.rotation * centre, P(i * 2f * Mathf.PI / sides), P((i + 1) * 2f * Mathf.PI / sides), color);
+    }
+
     public GameObject Build(string name, Transform parent, Material material)
     {
         var mesh = new Mesh { name = name };

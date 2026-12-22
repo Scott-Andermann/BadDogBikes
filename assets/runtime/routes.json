@@ -28,5 +28,17 @@
     "name": "Barricade",
     "folder": "route-barricade/v1",
     "theme": "blue-hour"
+  },
+  {
+    "id": "route-tailspin",
+    "name": "Tailspin",
+    "folder": "route-tailspin/v1",
+    "theme": "drive-in"
+  },
+  {
+    "id": "route-rattlesnake",
+    "name": "Rattlesnake",
+    "folder": "route-rattlesnake/v1",
+    "theme": "drive-in"
   }
 ]

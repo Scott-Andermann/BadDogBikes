@@ -69,7 +69,7 @@ public class WoodsTheme : SceneryTheme
             tree.height = tree.radius * Between(2.6f, 3.4f);
             tree.pose = RaceTrack.Offset(RouteScenery.Upright(track, tree.meters), side * (track.WidthMeters / 2f + tree.radius + Between(0.45f, 1.6f)));
             if (tree.meters < 4f || taken.Any(t => tree.meters > t.from && tree.meters < t.to)
-                || traps.Any(trap => Mathf.Repeat(trap - tree.meters, length) < RouteScenery.TrapSight)) continue;
+                || RoadsideRoom.TrapInSight(traps, tree.meters, length)) continue;
             if (room.For(SceneryStretches.Flat(tree.pose.position), tree.radius)) yield return tree;
         }
     }
@@ -77,19 +77,9 @@ public class WoodsTheme : SceneryTheme
     /// Both roadsides at each joint, leaving out posts that would land on the road inside a tight turn, and those a tree replaces.
     public static Pose[] PostPlaces(RaceTrack track, float spacing, Tree[] trees = null) => PostPlaces(track, RouteScenery.JointMeters(track, spacing), trees);
 
-    static Pose[] PostPlaces(RaceTrack track, float[] joints, Tree[] trees)
-    {
-        var clear = track.WidthMeters / 2f + 0.1f;
-        var places = new List<Pose>();
-        foreach (var meters in joints)
-            foreach (var side in new[] { -1f, 1f })
-            {
-                if (trees != null && trees.Any(t => t.meters == meters && t.side == side)) continue;
-                var place = RaceTrack.Offset(RouteScenery.Upright(track, meters), side * (track.WidthMeters / 2f + 0.17f));
-                if (!RouteScenery.OnRoad(track, place.position, meters, clear)) places.Add(place);
-            }
-        return places.ToArray();
-    }
+    static Pose[] PostPlaces(RaceTrack track, float[] joints, Tree[] trees) => RoadsideRoom.Edges(track, joints, 0.17f)
+        .Where(post => trees == null || !trees.Any(t => t.meters == post.meters && t.side == post.side))
+        .Select(post => post.pose).ToArray();
 
     void AddTrees(RouteScenery s, IEnumerable<Tree> places)
     {
