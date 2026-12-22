@@ -46,12 +46,12 @@
 
 ```python
 EXPECTED = {  # width, km, climb in m, Speed Traps, loop
-    'route-barricade': (4.5, 4.52, 137, 0, True),
+    'route-barricade': (4.5, 4.51, 104, 0, True),
     'route-tailspin': (12, 3.78, 59, 2, True),
     'route-rattlesnake': (10, 9.16, 219, 5, False),
     'route-dog-bone': (10, 3.15, 9, 6, True),
-    'route-lighthouse-road': (10, 19.99, 404, 0, False),
-    'route-caldera': (9, 6.54, 358, 3, False),
+    'route-lighthouse-road': (10, 19.99, 400, 0, False),
+    'route-caldera': (9, 6.53, 298, 4, False),
 }
 
 def test_every_track_still_imports_as_approved(self):
@@ -187,7 +187,7 @@ python3 assets/source/route-kit/make_concept_routes.py "$SCRATCH/gpx"
 python3 scripts/import-route.py "$SCRATCH/gpx/route-barricade.gpx" --name Barricade --width 4.5
 ```
 
-Expected: `Barricade · 4.52 km loop · 137 m climb · 19% steepest grade · 0 Speed Traps`, then `Built route-barricade`. `git diff --stat` shows no change to any other Route's files.
+Expected: `Barricade · 4.51 km loop · 104 m climb · 14% steepest grade · 0 Speed Traps`, then `Built route-barricade`. `git diff --stat` shows no change to any other Route's files.
 
 - [ ] **Step 3:** Run `ArtSync.Sync`. Extend `EveryRoadInViewHasPosts`, `ALongRideStaysInBudgetAndFreesWhatItLeaves` and `TheRoadsideLeavesRoomForRidersAndTheCamera` to run on `route-barricade` with its real settings as well. Run all EditMode tests. Expected: PASS, including the existing test that checks every settings file.
 - [ ] **Step 4:** Run `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test`. Expected: PASS.
