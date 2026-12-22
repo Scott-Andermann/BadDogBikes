@@ -10,8 +10,8 @@ type RaceHost = {
   renderer: Renderer['mode']
   /** Why the app is in 2D; unset while Unity is running or loading. */
   fallbackCause?: FallbackCause
-  /** Web only: the 3D download while it runs, as a share from 0 to 1. `done` means Unity is starting. */
-  loading?: { share: number; done: boolean }
+  /** Web only: the 3D download while it runs. `share`, from 0 to 1, is null while the total is unknown. `done` means Unity is starting. */
+  loading?: { share: number | null; bytes: number; done: boolean }
   /** Loads the 3D scene again. Set only where that can work: a failed web scene. */
   retry?: () => void
   /** The race view reports where it is on screen, or null when it leaves. */
@@ -51,7 +51,7 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
     setRenderer((r) => nextRenderer(r, m.type === 'error' ? { type: 'error', code: m.message, attempt } : { type: m.type, attempt }))
     if (m.type === 'ready' && lastScene.current) post.current?.(lastScene.current)
   }, [])
-  const onProgress = useCallback((value: number, bytes: number | undefined, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'progress', value, bytes, now: Date.now(), attempt })), [])
+  const onProgress = useCallback((value: number | null, bytes: number | undefined, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'progress', value, bytes, now: Date.now(), attempt })), [])
   const onUnavailable = useCallback((blocked: boolean, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'unavailable', blocked, attempt })), [])
   const retry = useCallback(() => setRenderer((r) => nextRenderer(r, { type: 'retry', now: Date.now() })), [])
   const registerSend = useCallback((fn: ((json: string) => void) | null) => { post.current = fn }, [])
@@ -59,8 +59,8 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RaceHost>(() => ({
     renderer: renderer.mode,
     fallbackCause: renderer.cause,
-    loading: renderer.mode === 'loading' && renderer.download?.progress != null
-      ? { share: renderer.download.progress, done: renderer.download.doneAt !== undefined } : undefined,
+    loading: renderer.mode === 'loading' && (renderer.download?.progress != null || renderer.download?.bytes)
+      ? { share: renderer.download.progress, bytes: renderer.download.bytes ?? 0, done: renderer.download.doneAt !== undefined } : undefined,
     retry: canRetry(renderer) ? retry : undefined,
     setRect,
     send: (m) => {

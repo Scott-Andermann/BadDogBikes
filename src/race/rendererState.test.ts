@@ -68,6 +68,14 @@ describe('the web renderer loads 3D over a slow link', () => {
     }
   })
 
+  it('a download of unknown size keeps alive on its bytes and drops any share it had', () => {
+    const at = step(web, { type: 'progress', value: 0, bytes: 100, now: 2_000 }, { type: 'progress', value: null, bytes: 5_000_000, now: 25_000 })
+    expect(at.download).toMatchObject({ progress: null, bytes: 5_000_000 })
+    expect(step(at, { type: 'tick', now: 25_000 + downloadStallMs }).mode).toBe('loading')
+    const done = step(at, { type: 'progress', value: 1, bytes: 6_000_000, now: 40_000 })
+    expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs + 1 }).cause).toBe('timeout')
+  })
+
   it('nothing after the download is complete restarts the 10 s Unity has to start', () => {
     const done = step(web, { type: 'progress', value: 1, bytes: 1_000, now: 40_000 }, { type: 'progress', value: 1, bytes: 2_000, now: 48_000 })
     expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs + 1 }).cause).toBe('timeout')

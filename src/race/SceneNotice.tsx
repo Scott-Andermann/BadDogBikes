@@ -29,7 +29,7 @@ const sceneNotices: Partial<Record<FallbackCause, Notice>> = Platform.OS === 'we
 export function SceneNotice() {
   const { fallbackCause, loading, retry } = useRaceHost()
   const [closed, setClosed] = useState(false)
-  if (loading) return <LoadingLine share={loading.share} done={loading.done} />
+  if (loading) return <LoadingLine {...loading} />
   const notice = fallbackCause && sceneNotices[fallbackCause]
   if (!notice || closed) return null
   return (
@@ -50,16 +50,18 @@ export function SceneNotice() {
   )
 }
 
-/** The web scene's download. Once it is complete the scene is unpacking and starting, which has no figure. */
-function LoadingLine({ share, done }: { share: number; done: boolean }) {
-  const percent = Math.round(share * 100)
-  const text = done ? 'Starting the 3D scene…' : `Loading the 3D scene… ${percent}%`
+/** The web scene's download: a percentage, or the megabytes so far when the total is unknown. Once it is complete the scene is unpacking and starting, which has no figure. */
+function LoadingLine({ share, bytes, done }: { share: number | null; bytes: number; done: boolean }) {
+  const percent = share === null ? null : Math.round(share * 100)
+  const text = done ? 'Starting the 3D scene…' : `Loading the 3D scene… ${percent === null ? `${(bytes / 1e6).toFixed(1)} MB` : `${percent}%`}`
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel="Loading the 3D scene" accessibilityValue={done ? undefined : { min: 0, max: 100, now: percent }} style={{ paddingHorizontal: space.lg, paddingVertical: space.xs, gap: 4, backgroundColor: color.panel }}>
+    <View accessibilityRole="progressbar" accessibilityLabel="Loading the 3D scene" accessibilityValue={done || percent === null ? undefined : { min: 0, max: 100, now: percent }} style={{ paddingHorizontal: space.lg, paddingVertical: space.xs, gap: 4, backgroundColor: color.panel }}>
       <Text style={{ color: color.secondary, fontSize: 13, fontWeight: '700' }}>{text}</Text>
-      <View style={{ height: 4, borderRadius: 2, backgroundColor: color.raised, overflow: 'hidden' }}>
-        <View style={{ height: 4, width: `${done ? 100 : percent}%`, backgroundColor: color.primary }} />
-      </View>
+      {(done || percent !== null) && (
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: color.raised, overflow: 'hidden' }}>
+          <View style={{ height: 4, width: `${done ? 100 : percent}%`, backgroundColor: color.primary }} />
+        </View>
+      )}
     </View>
   )
 }
