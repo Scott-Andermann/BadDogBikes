@@ -15,19 +15,33 @@
     // This is an inline script (a point for #99's Content-Security-Policy). The app and this frame share one
     // origin, and both sides send to and accept messages from that origin only.
     // Messages from the app (src/race/UnityLayer.web.tsx) are queued until Unity has loaded.
-    var instance = null, queue = [];
+    var instance = null, queue = [], downloaded = false, shown = -1;
     window.addEventListener('message', function (e) {
       if (e.source !== window.parent || e.origin !== window.location.origin) return;
       if (!e.data || e.data.source !== 'race-host') return;
       if (instance) instance.SendMessage('RaceBridge', 'OnMessage', e.data.message);
       else queue.push(e.data.message);
     });
-    function fail(message) {
-      if (window.parent !== window) window.parent.postMessage({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: String(message) }) }, window.location.origin);
+    function post(data) {
+      if (window.parent !== window) window.parent.postMessage(data, window.location.origin);
+    }
+    // The app words every failure itself, so this sends a short code only: 'webgl2', 'files' (the download had not
+    // finished) or 'error'.
+    function fail(code) {
+      post({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: code }) });
+    }
+    function hasWebGL2() {
+      try {
+        var gl = document.createElement('canvas').getContext('webgl2');
+        var lose = gl && gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+        return !!gl;
+      } catch (_) { return false; }
     }
     var script = document.createElement('script');
     script.src = 'Build/{{{ LOADER_FILENAME }}}';
     script.onload = function () {
+      if (!hasWebGL2()) return fail('webgl2');
       createUnityInstance(document.getElementById('race'), {
         dataUrl: 'Build/{{{ DATA_FILENAME }}}',
         frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
@@ -44,12 +58,20 @@
           return /\.data|\.bundle/.test(url) ? 'must-revalidate' : 'no-store';
         },
         matchWebGLToCanvasSize: true,
+      }, function (progress) {
+        // Unity reports 0.9 when its files are in and spends the rest unpacking and starting. The app is sent the
+        // download alone, 0 to 1, a percent at a time.
+        var share = Math.min(1, progress / 0.9), percent = Math.floor(share * 100);
+        if (share >= 1) downloaded = true;
+        if (percent === shown) return;
+        shown = percent;
+        post({ source: 'race-unity', progress: percent / 100 });
       }).then(function (u) {
         instance = u;
         queue.splice(0).forEach(function (m) { u.SendMessage('RaceBridge', 'OnMessage', m); });
-      }).catch(fail);
+      }).catch(function () { fail(downloaded ? 'error' : 'files'); });
     };
-    script.onerror = function () { fail('Unity loader missing'); };
+    script.onerror = function () { fail('files'); };
     document.body.appendChild(script);
   </script>
 </body>
