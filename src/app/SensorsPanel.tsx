@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
+import type { BluetoothIssue } from '../ble/bluetooth-support'
 import type { Sensors } from '../ble/sensors'
 import type { TrainerTelemetry } from '../core/trainer-link'
 import { color, space } from '../design/theme'
@@ -8,7 +9,7 @@ import { useSensors } from './useSensors'
 
 /** Finds, connects and shows the trainer and heart rate strap. */
 export function SensorsPanel({ sensors }: { sensors: Sensors }) {
-  const { connection, trainer, strap, devices, kind, busy, error } = useSensors(sensors)
+  const { connection, trainer, strap, devices, kind, busy, error, issue } = useSensors(sensors)
   const { link } = sensors
   const [sample, setSample] = useState<TrainerTelemetry>()
   const [hr, setHr] = useState<number>()
@@ -23,8 +24,15 @@ export function SensorsPanel({ sensors }: { sensors: Sensors }) {
     return () => { unsubscribe(); clearInterval(expiry) }
   }, [link])
 
+  const problem = issue && (
+    <View accessibilityRole="alert" style={{ gap: space.xs }}>
+      <P style={{ color: color.warning, fontWeight: '800' }}>{bluetoothIssues[issue].title}</P>
+      <P>{bluetoothIssues[issue].fix}</P>
+    </View>
+  )
+
   if (!link) {
-    return <Panel><H size="sub">Devices</H><P dim>Trainers and heart rate straps connect in the iOS and Android apps.</P></Panel>
+    return <Panel><H size="sub">Devices</H>{problem || <P dim>Trainers and heart rate straps connect in the iOS and Android apps.</P>}</Panel>
   }
 
   const connected = connection === 'connected'
@@ -42,6 +50,7 @@ export function SensorsPanel({ sensors }: { sensors: Sensors }) {
   return (
     <Panel>
       <H size="sub">Devices</H>
+      {problem}
       <DeviceRow name={trainer?.name ?? 'Trainer'} note={trainerNote} on={connected}>
         <Button kind="secondary" style={action} disabled={busy} label={trainer ? 'Change' : 'Scan'} accessibilityLabel={trainer ? 'Change trainer' : 'Scan for trainers'} onPress={() => { void sensors.scan('trainer') }} />
       </DeviceRow>
@@ -57,6 +66,16 @@ export function SensorsPanel({ sensors }: { sensors: Sensors }) {
       {error && <View accessibilityLiveRegion="polite"><P style={{ color: color.error }}>{error}</P></View>}
     </Panel>
   )
+}
+
+/** What is wrong and what to do about it. Only a browser reports these. */
+const bluetoothIssues: Record<BluetoothIssue, { title: string; fix: string }> = {
+  browser: { title: 'This browser can’t connect to trainers or heart rate straps', fix: 'Use Chrome on a computer. The on-screen pads work here.' },
+  insecure: { title: 'Bluetooth needs a secure page', fix: 'Open the app from its https:// address, or from localhost, in Chrome on a computer. The on-screen pads work here.' },
+  apple: { title: 'Trainers connect in the Bad Dog Bikes app on iPhone and iPad', fix: 'The on-screen pads work here.' },
+  unavailable: { title: 'Chrome can’t use Bluetooth right now', fix: 'Turn Bluetooth on. If it is on already, allow Bluetooth for this site (the icon left of the address) and for Chrome in your computer’s privacy settings.' },
+  off: { title: 'Bluetooth is off or missing', fix: 'Turn Bluetooth on, then scan again.' },
+  blocked: { title: 'Bluetooth is blocked', fix: 'Allow Bluetooth for this site (the icon left of the address) and for Chrome in your computer’s privacy settings, then scan again.' },
 }
 
 const action = { paddingHorizontal: space.lg }

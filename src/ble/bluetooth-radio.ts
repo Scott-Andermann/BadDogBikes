@@ -11,6 +11,7 @@ import {
   supportsPowerAndSlope,
 } from './gatt'
 import {
+  BluetoothUnavailableError,
   PickerClosedError,
   UnsupportedTrainerError,
   type SensorKind,
@@ -69,14 +70,21 @@ const errorName = (reason: unknown) => (reason as { name?: string } | null)?.nam
 
 function pickerError(reason: unknown): Error {
   const { name, message } = (reason ?? {}) as { name?: string; message?: string }
+  const blocked = () =>
+    new BluetoothUnavailableError(
+      'blocked',
+      'Chrome blocked Bluetooth here. Allow Bluetooth for this site and try again.',
+    )
+  // Chrome uses NotFoundError for all of these and only its wording tells them apart.
   if (name === 'NotFoundError') {
-    return /cancel/i.test(message ?? '')
-      ? new PickerClosedError('The device picker was closed.')
-      : new Error('No Bluetooth adapter found. Turn Bluetooth on and try again.')
+    if (/cancel/i.test(message ?? '')) return new PickerClosedError('The device picker was closed.')
+    if (/disabled|denied|permission/i.test(message ?? '')) return blocked()
+    return new BluetoothUnavailableError(
+      'off',
+      'No Bluetooth adapter found. Turn Bluetooth on and try again.',
+    )
   }
-  if (name === 'SecurityError' || name === 'NotAllowedError') {
-    return new Error('Chrome blocked Bluetooth here. Allow Bluetooth for this site and try again.')
-  }
+  if (name === 'SecurityError' || name === 'NotAllowedError') return blocked()
   return reason instanceof Error ? reason : new Error('Bluetooth scan failed.')
 }
 

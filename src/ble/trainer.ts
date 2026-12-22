@@ -54,6 +54,16 @@ export class UnsupportedTrainerError extends Error {}
 /** The rider closed the system's device picker without choosing. */
 export class PickerClosedError extends Error {}
 
+/** The picker could not open: Bluetooth is off or missing, or the rider's browser or computer blocks it. */
+export class BluetoothUnavailableError extends Error {
+  constructor(
+    readonly reason: 'off' | 'blocked',
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
 type HeartRate = { bpm: number; at: number }
 
 type Attempt = {

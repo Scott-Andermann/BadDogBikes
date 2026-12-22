@@ -1,6 +1,12 @@
+import type { BluetoothIssue, BluetoothWatch } from './bluetooth-support'
 import { createSensors } from './sensors'
 import type { TrainerDevice } from '../core/trainer-link'
-import { PickerClosedError, type SensorKind, type TrainerRadio } from './trainer'
+import {
+  BluetoothUnavailableError,
+  PickerClosedError,
+  type SensorKind,
+  type TrainerRadio,
+} from './trainer'
 
 type Opened = Parameters<TrainerRadio['openTrainer']>
 
@@ -335,4 +341,63 @@ describe('after a reload in a browser', () => {
     const { sensors } = await connectedOld()
     expect(sensors.getState().trainer).toEqual(old)
   })
+})
+
+/** Chrome's picker: fails with each of `failures` in turn, then picks the new trainer. */
+function failingPicker(...failures: Error[]) {
+  const fake = fakeRadio()
+  const radio: TrainerRadio = {
+    ...fake.radio,
+    picker: true,
+    scan: async (...args) => {
+      const failure = failures.shift()
+      if (failure) throw failure
+      return fake.radio.scan(...args)
+    },
+  }
+  return radio
+}
+
+/** A stand-in for watching the page, which the test can report from. */
+function fakeWatch() {
+  let report: (issue: BluetoothIssue | null) => void = () => {}
+  const watch: BluetoothWatch = (onChange) => {
+    report = onChange
+    return () => {}
+  }
+  return { watch, report: (issue: BluetoothIssue | null) => report(issue) }
+}
+
+test('a blocked picker says so, and once Bluetooth is allowed the next scan connects without a reload', async () => {
+  const blocked = new BluetoothUnavailableError('blocked', 'Chrome blocked Bluetooth here.')
+  const sensors = createSensors(failingPicker(blocked), memory())
+  await sensors.scan('trainer')
+  expect(sensors.getState()).toMatchObject({ issue: 'blocked', error: null, busy: false })
+
+  await sensors.scan('trainer')
+  await flush()
+  expect(sensors.getState()).toMatchObject({ issue: null, error: null, connection: 'connected' })
+})
+
+test('the message clears by itself when the page can use Bluetooth again', async () => {
+  const page = fakeWatch()
+  const off = new BluetoothUnavailableError('off', 'No Bluetooth adapter found.')
+  const sensors = createSensors(failingPicker(off), memory(), page.watch)
+
+  page.report('unavailable')
+  expect(sensors.getState().issue).toBe('unavailable')
+  // A click learns more than the page could: Bluetooth is off.
+  await sensors.scan('trainer')
+  expect(sensors.getState().issue).toBe('off')
+
+  page.report(null)
+  expect(sensors.getState().issue).toBeNull()
+})
+
+test('a browser without Bluetooth still says why', () => {
+  const page: BluetoothWatch = (onChange) => {
+    onChange('browser')
+    return () => {}
+  }
+  expect(createSensors(null, memory(), page).getState().issue).toBe('browser')
 })
