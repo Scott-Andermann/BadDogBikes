@@ -11,7 +11,7 @@
 export type FallbackCause = 'mismatch' | 'error' | 'timeout' | 'unavailable' | 'stalled' | 'files' | 'webgl2'
 
 /** The download of the web build. `progress` is null until the frame has said anything. */
-export type Download = { progress: number | null; movedAt: number; doneAt?: number }
+export type Download = { progress: number | null; bytes?: number; movedAt: number; doneAt?: number }
 export type Renderer = {
   mode: 'loading' | 'unity' | 'fallback'
   startedAt: number
@@ -29,7 +29,7 @@ export type RendererEvent =
   | ({ type: 'error'; code?: string } & FromFrame)
   | ({ type: 'mismatch' } & FromFrame)
   | ({ type: 'unavailable'; blocked?: boolean } & FromFrame)
-  | ({ type: 'progress'; value: number; now: number } & FromFrame)
+  | ({ type: 'progress'; value: number; bytes?: number; now: number } & FromFrame)
   | { type: 'tick'; now: number }
   | { type: 'retry'; now: number }
 
@@ -63,11 +63,16 @@ export function nextRenderer(r: Renderer, e: RendererEvent): Renderer {
     case 'unavailable': return { ...r, mode: 'fallback', cause: e.blocked && r.download ? 'files' : 'unavailable' }
     case 'progress': {
       const { download } = r
-      if (!download || r.mode !== 'loading') return r
+      if (!download || r.mode !== 'loading' || download.doneAt !== undefined) return r
       // The frame is only trusted for a number from 0 to 1.
       if (typeof e.value !== 'number' || !Number.isFinite(e.value) || e.value < 0 || e.value > 1) return r
-      if (download.progress !== null && e.value <= download.progress) return r
-      return { ...r, download: { progress: e.value, movedAt: e.now, ...(e.value === 1 && { doneAt: e.now }) } }
+      // The share is Unity's estimate and can stop rising while data still arrives, so arriving bytes count too.
+      const further = download.progress === null || e.value > download.progress
+      const more = typeof e.bytes === 'number' && Number.isFinite(e.bytes) && e.bytes > (download.bytes ?? 0)
+      if (!further && !more) return r
+      const progress = further ? e.value : download.progress
+      const bytes = more ? e.bytes : download.bytes
+      return { ...r, download: { progress, bytes, movedAt: e.now, ...(e.value === 1 && { doneAt: e.now }) } }
     }
     case 'tick': {
       if (r.mode !== 'loading') return r

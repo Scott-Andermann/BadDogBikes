@@ -51,7 +51,7 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
     setRenderer((r) => nextRenderer(r, m.type === 'error' ? { type: 'error', code: m.message, attempt } : { type: m.type, attempt }))
     if (m.type === 'ready' && lastScene.current) post.current?.(lastScene.current)
   }, [])
-  const onProgress = useCallback((value: number, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'progress', value, now: Date.now(), attempt })), [])
+  const onProgress = useCallback((value: number, bytes: number | undefined, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'progress', value, bytes, now: Date.now(), attempt })), [])
   const onUnavailable = useCallback((blocked: boolean, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'unavailable', blocked, attempt })), [])
   const retry = useCallback(() => setRenderer((r) => nextRenderer(r, { type: 'retry', now: Date.now() })), [])
   const registerSend = useCallback((fn: ((json: string) => void) | null) => { post.current = fn }, [])

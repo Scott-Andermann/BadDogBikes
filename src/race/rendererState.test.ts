@@ -53,6 +53,26 @@ describe('the web renderer loads 3D over a slow link', () => {
     expect(step(again, { type: 'tick', now: 5_000 + downloadStallMs + 1 }).cause).toBe('stalled')
   })
 
+  it('arriving bytes keep a download alive after its share has stopped rising', () => {
+    const at = step(web, { type: 'progress', value: 0.99, bytes: 1_000, now: 5_000 })
+    const more = step(at, { type: 'progress', value: 0.99, bytes: 2_000, now: 30_000 })
+    expect(step(more, { type: 'tick', now: 30_000 + downloadStallMs }).mode).toBe('loading')
+    expect(step(more, { type: 'tick', now: 30_000 + downloadStallMs + 1 }).cause).toBe('stalled')
+  })
+
+  it('a byte count that does not grow, or is not a count, is not arriving data', () => {
+    const at = step(web, { type: 'progress', value: 0.5, bytes: 1_000, now: 5_000 })
+    for (const bytes of [1_000, 500, -1, Number.NaN, Infinity, '2000' as unknown as number]) {
+      const again = step(at, { type: 'progress', value: 0.5, bytes, now: 30_000 })
+      expect(step(again, { type: 'tick', now: 5_000 + downloadStallMs + 1 }).cause).toBe('stalled')
+    }
+  })
+
+  it('nothing after the download is complete restarts the 10 s Unity has to start', () => {
+    const done = step(web, { type: 'progress', value: 1, bytes: 1_000, now: 40_000 }, { type: 'progress', value: 1, bytes: 2_000, now: 48_000 })
+    expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs + 1 }).cause).toBe('timeout')
+  })
+
   it('gives Unity 10 s to start once the download is complete, however long the download took', () => {
     const done = step(web, { type: 'progress', value: 0.5, now: 20_000 }, { type: 'progress', value: 1, now: 40_000 })
     expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs }).mode).toBe('loading')

@@ -6,8 +6,8 @@ export type UnityLayerProps = {
   /** Which load of the scene this is. The web loads a new frame for each, and every message says which it came from. */
   attempt: number
   onMessage: (raw: string, attempt: number) => void
-  /** Web only: how much of the download the frame says it has, to be checked by the receiver. */
-  onProgress: (value: number, attempt: number) => void
+  /** Web only: the download share and bytes received that the frame reports, to be checked by the receiver. */
+  onProgress: (value: number, bytes: number | undefined, attempt: number) => void
   /** Hands the host a function that posts a JSON string to Unity's RaceBridge. */
   registerSend: (send: ((json: string) => void) | null) => void
   /** `blocked`: the build is there but its files could not be fetched. Otherwise there is no build here. */

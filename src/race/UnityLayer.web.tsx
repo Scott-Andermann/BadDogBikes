@@ -18,7 +18,7 @@ function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailab
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data?.source !== 'race-unity') return
       if (typeof e.data.message === 'string') onMessage(e.data.message, attempt)
-      else if (typeof e.data.progress === 'number') onProgress(e.data.progress, attempt)
+      else if (typeof e.data.progress === 'number') onProgress(e.data.progress, e.data.bytes, attempt)
     }
     window.addEventListener('message', receive)
     // The dev server answers unknown paths with the app page, so look for the build's JSON marker. A request that
