@@ -280,6 +280,7 @@ describe('restoring', () => {
     await saveProfile(newProfile())
     const pending = new Promise<void>((resolve) => setTimeout(() => { void saveRide(realRides().ramp, undefined, files).then(() => resolve()) }, 20))
     expect(await restore(text, { pendingSaves: pending })).toMatchObject({ ok: true })
+    await pending
     expect((await loadRides()).map((ride) => ride.kind)).toEqual(['training'])
   })
 
