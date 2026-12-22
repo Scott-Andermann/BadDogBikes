@@ -60,7 +60,7 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
 
 `npx expo start --web`, then start a Ride. The app finds the build through `public/unity/race.json` and shows it in an iframe; without it, or if the build speaks an older protocol version, the app uses its 2D pictures. After a change to `src/race/protocol.ts`, run `BuildWebGL` again.
 
-`BuildWebGL` takes `-webCompression brotli|gzip|none` (default `brotli`) and `-webSize off` (skips the smaller-code setting). It sets its web-only options for the build and puts them back, so a later phone build from the same checkout is unaffected. The only trace is two entries keyed `WebGL` in `ProjectSettings.asset` (`il2cppCodeGeneration`, `managedStrippingLevel`), which no phone target reads; they are committed so a web build leaves `git status` clean. Rebuilding with the same settings gives the same file names. The first build after changing settings or Unity's cache state can differ (that is only a new release).
+`BuildWebGL` takes `-webCompression brotli|gzip|none` (default `brotli`) and `-webSize off` (skips the smaller-code setting). It sets its web-only options for the build and puts them back, so a later phone build from the same checkout is unaffected. The only trace is two entries keyed `WebGL` in `ProjectSettings.asset` (`il2cppCodeGeneration`, `managedStrippingLevel`), which no phone target reads; they are committed so a web build leaves `git status` clean. Rebuilding with the same settings gives the same file names, because only `BuildWebGL` uses the committed `Race.unity` as it is (it makes it if missing); the Mac, iOS and Android paths regenerate the scene on every build as before. After changing `BuildRaceScene()`, run `-executeMethod RaceBuild.Setup` and commit the new `Assets/Scenes/Race.unity`, or the web build will not pick the change up. The first build after changing settings or Unity's cache state can differ (that is only a new release).
 
 ### Download size (#96)
 
@@ -96,7 +96,7 @@ Other requirements, from reading the loader and template; not tested under a pol
 
 - Unity stays on the app's own origin (`/unity/`). The app and the frame post to and accept messages from `window.location.origin` only, and check `source` and `origin` (`UnityLayer.web.tsx`, the template, `RaceHost.jslib`). Checked in Chrome: a message carrying the frame's window but a foreign origin is ignored; the frame embedded from another origin never reaches its embedder.
 - Content-Security-Policy: the template has an inline script whose text embeds the file names, so it changes per build (a hash or nonce has to be made at deploy, or the script moved to a file). The decompression fallback unpacks in a `blob:` Worker (`worker-src blob:`) and the player needs `'wasm-unsafe-eval'`. The iframe needs `frame-src 'self'`.
-- iOS and Android: an iOS export before and after this change differs only in generated IDs (`build-guid`, `level0` object IDs, entry order in `project.pbxproj`) and the player settings file was identical. Android has no module here; its settings are unchanged, and the only new keys are `WebGL`.
+- iOS and Android: phone paths are unchanged (they regenerate the scene as before). An iOS export made before and after an earlier version of this change differed only in generated IDs (`build-guid`, `level0` object IDs, entry order in `project.pbxproj`) and the player settings file was identical. Android has no module here; its settings are unchanged, and the only new keys are `WebGL`.
 
 ## App and scene versions
 

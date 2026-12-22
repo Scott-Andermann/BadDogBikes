@@ -15,11 +15,14 @@ public static class RaceBuild
     const string ScenePath = "Assets/Scenes/Race.unity";
     const string PipelinePath = "Assets/Settings/RacePipeline.asset";
 
-    public static void Setup()
+    public static void Setup() => Setup(regenerateScene: true);
+
+    /// The web build passes false: regenerating the scene gives every object new random IDs, which changes the
+    /// data file's hash on every build. It uses the committed scene (made here if missing).
+    static void Setup(bool regenerateScene)
     {
         EnsurePipeline();
-        // The scene is committed. Rebuilding it gives every object new random IDs, which changes the web build's data file on every build.
-        if (!File.Exists(ScenePath)) BuildRaceScene();
+        if (regenerateScene || !File.Exists(ScenePath)) BuildRaceScene();
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         PlayerSettings.companyName = "badDogBikes";
         PlayerSettings.productName = "BadDogRace";
@@ -69,7 +72,7 @@ public static class RaceBuild
     public static void BuildWebGL()
     {
         ArtSync.Sync();
-        Setup();
+        Setup(regenerateScene: false);
         var target = UnityEditor.Build.NamedBuildTarget.WebGL;
         var before = (
             PlayerSettings.WebGL.template, PlayerSettings.WebGL.compressionFormat, PlayerSettings.WebGL.decompressionFallback,
