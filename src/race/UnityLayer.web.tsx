@@ -10,6 +10,8 @@ export function UnityLayer(props: UnityLayerProps) {
 function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailable }: UnityLayerProps) {
   const frame = useRef<HTMLIFrameElement | null>(null)
   const [available, setAvailable] = useState(false)
+  // A new address for every load: a wrong copy of the frame's page in the browser's cache would outlast any retry.
+  const [src] = useState(() => `/unity/index.html?load=${Date.now()}`)
 
   useEffect(() => {
     let live = true
@@ -18,7 +20,7 @@ function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailab
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data?.source !== 'race-unity') return
       if (typeof e.data.message === 'string') onMessage(e.data.message, attempt)
-      else if (typeof e.data.progress === 'number') onProgress(e.data.progress, e.data.bytes, attempt)
+      else if (typeof e.data.progress === 'number' || e.data.progress === null) onProgress(e.data.progress, e.data.bytes, attempt)
     }
     window.addEventListener('message', receive)
     // The dev server answers unknown paths with the app page, so look for the build's JSON marker. A request that
@@ -39,7 +41,7 @@ function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailab
   const box = rect ?? { x: 0, y: 0, width: 1, height: 1 }
   return createElement('iframe', {
     ref: frame,
-    src: '/unity/index.html',
+    src,
     title: 'Race',
     tabIndex: -1,
     style: {
