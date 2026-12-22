@@ -19,7 +19,6 @@ import {
   fileEnd,
   fileOffset,
   fileSteps,
-  mergeLookahead,
   outsideFile,
   roadGap,
   twoFileWidth,
@@ -148,8 +147,7 @@ export const createRouteRace = (
 ): RaceState => {
   const race = createRace(rideMeters({ layout, laps }), seed, traits, fieldSize, widthMeters)
   const back = race.racers.at(-1)!.meters
-  const restrictedGrid =
-    race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= mergeLookahead
+  const restrictedGrid = race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= 0
   return {
     ...race,
     ...(restrictedGrid && {
@@ -445,7 +443,7 @@ function stepOnRoad({
     }
   }
   const swapping = move.kind === 'swap' && ahead === null && !isDog
-  const lateral = file?.choose(!follow && faster, r.t > 0 && stoppedDog(ahead))
+  const lateral = file?.choose(r.t > 0 && !follow && faster)
   const changedFiles = lateral !== x.lateral
   const wide =
     lateral !== undefined
@@ -625,7 +623,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
     )
     const swapping = move.kind === 'swap' && x.style !== null && frontSince !== null
-    const lateral = file?.choose(!follow && close && faster, r.t > 0 && stoppedDog(near.ahead))
+    const lateral = file?.choose(r.t > 0 && !follow && close && faster)
     const changedFiles = lateral !== x.lateral
     const wide =
       lateral !== undefined

@@ -323,3 +323,27 @@ test('a rival can pull out from behind a stationary rider and pass in the other 
   expect(race.racers[0]!.meters).toBe(0)
   expect(race.racers.slice(1).every((x) => x.meters > 100)).toBe(true)
 })
+
+test('an upcoming narrowing leaves a wide starting grid two abreast', () => {
+  const layout = {
+    ...routeById('route-crit')!,
+    loop: false,
+    traps: [],
+    widthSections: [{ fromMeters: 20, toMeters: 40, widthMeters: 4 }],
+  }
+  const race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7, false, {}, 10)
+  expect(new Set(race.racers.map((x) => x.meters)).size).toBe(5)
+  expect(race.racers.at(-1)!.meters).toBeCloseTo(-13.6)
+})
+
+test('a faster rider can pull out from a moving wheel below 2 m/s', () => {
+  const pack = blockedPack(12)
+  const race = {
+    ...pack,
+    t: 10,
+    racers: pack.racers.map((x, i) => ({ ...x, meters: i === 0 ? 94.6 : x.meters, speed: 1.9 })),
+  }
+  const dog = stepRace(race, 0.1, 1).racers[0]!
+  expect(Math.abs(dog.lateral!)).toBeGreaterThan(2)
+  expect(dog.draft).toBe(0)
+})

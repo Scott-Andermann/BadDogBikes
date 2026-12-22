@@ -6,7 +6,7 @@ export const twoFileWidth = 6
 const passingWidth = 9
 export const fileOffset = 1.1
 const outsideOffset = 3.3
-export const mergeLookahead = 24
+const mergeLookahead = 24
 const roomAhead = 2 * drafting.wheel
 const clearance = drafting.wheel - 1e-6
 
@@ -36,7 +36,7 @@ export function fileEnd(
 }
 
 export type FileStep = {
-  choose: (passing: boolean, stoppedWheel: boolean) => number
+  choose: (passing: boolean) => number
   limit: (lateral: number, speed: number) => number
   canRejoin: (speed: number) => boolean
 }
@@ -120,7 +120,7 @@ export function fileSteps(
           )
         })
       },
-      choose(passing, stoppedWheel) {
+      choose(passing) {
         const side = Math.sign(current) || (racers.indexOf(rider) % 2 === 0 ? 1 : -1)
         const own = side * fileOffset
         if (joining) return canEnter(0) ? 0 : current
@@ -138,7 +138,7 @@ export function fileSteps(
           )
           return (closing || !nearbyAhead) && canEnter(own) ? own : current
         }
-        if (passing && (rider.speed > 2 || stoppedWheel)) {
+        if (passing) {
           if (canEnter(-own, roomAhead)) return -own
           const outside = side * outsideOffset
           const otherOutside = neighbors.some(
