@@ -85,7 +85,7 @@ A short in-zone variation (e.g. cadence change) inserted into an Endurance Chall
 ### Racing
 
 **Race**:
-A contest against three NPC Dogs over a number of laps on any track or Route, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
+A contest against a field of NPC Dogs, three for now ([why](docs/race-field-size.md)), over a number of laps on any track or Route, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
 _Avoid_: Free ride, match, event
 
 **Draft**:
