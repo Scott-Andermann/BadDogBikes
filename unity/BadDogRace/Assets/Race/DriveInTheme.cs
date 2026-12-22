@@ -72,8 +72,10 @@ public class DriveInTheme : SceneryTheme
         SceneryMesh body = new(), tip = new(), plants = new(), stones = new();
         foreach (var (pose, _, _) in RoadsideRoom.Edges(s.Track, joints[first..end], 0.17f))
         {
-            // Four faces to a post and two to its reflector: there are thousands.
-            body.Prism(pose, new Vector3(0f, -1.5f, 0f), new Vector3(0f, 0.45f, 0f), 0.08f, 0.08f, 4, 0.785f, Post, Post);
+            // Three faces to a post, its top under the reflector, and two faces to that: there are thousands.
+            Vector3 Corner(int i, float y) => pose.position + pose.rotation *
+                new Vector3(Mathf.Cos(i * 2.094f + 0.52f) * 0.09f, y, Mathf.Sin(i * 2.094f + 0.52f) * 0.09f);
+            for (var i = 0; i < 3; i++) body.Quad(Corner(i, -1.5f), Corner(i, 0.45f), Corner(i + 1, 0.45f), Corner(i + 1, -1.5f), Post);
             var a = pose.position + pose.rotation * new Vector3(-0.07f, 0.45f, 0f);
             var b = pose.position + pose.rotation * new Vector3(0.07f, 0.45f, 0f);
             var up = Vector3.up * 0.13f;
@@ -436,32 +438,43 @@ public class DriveInTheme : SceneryTheme
         SceneryMesh solid = new(), glow = new();
         var half = s.Track.WidthMeters / 2f;
         float from = mark.fromMeters, to = Mathf.Max(mark.toMeters, from + 24f);
-        var side = SideFor(s, from, to, 15f, from + 15f, 5f);
-        AddLot(s, solid, side, from, to, 1f, 13f);
+        var side = SideFor(s, from, to, 17f, from + 15f, 6.5f);
+        AddLot(s, solid, side, from, to, 1f, 16f);
         Pose At(float m, float beyond) => RaceTrack.Offset(RouteScenery.Upright(s.Track, m), side * (half + beyond));
 
-        // The canopy, beside the road and never over it.
-        var roof = At((from + to) / 2f, 5.2f);
-        foreach (var z in new[] { -3.2f, 3.2f })
-            solid.Box(roof, new Vector3(0f, (4.4f - RouteScenery.Deep) / 2f, z), new Vector3(0.35f, 4.4f + RouteScenery.Deep, 0.35f), Cream);
-        solid.Box(roof, new Vector3(0f, 4.75f, 0f), new Vector3(6f, 0.7f, 10f), Cream);
-        solid.Box(roof, new Vector3(0f, 5.2f, 0f), new Vector3(5f, 0.22f, 9f), Coral);
-        foreach (var (y, color) in new[] { (4.45f, Cyan), (5.06f, Pink) })
+        // The canopy, beside the road and never over it, turned a little so its long side shows to a rider coming up.
+        var roof = At((from + to) / 2f, 6.6f);
+        roof.rotation *= Quaternion.Euler(0f, -side * 18f, 0f);
+        foreach (var z in new[] { -3.4f, 3.4f })
         {
-            foreach (var x in new[] { -3.02f, 3.02f }) glow.Box(roof, new Vector3(x, y, 0f), new Vector3(0.09f, 0.11f, 10.1f), color);
-            foreach (var z in new[] { -5.02f, 5.02f }) glow.Box(roof, new Vector3(0f, y, z), new Vector3(6.1f, 0.11f, 0.09f), color);
+            solid.Box(roof, new Vector3(0f, (4.4f - RouteScenery.Deep) / 2f, z), new Vector3(0.45f, 4.4f + RouteScenery.Deep, 0.45f), Cream);
+            glow.Box(roof, new Vector3(-side * 0.25f, 2.4f, z), new Vector3(0.08f, 3.8f, 0.12f), Cyan);
         }
-        foreach (var x in new[] { -1.6f, 1.6f })
-            glow.Box(roof, new Vector3(x, 4.38f, 0f), new Vector3(0.5f, 0.05f, 8f), Lamp);
-        foreach (var z in new[] { -1.7f, 1.7f })
+        solid.Box(roof, new Vector3(0f, 4.95f, 0f), new Vector3(6.8f, 1.1f, 10f), Cream);
+        solid.Box(roof, new Vector3(0f, 5.65f, 0f), new Vector3(5.6f, 0.3f, 8.6f), Coral);
+        // A deep lit edge all round: cream like a light box, with a tube of neon above and below it.
+        foreach (var (y, tall, proud, color) in new[] { (4.95f, 0.62f, 0.02f, Lamp), (5.44f, 0.18f, 0.05f, Pink), (4.46f, 0.18f, 0.05f, Cyan) })
         {
-            solid.Box(roof, new Vector3(0f, -0.15f, z), new Vector3(1.3f, 0.3f, 2f), Steel);
-            solid.Box(roof, new Vector3(0f, 0.75f, z), new Vector3(0.6f, 1.6f, 0.8f), Coral);
-            solid.Prism(roof, new Vector3(0f, 1.55f, z), new Vector3(0f, 2.05f, z), 0.42f, 0.2f, 8, 0f, Cream, Cream);
-            foreach (var x in new[] { -0.32f, 0.32f }) glow.Box(roof, new Vector3(x, 1.1f, z), new Vector3(0.04f, 0.45f, 0.5f), Lamp);
+            foreach (var x in new[] { -3.4f - proud, 3.4f + proud }) glow.Box(roof, new Vector3(x, y, 0f), new Vector3(0.05f, tall, 10f + proud * 2f), color);
+            foreach (var z in new[] { -5f - proud, 5f + proud }) glow.Box(roof, new Vector3(0f, y, z), new Vector3(6.8f + proud * 2f, tall, 0.05f), color);
+        }
+        foreach (var x in new[] { -1.8f, 1.8f })
+            glow.Box(roof, new Vector3(x, 4.37f, 0f), new Vector3(0.6f, 0.05f, 8f), Lamp);
+
+        // Two pumps on a kerbed island at the road side of the canopy, each with a lit face and a globe on top.
+        var road = -side * 2.2f;
+        solid.Box(roof, new Vector3(road, -0.15f, 0f), new Vector3(1.4f, 0.35f, 7f), Cream);
+        foreach (var z in new[] { -2f, 2f })
+        {
+            solid.Box(roof, new Vector3(road, 1.1f, z), new Vector3(0.8f, 2.2f, 1f), Coral);
+            glow.Box(roof, new Vector3(road, 1.55f, z - 0.53f), new Vector3(0.6f, 0.8f, 0.04f), Lamp);
+            glow.Box(roof, new Vector3(road - side * 0.43f, 1.55f, z), new Vector3(0.04f, 0.8f, 0.75f), Lamp);
+            solid.Box(roof, new Vector3(road, 2.35f, z), new Vector3(0.18f, 0.3f, 0.18f), Steel);
+            glow.Prism(roof, new Vector3(road, 2.45f, z), new Vector3(road, 2.75f, z), 0.22f, 0.36f, 8, 0f, Cyan, Cyan);
+            glow.Prism(roof, new Vector3(road, 2.75f, z), new Vector3(road, 3.05f, z), 0.36f, 0.18f, 8, 0f, Cyan, Cyan);
         }
 
-        var kiosk = At(to - 5f, 9.8f);
+        var kiosk = At(to - 3f, 13.2f);
         solid.Box(kiosk, new Vector3(0f, (3.2f - RouteScenery.Deep) / 2f, 0f), new Vector3(3.4f, 3.2f + RouteScenery.Deep, 6f), Teal);
         solid.Box(kiosk, new Vector3(0f, 3.35f, 0f), new Vector3(4f, 0.3f, 6.6f), Cream);
         var front = -side * 1.73f; // the face toward the road

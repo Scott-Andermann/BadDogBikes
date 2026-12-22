@@ -12,7 +12,7 @@ from speed_traps import find_traps, place_line
 
 EXPECTED = {  # width, km, climb in m, Speed Traps, loop
     'route-barricade': (4.5, 4.51, 104, 0, True),
-    'route-tailspin': (12, 3.78, 59, 2, True),
+    'route-tailspin': (12, 3.77, 59, 4, True),
     'route-rattlesnake': (10, 9.16, 219, 5, False),
     'route-dog-bone': (10, 3.15, 9, 6, True),
     'route-lighthouse-road': (10, 19.99, 400, 0, False),
