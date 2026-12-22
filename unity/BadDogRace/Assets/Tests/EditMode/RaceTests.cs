@@ -130,6 +130,16 @@ public class RaceTests
     }
 
     [Test]
+    public void RaceVisibilityUsesPhysicalDistanceOnTheSameStretchOfRoad()
+    {
+        const float lap = 1836f;
+        Assert.That(RivalPlacement.Gap(lap + 100f, 96.5f, lap), Is.EqualTo(-3.5f).Within(0.001f));
+        Assert.That(RivalPlacement.InSight(lap + 100f, 96.5f, lap), Is.True);
+        Assert.That(RivalPlacement.InSight(lap + 100f, 96.5f), Is.False);
+        Assert.That(RivalPlacement.InSight(lap + 100f, 400f, lap), Is.False);
+    }
+
+    [Test]
     public void Clamp_FarRival_StaysInVisibleRange()
     {
         Assert.AreEqual(140f, RivalPlacement.Clamp(100f, 400f), 1e-4f);

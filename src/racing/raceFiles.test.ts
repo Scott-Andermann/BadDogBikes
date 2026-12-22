@@ -316,3 +316,10 @@ test('riders on different laps keep clearance when sharing the same physical fil
   const next = stepRace(race, 0.1, 0.7, 90)
   expect(next.racers[0]!.meters - lap - next.racers[1]!.meters).toBeGreaterThanOrEqual(3.39)
 })
+
+test('a rival can pull out from behind a stationary rider and pass in the other file', () => {
+  let race = createRace(3000, 7, {}, 4, 6, 1000)
+  for (let i = 0; i < 200; i++) race = stepRace(race, 0.1, 0, 0)
+  expect(race.racers[0]!.meters).toBe(0)
+  expect(race.racers.slice(1).every((x) => x.meters > 100)).toBe(true)
+})

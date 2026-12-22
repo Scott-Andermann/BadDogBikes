@@ -445,7 +445,7 @@ function stepOnRoad({
     }
   }
   const swapping = move.kind === 'swap' && ahead === null && !isDog
-  const lateral = file?.choose(!follow && faster)
+  const lateral = file?.choose(!follow && faster, r.t > 0 && stoppedDog(ahead))
   const changedFiles = lateral !== x.lateral
   const wide =
     lateral !== undefined
@@ -625,7 +625,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
     )
     const swapping = move.kind === 'swap' && x.style !== null && frontSince !== null
-    const lateral = file?.choose(!follow && close && faster)
+    const lateral = file?.choose(!follow && close && faster, r.t > 0 && stoppedDog(near.ahead))
     const changedFiles = lateral !== x.lateral
     const wide =
       lateral !== undefined

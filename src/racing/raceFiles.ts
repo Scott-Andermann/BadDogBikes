@@ -36,7 +36,7 @@ export function fileEnd(
 }
 
 export type FileStep = {
-  choose: (passing: boolean) => number
+  choose: (passing: boolean, stoppedWheel: boolean) => number
   limit: (lateral: number, speed: number) => number
   canRejoin: (speed: number) => boolean
 }
@@ -120,7 +120,7 @@ export function fileSteps(
           )
         })
       },
-      choose(passing) {
+      choose(passing, stoppedWheel) {
         const side = Math.sign(current) || (racers.indexOf(rider) % 2 === 0 ? 1 : -1)
         const own = side * fileOffset
         if (joining) return canEnter(0) ? 0 : current
@@ -138,7 +138,7 @@ export function fileSteps(
           )
           return (closing || !nearbyAhead) && canEnter(own) ? own : current
         }
-        if (passing && rider.speed > 2) {
+        if (passing && (rider.speed > 2 || stoppedWheel)) {
           if (canEnter(-own, roomAhead)) return -own
           const outside = side * outsideOffset
           const otherOutside = neighbors.some(
