@@ -28,7 +28,7 @@ STEP_METERS = 10
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(KIT))
-from route_geometry import MAX_KM, NARROWEST, WIDTH, RouteError, clean_line, read_gpx, slopes
+from route_geometry import MAX_KM, NARROWEST, WIDTH, RouteError, clean_line, read_gpx, slopes, trainer_problems
 from speed_traps import find_traps, place_line
 
 
@@ -176,6 +176,8 @@ def import_route(args):
         print(f"  {trap['cornerMeters'] / 1000:.2f} km · {trap['targetKmh']} km/h")
     for warning in line.warnings:
         print(f'Warning: {warning}')
+    for problem in trainer_problems(line):
+        print(f'Warning: too steep for a trainer: {problem}.')
     if args.check:
         return
     folder = f'{identifier}/{REVISION}'

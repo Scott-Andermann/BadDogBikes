@@ -128,7 +128,28 @@ class RouteGeometry(unittest.TestCase):
 
     def test_slopes_per_step(self):
         line = rg.Line([(0, 0, 0), (16, 0, 12), (21, 0, 12)], [0, 20, 25], [True] * 3, [])
-        for got, want in zip(rg.slopes(line), [.6, .6, 0], strict=True): self.assertAlmostEqual(got, want)
+        got = rg.slopes(line)
+        self.assertEqual(len(got), 3)
+        for slope, want in zip(got, [.6, .6, 0]): self.assertAlmostEqual(slope, want)
+
+    def test_hills_too_steep_for_a_trainer_are_reported(self):
+        def problems(*hills, loop=False):  # hills: (meters along the ground, grade)
+            points = [(0, 0, 0)]
+            for meters, grade in hills:
+                for _ in range(meters // 10):
+                    x, _y, z = points[-1]
+                    points.append((x + 10, 0, z + 10 * grade))
+            stations = rg._along(points)
+            return [p.split(' ')[0] for p in rg.trainer_problems(rg.Line(points, stations, [True] * len(points), [], loop))]
+        self.assertEqual(problems((400, .01), (130, .14), (400, .01)), [])
+        self.assertEqual(problems((400, .01), (30, .18), (400, .01)), ['steepest'])
+        self.assertEqual(problems((400, .01), (30, -.18), (400, .01)), ['steepest'])
+        self.assertEqual(problems((400, .01), (200, .09), (400, .01)), ['stretch'])
+        self.assertEqual(problems((400, 0), (140, .12), (20, .07), (140, .12), (400, 0)), ['climb'])
+        # Two halves of one hill, on either side of the line.
+        hill = (100, .09), (600, 0), (100, .09)
+        self.assertEqual(problems(*hill), [])
+        self.assertEqual(problems(*hill, loop=True), ['stretch'])
 
     # ---------------------------------------------------------------- length and trimming
     def test_explicit_track_segments_do_not_build_a_road_across_a_pause(self):
