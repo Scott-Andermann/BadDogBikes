@@ -131,6 +131,7 @@ export default function App() {
             demo={demo}
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
+            onTrapSounds={(change) => update({ ...profile, ...change })}
             onVoice={(voiceCards) => update({ ...profile, voiceCards })}
             onLapTimeDisplay={(lapTimeDisplay) => update({ ...profile, lapTimeDisplay })}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
@@ -204,6 +205,7 @@ export default function App() {
             choice={screen.choice}
             pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
+            onTrapSounds={(change) => update({ ...profile, ...change })}
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
@@ -231,6 +233,7 @@ export default function App() {
             layout={layout}
             laps={screen.laps}
             trainer={screen.trainer}
+            onTrapSounds={(change) => update({ ...profile, ...change })}
             onFinish={(end) => {
               if (settledRoute.current === screen.key) return
               settledRoute.current = screen.key

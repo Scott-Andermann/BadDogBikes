@@ -272,6 +272,71 @@ public class RaceTests
         finally { RaceMessages.RigReceived -= Keep; Object.DestroyImmediate(world); }
     }
 
+    /// Color alone doesn't reach every rider, so each state has its own shape, and only one shows at a time.
+    [Test]
+    public void TrapBanners_ShowOneSymbolForTheState()
+    {
+        var track = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-hairpin-hill/racing-line").text, "route-hairpin-hill");
+        var world = new GameObject("world");
+        try
+        {
+            var banner = TrapBanner.BuildAll(track, "{\"traps\":[{\"cornerMeters\":100,\"targetKmh\":25}]}", world.transform)[0];
+            string Shown() => string.Join(",", banner.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.name.StartsWith("symbol-")).Select(r => r.name));
+            string After(string state) { banner.Show(state, true); return Shown(); }
+            Assert.AreEqual("", Shown());
+            Assert.AreEqual("symbol-slow", After("slow"));
+            Assert.AreEqual("symbol-stop", After("stop"));
+            Assert.AreEqual("symbol-check", After("ready"));
+            Assert.AreEqual("symbol-check", After("cleared"));
+            Assert.AreEqual("symbol-cross", After("busted"));
+            Assert.AreEqual("", After(null));
+        }
+        finally { Object.DestroyImmediate(world); }
+    }
+
+    [Test]
+    public void TrapBanners_StopFlashingWhenReduceMotionComesOnAtTheTrap()
+    {
+        var track = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-hairpin-hill/racing-line").text, "route-hairpin-hill");
+        var world = new GameObject("world");
+        try
+        {
+            var banner = TrapBanner.BuildAll(track, "{\"traps\":[{\"cornerMeters\":100,\"targetKmh\":25}]}", world.transform)[0];
+            banner.Show("stop", false);
+            Assert.IsTrue(banner.Flashing);
+            banner.Show("stop", true);
+            Assert.IsFalse(banner.Flashing);
+        }
+        finally { Object.DestroyImmediate(world); }
+    }
+
+    /// A Spill slides the Dog to the outside of the corner while the road ahead bends away from it.
+    [Test]
+    public void ChaseCamera_KeepsASpillingDogInView([Values("route-sizzle", "route-hairpin-hill")] string name)
+    {
+        var track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
+        var world = new GameObject("world");
+        var eye = new GameObject("eye", typeof(Camera), typeof(ChaseCamera));
+        try
+        {
+            var view = eye.GetComponent<Camera>();
+            view.aspect = 9f / 19.5f;
+            foreach (var trap in TrapBanner.BuildAll(track, Resources.Load<TextAsset>($"Tracks/{name}/layout").text, world.transform))
+                for (var m = trap.Meters; m <= trap.Meters + 14f; m += 2f)
+                {
+                    var road = track.Main.PoseAt(m);
+                    var turn = SpillMoves.TurnDirection(track.Main, trap.Meters);
+                    var dog = RaceTrack.Offset(road, track.DogLane + track.OnRoad(-turn * track.WidthMeters)).position;
+                    eye.GetComponent<ChaseCamera>().Follow(road, dog, track.Main.PoseAt(m + 10f).position, 5f, false, true, snap: true);
+                    var seen = view.WorldToViewportPoint(dog + Vector3.up);
+                    Assert.That(seen.z, Is.GreaterThan(0f), $"behind the camera at {m} m");
+                    Assert.That(seen.x, Is.InRange(0.1f, 0.9f), $"out of the side of the view at {m} m");
+                    Assert.That(seen.y, Is.InRange(0.1f, 0.9f), $"out of the view at {m} m");
+                }
+        }
+        finally { Object.DestroyImmediate(world); Object.DestroyImmediate(eye); }
+    }
+
     [Test]
     public void Sample_InterpolatesBetweenFrames()
     {

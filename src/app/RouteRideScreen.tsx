@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Image, Platform, Pressable, Text, View } from 'react-native'
+import { AppState, Image, Platform, Pressable, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import type { PairedTrainer } from '../ble/sensors'
 import { createRideDistance } from '../core/ride-distance'
@@ -8,19 +8,24 @@ import type { RideRecording } from '../core/ride-fit'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { art } from '../design/art'
 import { color, space } from '../design/theme'
+import { useReducedMotion } from '../kennel/useReducedMotion'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
 import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
 import { createRouteTrainer } from '../route/routeTrainer'
-import { nearTrap, stopCue, trapView, type TrapResult } from '../route/speedTraps'
+import { nearTrap, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
-import { routeBestKey, type Profile, type RouteResult } from './profile'
-import { Banner, Chip, DataRow, Pad, Sheet, StopBlock, glass, type Cell } from './RideHud'
+import { routeBestKey, type Profile, type RouteResult, type TrapSoundSettings } from './profile'
+import { Banner, Chip, DataRow, Pad, Sheet, glass, type Cell } from './RideHud'
 import { driveRideClock } from './rideClock'
 import { demoStep, demoTick } from './routeDemo'
-import { formatKm, formatTime, routeProfile, trapAnnouncement, trapBanner, type TrapTone } from './routeFormat'
+import { formatKm, formatTime, routeProfile } from './routeFormat'
+import { trapCard } from './trapCard'
+import { TrapCardView, useCardCoversCorners } from './TrapCardView'
+import { SpeakerButton } from './TrapSoundControls'
+import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H } from './ui'
 
 /** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
@@ -32,9 +37,7 @@ export type RouteRideEnd = {
   ridingSeconds?: number
 }
 
-const toneColor: Record<TrapTone, string> = { info: color.warning, good: color.connected, bad: color.error }
-
-export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; trainer: PairedTrainer | null; onFinish: (end: RouteRideEnd) => void }) {
+export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; trainer: PairedTrainer | null; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onFinish: (end: RouteRideEnd) => void }) {
   useKeepAwake()
   const host = useRaceHost()
   const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps))
@@ -43,12 +46,16 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const held = useRef({ pedal: false, push: false })
   const [fast, setFastState] = useState(false)
   const fastRef = useRef(false)
-  const reducedMotion = useRef(false)
+  const reduceMotion = useReducedMotion()
+  const reducedMotion = useRef(reduceMotion)
+  reducedMotion.current = reduceMotion
+  const cardCovers = useCardCoversCorners()
   const done = useRef(false)
   const distance = useRef(createRideDistance()).current
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
   const paused = useRef(false)
   const [silent, setSilent] = useState(false)
+  const hearTraps = useTrapSounds(profile, paused.current)
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
 
   const pause = () => {
@@ -66,8 +73,6 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const report = useRef(onFinish)
   report.current = onFinish
   const trackId = layout.id as RaceTrackId
-
-  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then((on) => { reducedMotion.current = on }, () => {}) }, [])
 
   const hold = (input: 'pedal' | 'push', on: boolean) => { held.current = { ...held.current, [input]: on }; render((n) => n + 1) }
   const setFast = (on: boolean) => { fastRef.current = on; setFastState(on) }
@@ -119,6 +124,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
         lapTimes.current.push(at - lapTimes.current.reduce((sum, value) => sum + value, 0))
       }
       sim.current = next
+      hearTraps(next)
       recorder.current?.setDistance(next.meters)
     }
     const stopStep = clock.every(demoTick * 1000, step)
@@ -177,9 +183,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
   const s = sim.current
   const kmh = s.speed * 3.6
   const slope = Math.round(routeSlope(layout, s.meters) * 100)
-  const view = trapView(s)
-  const banner = trapBanner(view)
-  const cue = stopCue(s)
+  const card = trapCard(s)
   const best = profile.routeBests[routeBestKey(layout.id, s.laps)]
   const slowed = fast && nearTrap(s)
   const cells: Cell[] = [
@@ -207,14 +211,12 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
         <Chip>{best === undefined ? 'No best yet' : `Best ${formatTime(best)}`}</Chip>
       </View>
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm, display: card && !paused.current && cardCovers ? 'none' : 'flex' }}>
         <CourseMinimap courseId={trackId} meters={s.meters} />
       </View>
 
-      {/* Read out by a screen reader only when the trap's state changes, not on every tick. */}
-      <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{trapAnnouncement(view)}</Text>
-
-      {cue && !paused.current && <StopBlock cue={cue} kmh={kmh} />}
+      <TrapCardView card={paused.current ? null : card} reducedMotion={reduceMotion} />
+      <SpeakerButton on={profile.trapSounds} onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })} />
 
       {paused.current ? (
         <Sheet>
@@ -224,7 +226,6 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
         </Sheet>
       ) : <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
         {silent && <Banner tint={color.warning}>No data from your trainer.</Banner>}
-        {banner && <Banner tint={toneColor[banner.tone]}>{banner.text}</Banner>}
         {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Pad label="PEDAL" hint="ride 75% FTP · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
           <Pad label="PUSH" hint={`legs ${Math.round(s.legs * 100)}% · P`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />

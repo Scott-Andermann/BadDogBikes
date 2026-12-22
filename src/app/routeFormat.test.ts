@@ -1,5 +1,5 @@
 import type { RouteLayout } from '../race/routes'
-import { bestLine, formatDiff, formatTime, routeProfile, stopText, trapBanner, trapLine } from './routeFormat'
+import { bestLine, formatDiff, formatTime, routeProfile, trapLine } from './routeFormat'
 
 describe('route text', () => {
   it('carries a rounded-up minute and an hour over instead of showing 0:60', () => {
@@ -19,21 +19,6 @@ describe('route text', () => {
     expect(bestLine(700, null, true)).toBe('First finish · now your best')
     expect(bestLine(688, 700, true)).toBe('New best · −0:12 on 11:40')
     expect(bestLine(721, 700, false)).toBe('Best stays 11:40 · +0:21')
-  })
-
-  it('words each trap state, and says nothing when no trap is near', () => {
-    const view = (state: 'none' | 'warn' | 'ready' | 'braking' | 'cleared' | 'busted') => ({ state, targetKmh: 28, metersToCorner: 82, spill: 'spinout' as const })
-    expect(trapBanner(view('warn'))?.text).toBe('Corner ahead · 28 km/h · 80 m')
-    expect(trapBanner(view('ready'))?.text).toBe('Hold 28 km/h or less · 80 m')
-    expect(trapBanner(view('cleared'))?.text).toBe('✓ Cleared')
-    expect(trapBanner(view('busted'))).toEqual({ text: '✕ Too fast · Spinout', tone: 'bad' })
-    expect(trapBanner(view('none'))).toBeNull()
-  })
-
-  it('tells a rider who pedals during a repair to stop, and counts down for one who does not', () => {
-    const repair = { kind: 'repair' as const, issue: 'chain' as const, seconds: 9 }
-    expect(stopText({ ...repair, pedaling: true }, 0)).toMatchObject({ small: 'Dropped chain', big: 'STOP PEDALING', tone: 'bad' })
-    expect(stopText({ ...repair, pedaling: false }, 0)).toMatchObject({ small: 'Dropped chain', big: '9', tone: 'info' })
   })
 })
 

@@ -10,13 +10,16 @@ public class ChaseCamera : MonoBehaviour
     Vector3 velocity;
     float fovVelocity, crowd;
 
-    public void Follow(Pose dog, Vector3 lookAt, float metersPerSecond, bool onShortcut, bool reducedMotion, bool snap, bool ridersBehind = false, float lean = 0f)
+    /// `road` is the Dog's place on its line and `dogAt` is where it really is: a Spill carries it to the roadside.
+    public void Follow(Pose road, Vector3 dogAt, Vector3 lookAt, float metersPerSecond, bool onShortcut, bool reducedMotion, bool snap, bool ridersBehind = false, float lean = 0f)
     {
         // Riders on the Dog's wheel would fill the view, so pull back and look over them.
         crowd = Mathf.MoveTowards(crowd, ridersBehind ? 1f : 0f, snap ? 1f : Time.deltaTime * 0.7f);
         var ease = Mathf.SmoothStep(0f, 1f, crowd);
         float back = this.back + crowdBack * ease, up = this.up + crowdUp * ease;
-        var target = dog.position - dog.rotation * Vector3.forward * back + Vector3.up * up;
+        // Round a hairpin the road ahead is off to the side, and looking there would lose a Dog on the far roadside.
+        lookAt = Vector3.Lerp(lookAt, dogAt + road.rotation * Vector3.forward * 10f, Vector3.Distance(dogAt, road.position));
+        var target = dogAt - road.rotation * Vector3.forward * back + Vector3.up * up;
         if (snap) velocity = Vector3.zero;
         transform.position = snap ? target : Vector3.SmoothDamp(transform.position, target, ref velocity, 0.12f);
         var look = Quaternion.LookRotation((lookAt + Vector3.up * 1.0f) - transform.position, Vector3.up);

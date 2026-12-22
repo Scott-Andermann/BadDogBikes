@@ -319,3 +319,11 @@ describe('the FTP Test highlight', () => {
     expect(restoreProfile({ ftp: 210, ftpSource: 'entered', ftpTested: true }).ftpTested).toBe(true)
   })
 })
+
+describe('Speed Trap sound settings', () => {
+  it('start on, stay as the rider left them, and survive a save with no usable volume', () => {
+    expect(restoreProfile({})).toMatchObject({ trapSounds: true, trapVolume: 0.7 })
+    expect(restoreProfile(JSON.parse(JSON.stringify({ ...newProfile(), trapSounds: false, trapVolume: 0.25 })))).toMatchObject({ trapSounds: false, trapVolume: 0.25 })
+    for (const trapVolume of [null, 'loud', 7, -1] as unknown as number[]) expect(restoreProfile({ trapVolume }).trapVolume).toBe(0.7)
+  })
+})

@@ -19,11 +19,15 @@ They follow tests of a Wahoo KICKR CORE in the wattsUp project (`docs/research/f
 
 This is one belt-driven trainer, and 15% is extrapolated from 6%. Other trainers will differ.
 
-A banner hangs over each corner's entry with the target on it. It is dim until the warning, amber while the rider is too fast, flashing red once they have to stop pedaling (steady red with Reduce Motion), and green once they are slow enough. Riding under it sets off a green burst for a cleared trap or a red one for a Spill. The app sends each rider's Spill and the banner state. Unity draws the poses and uses gentler movement with Reduce Motion.
+A banner hangs over each corner's entry with the target on it. It is dim until the warning, amber while the rider is too fast, flashing red once they have to stop pedaling (steady red with Reduce Motion), and green once they are slow enough. Beside the number, a symbol says the same without color: down arrows, a square, a check mark, or a cross after a Spill. Only the frame and the number flash. Riding under it sets off a green burst for a cleared trap or a red one for a Spill. The app sends each rider's Spill and the banner state. Unity draws the poses and uses gentler movement with Reduce Motion.
 
-Spinouts and wipeouts turn into the bend and slide toward its outside shoulder. Each Spill keeps the corner that started it, so the pose keeps its direction as the rider slides.
+Spinouts and wipeouts turn into the bend and slide toward its outside shoulder. Each Spill keeps the corner that started it, so the pose keeps its direction as the rider slides. The camera follows the Dog to the roadside and looks along the road from there. It used to follow the road, and lost the Dog for about 2 s on Sizzle's tightest corner.
 
-The braking point moves with the rider's speed, so it can't be painted on the road. A block in the middle of the screen counts down the last five seconds to it, then says to stop pedaling (`stopCue`). It is visual only: the phone is on the bike, where a buzz would not be felt.
+The braking point moves with the rider's speed, so it can't be painted on the road. One card high on the screen, near the road ahead, carries the whole trap: the warning with the target speed, the last five seconds to the braking point, "stop pedaling", and that the rider is slow enough (`trapCard`). Each has its own words, symbol and color. The result gets its own badge under the card, so it never hides the warning for a trap close behind. On a phone held upright the card covers the panels in the top corners while it shows.
+
+A buzz would not be felt, as the phone is on the bike, so sounds say it too (`trapCues`). Each of the rider's traps has one sound when its warning starts and one for the result; the warning is softer when the rider is already slow enough. A trap the rider slides through during a Spill has only the result. Rivals make no sound. The sounds mix with the rider's music and follow the iPhone's Silent Mode. The speaker button on the ride screen mutes them, and Settings has the volume. A sound that can't play at its moment, during a pause or a phone call, is dropped, not saved up.
+
+While voice commands listen, iOS lets sound through in Silent Mode. The app then checks Silent Mode itself by timing a silent system sound (`modules/silent-mode`), since iOS has no call that tells it. The speaker button is the sure way to mute.
 
 ## Racing on a Route
 

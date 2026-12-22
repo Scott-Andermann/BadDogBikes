@@ -358,7 +358,7 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind, dogDown ? 0f : lean);
+        cam.Follow(pose, steered.position, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind, dogDown ? 0f : lean);
         sky.position = cam.transform.position;
         snapCamera = false;
         lastDogMain = f.dogMeters;

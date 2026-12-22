@@ -38,6 +38,9 @@ export type Profile = {
   riderKg: number
   /** Play cards in a Race by voice. */
   voiceCards: boolean
+  trapSounds: boolean
+  /** How loud the Speed Trap sounds are, above 0 and up to 1. */
+  trapVolume: number
   lapTimeDisplay: LapTimeDisplay
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
@@ -61,9 +64,13 @@ export const newProfile = (): Profile => ({
   ftpTested: false,
   riderKg: 75,
   voiceCards: false,
+  trapSounds: true,
+  trapVolume: 0.7,
   lapTimeDisplay: 'all',
   routeBests: {},
 })
+
+export type TrapSoundSettings = Pick<Profile, 'trapSounds' | 'trapVolume'>
 
 export const ftpNote = ({ ftpTested, ftpSource }: Pick<Profile, 'ftpTested' | 'ftpSource'>): string =>
   ftpSource === 'tested' ? 'From your FTP Test' : `${ftpSource === 'estimated' ? 'Estimated from weight' : 'Entered by hand'}${ftpTested ? '' : ', not tested yet'}`
@@ -116,6 +123,8 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
     chain: rest.chain ? restoreChain(rest.chain) : fresh.chain,
     chainGoal: validChainGoal(rest.chainGoal) ? rest.chainGoal : fresh.chainGoal,
     ftpTested: rest.ftpTested === true || rest.ftpSource === 'tested',
+    trapSounds: rest.trapSounds !== false,
+    trapVolume: typeof rest.trapVolume === 'number' && rest.trapVolume > 0 && rest.trapVolume <= 1 ? rest.trapVolume : fresh.trapVolume,
     lapTimeDisplay: rest.lapTimeDisplay === 'personalBest' || rest.lapTimeDisplay === 'off'
       ? rest.lapTimeDisplay
       : fresh.lapTimeDisplay,
