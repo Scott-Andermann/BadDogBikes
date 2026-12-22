@@ -17,6 +17,10 @@ public class RouteScenery : MonoBehaviour
     /// Scenery beside the road keeps this far back from a Speed Trap, so its signs are in plain view while the rider slows.
     public const float TrapSight = 32f;
     const float CrowdSight = 90f;
+    /// A Route longer than this builds its roadside around the rider. All of it at once would be too much for a phone.
+    public const float LongMeters = 4000f;
+    /// Moving farther than this between two frames is a jump, not riding.
+    const float Jump = 30f;
 
     static readonly Color32 Joint = Hex(0x463F68);
     public static Color32 Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
@@ -34,12 +38,23 @@ public class RouteScenery : MonoBehaviour
     public Material Solid { get; private set; }
     public Material Glow { get; private set; }
     public Transform LandmarkGroup { get; private set; }
+    /// Whether the roadside is built around the rider.
+    public bool Long { get; private set; }
+    /// The places along the lap where something stands beside the road.
+    public float[] Joints { get; private set; }
 
     /// Groups that Reduce Motion hides.
     readonly List<GameObject> moving = new();
     readonly List<Crowd> crowds = new();
     readonly List<Material> materials = new();
-    readonly List<Mesh> meshes = new();
+    readonly HashSet<Mesh> meshes = new();
+
+    SceneryTheme theme;
+    SceneryStretches stretches; // these four are for a long Route only
+    Transform jointGroup;
+    readonly Dictionary<int, List<GameObject>> built = new();
+    List<GameObject> building; // what the stretch being built is made of
+    Vector2? rider; // where the rider was in the last frame
 
     /// A settings file, or null when there is none or it can't be read.
     public static Settings Read(string json)
@@ -80,10 +95,59 @@ public class RouteScenery : MonoBehaviour
         scenery.Solid = scenery.Paint(0f);
         scenery.Glow = scenery.Paint(2f);
         scenery.LandmarkGroup = scenery.Group("landmarks").transform;
-        theme.Dress(scenery, spacing);
-        var joints = scenery.Group("joints").transform;
-        if (spacing > 0f) scenery.AddJoints(joints, spacing);
+        scenery.theme = theme;
+        scenery.Joints = spacing > 0f ? JointMeters(track, spacing) : new float[0];
+        scenery.Long = spacing > 0f && track.Main.Length > LongMeters && theme.ByStretch;
+        theme.Dress(scenery, scenery.Long ? 0f : spacing);
+        scenery.jointGroup = scenery.Group("joints").transform;
+        if (scenery.Long) scenery.stretches = new SceneryStretches(track, scenery.Joints);
+        else
+            foreach (var stretch in scenery.Joints.GroupBy(m => (int)(m / ChunkMeters))) scenery.AddJoints(stretch);
         return scenery;
+    }
+
+    /// Builds what the rider is coming up to and drops what they have left behind.
+    void Follow(float meters)
+    {
+        if (!float.IsFinite(meters)) return;
+        var here = SceneryStretches.Flat(Track.Main.PoseAt(meters).position);
+        // One stretch a frame keeps riding smooth. After a jump everything in view is missing, so it can't wait.
+        var jumped = rider == null || Vector2.Distance(rider.Value, here) > Jump;
+        rider = here;
+        Stretch? nearest = null;
+        var least = SceneryStretches.Build;
+        foreach (var stretch in stretches.All)
+        {
+            var away = stretches.Away(stretch, here);
+            if (built.ContainsKey(stretch.Index))
+            {
+                if (away > SceneryStretches.Drop) DropStretch(stretch.Index);
+            }
+            else if (jumped && away <= SceneryStretches.Build) BuildStretch(stretch);
+            else if (away <= least) (nearest, least) = (stretch, away);
+        }
+        if (nearest is { } next) BuildStretch(next);
+    }
+
+    void BuildStretch(Stretch stretch)
+    {
+        built[stretch.Index] = building = new List<GameObject>();
+        theme.DressStretch(this, stretch);
+        AddJoints(Joints[stretch.FirstJoint..stretch.EndJoint]);
+        building = null;
+    }
+
+    void DropStretch(int index)
+    {
+        foreach (var part in built[index])
+        {
+            // Destroying an object leaves its mesh in memory, and a ride can last for hours.
+            var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+            meshes.Remove(mesh);
+            Remove(mesh);
+            Remove(part);
+        }
+        built.Remove(index);
     }
 
     /// Evenly spaced places along the lap, as near to `spacing` apart as a whole number of them allows.
@@ -120,8 +184,12 @@ public class RouteScenery : MonoBehaviour
         return group;
     }
 
-    public void Add(SceneryMesh shape, string name, Transform parent, Material material) =>
-        meshes.Add(shape.Build(name, parent, material).GetComponent<MeshFilter>().sharedMesh);
+    public void Add(SceneryMesh shape, string name, Transform parent, Material material)
+    {
+        var made = shape.Build(name, parent, material);
+        meshes.Add(made.GetComponent<MeshFilter>().sharedMesh);
+        building?.Add(made);
+    }
 
     Material Paint(float emission)
     {
@@ -132,19 +200,16 @@ public class RouteScenery : MonoBehaviour
         return paint;
     }
 
-    void AddJoints(Transform parent, float spacing)
+    void AddJoints(IEnumerable<float> places)
     {
         var half = Track.WidthMeters / 2f - 0.42f; // inside the painted edge lines
-        foreach (var stretch in JointMeters(Track, spacing).GroupBy(m => (int)(m / ChunkMeters)))
+        var mesh = new SceneryMesh();
+        foreach (var m in places)
         {
-            var mesh = new SceneryMesh();
-            foreach (var m in stretch)
-            {
-                Vector3 P(float along, float across) => RaceTrack.Offset(Track.Main.PoseAt(m + along), across).position + Vector3.up * 0.045f;
-                mesh.Quad(P(-0.07f, -half), P(0.07f, -half), P(0.07f, half), P(-0.07f, half), Joint);
-            }
-            Add(mesh, "joints", parent, Solid);
+            Vector3 P(float along, float across) => RaceTrack.Offset(Track.Main.PoseAt(m + along), across).position + Vector3.up * 0.045f;
+            mesh.Quad(P(-0.07f, -half), P(0.07f, -half), P(0.07f, half), P(-0.07f, half), Joint);
         }
+        Add(mesh, "joints", jointGroup, Solid);
     }
 
     /// Dogs behind boards along `mark`, only there while the rider is close enough to see them.
@@ -227,6 +292,7 @@ public class RouteScenery : MonoBehaviour
     /// `meters` is where the Dog is.
     public void Step(float meters, bool reducedMotion)
     {
+        if (Long) Follow(meters);
         foreach (var group in moving) group.SetActive(!reducedMotion);
         foreach (var crowd in crowds)
         {

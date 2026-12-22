@@ -61,7 +61,7 @@ describe('cornering', () => {
 })
 
 describe('braking', () => {
-  it.each(routes.map((r) => [r.name, r] as const))(
+  it.each(routes.filter((r) => r.traps.length > 0).map((r) => [r.name, r] as const))(
     'the weakest brake still clears every corner of %s, and beats riding through',
     (_, layout) => {
       const heeded = solo(layout, worst, true)

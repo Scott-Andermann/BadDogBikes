@@ -22,5 +22,11 @@
     "name": "Summit Speedway",
     "folder": "route-summit-speedway/v1",
     "theme": "blue-hour"
+  },
+  {
+    "id": "route-barricade",
+    "name": "Barricade",
+    "folder": "route-barricade/v1",
+    "theme": "blue-hour"
   }
 ]

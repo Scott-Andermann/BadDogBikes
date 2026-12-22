@@ -231,7 +231,7 @@ public class RideExcitementTests
     });
 
     /// Fails if any part of the scenery, sampled along every edge and across every face, is where riders or the camera go.
-    static void AssertClear(RaceTrack track, Component scenery)
+    internal static void AssertClear(RaceTrack track, Component scenery)
     {
         var half = track.WidthMeters / 2f;
         (int, int) Cell(Vector3 p) => (Mathf.FloorToInt(p.x / half), Mathf.FloorToInt(p.z / half));

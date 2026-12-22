@@ -29,7 +29,8 @@ def make_gpx(path, name='Hairpin Hill'):
             samples.append((x, y, z))
 
     ride(400, .045)
-    ride(1040, .122)
+    for length, slope in [(440, .073), (160, .02), (140, .135), (100, .015), (200, .073)]:  # one short, steep hill in a steady climb
+        ride(length, slope)
     ride(210, .017, 70)
     for radius, sense, slope in [(30, 1, -.09), (23, -1, -.095), (35, 1, -.10)]:
         ride(540, slope)
