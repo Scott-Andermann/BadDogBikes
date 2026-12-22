@@ -47,3 +47,19 @@ iOS Ride journeys are blocked on Unity's iOS Build Support, which builds the `Un
 - Shortcuts and Autopilot, and a pause in the middle of a Shortcut.
 - Trainer disconnect: the Ride pauses, and Resume waits for the trainer.
 - Upgrade choice in Recovery, and the next Depth after a Boss win.
+
+## Browser journeys (#91)
+
+Desktop Chrome is supported ([ADR 0010](../../../../docs/adr/0010-support-desktop-chrome.md)). These need no simulator and no Metro session: export with `npx expo export --platform web`, serve the folder on `localhost`, and drive Chrome with a **new temporary profile**, never the rider's own, because their progress lives in it. Use a 1440 × 900 window. Build Unity first (`docs/unity-build.md`, Web), or every Ride is drawn in 2D.
+
+| Journey                                 | Issue | What must be true                                                                                                                                                                                                                                                                      |
+| --------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pairing with a fake Web Bluetooth**   | #93   | One pick connects. Closing the picker changes nothing. "My trainer isn't listed" offers every device. A dropout pauses the Ride, and Resume works once the trainer is back. The last command is a flat road. After a reload it reconnects, or asks to pair again without `getDevices`. |
+| **FIT download**                        | #95   | A finished and a Forfeited Training Ride each download a valid file from the summary and, after a reload, from Ride history.                                                                                                                                                           |
+| **Backup and restore**                  | #98   | Download, clear site data, restore: Rep, Rig, FTP, Depth, Chain and every Ride value match. Declining, and a damaged file, change nothing. The same file can be chosen twice.                                                                                                          |
+| **3D loading**                          | #97   | Progress moves on a slow link. Blocked, stalled and wrongly cached files each give a reason, and "Try 3D again" recovers without a reload or losing progress.                                                                                                                          |
+| **No Bluetooth**                        | #97   | Without Web Bluetooth, Settings says why and what to do, and a Ride works on the pads. Turning Bluetooth on clears the message.                                                                                                                                                        |
+| **Home to summary, with keyboard only** | #97   | Home, setup, Ride and summary work with the keyboard. Every working key is named on screen, and nothing is cut off.                                                                                                                                                                    |
+| **Real trainer and strap**              | #94   | Needs a person and hardware. A fake device cannot show that resistance is felt.                                                                                                                                                                                                        |
+
+Compare restored Rides by value, not as text: a restore may save the fields in another order.
