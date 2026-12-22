@@ -68,7 +68,7 @@ Once around a Route that is a loop, from the finish line banner back to it. Each
 A timed Ride on a Route. The rider sets the effort and the clock runs until the finish line.
 
 **Scenery**:
-The themed roadside and landmarks on a Route: woods, race night, Drive-In Dusk or Low Tide. The last two have their own sky and ground, and Low Tide has the sea on one side of the road. It decorates only; speed and Speed Traps don't depend on it.
+The themed roadside and landmarks on a Route: woods, race night, Drive-In Dusk, Low Tide or Hothouse. The last three have their own sky and ground, and Low Tide has the sea on one side of the road. It decorates only; speed and Speed Traps don't depend on it.
 
 **Speed Trap**:
 A sharp corner with a target speed. Only the speed at the corner's entry counts. More than 1 km/h over the target risks a Spill: the faster, the likelier, and certain from 16 km/h over.

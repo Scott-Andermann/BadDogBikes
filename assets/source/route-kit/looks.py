@@ -53,6 +53,29 @@ LOOKS = {
         'pillar': 'E6E2D8', 'start': '35B8C8', 'finish': 'F0708E',
         'beside': 'tufts', 'farther': 'coast',
     },
+    'hothouse': {
+        'sky': {
+            # Near-black green. The band at the horizon is the haze Unity fogs the jungle into (RaceTheme).
+            'bands': ((-34, '06130F'), (-8, '0A201A'), (-3, '10302A'), (2.5, '12332D'), (5, '102D29'), (8, '0E2825'),
+                      (12, '0C2221'), (17, '0A1C1D'), (24, '081619'), (34, '061114'), (50, '040D11'), (90, '03090D')),
+            # A red glow behind the volcano: azimuth, elevation, half width, half height (degrees), color and strength.
+            'glow': (-8, 8, 62, 30, '7A2420', .85),
+            'stars': ('9FC9BC', 'DDF5EA', '6F9C92'),
+            # The big cone on the horizon: azimuth, the height of its rim, lit and shaded rock, lava and its hot middle.
+            'volcano': {'azimuth': -8, 'peak': 19, 'rock': ('37202C', '251522'), 'lava': ('F0602C', 'FFC24A'),
+                        'smoke': ('5E2A2A', '45232A', '2E1E24')},
+            'headlands': (('0C261F', 17, 1.2, 3.4), ('081C17', 14, .4, 2.2)),  # the jungle's canopy, far to near
+        },
+        'ground': ('1F5C40', '23664A', '1B5138', '286E4B'),
+        # Higher up the ground darkens and turns to rock: from this share of the climb, these colors.
+        'summit': ((.45, ('1C4C39', '204F3A', '184333', '245540')), (.72, ('2E4238', '34403A', '293A33', '3D4038')),
+                   (.86, ('4A3B46', '54424A', '41353F', '5C4548'))),
+        'blend': True,  # the laps of a spiral lie far apart in height: slope the ground from one to the next
+        'cliffs': ('2C6A48', '183A2C', '132E24'),
+        'edge': '4FF0B4', 'lit_edge': True, 'bank': '122A22', 'lane': '3F9A82', 'joint': '463F68',
+        'pillar': '4C5E54', 'start': '62E6F2', 'finish': 'FF9A3C',
+        'beside': 'lava_rocks', 'farther': 'jungle',
+    },
 }
 
 # A scenery settings file's `theme`: the look it takes, and what stands `farther` out, the one thing a theme can change in it.
@@ -61,6 +84,7 @@ THEMES = {
     'race-night': ('blue-hour', {'farther': 'buildings'}),
     'drive-in': ('drive-in', {}),
     'low-tide': ('low-tide', {}),
+    'hothouse': ('hothouse', {}),
 }
 # Themes whose settings have to say which side of the road the `sea` is on, and the sides there are. No others may.
 SEA_THEMES = ('low-tide',)

@@ -1,0 +1,18 @@
+{
+  "id": "route-caldera",
+  "loop": false,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "hothouse",
+  "triangles": 92914,
+  "tiles": 92,
+  "skyTriangles": 3835,
+  "lengthMeters": 6531.459332765434,
+  "climbMeters": 297.95888875733215,
+  "traps": 4,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

@@ -342,16 +342,6 @@ public class DriveInTheme : SceneryTheme
         Face(P(slices, far, -RouteScenery.Deep), P(slices, far, top), P(slices, near, top), P(slices, near, -RouteScenery.Deep), GravelDark);
     }
 
-    /// A picture of a bone, facing `at`'s forward.
-    static void AddBone(SceneryMesh mesh, Pose at, Vector3 centre, float length, Color32 color)
-    {
-        var knob = length * 0.15f;
-        mesh.Box(at, centre, new Vector3(length * 0.66f, knob * 1.15f, 0.04f), color);
-        foreach (var x in new[] { -1f, 1f })
-            foreach (var y in new[] { -1f, 1f })
-                mesh.Disc(at, centre + new Vector3(x * length * 0.36f, y * knob * 0.75f, 0.03f + 0.002f * y), knob, 10, color);
-    }
-
     /// A drive-in: the screen angled toward the oncoming rider, showing a bone, with cars parked to watch it.
     void AddMovieScreen(RouteScenery s, RouteScenery.Landmark mark)
     {

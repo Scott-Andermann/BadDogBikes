@@ -52,5 +52,11 @@
     "name": "Lighthouse Road",
     "folder": "route-lighthouse-road/v1",
     "theme": "low-tide"
+  },
+  {
+    "id": "route-caldera",
+    "name": "Caldera",
+    "folder": "route-caldera/v1",
+    "theme": "hothouse"
   }
 ]

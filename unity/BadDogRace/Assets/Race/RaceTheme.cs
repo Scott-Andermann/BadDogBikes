@@ -30,6 +30,11 @@ public struct RaceTheme
             fog = Hex("#EDD3C2"), ambient = new Color(0.7f, 0.72f, 0.82f), sun = new Color(1f, 0.95f, 0.86f),
             gate = Hex("#FF9E6A"), fogStart = 130f, fogEnd = 315f, bloom = 0.7f,
         },
+        "hothouse" => new RaceTheme // midnight: the fog is the sky's dark green at the horizon, and a greenish moon lights the jungle
+        {
+            fog = Hex("#13352F"), ambient = new Color(0.3f, 0.46f, 0.46f), sun = new Color(0.86f, 1f, 0.96f),
+            gate = Hex("#4FF0B4"), fogStart = 90f, fogEnd = 360f, bloom = 1.6f,
+        },
         _ => new RaceTheme
         {
             fog = Hex("#36224A"), ambient = new Color(0.35f, 0.3f, 0.5f), sun = new Color(1f, 0.78f, 0.62f),

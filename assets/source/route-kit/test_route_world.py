@@ -79,6 +79,29 @@ class RouteWorldTests(unittest.TestCase):
             self.assertTrue(world.triangles() and make_sky(name).triangles(), name)
 
 
+@unittest.skipUnless(bpy, 'requires Blender')
+class LapGroundTests(unittest.TestCase):
+    """A spiral's laps lie tens of meters apart in height, which the nearest road's height turns into sheer steps."""
+
+    def test_ground_between_laps_slopes_from_one_to_the_other_and_stays_close_under_the_road(self):
+        # Out, up and back 155 m to one side, climbing all the way.
+        line = clean_line([Planned([Fix(0, 0, 100), Fix(0, .0054, 160), Fix(.0014, .0054, 180), Fix(.0014, 0, 240)])])
+        world = RouteWorld(dict(points=line.points, stations=line.stations, drawn=line.drawn, traps=[],
+                                theme='hothouse', widthMeters=9))
+        ground, grid = world.terrain.heights, world.terrain.grid
+        steepest = max(abs(ground[x, y] - ground[near]) / grid for x, y in ground
+                       for near in ((x + 1, y), (x, y + 1)) if near in ground)
+        self.assertLess(steepest, 1.4)
+        for meters in range(20, int(line.length) - 20, 10):
+            for across in (-world.half - 2, world.half + 2):
+                x, y, z = world.surface(meters, across)
+                if side_of(world, Vector((x, y)))[1] < abs(across) - .5:
+                    continue  # inside a bend, where another part of the road is nearer
+                self.assertGreater(world.terrain.at(Vector((x, y))), z - 1.8, f'the road stands on a ledge at {meters} m')
+                self.assertLess(world.terrain.at(Vector((x, y))), z, f'ground over the road at {meters} m')
+        world.check_ground()
+
+
 def side_of(world, point):
     """1 when `point` is to the right of its nearest road, -1 to the left, and how far from it."""
     _, index, distance = world.road.find((point.x, point.y, 0))

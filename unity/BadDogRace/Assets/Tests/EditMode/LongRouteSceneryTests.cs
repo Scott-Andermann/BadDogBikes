@@ -81,6 +81,7 @@ public class LongRouteSceneryTests
     [TestCase("route-barricade")]
     [TestCase("route-rattlesnake")]
     [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void EveryRoadInViewHasPosts(string route) => On(route, (track, scenery) =>
     {
         // Twice round a loop; a one-way Route is ridden once, to the finish.
@@ -95,6 +96,7 @@ public class LongRouteSceneryTests
     [TestCase("route-barricade")]
     [TestCase("route-rattlesnake")]
     [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void AJumpLeavesNoBareRoad(string route) => On(route, (track, scenery) =>
     {
         scenery.Step(100f, false);
@@ -120,6 +122,7 @@ public class LongRouteSceneryTests
     [TestCase("route-barricade")]
     [TestCase("route-rattlesnake")]
     [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void ALongRideStaysInBudgetAndFreesWhatItLeaves(string route) => On(route, (track, scenery) =>
     {
         int Meshes() => Resources.FindObjectsOfTypeAll<Mesh>().Length;
@@ -168,6 +171,7 @@ public class LongRouteSceneryTests
     [TestCase("route-barricade")]
     [TestCase("route-rattlesnake")]
     [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void TheRoadsideLeavesRoomForRidersAndTheCamera(string route) => On(route, (track, scenery) =>
     {
         foreach (var meters in new[] { 0f, 1100f, 2200f, 3300f })
