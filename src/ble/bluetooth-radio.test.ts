@@ -32,6 +32,7 @@ function fakeCharacteristic(uuid: string, properties: Record<string, boolean>, v
     events,
     addEventListener: events.add,
     removeEventListener: events.remove,
+    stopNotifications: jest.fn(async () => {}),
     startNotifications: jest.fn(async () => {
       steps.push(`notify ${uuid}`)
     }),
@@ -388,5 +389,126 @@ describe('a heart rate strap', () => {
     await Promise.resolve()
     device.finishConnect()
     await expect(opening).rejects.toThrow(/heart rate/i)
+  })
+})
+
+describe('a trainer that is also the heart rate strap', () => {
+  async function dual(hrService = true) {
+    const data = fakeCharacteristic(bikeData, { notify: true })
+    const control = fakeCharacteristic(controlPoint, { indicate: true, write: true })
+    const features = fakeCharacteristic(feature, { read: true }, view(goodFeature, 3))
+    const reading = fakeCharacteristic(measurement, { notify: true })
+    const device = fakeDevice('dual', 'Kickr', {
+      [ftms]: [data.characteristic, control.characteristic, features.characteristic],
+      ...(hrService ? { [heartRate]: [reading.characteristic] } : {}),
+    })
+    install({ requestDevice: async () => device })
+    const radio = createWebTrainerRadio()
+    const [picked] = await radio.scan('trainer')
+    const id = picked!.id
+    const tick = async () => {
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    }
+    const openTrainer = async () => {
+      const events = handlers()
+      const opening = radio.openTrainer(id, new AbortController().signal, events)
+      await tick()
+      device.finishConnect()
+      return { events, trainer: await opening }
+    }
+    const openStrap = async (signal = new AbortController().signal) => {
+      const events = { data: jest.fn(), lost: jest.fn() }
+      const opening = radio.openHeartRate(id, signal, events)
+      await tick()
+      device.finishConnect()
+      return { events, close: await opening }
+    }
+    return {
+      radio,
+      id,
+      device,
+      data: data.characteristic,
+      reading: reading.characteristic,
+      openTrainer,
+      openStrap,
+      tick,
+    }
+  }
+
+  test('letting go of the strap leaves the trainer connected and receiving', async () => {
+    const { device, data, reading, openTrainer, openStrap } = await dual()
+    const { events } = await openTrainer()
+    const strap = await openStrap()
+    device.gatt.disconnect.mockClear()
+
+    await strap.close()
+    expect(device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(device.gatt.connected).toBe(true)
+    expect(reading.stopNotifications).toHaveBeenCalled()
+    expect(reading.events.count()).toBe(0)
+    data.push([0x44, 0x00, 0x10, 0x20])
+    expect(events.data).toHaveBeenCalledTimes(1)
+  })
+
+  test('a strap setup that fails leaves the trainer connected', async () => {
+    const { device, openTrainer, openStrap } = await dual(false)
+    await openTrainer()
+    device.gatt.disconnect.mockClear()
+    await expect(openStrap()).rejects.toThrow(/heart rate/i)
+    expect(device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(device.gatt.connected).toBe(true)
+  })
+
+  test('a strap that is cancelled, then connects late, leaves the trainer connected', async () => {
+    const { radio, id, device, openTrainer, tick } = await dual()
+    await openTrainer()
+    const abort = new AbortController()
+    const opening = radio.openHeartRate(id, abort.signal, { data: jest.fn(), lost: jest.fn() })
+    await tick()
+    abort.abort()
+    await expect(opening).rejects.toThrow(/cancel/i)
+    device.gatt.disconnect.mockClear()
+    device.finishConnect(1)
+    await tick()
+    expect(device.gatt.disconnect).not.toHaveBeenCalled()
+  })
+
+  test('closing the trainer leaves the strap connected, and the last one out lets go', async () => {
+    const { device, data, reading, openTrainer, openStrap } = await dual()
+    const { events, trainer } = await openTrainer()
+    const strap = await openStrap()
+    device.gatt.disconnect.mockClear()
+
+    await trainer.close()
+    expect(device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(data.stopNotifications).toHaveBeenCalled()
+    expect(data.events.count()).toBe(0)
+    reading.push([0x00, 80])
+    expect(strap.events.data).toHaveBeenCalledWith(80)
+    expect(events.lost).not.toHaveBeenCalled()
+
+    await strap.close()
+    expect(device.gatt.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  test('after a dropout both are told, and the strap letting go cannot cut the trainer that reconnected', async () => {
+    const { radio, id, device, openTrainer, openStrap, tick } = await dual()
+    const first = await openTrainer()
+    const strap = await openStrap()
+    device.dropLink()
+    expect(first.events.lost).toHaveBeenCalledTimes(1)
+    expect(strap.events.lost).toHaveBeenCalledTimes(1)
+
+    await first.trainer.close()
+    const events = handlers()
+    const reopening = radio.openTrainer(id, new AbortController().signal, events)
+    await tick()
+    device.finishConnect()
+    await reopening
+    device.gatt.disconnect.mockClear()
+
+    await strap.close()
+    expect(device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(device.gatt.connected).toBe(true)
   })
 })

@@ -25,6 +25,7 @@ type Characteristic = {
   addEventListener(type: 'characteristicvaluechanged', listener: Listener): void
   removeEventListener(type: 'characteristicvaluechanged', listener: Listener): void
   startNotifications(): Promise<unknown>
+  stopNotifications(): Promise<unknown>
   readValue(): Promise<DataView>
   writeValueWithResponse(bytes: Uint8Array): Promise<void>
   uuid: string
@@ -81,8 +82,8 @@ function pickerError(reason: unknown): Error {
 
 export function createWebTrainerRadio(): TrainerRadio {
   const devices = new Map<string, WebDevice>()
-  /** The newest attempt on each device. An older one must not cut its link. */
-  const newest = new Map<string, symbol>()
+  /** Live attempts on each device, trainer and strap alike: they share one GATT link. */
+  const users = new Map<string, Set<symbol>>()
 
   type Setup = {
     server: Server
@@ -103,8 +104,9 @@ export function createWebTrainerRadio(): TrainerRadio {
     if (signal.aborted) throw new Error('Bluetooth operation cancelled.')
 
     const attempt = Symbol(id)
-    newest.set(id, attempt)
-    const superseded = () => newest.get(id) !== attempt
+    if (!users.has(id)) users.set(id, new Set())
+    users.get(id)!.add(attempt)
+    const watched: Characteristic[] = []
     let closed = false
     let ready = false
     let reported = false
@@ -122,7 +124,13 @@ export function createWebTrainerRadio(): TrainerRadio {
         clearTimeout(timer)
         signal.removeEventListener('abort', cancel)
         removers.splice(0).forEach((remove) => remove())
-        if (!superseded()) gatt!.disconnect()
+        users.get(id)!.delete(attempt)
+        if (users.get(id)!.size === 0) gatt!.disconnect()
+        // The link stays up for the others, so stop what this attempt started.
+        else
+          watched.forEach((characteristic) => {
+            characteristic.stopNotifications().catch(() => {})
+          })
       }
       return Promise.resolve()
     }
@@ -145,6 +153,7 @@ export function createWebTrainerRadio(): TrainerRadio {
         if (!closed) handler(event)
       }
       characteristic.addEventListener('characteristicvaluechanged', listener)
+      watched.push(characteristic)
       removers.push(() =>
         characteristic.removeEventListener('characteristicvaluechanged', listener),
       )
@@ -162,7 +171,7 @@ export function createWebTrainerRadio(): TrainerRadio {
       // Chrome has no timeout of its own. A connect that lands after we gave up must not stay open.
       connecting.then(
         () => {
-          if (closed && !superseded()) gatt.disconnect()
+          if (closed && users.get(id)!.size === 0) gatt.disconnect()
         },
         () => {},
       )
