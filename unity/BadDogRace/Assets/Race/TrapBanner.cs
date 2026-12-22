@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// An arch over a corner's entry showing the rider's target for the Speed Trap. It lights amber on the way in, flashes
-/// red while the rider has to be off the pedals, turns green once they are slow enough, and bursts green or red as they ride under it. The app decides which (src/route/speedTraps.ts).
+/// red while the rider has to be off the pedals, turns green once they are slow enough, and bursts green or red as they ride under it.
+/// A symbol on both sides of the number says the same without color: down arrows, a square, a check mark and a cross. The app decides which (src/route/speedTraps.ts).
 public class TrapBanner : MonoBehaviour
 {
     [Serializable] class Trap { public float cornerMeters, targetKmh; }
@@ -23,8 +24,11 @@ public class TrapBanner : MonoBehaviour
     public int Kmh { get; private set; }
     Look look;
     MeshRenderer lights;
+    readonly Dictionary<string, MeshRenderer> symbols = new();
     string state;
-    bool flashing;
+    bool reducedMotion;
+    /// Only the frame and the number flash. The symbol stays lit.
+    public bool Flashing => state == "stop" && !reducedMotion;
     /// Flashes a second: easy to notice, and well under the three that can trigger seizures.
     const float FlashRate = 2f;
 
@@ -79,6 +83,7 @@ public class TrapBanner : MonoBehaviour
 
         Part(banner.transform, "frame", dark, frame);
         banner.lights = Part(banner.transform, "lights", lit, look.unlit);
+        banner.BuildSymbols();
         return banner;
     }
 
@@ -101,9 +106,39 @@ public class TrapBanner : MonoBehaviour
         }
     }
 
+    void BuildSymbols()
+    {
+        static Vector2 At(float x, float y) => new(x, y);
+        symbols["slow"] = Symbol("symbol-slow", look.amber, new[] { At(-0.4f, 0.4f), At(0f, 0.05f), At(0.4f, 0.4f) }, new[] { At(-0.4f, 0f), At(0f, -0.35f), At(0.4f, 0f) });
+        symbols["stop"] = Symbol("symbol-stop", look.red);
+        symbols["ready"] = symbols["cleared"] = Symbol("symbol-check", look.green, new[] { At(-0.42f, 0f), At(-0.12f, -0.34f), At(0.44f, 0.38f) });
+        symbols["busted"] = Symbol("symbol-cross", look.red, new[] { At(-0.36f, 0.36f), At(0.36f, -0.36f) }, new[] { At(-0.36f, -0.36f), At(0.36f, 0.36f) });
+    }
+
+    /// Strokes through the given points on both sides of the number, or a filled square without any.
+    MeshRenderer Symbol(string name, Material material, params Vector2[][] strokes)
+    {
+        var boxes = new List<CombineInstance>();
+        foreach (var x in new[] { -1.45f, 1.45f })
+        {
+            var centre = new Vector3(x, (Low + High) / 2f, -0.14f);
+            if (strokes.Length == 0) Box(boxes, centre, new Vector3(0.78f, 0.78f, 0.1f));
+            foreach (var stroke in strokes)
+                for (var i = 0; i + 1 < stroke.Length; i++)
+                {
+                    var along = stroke[i + 1] - stroke[i];
+                    var turn = Quaternion.Euler(0f, 0f, Mathf.Atan2(along.y, along.x) * Mathf.Rad2Deg);
+                    Box(boxes, centre + (Vector3)((stroke[i] + stroke[i + 1]) / 2f), new Vector3(along.magnitude + 0.16f, 0.2f, 0.1f), turn);
+                }
+        }
+        var part = Part(transform, name, boxes, material);
+        part.enabled = false;
+        return part;
+    }
+
     static Mesh cube;
 
-    static void Box(List<CombineInstance> into, Vector3 centre, Vector3 size)
+    static void Box(List<CombineInstance> into, Vector3 centre, Vector3 size, Quaternion? turn = null)
     {
         if (!cube)
         {
@@ -111,7 +146,7 @@ public class TrapBanner : MonoBehaviour
             cube = source.GetComponent<MeshFilter>().sharedMesh;
             if (Application.isPlaying) Destroy(source); else DestroyImmediate(source);
         }
-        into.Add(new CombineInstance { mesh = cube, transform = Matrix4x4.TRS(centre, Quaternion.identity, size) });
+        into.Add(new CombineInstance { mesh = cube, transform = Matrix4x4.TRS(centre, turn ?? Quaternion.identity, size) });
     }
 
     static MeshRenderer Part(Transform parent, string name, List<CombineInstance> boxes, Material material)
@@ -134,11 +169,14 @@ public class TrapBanner : MonoBehaviour
     /// `next` is the app's state for this trap, or null when it is unlit.
     public void Show(string next, bool reducedMotion)
     {
-        if (next == state) return;
+        if (next == state && reducedMotion == this.reducedMotion) return;
+        var changed = next != state;
         state = next;
+        this.reducedMotion = reducedMotion;
         lights.sharedMaterial = next switch { "slow" => look.amber, "ready" or "cleared" => look.green, "stop" or "busted" => look.red, _ => look.unlit };
-        flashing = next == "stop" && !reducedMotion;
-        if (reducedMotion || next is not ("cleared" or "busted")) return;
+        foreach (var symbol in symbols.Values) symbol.enabled = false;
+        if (next != null && symbols.TryGetValue(next, out var shown)) shown.enabled = true;
+        if (!changed || reducedMotion || next is not ("cleared" or "busted")) return;
         // In front of the rider, who has just passed under.
         var at = transform.position + transform.forward * 3f + Vector3.up * 2.6f;
         Burst.Shards(at, next == "cleared" ? Green : Red, 60, 6f, 0.14f);
@@ -146,7 +184,7 @@ public class TrapBanner : MonoBehaviour
 
     void Update()
     {
-        if (flashing) lights.sharedMaterial = Mathf.Repeat(Time.time * FlashRate, 1f) < 0.6f ? look.red : look.unlit;
+        if (Flashing) lights.sharedMaterial = Mathf.Repeat(Time.time * FlashRate, 1f) < 0.6f ? look.red : look.unlit;
     }
 
     /// The attract ride's states, for previews: the even traps are cleared and the odd ones busted.

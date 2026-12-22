@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import type { Sensors } from '../ble/sensors'
 import { color, space, touch } from '../design/theme'
 import { tuning } from '../progression/tuning'
 import { enableVoice } from '../voice/useVoiceCards'
 import type { LapTimeDisplay } from './lapTimeBanner'
-import { ftpNote, riderKgRange, type Profile } from './profile'
+import { ftpNote, riderKgRange, type Profile, type TrapSoundSettings } from './profile'
 import type { Rider } from './RideScreen'
 import { SensorsPanel } from './SensorsPanel'
+import { VolumeSlider } from './TrapSoundControls'
+import { createTrapSoundPlayer } from './trapSoundPlayer'
 import { Button, H, P, Panel, ScreenHeader, s, Step, Toggle } from './ui'
 
 /** How a ride without a trainer behaves. Kept until the app closes. */
@@ -28,6 +30,7 @@ type Props = {
   demo: DemoOptions
   onBack: () => void
   onWeight: (kg: number) => void
+  onTrapSounds: (change: Partial<TrapSoundSettings>) => void
   onVoice: (on: boolean) => void
   onLapTimeDisplay: (mode: LapTimeDisplay) => void
   onEditFtp: () => void
@@ -36,11 +39,13 @@ type Props = {
   onDemoAction: (action: DemoAction) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
   const goal = profile.chainGoal
+  const [player] = useState(createTrapSoundPlayer)
+  useEffect(() => player.stop, [])
 
   const toggleVoice = async () => {
     if (profile.voiceCards) { onVoice(false); return }
@@ -84,6 +89,12 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onVoi
             </View>
           </View>
           <P dim>Meet it Monday to Sunday to keep your Chain. The week a Chain starts is free, and a higher goal counts from next week.</P>
+        </Panel>
+
+        <Panel>
+          <Toggle label="Speed Trap sounds" on={profile.trapSounds} onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })}
+            note="Hear a Speed Trap coming, and whether you cleared it. They mix with your music and stay quiet in Silent Mode." />
+          {profile.trapSounds && <VolumeSlider value={profile.trapVolume} onDone={(trapVolume) => { onTrapSounds({ trapVolume }); void player.play('upcoming', trapVolume) }} />}
         </Panel>
 
         <Panel>

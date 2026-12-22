@@ -401,7 +401,7 @@ public class RaceDirector : MonoBehaviour
         var preview = !HasLiveFrames;
         var foreground = lively && (frames.HasFrame || trackName == StartTrack()) && (!preview || PreviewCamera != "baseline");
         var wideForeground = foreground && (!preview || PreviewCamera != "low");
-        cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind,
+        cam.Follow(pose, steered.position, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind,
             dogDown ? 0f : lean, foreground, wideForeground);
         sky.position = cam.transform.position;
         snapCamera = false;

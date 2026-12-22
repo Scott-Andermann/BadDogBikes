@@ -1,7 +1,7 @@
 // Plain-word text and numbers for the Route screens, kept apart from the views so they can be tested.
 import type { RouteLayout } from '../race/routes'
 import type { SpillKind } from '../route/spill'
-import type { StopCue, TrapResult, trapView } from '../route/speedTraps'
+import type { TrapResult } from '../route/speedTraps'
 
 /** `m:ss`, or `h:mm:ss` from an hour up. Rounds to the nearest second. */
 export function formatTime(seconds: number): string {
@@ -33,50 +33,6 @@ export const spillName: Record<SpillKind, string> = {
 }
 
 export type TrapTone = 'info' | 'good' | 'bad'
-type TrapView = ReturnType<typeof trapView>
-
-/** The banner on the Ride screen, or null when no trap is near. What to do with the pedals is in `stopText`. Never relies on color alone. */
-export function trapBanner(v: TrapView): { text: string; tone: TrapTone } | null {
-  switch (v.state) {
-    case 'warn':
-    case 'braking': return { text: `Corner ahead · ${Math.round(v.targetKmh)} km/h · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'info' }
-    case 'ready': return { text: `Hold ${Math.round(v.targetKmh)} km/h or less · ${Math.max(0, Math.round(v.metersToCorner / 5) * 5)} m`, tone: 'good' }
-    case 'cleared': return { text: '✓ Cleared', tone: 'good' }
-    case 'busted': return { text: v.spill ? `✕ Too fast · ${spillName[v.spill]}` : '✕ Too fast', tone: 'bad' }
-    case 'none': return null
-  }
-}
-
-/** The block in the middle of the screen: what to do with the pedals, in as few words as can be read while riding. */
-export function stopText(cue: StopCue, speedKmh: number): { small: string; big: string; note: string; tone: TrapTone } {
-  if (cue.kind === 'repair') {
-    const small = spillName[cue.issue]
-    return cue.pedaling
-      ? { small, big: 'STOP PEDALING', note: `Repair paused · ${cue.seconds} s left`, tone: 'bad' }
-      : { small, big: `${cue.seconds}`, note: 'Fixing it · legs still', tone: 'info' }
-  }
-  const note = `${Math.round(speedKmh)} → ${Math.round(cue.targetKmh)} km/h`
-  switch (cue.kind) {
-    case 'soon': return { small: 'Stop pedaling in', big: `${cue.seconds}`, note, tone: 'info' }
-    case 'now': return { small: '', big: 'STOP PEDALING', note, tone: 'bad' }
-    case 'coasting': return { small: '', big: 'Keep coasting', note, tone: 'good' }
-  }
-}
-
-/** Text for a screen reader's live region. It only changes when the trap's state does, so it is not read out every tick. */
-export function trapAnnouncement(v: TrapView): string {
-  switch (v.state) {
-    case 'warn': return `Speed Trap ahead. Slow to ${Math.round(v.targetKmh)} kilometers per hour.`
-    case 'ready': return `Slow enough. Hold ${Math.round(v.targetKmh)} kilometers per hour or less to the corner.`
-    case 'braking': return `Braking zone. Stop pedaling to slow to ${Math.round(v.targetKmh)} kilometers per hour.`
-    case 'cleared': return 'Speed Trap cleared.'
-    case 'busted': {
-      const what = v.spill ? ` ${spillName[v.spill]}.` : ''
-      return `Too fast.${what}${v.spill === 'flat' || v.spill === 'chain' ? ' Stop pedaling until it is fixed.' : ''}`
-    }
-    case 'none': return ''
-  }
-}
 
 /** How one Speed Trap went, over every lap it was ridden. */
 export function trapLine(passes: TrapResult[]): string {

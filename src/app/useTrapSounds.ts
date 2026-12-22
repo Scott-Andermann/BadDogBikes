@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from 'react'
+import { AppState, Platform } from 'react-native'
+import { silentModeOn } from '../../modules/silent-mode'
+import type { TrapSoundSettings } from './profile'
+import { createTrapSoundPlayer } from './trapSoundPlayer'
+import { createTrapSpeaker } from './trapSpeaker'
+
+const silentCheckMs = 2000
+
+/**
+ * The Speed Trap sounds of one Ride or Race. Hand `hear` every new state of the rider. `listening` is for voice commands:
+ * iOS ignores Silent Mode while the microphone is on, so the app has to check for it.
+ */
+export function useTrapSounds({ trapSounds, trapVolume }: TrapSoundSettings, paused: boolean, listening = false) {
+  const volume = useRef(trapVolume)
+  volume.current = trapVolume
+  const silenced = useRef(false)
+  const player = useRef<ReturnType<typeof createTrapSoundPlayer> | null>(null)
+  const [speaker] = useState(() => createTrapSpeaker((cue) => {
+    if (!silenced.current) void player.current?.play(cue, volume.current)
+  }))
+  const [active, setActive] = useState(AppState.currentState !== 'background')
+  const open = trapSounds && !paused && active
+
+  useEffect(() => {
+    const made = createTrapSoundPlayer(listening)
+    player.current = made
+    const appState = AppState.addEventListener('change', (state) => setActive(state === 'active'))
+    return () => { appState.remove(); speaker.open(false); made.stop(); player.current = null }
+  }, [])
+
+  useEffect(() => {
+    speaker.open(open)
+    if (!open) player.current?.stop()
+  }, [open])
+
+  useEffect(() => {
+    if (!listening || !open || Platform.OS !== 'ios') return
+    let done = false
+    const check = () => { void silentModeOn().then((on) => { if (!done) silenced.current = on }) }
+    check()
+    const timer = setInterval(check, silentCheckMs)
+    return () => { done = true; clearInterval(timer); silenced.current = false }
+  }, [listening, open])
+
+  return speaker.hear
+}

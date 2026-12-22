@@ -3,6 +3,8 @@ export const color = {
   text: '#F5F0FA', secondary: '#B9ACC9', outline: '#907FA2',
   primary: '#FF786A', pressed: '#FF998F', onPrimary: '#180F24',
   focus: '#F5F0FA', connected: '#75E6BF', warning: '#FFD394', error: '#FFA6B4',
+  /** A fill for what can't wait, with dark text on it. */
+  alarm: '#FF5C73',
 } as const
 
 export const grades = {

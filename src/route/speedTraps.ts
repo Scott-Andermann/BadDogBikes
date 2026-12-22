@@ -260,6 +260,23 @@ export function stopCue(s: TrapRider): StopCue | null {
 /** How a trap's banner over the road looks: `index` is its place in the layout, the same on every lap. */
 export type TrapSign = { index: number; state: 'slow' | 'stop' | 'ready' | 'cleared' | 'busted' }
 
+/** How the next corner stands once its warning starts: too fast, time to stop pedaling, or slow enough. */
+export function approach(s: TrapRider): 'slow' | 'stop' | 'ready' | null {
+  const next = upcoming(s)
+  if (!next || s.meters < brakePoint(s, next) - warnMeters(s)) return null
+  return !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow'
+}
+
+/**
+ * The approach the rider should be told about. A Spill holds back all but a corner they still have to slow for, and a
+ * repair holds that back too: it needs their legs still, and the Dog isn't moving.
+ */
+export function warning(s: TrapRider): ReturnType<typeof approach> {
+  const state = approach(s)
+  const { spill } = s.traps
+  return spill && (spill.repair > 0 || state === 'ready') ? null : state
+}
+
 /** The lit banners: the corner just taken, and the next one once its warning starts. The rest are unlit. */
 export function trapSigns(s: TrapRider): TrapSign[] {
   const signs: TrapSign[] = []
@@ -267,12 +284,8 @@ export function trapSigns(s: TrapRider): TrapSign[] {
   const last = s.traps.results.at(-1)
   if (last && s.seconds - last.at < t.resultSeconds)
     signs.push({ index: last.index % count, state: last.cleared ? 'cleared' : 'busted' })
-  const next = upcoming(s)
-  if (next && s.meters >= brakePoint(s, next) - warnMeters(s))
-    signs.push({
-      index: s.traps.next % count,
-      state: !wouldBust(s, next) ? 'ready' : braking(s) ? 'stop' : 'slow',
-    })
+  const state = approach(s)
+  if (state) signs.push({ index: s.traps.next % count, state })
   return signs
 }
 

@@ -2,7 +2,7 @@ import { newProfile } from '../app/profile'
 import { item } from '../progression/catalog'
 import { raceTraits, rigStats, type Rig } from '../progression/rig'
 import { routes } from '../race/routes'
-import { stopCue, trapView, upcoming, wallUp } from '../route/speedTraps'
+import { stopCue, upcoming, wallUp } from '../route/speedTraps'
 import { speedAt } from './physics'
 import {
   createRace,
@@ -16,7 +16,7 @@ import {
 } from './raceSim'
 import { fieldTraits, rivalRigs } from './rivalGear'
 import { standardRider, type RaceTraits } from './traits'
-import { trapBanner } from '../app/routeFormat'
+import { trapCard } from '../app/trapCard'
 
 const rider = { ftp: 250, riderKg: 75 }
 const sizzle = routes.find((r) => r.id === 'route-sizzle')!
@@ -50,8 +50,7 @@ describe('cornering', () => {
     const mine = trapRider(r, dogOf(r))!
     expect(upcoming(mine)!.targetKmh).toBeCloseTo(posted * 1.07)
     expect(upcoming(trapRider(r, r.racers[1]!)!)!.targetKmh).toBe(posted)
-    const text = trapBanner({ ...trapView(mine), state: 'ready' })!.text
-    expect(text).toContain(`Hold ${Math.round(posted * 1.07)} km/h`)
+    expect(trapCard(mine)).toMatchObject({ targetKmh: Math.round(posted * 1.07) })
   })
 
   it('costs a careful rider less time', () => {
