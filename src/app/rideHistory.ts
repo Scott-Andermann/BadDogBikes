@@ -36,7 +36,7 @@ export type RideEntry = Common & (
   | { kind: 'training'; rideType: RideType; /** The Depth ridden, not the one a Boss win opened. */ depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean; summary?: { ride: Omit<RideResult, 'recording'>; report: RideReport } }
   | { kind: 'race'; course: RaceTrackId; laps: number; finished: boolean; place: number; fieldSize: number; seconds: number; summary?: { race: Omit<RaceResult, 'recording'>; report: Earnings; courseName: string } }
   | { kind: 'route'; routeId: string; laps: number; finishSeconds: number | null; isBest: boolean; summary?: { layout: SummaryRoute; end: RouteRideEnd; report: RouteReport } }
-  | { kind: 'ramp'; ftp: number | null; summary?: { ride: RampRide; earnings: Earnings; currentFtp: number } }
+  | { kind: 'ramp'; ftp: number | null; summary?: { ride: Omit<RampRide, 'recording'>; earnings: Earnings; currentFtp: number } }
 )
 
 const average = (recording?: RideRecording): number | null =>
@@ -78,9 +78,9 @@ export function routeEntry(layout: SummaryRoute, end: RouteRideEnd, report: Rout
   }
 }
 
-export const rampEntry = (ride: RampRide, earnings: Earnings, currentFtp: number, finishedAtMs: number): RideEntry => ({
-  ...common(finishedAtMs, ride.minutesRidden, earnings),
-  kind: 'ramp', ftp: ride.ftp,
+export const rampEntry = ({ recording, ...ride }: RampRide, earnings: Earnings, currentFtp: number, finishedAtMs: number): RideEntry => ({
+  ...common(finishedAtMs, ride.minutesRidden, earnings, recording, ride),
+  kind: 'ramp', ftp: ride.demo ? null : ride.ftp,
   summary: { ride, earnings, currentFtp },
 })
 
@@ -162,4 +162,4 @@ export async function keepRide(entry: RideEntry, recording?: RideRecording): Pro
 export const recordTraining = (ride: RideResult, report: RideReport) => keepRide(trainingEntry(ride, report, Date.now()), ride.recording)
 export const recordRace = (race: RaceResult, report: Earnings) => keepRide(raceEntry(race, report, Date.now()), race.recording)
 export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport) => keepRide(routeEntry(layout, end, report, Date.now()), end.recording)
-export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now()))
+export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now()), ride.recording)

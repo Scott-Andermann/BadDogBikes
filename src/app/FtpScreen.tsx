@@ -49,7 +49,7 @@ export function FtpScreen({ current, onSave, onCancel }: {
 
       <Panel>
         <H size="sub">Best first Ride: the Ramp Test</H>
-        <P dim>Race the Pacer for about 20 minutes and get your real FTP. Every Region is open either way.</P>
+        <P dim>Race the Pacer and get your real FTP in about 25 minutes. Every Region is open either way.</P>
         <Button label="Save and take the Ramp Test" disabled={!ok} onPress={() => save(true)} />
         <Button label={current === null ? 'Save and look around' : 'Save'} kind="secondary" disabled={!ok} onPress={() => save(false)} />
         {onCancel && <Button label="Cancel" kind="secondary" onPress={onCancel} />}

@@ -103,6 +103,12 @@ describe('Ramp Test and FTP', () => {
     expect(earnings.rep).toMatchObject({ ridingRep: 24, chainRep: 25 })
   })
 
+  it('a demo Ramp Test never counts as the rider’s own: no Depth reset, bonus or tested FTP', () => {
+    const start = { ...newProfile(), depths: { ...newProfile().depths, Threshold: 5 } }
+    const { profile } = applyRampTest(start, { ...test, demo: true }, '2026-12-14')
+    expect(profile).toMatchObject({ depths: { Threshold: 5 }, ftpTested: false, pendingOffers: [] })
+  })
+
   it('a Ramp Test stopped before a full minute earns only its minutes', () => {
     const { profile, earnings } = applyRampTest(newProfile(), { minutesRidden: 5, ftp: null, bestMinuteWatts: null }, '2026-12-14')
     expect(profile.chain.length).toBe(0)

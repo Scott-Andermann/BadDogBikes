@@ -44,7 +44,8 @@ type Screen =
   | { name: 'ftp' }
   | { name: 'records' }
   | { name: 'history'; ride?: RideEntry }
-  | { name: 'ramp'; key: number }
+  | { name: 'connectRamp' }
+  | { name: 'ramp'; key: number; trainer: PairedTrainer | null }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
   | { name: 'route'; routeId: string; laps: number; key: number; trainer: PairedTrainer | null }
@@ -84,7 +85,12 @@ export default function App() {
   }
   const home = () => setScreen({ name: 'home' })
   const settings = () => setScreen({ name: 'settings' })
-  const rampTest = () => setScreen({ name: 'ramp', key: Date.now() })
+  const startRamp = (trainer: PairedTrainer | null) => setScreen({ name: 'ramp', trainer, key: Date.now() })
+  const rampTest = () => {
+    const trainer = sensors.trainer()
+    if (sensors.available && !trainer) setScreen({ name: 'connectRamp' })
+    else startRamp(trainer)
+  }
   const finishRamp = (ride: RampRide) => {
     const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
     update(next)
@@ -214,8 +220,10 @@ export default function App() {
         )
       case 'raceSummary':
         return <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} onAgain={() => raceAgain(screen.choice)} />
+      case 'connectRamp':
+        return <ConnectScreen sensors={sensors} startLabel="Start Ramp Test" onBack={home} onStart={startRamp} />
       case 'ramp':
-        return <RampTestScreen key={screen.key} profile={profile} onFinish={finishRamp} />
+        return <RampTestScreen key={screen.key} profile={profile} trainer={screen.trainer} onFinish={finishRamp} />
       case 'rampSummary':
         return (
           <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}

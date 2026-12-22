@@ -8,12 +8,6 @@ import type { TrackLayout } from '../race/trackProgress'
 export const demo = {
   /** A demo Ride's phases. Recovery is long enough to read three Upgrades. */
   phaseSeconds: { warmUp: 4, challenge: 60, recovery: 15, coolDown: 3 } satisfies Record<PlanPhase['kind'], number>,
-  /** The Ramp Test demo's own warm-up and cool-down. */
-  warmupSeconds: 4,
-  cooldownSeconds: 3,
-  /** The Ramp Test runs this many times faster than real life. */
-  rampSpeedup: 6,
-  rampMinutes: { warmup: 5, cooldown: 5 },
   /** The simulated rider's real FTP, for the Ramp Test to find. */
   riderFtp: 265,
 } as const
