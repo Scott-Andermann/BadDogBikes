@@ -69,7 +69,13 @@
       }).then(function (u) {
         instance = u;
         queue.splice(0).forEach(function (m) { u.SendMessage('RaceBridge', 'OnMessage', m); });
-      }).catch(function () { fail(downloaded ? 'error' : 'files'); });
+      }).catch(function () {
+        // Unity counts a refused request as downloaded, so ask the page which files the server turned away.
+        var refused = performance.getEntriesByType('resource').some(function (r) {
+          return r.name.indexOf('/Build/') !== -1 && r.responseStatus >= 400;
+        });
+        fail(downloaded && !refused ? 'error' : 'files');
+      });
     };
     script.onerror = function () { fail('files'); };
     document.body.appendChild(script);
