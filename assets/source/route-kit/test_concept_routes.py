@@ -7,6 +7,7 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
 sys.path.insert(0, str(KIT))
+from make_demo_route import make_gpx
 from route_geometry import clean_line, read_gpx, slopes
 from speed_traps import find_traps, place_line
 
@@ -45,11 +46,22 @@ class ConceptRoutes(unittest.TestCase):
                     self.assertAlmostEqual(line.length / 1000, km, delta=.01)
                     self.assertAlmostEqual(line.climb, climb, delta=1)
                     self.assertEqual((len(find_traps(line)), line.loop, line.warnings), (traps, loop, []))
-                    # What a trainer can hold: 15% on a short hill of about 150 m, and 8% on a steady climb.
-                    steepest, longest, steady = climbing(line)
-                    self.assertLessEqual(steepest, .15)
-                    self.assertLessEqual(longest, 150)
-                    self.assertLessEqual(steady, .08)
+                    self.assert_rideable(line)
+
+    def test_hairpin_hill_suits_a_trainer(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / 'hairpin-hill.gpx'
+            make_gpx(path)
+            line = place_line(clean_line(read_gpx(path)))
+            self.assertEqual(len(find_traps(line)), 3)
+            self.assert_rideable(line)
+
+    def assert_rideable(self, line):
+        """What a trainer can hold: 15% on a short hill of about 150 m, and 8% on a steady climb."""
+        steepest, longest, steady = climbing(line)
+        self.assertLessEqual(steepest, .15)
+        self.assertLessEqual(longest, 150)
+        self.assertLessEqual(steady, .08)
 
 
 if __name__ == '__main__':

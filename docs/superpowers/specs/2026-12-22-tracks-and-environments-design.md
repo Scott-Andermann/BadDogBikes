@@ -41,7 +41,7 @@ Figures come from `import-route.py --check`.
 | Lighthouse Road | Low Tide | 19.99 km one way | 400 m | 13% | 0 | 10 m |
 | Caldera | Hothouse | 6.53 km one way | 298 m | 14% | 4 | 9 m |
 
-- **Grades** stay within what a trainer can hold: at most 15%, on short hills of about 150 m, and 8% on steady climbs. No stretch over 8% is longer than 150 m, and no 300 m of road averages more than 8% uphill. `test_concept_routes.py` checks all six tracks. Barricade, Lighthouse Road and Caldera were redrawn for this after the first version.
+- **Grades** stay within what a trainer can hold: at most 15%, on short hills of about 150 m, and 8% on steady climbs. No stretch over 8% is longer than 150 m, and no 300 m of road averages more than 8% uphill. `test_concept_routes.py` checks all six tracks. Barricade, Lighthouse Road and Caldera were redrawn for this after the first version. Hairpin Hill's first climb was eased to the same limits; its hairpins and descents are unchanged.
 - **Rattlesnake** drops 221 m, then climbs back to finish 2 m below its start. All its Speed Traps are on the descent.
 - **Caldera** is an uneven spiral that ends down inside the crater.
 - **Barricade** is narrower than first drawn (6 m), because the woods landmarks look best under 5 m. Sizzle already fits a Race on 3.2 m.
