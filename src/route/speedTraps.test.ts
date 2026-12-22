@@ -79,7 +79,7 @@ describe('Speed Trap judging', () => {
     expect(end.traps.results).toMatchObject([{ cleared: true, spill: null }])
   })
 
-  it.each(routes)(
+  it.each(routes.filter((r) => r.traps.length > 0))(
     'costs more time to ride through the traps of $name, at any excess, than to brake for them',
     (route) => {
       /** Takes every corner `over` km/h too fast; all of them at full speed for Infinity. */
@@ -359,7 +359,9 @@ describe('the cue to stop pedaling', () => {
       traps: { next: 0, brakingSince: 3, results: [] },
     }
     expect(stopCue(at(one, { meters: 280, ...holding }))).toBeNull()
-    expect(trapSigns(at(one, { meters: 280, ...holding }))).toEqual([{ index: 0, state: 'ready' }])
+    expect(trapSigns(at(one, { meters: 280, ...holding }))).toMatchObject([
+      { index: 0, state: 'ready' },
+    ])
   })
 
   it('comes earlier for a faster rider, and never for one slow enough already', () => {
@@ -374,20 +376,24 @@ describe('the banners over the road', () => {
 
   it('are unlit far from a corner, then say slow down or good depending on the speed', () => {
     expect(trapSigns(at(two, { meters: 20, speed: 10 }))).toEqual([])
-    expect(trapSigns(at(two, { meters: 180, speed: 10 }))).toEqual([{ index: 0, state: 'slow' }])
-    expect(trapSigns(at(two, { meters: 180, speed: 5 }))).toEqual([{ index: 0, state: 'ready' }])
+    expect(trapSigns(at(two, { meters: 180, speed: 10 }))).toMatchObject([
+      { index: 0, state: 'slow' },
+    ])
+    expect(trapSigns(at(two, { meters: 180, speed: 5 }))).toMatchObject([
+      { index: 0, state: 'ready' },
+    ])
   })
 
   it('tell a rider past the braking point to stop', () => {
     const braking = { next: 0, brakingSince: 3, results: [] }
-    expect(trapSigns(at(two, { meters: 180, speed: 10, traps: braking }))).toEqual([
+    expect(trapSigns(at(two, { meters: 180, speed: 10, traps: braking }))).toMatchObject([
       { index: 0, state: 'stop' },
     ])
   })
 
   it('show a bust and the next corner together when two traps are close', () => {
     const s = ride(at(two, { meters: 195, speed: 12 }), pedal, undefined, 1)
-    expect(trapSigns(s)).toEqual([
+    expect(trapSigns(s)).toMatchObject([
       { index: 0, state: 'busted' },
       { index: 1, state: 'slow' },
     ])
@@ -401,7 +407,7 @@ describe('the banners over the road', () => {
       undefined,
       2,
     )
-    expect(trapSigns({ ...s, meters: 780 })).toEqual([{ index: 0, state: 'ready' }])
+    expect(trapSigns({ ...s, meters: 780 })).toMatchObject([{ index: 0, state: 'ready' }])
   })
 })
 

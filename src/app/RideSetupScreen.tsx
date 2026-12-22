@@ -5,6 +5,8 @@ import { art } from '../design/art'
 import { color, displayFont, radius, regions, space } from '../design/theme'
 import { tuning } from '../progression/tuning'
 import { routeById, routes } from '../race/routes'
+import { rivalCount } from '../racing/raceDisplay'
+import { raceTuning } from '../racing/raceSim'
 import { raceStart } from '../racing/raceStart'
 import { ConnectScreen } from './ConnectScreen'
 import { RaceSetup, type RacePick } from './RaceSetup'
@@ -29,7 +31,7 @@ type Props = {
 
 const modes = [
   { id: 'training', label: 'Training Ride', description: 'Follow power targets and take on the Region Boss.' },
-  { id: 'race', label: 'Race', description: 'Race three rivals to the finish and play cards earned by riding above FTP.' },
+  { id: 'race', label: 'Race', description: `Race ${rivalCount(raceTuning.fieldSize)} to the finish and play cards earned by riding above FTP.` },
   { id: 'route', label: 'Route Ride', description: 'Take on an imported road and chase your best time.' },
 ] as const
 
@@ -40,7 +42,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
   const [mode, setMode] = useState<typeof modes[number]['id']>('training')
   const [type, setType] = useState<RideType>('Threshold')
   const [length, setLength] = useState(1)
-  const [race, setRace] = useState<RacePick>({ track: 'furnace', laps: 3, warmupSeconds: raceStart.defaultWarmupSeconds, cardsEnabled: true })
+  const [race, setRace] = useState<RacePick>({ track: 'furnace', laps: 3, warmupSeconds: raceStart.defaultWarmupSeconds, cardsEnabled: true, fieldSize: raceTuning.fieldSize })
   const [routeId, setRouteId] = useState<string | null>(routes[0]?.id ?? null)
   const [laps, setLaps] = useState(1)
 

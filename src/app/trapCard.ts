@@ -19,8 +19,11 @@ export type TrapCard = {
   targetKmh: number | null
 }
 
-/** The card for the trap that matters now, or null when none is near. A repair comes first, then a corner to slow for, then a Spill, then the last result. */
-export function trapCard(s: TrapRider): TrapCard | null {
+/**
+ * The card for the trap that matters now, or null when none is near. Without `prompts` it leaves the approach to the
+ * red road surface and only shows repairs and results. A repair comes first, then a corner to slow for, then a Spill, then the last result.
+ */
+export function trapCard(s: TrapRider, prompts = true): TrapCard | null {
   const view = trapView(s)
   const last = s.traps.results.at(-1)
   const cue = stopCue(s)
@@ -34,10 +37,10 @@ export function trapCard(s: TrapRider): TrapCard | null {
   const fresh = last && s.seconds - last.at < routeTuning.resultSeconds
   const next = upcoming(s)
   const state = warning(s)
-  if (next && state) {
+  if (prompts && next && state) {
     const targetKmh = Math.round(next.targetKmh)
     const change = `${Math.round(s.speed * 3.6)} → ${targetKmh} km/h`
-    const base = { ...plain, targetKmh, result: fresh ? { text: last.spill ? spillName[last.spill] : last.cleared ? 'Cleared' : 'Too fast', cleared: last.cleared } : null }
+    const base = { ...plain, targetKmh, result: fresh ? { text: last.spill ? spillName[last.spill] : last.lucky ? 'Made it' : last.cleared ? 'Cleared' : 'Too fast', cleared: last.cleared } : null }
     switch (cue?.kind) {
       case 'soon': return { ...base, symbol: 'slow', tone: 'info', small: change, big: 'STOP IN', count: cue.seconds }
       case 'now': return { ...base, symbol: 'stop', tone: 'bad', small: change, big: 'STOP PEDALING' }
@@ -50,6 +53,10 @@ export function trapCard(s: TrapRider): TrapCard | null {
 
   // The corner itself can take a slow rider half a minute, too long to cover the map.
   if (!fresh && !s.traps.spill) return null
+  if (last?.lucky && view.state === 'cleared') {
+    const over = Math.round(last.speedKmh - view.targetKmh)
+    return { ...plain, symbol: 'check', tone: 'good', small: `${over} km/h over the limit`, big: 'MADE IT!' }
+  }
   if (view.state === 'cleared') return { ...plain, symbol: 'check', tone: 'good', small: 'Speed Trap', big: 'CLEARED' }
   if (view.state === 'busted' && last) {
     const over = Math.max(1, Math.round(last.speedKmh - view.targetKmh))

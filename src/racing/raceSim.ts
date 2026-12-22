@@ -1,4 +1,4 @@
-// A Race: the rider and three NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
+// A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 import { card, cardTuning, earn, type CardId } from './cards'
 import type { RouteLayout } from '../race/routes'
@@ -29,6 +29,7 @@ import {
   tire,
   legTuning,
   type Move,
+  type RivalId,
   type RivalProfile,
   type Style,
   type View,
@@ -36,7 +37,7 @@ import {
 import { standardRider, type RaceTraits } from './traits'
 
 /** What everyone's gear is worth. Anyone left out rides as a `standardRider`. */
-export type FieldTraits = { rider?: RaceTraits } & Partial<Record<Style, RaceTraits>>
+export type FieldTraits = { rider?: RaceTraits } & Partial<Record<RivalId, RaceTraits>>
 
 export type Racer = {
   id: string
@@ -87,6 +88,10 @@ export type RaceState = {
 }
 
 export const raceTuning = {
+  /** Riders in a Race, the rider included. Four until ten hold 60 fps on physical phones (#78). */
+  fieldSize: 4,
+  leastField: 4,
+  mostField: 10,
   /** How long speed takes to settle: quick to brake onto a wheel, slow to roll to a stop. */
   accelerate: 2.5,
   coast: 6,
@@ -122,15 +127,41 @@ export const createRouteRace = (
   seed: number,
   trainer = false,
   traits: FieldTraits = {},
+  fieldSize: number = raceTuning.fieldSize,
+  easeOff = false,
 ): RaceState => ({
-  ...createRace(rideMeters({ layout, laps }), seed, traits),
-  road: { ...raceRoad(layout, laps, rider), trainer },
+  ...createRace(rideMeters({ layout, laps }), seed, traits, fieldSize),
+  road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
 })
 
-export function createRace(raceMeters: number, seed: number, traits: FieldTraits = {}): RaceState {
+/** The NPCs in grid order: one of each style, then anyone left over until the field is full. */
+function lineUp(fieldSize: number, random: () => number): RivalProfile[] {
+  const shuffled = <T>(all: readonly T[]): T[] =>
+    all
+      .map((x) => ({ x, at: random() }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ x }) => x)
+  const first = shuffled(['attacker', 'engine', 'sitter'] as const).map(
+    (style): RivalProfile => field[style][random() < 0.5 ? 0 : 1]!,
+  )
+  const extra = fieldSize - 1 - first.length
+  if (extra <= 0) return first
+  const others = Object.values(field)
+    .flat()
+    .filter((x) => !first.includes(x))
+  return shuffled([...first, ...shuffled(others).slice(0, extra)])
+}
+
+/** `fieldSize` counts the rider, from `raceTuning.leastField` to `mostField`. */
+export function createRace(
+  raceMeters: number,
+  seed: number,
+  traits: FieldTraits = {},
+  fieldSize: number = raceTuning.fieldSize,
+): RaceState {
   const random = draws(seed)
   const racer = (profile: RivalProfile | null, row: number): Racer => ({
-    id: profile?.style ?? 'dog',
+    id: profile?.id ?? 'dog',
     name: profile?.name ?? 'You',
     style: profile?.style ?? null,
     profile,
@@ -146,14 +177,12 @@ export function createRace(raceMeters: number, seed: number, traits: FieldTraits
     frontSince: null,
     lastAttackEnd: -999,
     finishedAt: null,
-    traps: startTraps(),
+    // Everyone's luck in the corners is their own.
+    traps: startTraps((seed + Math.imul(row + 1, 0x9e3779b1)) >>> 0),
     late: 0,
-    traits: traits[profile?.style ?? 'rider'] ?? standardRider,
+    traits: traits[profile?.id ?? 'rider'] ?? standardRider,
   })
-  const order = (['attacker', 'engine', 'sitter'] as Style[])
-    .map((style) => ({ style, at: random.next() }))
-    .sort((a, b) => a.at - b.at)
-  const npcs = order.map(({ style }, i) => racer(field[style][random.next() < 0.5 ? 0 : 1], i + 1))
+  const npcs = lineUp(fieldSize, random.next).map((profile, i) => racer(profile, i + 1))
   return {
     t: 0,
     raceMeters,
@@ -199,6 +228,8 @@ export const trapRider = (r: RaceState, x: Racer): TrapRider | null =>
     ftp: r.road.ftp,
     riderKg: r.road.riderKg,
     trainer: r.road.trainer && x.style === null,
+    // Autopilot holds the watts, so its rider has no way to ease off.
+    easeOff: r.road.easeOff && !activeCard(r, 'autopilot'),
     meters: x.meters,
     speed: x.speed,
     seconds: r.t,

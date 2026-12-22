@@ -71,10 +71,10 @@ A timed Ride on a Route. The rider sets the effort and the clock runs until the 
 The themed roadside and landmarks on a Route: woods or race night. It decorates only; speed and Speed Traps don't depend on it.
 
 **Speed Trap**:
-A sharp corner with a target speed. Only the speed at the corner's entry counts. More than 1 km/h over the target causes a Spill.
+A sharp corner with a target speed. Only the speed at the corner's entry counts. More than 1 km/h over the target risks a Spill: the faster, the likelier, and certain from 16 km/h over.
 
 **Braking Zone**:
-The road leading into a Speed Trap. Its painted arrows mark the approach; the countdown on screen gives the real braking point. The faster the rider, the earlier it comes, even before the arrows. Easing off the pedals then slows the Dog to the target and holds it there until the corner.
+The road leading into a Speed Trap. Its painted arrows mark the approach; the road surface turns red from the real braking point to the corner. The faster the rider, the earlier it comes, even before the arrows. Easing off the pedals then slows the Dog to the target and holds it there until the corner.
 
 **Spill**:
 A fishtail, spinout or wipeout that slows a rider who enters a Speed Trap too fast. The worst spills cause a flat tire or dropped chain. A repair requires 15 seconds off the pedals.
@@ -89,7 +89,7 @@ A short in-zone variation (e.g. cadence change) inserted into an Endurance Chall
 ### Racing
 
 **Race**:
-A contest against three NPC Dogs over a number of laps on any track or Route, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
+A contest against a field of NPC Dogs, three for now ([why](docs/race-field-size.md)), over a number of laps on any track or Route, with no Plan and no target ([ADR 0008](docs/adr/0008-a-race-has-no-plan.md)). Separate from a Ride's Challenges.
 _Avoid_: Free ride, match, event
 
 **Draft**:

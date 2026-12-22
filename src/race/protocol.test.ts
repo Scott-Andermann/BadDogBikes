@@ -70,3 +70,8 @@ describe('race protocol', () => {
     expect(routeFrame(s, false, true)).toMatchObject({ dogMeters: 300, cadence: 0, effort: 0 })
   })
 })
+
+it('hears frame times from Unity', () => {
+  expect(decode('{"v":2,"type":"perf","frames":59,"seconds":1.01,"late":2,"slow":1,"worstMs":41.5}'))
+    .toEqual({ type: 'perf', frames: 59, seconds: 1.01, late: 2, slow: 1, worstMs: 41.5 })
+})

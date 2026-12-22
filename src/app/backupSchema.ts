@@ -74,6 +74,9 @@ const profileFields: Parse<Profile> = object({
   voiceCards: boolean,
   trapSounds: boolean,
   trapVolume: check(number(0, 1), (volume) => volume > 0, 'above 0 and up to 1'),
+  // Backups from before the braking settings lack them.
+  brakePrompts: orElse(boolean, false),
+  brakeOnEase: orElse(boolean, false),
   lapTimeDisplay: oneOf('all', 'personalBest', 'off'),
   routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 5000, 200),
 })
@@ -187,6 +190,7 @@ const routeResult: Parse<RouteResult> = object({
 const trapResult: Parse<TrapResult> = object({
   index: integer(0, 100_000),
   cleared: boolean,
+  lucky: optional(check(boolean, (lucky) => lucky, 'true') as Parse<true>),
   spill: optional(nullable(oneOf('fishtail', 'spinout', 'wipeout', 'flat', 'chain'))),
   penaltySeconds: optional(seconds),
   speedKmh: number(0, 1000),

@@ -18,6 +18,8 @@ public struct TrapSign
 {
     public int index;
     public string state;
+    /// For the next corner: how many meters before it the rider has to ease off; 0 when they don't have to.
+    public float brake;
 }
 
 /// One frame of race state from React Native (see src/race/protocol.ts FrameMsg).

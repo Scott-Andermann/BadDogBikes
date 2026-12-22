@@ -6,7 +6,7 @@ import { tuning } from '../progression/tuning'
 import { enableVoice } from '../voice/useVoiceCards'
 import type { LapTimeDisplay } from './lapTimeBanner'
 import { BackupPanel } from './BackupPanel'
-import { ftpNote, riderKgRange, type Profile, type TrapSoundSettings } from './profile'
+import { ftpNote, riderKgRange, type BrakeSettings, type Profile, type TrapSoundSettings } from './profile'
 import type { Rider } from './RideScreen'
 import { SensorsPanel } from './SensorsPanel'
 import { VolumeSlider } from './TrapSoundControls'
@@ -32,6 +32,7 @@ type Props = {
   onBack: () => void
   onWeight: (kg: number) => void
   onTrapSounds: (change: Partial<TrapSoundSettings>) => void
+  onBraking: (change: Partial<BrakeSettings>) => void
   onVoice: (on: boolean) => void
   onLapTimeDisplay: (mode: LapTimeDisplay) => void
   onEditFtp: () => void
@@ -44,7 +45,7 @@ type Props = {
   onRestored: (profile: Profile) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction, settled, onRestored }: Props) {
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onBraking, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction, settled, onRestored }: Props) {
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
@@ -100,6 +101,13 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTra
           <Toggle label="Speed Trap sounds" on={profile.trapSounds} onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })}
             note="Hear a Speed Trap coming, and whether you cleared it. They mix with your music and stay quiet in Silent Mode." />
           {profile.trapSounds && <VolumeSlider value={profile.trapVolume} onDone={(trapVolume) => { onTrapSounds({ trapVolume }); void player.play('upcoming', trapVolume) }} />}
+        </Panel>
+
+        <Panel>
+          <Toggle label="Braking prompts" on={profile.brakePrompts} onPress={() => onBraking({ brakePrompts: !profile.brakePrompts })}
+            note="Show a countdown and “stop pedaling” before a Speed Trap. The road turns red from the same point." />
+          <Toggle label="Brake only when I ease off" on={profile.brakeOnEase} onPress={() => onBraking({ brakeOnEase: !profile.brakeOnEase })}
+            note="On a trainer: the brake waits until you drop below half your FTP. When off, it comes on by itself where the road turns red." />
         </Panel>
 
         <Panel>

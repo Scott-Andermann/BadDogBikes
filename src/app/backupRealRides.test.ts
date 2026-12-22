@@ -14,7 +14,7 @@ import { advanceTrack, startTrack } from '../race/trackProgress'
 import type { RaceTrackId } from '../race/protocol'
 import { freshRider, rideDemo } from '../racing/demoRider'
 import { createLapTimer } from '../racing/lapTimer'
-import { createRace, createRouteRace, dogOf, raceOver, settleRace, stepRace, type RaceState } from '../racing/raceSim'
+import { createRace, createRouteRace, dogOf, raceOver, raceTuning, settleRace, stepRace, type RaceState } from '../racing/raceSim'
 import { startOf, stepStart, warmupFor, type RaceStart } from '../racing/raceStart'
 import { createTrainerRider } from '../racing/trainerRider'
 import { startRoute } from '../route/routeSim'
@@ -33,7 +33,7 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 const day = '2026-12-22'
 const finishedAtMs = Date.UTC(2026, 11, 22, 12)
 const ftp = 250
-const rider: Profile = { ...newProfile(), ftp, ftpSource: 'entered' }
+const rider: Profile = { ...newProfile(), ftp, ftpSource: 'entered', brakePrompts: true, brakeOnEase: true }
 
 type Made = { profile: Profile; entry: RideEntry; recording?: RideRecording }
 
@@ -67,11 +67,11 @@ async function connect(clock: SimulatedClock, gear: Gear, watts: (target: number
 type RaceStop = 'as the warm-up starts' | 'in the warm-up' | 'in the countdown' | 'just after GO' | 'part way' | 'at the line'
 
 /** The Race screen's clock, driving the same sim, start sequence and lap timer. */
-async function race(track: RaceTrackId, laps: number, stop: RaceStop, gear: Gear): Promise<Made> {
+async function race(track: RaceTrackId, laps: number, stop: RaceStop, gear: Gear, riders: number = raceTuning.fieldSize): Promise<Made> {
   const course = raceCourse(track)
   const onTrainer = gear !== 'pads'
   const clock = createSimulatedClock()
-  let state: RaceState = course.route ? createRouteRace(course.route, laps, rider, 7, onTrainer) : createRace(course.lapMeters * laps, 7)
+  let state: RaceState = course.route ? createRouteRace(course.route, laps, rider, 7, onTrainer, {}, riders) : createRace(course.lapMeters * laps, 7, {}, riders)
   let start: RaceStart = startOf(stop === 'as the warm-up starts' || stop === 'in the warm-up' ? 180 : stop === 'at the line' ? 60 : 0)
   let warmup = warmupFor(state)
   let settled: RaceState | null = null
@@ -135,7 +135,7 @@ type Pedals = 'pedalling' | 'flat out'
 
 async function routeRide(layout: RouteLayout, laps: number, stop: RouteStop, gear: Gear, pedals: Pedals = 'pedalling'): Promise<Made> {
   const clock = createSimulatedClock()
-  let state = startRoute(layout, rider, laps)
+  let state = startRoute(layout, rider, laps, { seed: 7 })
   const lapTimes: number[] = []
   const link = gear === 'pads' ? null : await connect(clock, gear)
   const recorder = link ? createRideRecorder(() => finishedAtMs - 3_600_000 + clock.nowMs()) : null
@@ -264,6 +264,8 @@ const ramps: Case[] = (['at once', 'in the warm-up', 'as the ramp starts', 'scor
 const others: Case[] = [
   ['a Route Ride over two laps of a loop, finished', () => routeRide(loop, 2, 'at the line', 'pads')],
   ['a Route Ride flat out into every Speed Trap', () => routeRide(sizzle, Math.min(2, maxLaps(sizzle)), 'at the line', 'pads', 'flat out')],
+  ['a Race with the largest field, finished', () => race('furnace', 1, 'at the line', 'pads', raceTuning.mostField)],
+  ['a Race with the largest field, left in the countdown', () => race(sizzle.id as RaceTrackId, 1, 'in the countdown', 'trainer', raceTuning.mostField)],
   ['a Route Ride with a strap', () => routeRide(sizzle, 1, 'part way', 'trainer and strap')],
   ['a Race with a strap', () => race('furnace', 1, 'part way', 'trainer and strap')],
   ['a Training Ride with a strap', () => training('Threshold', 120, 'trainer and strap')],
@@ -305,4 +307,9 @@ it.each([...races, ...routeRides, ...trainings, ...ramps, ...others])('backs up 
   expect(await restoreBackup(checked.backup, { pendingSaves: Promise.resolve(), files })).toMatchObject({ ok: true })
   expect(await loadRides()).toEqual(before)
   expect(await loadProfile()).toEqual(profile)
+})
+
+it('makes at least one Ride with a corner held by luck, so the cases above cover it', async () => {
+  const { entry } = await routeRide(sizzle, Math.min(2, maxLaps(sizzle)), 'at the line', 'pads', 'flat out')
+  expect(entry.kind === 'route' && entry.summary?.end.traps.some((trap) => trap.lucky)).toBe(true)
 })

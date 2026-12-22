@@ -49,6 +49,12 @@ describe('a backup of the profile', () => {
     expect(result).toEqual({ ok: true, profile })
     expect(await loadProfile()).toEqual(profile)
   })
+
+  it('takes a backup from before the braking settings, with both off', async () => {
+    const file = edited((await made()).text, (b) => { delete b.profile.brakePrompts; delete b.profile.brakeOnEase })
+    await restoreBackup(checked(file), { pendingSaves: settled, files: null })
+    expect(await loadProfile()).toMatchObject({ brakePrompts: false, brakeOnEase: false })
+  })
 })
 
 const day = '2026-12-22'

@@ -139,6 +139,7 @@ export default function App() {
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
             onTrapSounds={(change) => update({ ...profile, ...change })}
+            onBraking={(change) => update({ ...profile, ...change })}
             onVoice={(voiceCards) => update({ ...profile, voiceCards })}
             onLapTimeDisplay={(lapTimeDisplay) => update({ ...profile, lapTimeDisplay })}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}

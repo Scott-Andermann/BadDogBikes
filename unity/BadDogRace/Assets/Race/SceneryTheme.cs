@@ -13,4 +13,10 @@ public abstract class SceneryTheme
 
     /// Builds everything into `scenery`. `spacing` is the distance between roadside posts; 0 leaves out the whole roadside.
     public abstract void Dress(RouteScenery scenery, float spacing);
+
+    /// Whether the roadside can be built a stretch at a time, which a long Route needs. Those that can't are built whole at any length.
+    public virtual bool ByStretch => false;
+
+    /// Builds the roadside of one stretch, the same way every time. `Dress` has already run with no roadside.
+    public virtual void DressStretch(RouteScenery scenery, Stretch stretch) { }
 }

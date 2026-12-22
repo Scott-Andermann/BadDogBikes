@@ -41,6 +41,10 @@ export type Profile = {
   trapSounds: boolean
   /** How loud the Speed Trap sounds are, above 0 and up to 1. */
   trapVolume: number
+  /** Show the Speed Trap countdown on screen. The red road surface is always there. */
+  brakePrompts: boolean
+  /** On a trainer, the brake waits until the rider eases off. */
+  brakeOnEase: boolean
   lapTimeDisplay: LapTimeDisplay
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
@@ -66,10 +70,13 @@ export const newProfile = (): Profile => ({
   voiceCards: false,
   trapSounds: true,
   trapVolume: 0.7,
+  brakePrompts: false,
+  brakeOnEase: false,
   lapTimeDisplay: 'all',
   routeBests: {},
 })
 
+export type BrakeSettings = Pick<Profile, 'brakePrompts' | 'brakeOnEase'>
 export type TrapSoundSettings = Pick<Profile, 'trapSounds' | 'trapVolume'>
 
 export const ftpNote = ({ ftpTested, ftpSource }: Pick<Profile, 'ftpTested' | 'ftpSource'>): string =>
@@ -125,6 +132,8 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
     ftpTested: rest.ftpTested === true || rest.ftpSource === 'tested',
     trapSounds: rest.trapSounds !== false,
     trapVolume: typeof rest.trapVolume === 'number' && rest.trapVolume > 0 && rest.trapVolume <= 1 ? rest.trapVolume : fresh.trapVolume,
+    brakePrompts: rest.brakePrompts === true,
+    brakeOnEase: rest.brakeOnEase === true,
     lapTimeDisplay: rest.lapTimeDisplay === 'personalBest' || rest.lapTimeDisplay === 'off'
       ? rest.lapTimeDisplay
       : fresh.lapTimeDisplay,
@@ -307,7 +316,7 @@ export function applyRace(profile: Profile, race: RaceResult, rideDay: string): 
   const raceMinutes = race.seconds / 60
   const minutesRidden = race.warmupSeconds / 60 + raceMinutes
   const finishRep = raceMinutes * (tuning.challengeRepPerMinute + tuning.bossRepPerDepth / tuning.raceRepBenchmarkMinutes)
-  const placeMultiplier = tuning.racePlaceMultiplier[race.place - 1] ?? 0
+  const placeMultiplier = tuning.racePlaceMultiplier[Math.min(race.place, tuning.racePlaceMultiplier.length) - 1] ?? 0
   const { profile: next, earnings } = earn(profile, {
     records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
     raceRep: race.finished ? Math.round(finishRep * placeMultiplier) : 0,

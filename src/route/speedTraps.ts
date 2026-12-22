@@ -4,12 +4,23 @@ import type { SpeedTrap } from '../race/routes'
 import type { RouteState } from './routeSim'
 import { routeTuning as t } from './routeTuning'
 import { routeSlope } from './slope'
-import { isIssue, spillFor, stepSpill, type BikeIssue, type Spill, type SpillKind } from './spill'
+import {
+  cornerLuck,
+  holdChance,
+  isIssue,
+  spillFor,
+  stepSpill,
+  type BikeIssue,
+  type Spill,
+  type SpillKind,
+} from './spill'
 
 export type TrapResult = {
   /** Counts on over the laps: the second lap of a Route with 3 traps starts at 3. */
   index: number
   cleared: boolean
+  /** Cleared by luck, over the limit. */
+  lucky?: true
   /** What it led to; null when cleared. */
   spill?: SpillKind | null
   /** Only on Rides saved before Spills, whose finish time includes it. */
@@ -23,6 +34,10 @@ export type TrapState = {
   next: number
   /** Riding seconds when the brake for the next corner began, or null before that. */
   brakingSince: number | null
+  /** With `easeOff`: riding seconds when the rider eased off for this corner, or null while they pedal on. */
+  easedSince?: number | null
+  /** Decides this rider's luck in corners taken too fast. Left out, they never have any. */
+  seed?: number
   /** The rider has reached the target since then, so a trainer's brake has done its work for this corner. */
   slowed?: boolean
   /** The rider is sliding, down or fixing their bike right now. */
@@ -37,6 +52,8 @@ export type TrapRider = Pick<
 > & {
   /** On a trainer that brakes for real, so pedaling pushes against the brake instead of cancelling it. */
   trainer?: boolean
+  /** The trainer's brake waits until the rider eases off, instead of coming on at the braking point by itself. */
+  easeOff?: boolean
   cadence?: number
   /** Corner speed this rider is allowed, as a share of the posted one. */
   corner?: number
@@ -48,9 +65,17 @@ export type TrapRider = Pick<
 const brakeDecel = (s: TrapRider): number =>
   t.brakeDecel - (t.brakeDecel - t.coastDecel) * (1 - (s.brakeSlope ?? maxSlope) / maxSlope)
 
-export const startTraps = (): TrapState => ({ next: 0, brakingSince: null, results: [] })
+export const startTraps = (seed?: number): TrapState => ({
+  next: 0,
+  brakingSince: null,
+  results: [],
+  ...(seed !== undefined && { seed }),
+})
 
 const idle = (s: TrapRider): boolean => s.power < t.coastFtp * s.ftp
+/** The brake waits for this rider to ease off. On the pads it always has. */
+const waits = (s: TrapRider): boolean => !!s.trainer && !!s.easeOff
+const easing = (s: TrapRider): boolean => s.power < t.brakeFreeFtp * s.ftp
 const pedalsStill = (s: TrapRider): boolean => idle(s) && (!s.trainer || (s.cadence ?? 0) === 0)
 
 /** A step for a rider in a Spill, whose watts do nothing. Null when they are riding. */
@@ -102,10 +127,11 @@ const braking = (s: TrapRider): boolean => {
   return !!trap && s.traps.brakingSince !== null && tooFast(s, trap)
 }
 
-const brakeLevel = (s: TrapRider): number =>
-  s.traps.brakingSince === null
-    ? 0
-    : Math.min(1, Math.max(0, (s.seconds - s.traps.brakingSince) / t.brakeRampSeconds))
+const brakeLevel = (s: TrapRider): number => {
+  const { brakingSince, easedSince, slowed } = s.traps
+  const since = waits(s) && !slowed ? (easedSince ?? null) : brakingSince
+  return since === null ? 0 : Math.min(1, Math.max(0, (s.seconds - since) / t.brakeRampSeconds))
+}
 
 /**
  * The speed (m/s) the brake leaves of `free`, the speed without it. Coasting brakes fully. On the pads, pushing on at half
@@ -129,11 +155,16 @@ export function brakedSpeed(s: TrapRider, free: number, slope: number, seconds: 
 
 /** After a move: judges each corner the rider has entered, once, and sets the brake for the next one. */
 export function judgeTraps<S extends TrapRider>(s: S): S {
-  let { next, brakingSince, slowed, results, spill } = s.traps
+  let { next, brakingSince, easedSince, slowed, results, spill } = s.traps
   const kmh = s.speed * 3.6
   for (let trap = trapAt(s, next); trap; trap = trapAt(s, next)) {
     if (s.meters >= trap.cornerMeters) {
-      const fresh = spillFor(next, kmh, trap.targetKmh)
+      const risk = spillFor(next, kmh, trap.targetKmh)
+      const lucky =
+        risk !== null &&
+        s.traps.seed !== undefined &&
+        cornerLuck(s.traps.seed, next) < holdChance(kmh - trap.targetKmh)
+      const fresh = lucky ? null : risk
       // One Spill at a time: sliding through the next corner doesn't start another.
       if (fresh) spill ??= fresh
       results = [
@@ -141,6 +172,7 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
         {
           index: next,
           cleared: fresh === null,
+          ...(lucky && { lucky }),
           spill: fresh && spill ? spill.kind : null,
           speedKmh: kmh,
           at: s.seconds,
@@ -148,17 +180,25 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
       ]
       next++
       brakingSince = null
+      easedSince = null
       slowed = false
       continue
     }
     if (spill) break
     if (tooFast(s, trap) && s.meters >= brakePoint(s, trap)) brakingSince ??= s.seconds
     if (brakingSince !== null && !tooFast(s, trap)) slowed = true
+    if (brakingSince !== null && waits(s)) {
+      if (easing(s)) easedSince ??= s.seconds
+      else if (s.power >= t.brakeLetGoFtp * s.ftp) easedSince = null
+    }
     break
   }
-  return next === s.traps.next && brakingSince === s.traps.brakingSince && slowed === s.traps.slowed
+  return next === s.traps.next &&
+    brakingSince === s.traps.brakingSince &&
+    easedSince === s.traps.easedSince &&
+    slowed === s.traps.slowed
     ? s
-    : { ...s, traps: { next, brakingSince, slowed, results, spill } }
+    : { ...s, traps: { ...s.traps, next, brakingSince, easedSince, slowed, results, spill } }
 }
 
 /**
@@ -169,6 +209,12 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
 export function wallUp(s: TrapRider): boolean {
   const trap = upcoming(s)
   if (!trap || s.traps.slowed || s.traps.spill) return false
+  if (
+    waits(s) &&
+    (s.traps.easedSince ?? null) === null &&
+    (s.traps.brakingSince !== null || !easing(s))
+  )
+    return false
   const wait =
     s.traps.brakingSince === null
       ? Math.max(0, brakePoint(s, trap) - s.meters) / Math.max(s.speed, t.minPowerSpeed)
@@ -258,7 +304,23 @@ export function stopCue(s: TrapRider): StopCue | null {
 }
 
 /** How a trap's banner over the road looks: `index` is its place in the layout, the same on every lap. */
-export type TrapSign = { index: number; state: 'slow' | 'stop' | 'ready' | 'cleared' | 'busted' }
+export type TrapSign = {
+  index: number
+  state: 'slow' | 'stop' | 'ready' | 'cleared' | 'busted'
+  /** For the next corner: how many meters before it the rider has to ease off. The road is red from there on. */
+  brake?: number
+}
+
+/**
+ * Where to ease off, in meters before the corner. Past that point it covers the road left, though a
+ * slowing rider's own braking point moves on. 0 when nothing is needed; Unity keeps the red that is already there.
+ */
+function redMeters(s: TrapRider, trap: SpeedTrap): number {
+  if (!wouldBust(s, trap)) return 0
+  const left = trap.cornerMeters - s.meters
+  const needed = trap.cornerMeters - brakePoint(s, trap)
+  return Math.round(s.traps.brakingSince === null ? needed : Math.max(needed, left))
+}
 
 /** How the next corner stands once its warning starts: too fast, time to stop pedaling, or slow enough. */
 export function approach(s: TrapRider): 'slow' | 'stop' | 'ready' | null {
@@ -285,7 +347,8 @@ export function trapSigns(s: TrapRider): TrapSign[] {
   if (last && s.seconds - last.at < t.resultSeconds)
     signs.push({ index: last.index % count, state: last.cleared ? 'cleared' : 'busted' })
   const state = approach(s)
-  if (state) signs.push({ index: s.traps.next % count, state })
+  const next = upcoming(s)
+  if (state && next) signs.push({ index: s.traps.next % count, state, brake: redMeters(s, next) })
   return signs
 }
 

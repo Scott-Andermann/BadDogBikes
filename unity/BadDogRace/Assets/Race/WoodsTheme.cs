@@ -13,17 +13,43 @@ public class WoodsTheme : SceneryTheme
     /// A tree beside the road at `meters`, taking the place of a post.
     public struct Tree { public Pose pose; public float meters, side, radius, height; public bool pine; }
 
+    /// Where the road runs and where the camera goes, to keep trees out of both.
+    class Room
+    {
+        readonly RoadGrid road, camera;
+        readonly float half;
+
+        public Room(RaceTrack track)
+        {
+            List<Vector2> middle = new(), behind = new();
+            for (var m = 0f; m < track.Main.Length; m += 1f)
+            {
+                var pose = track.Main.PoseAt(m);
+                middle.Add(Flat(pose.position));
+                foreach (var back in new[] { 6f, 9.5f }) behind.Add(Flat(pose.position - pose.rotation * Vector3.forward * back));
+            }
+            (road, camera, half) = (new RoadGrid(middle), new RoadGrid(behind), track.WidthMeters / 2f);
+        }
+
+        public bool For(Vector2 at, float radius) => !road.Any(at, half + radius + 0.3f) && !camera.Any(at, radius + 0.7f);
+    }
+
+    Transform posts, trees;
+    Room room; // for stretches
+
     public override bool Knows(string type) => type is "tunnel" or "arch" or "canopy" or "crowd";
 
     public override void Dress(RouteScenery s, float spacing)
     {
-        var posts = s.Group("posts", hiddenByReducedMotion: true).transform;
-        var trees = s.Group("trees", hiddenByReducedMotion: true).transform;
+        posts = s.Group("posts", hiddenByReducedMotion: true).transform;
+        trees = s.Group("trees", hiddenByReducedMotion: true).transform;
         if (spacing > 0f)
         {
             var places = TreePlaces(s.Track, s.Traps, spacing, s.Landmarks);
-            AddTrees(s, places, trees);
-            AddPosts(s, spacing, places, posts);
+            // In stretches, so the camera skips the ones it can't see.
+            foreach (var stretch in places.GroupBy(t => (int)(t.meters / RouteScenery.ChunkMeters))) AddTrees(s, stretch);
+            foreach (var stretch in PostPlaces(s.Track, spacing, places).Select((pose, i) => (pose, i)).GroupBy(p => (int)(p.i * spacing / 2f / RouteScenery.ChunkMeters)))
+                AddPosts(s, stretch.Select(p => p.pose));
         }
         foreach (var mark in s.Landmarks)
             switch (mark.type)
@@ -31,28 +57,33 @@ public class WoodsTheme : SceneryTheme
                 case "tunnel": AddTunnel(s, mark); break;
                 case "arch": AddArch(s, mark); break;
                 case "canopy": AddCanopy(s, mark); break;
-                case "crowd": s.AddCrowd(mark, bothSides: false, simple: false, Portal, Board, Cyan, Pink); break;
+                case "crowd": s.AddCrowd(mark, bothSides: false, simple: s.Long, Portal, Board, Cyan, Pink); break;
             }
+    }
+
+    public override bool ByStretch => true;
+
+    public override void DressStretch(RouteScenery s, Stretch stretch)
+    {
+        room ??= new Room(s.Track);
+        var places = TreePlaces(s.Track, s.Traps, s.Joints, stretch.FirstJoint, stretch.EndJoint, s.Landmarks, room, new System.Random(75 + stretch.Index)).ToArray();
+        if (places.Length > 0) AddTrees(s, places);
+        AddPosts(s, PostPlaces(s.Track, s.Joints[stretch.FirstJoint..stretch.EndJoint], places));
     }
 
     /// A tree in every other post's place, wherever it fits clear of the road, the camera, Speed Traps and landmarks.
     public static Tree[] TreePlaces(RaceTrack track, float[] traps, float spacing, RouteScenery.Landmark[] landmarks)
     {
-        var random = new System.Random(75); // the same trees every ride
+        var joints = RouteScenery.JointMeters(track, spacing);
+        return TreePlaces(track, traps, joints, 0, joints.Length, landmarks, new Room(track), new System.Random(75)).ToArray(); // the same trees every ride
+    }
+
+    static IEnumerable<Tree> TreePlaces(RaceTrack track, float[] traps, float[] joints, int first, int end, RouteScenery.Landmark[] landmarks, Room room, System.Random random)
+    {
         float Between(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
         var length = track.Main.Length;
-        var kept = new List<Vector2>(); // where the road runs, and where the camera goes
-        var road = new List<Vector2>();
-        for (var m = 0f; m < length; m += 1f)
-        {
-            var pose = track.Main.PoseAt(m);
-            road.Add(Flat(pose.position));
-            foreach (var back in new[] { 6f, 9.5f }) kept.Add(Flat(pose.position - pose.rotation * Vector3.forward * back));
-        }
-        var trees = new List<Tree>();
-        var joints = RouteScenery.JointMeters(track, spacing);
         var taken = Taken(landmarks);
-        for (var i = 0; i < joints.Length; i++)
+        for (var i = first; i < end; i++)
         {
             var side = i % 2 == 0 ? -1f : 1f; // opposite sides take turns, so one passes at every joint
             var tree = new Tree { meters = joints[i], side = side, radius = Between(0.8f, 1.5f), pine = random.Next(3) > 0 };
@@ -60,12 +91,8 @@ public class WoodsTheme : SceneryTheme
             tree.pose = RaceTrack.Offset(RouteScenery.Upright(track, tree.meters), side * (track.WidthMeters / 2f + tree.radius + Between(0.45f, 1.6f)));
             if (tree.meters < 4f || taken.Any(t => tree.meters > t.from && tree.meters < t.to)
                 || traps.Any(trap => Mathf.Repeat(trap - tree.meters, length) < RouteScenery.TrapSight)) continue;
-            var at = Flat(tree.pose.position);
-            if (road.Any(p => Vector2.Distance(p, at) < track.WidthMeters / 2f + tree.radius + 0.3f)) continue;
-            if (kept.Any(p => Vector2.Distance(p, at) < tree.radius + 0.7f)) continue;
-            trees.Add(tree);
+            if (room.For(Flat(tree.pose.position), tree.radius)) yield return tree;
         }
-        return trees.ToArray();
     }
 
     /// The stretches landmarks take, with a margin. Two with no room for a tree between them are one.
@@ -85,11 +112,13 @@ public class WoodsTheme : SceneryTheme
     static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
 
     /// Both roadsides at each joint, leaving out posts that would land on the road inside a tight turn, and those a tree replaces.
-    public static Pose[] PostPlaces(RaceTrack track, float spacing, Tree[] trees = null)
+    public static Pose[] PostPlaces(RaceTrack track, float spacing, Tree[] trees = null) => PostPlaces(track, RouteScenery.JointMeters(track, spacing), trees);
+
+    static Pose[] PostPlaces(RaceTrack track, float[] joints, Tree[] trees)
     {
         var clear = track.WidthMeters / 2f + 0.1f;
         var places = new List<Pose>();
-        foreach (var meters in RouteScenery.JointMeters(track, spacing))
+        foreach (var meters in joints)
             foreach (var side in new[] { -1f, 1f })
             {
                 if (trees != null && trees.Any(t => t.meters == meters && t.side == side)) continue;
@@ -99,42 +128,35 @@ public class WoodsTheme : SceneryTheme
         return places.ToArray();
     }
 
-    static void AddTrees(RouteScenery s, Tree[] places, Transform parent)
+    void AddTrees(RouteScenery s, IEnumerable<Tree> places)
     {
-        foreach (var stretch in places.GroupBy(t => (int)(t.meters / RouteScenery.ChunkMeters)))
+        var mesh = new SceneryMesh();
+        foreach (var tree in places)
         {
-            var mesh = new SceneryMesh();
-            foreach (var tree in stretch)
+            float r = tree.radius, h = tree.height, turn = tree.meters;
+            mesh.Box(tree.pose, new Vector3(0f, (h * 0.6f - RouteScenery.Deep) / 2f, 0f), new Vector3(0.2f, h * 0.6f + RouteScenery.Deep, 0.2f), Trunk);
+            if (tree.pine)
+                for (var tier = 0; tier < 3; tier++)
+                    mesh.Cone(tree.pose, new Vector3(0f, h * (0.2f + 0.24f * tier), 0f), r * (1f - 0.24f * tier), h * 0.42f, turn + tier, tier % 2 == 0 ? LeafDark : Leaf);
+            else
             {
-                float r = tree.radius, h = tree.height, turn = tree.meters;
-                mesh.Box(tree.pose, new Vector3(0f, (h * 0.6f - RouteScenery.Deep) / 2f, 0f), new Vector3(0.2f, h * 0.6f + RouteScenery.Deep, 0.2f), Trunk);
-                if (tree.pine)
-                    for (var tier = 0; tier < 3; tier++)
-                        mesh.Cone(tree.pose, new Vector3(0f, h * (0.2f + 0.24f * tier), 0f), r * (1f - 0.24f * tier), h * 0.42f, turn + tier, tier % 2 == 0 ? LeafDark : Leaf);
-                else
-                {
-                    mesh.Clump(tree.pose, new Vector3(0f, h * 0.62f, 0f), r, turn, Leaf);
-                    mesh.Clump(tree.pose, new Vector3(r * 0.2f, h * 0.62f + r * 0.65f, 0f), r * 0.65f, turn + 1f, LeafDark);
-                }
+                mesh.Clump(tree.pose, new Vector3(0f, h * 0.62f, 0f), r, turn, Leaf);
+                mesh.Clump(tree.pose, new Vector3(r * 0.2f, h * 0.62f + r * 0.65f, 0f), r * 0.65f, turn + 1f, LeafDark);
             }
-            s.Add(mesh, "trees", parent, s.Solid);
         }
+        s.Add(mesh, "trees", trees, s.Solid);
     }
 
-    static void AddPosts(RouteScenery s, float spacing, Tree[] instead, Transform parent)
+    void AddPosts(RouteScenery s, IEnumerable<Pose> places)
     {
-        // In stretches, so the camera skips the ones it can't see.
-        foreach (var stretch in PostPlaces(s.Track, spacing, instead).Select((pose, i) => (pose, i)).GroupBy(p => (int)(p.i * spacing / 2f / RouteScenery.ChunkMeters)))
+        SceneryMesh body = new(), tip = new();
+        foreach (var pose in places)
         {
-            SceneryMesh body = new(), tip = new();
-            foreach (var (pose, _) in stretch)
-            {
-                body.Box(pose, new Vector3(0f, 0.05f, 0f), new Vector3(0.12f, 0.9f, 0.12f), Post);
-                tip.Box(pose, new Vector3(0f, 0.54f, 0f), new Vector3(0.13f, 0.09f, 0.13f), Violet);
-            }
-            s.Add(body, "posts", parent, s.Solid);
-            s.Add(tip, "reflectors", parent, s.Glow);
+            body.Box(pose, new Vector3(0f, 0.05f, 0f), new Vector3(0.12f, 0.9f, 0.12f), Post);
+            tip.Box(pose, new Vector3(0f, 0.54f, 0f), new Vector3(0.13f, 0.09f, 0.13f), Violet);
         }
+        s.Add(body, "posts", posts, s.Solid);
+        s.Add(tip, "reflectors", posts, s.Glow);
     }
 
     /// How much farther out each side stands than on Sizzle's 3.2 m road, which the landmarks were drawn for.

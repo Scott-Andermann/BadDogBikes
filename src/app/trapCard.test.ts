@@ -40,6 +40,18 @@ describe('the Speed Trap card', () => {
     expect(trapCard({ ...s, meters: 304, seconds: 53 })).toBeNull()
   })
 
+  it('leaves the approach to the road surface without prompts, but still shows results and repairs', () => {
+    const near = at({ meters: 270, speed: 9 })
+    expect(trapCard(near)).not.toBeNull()
+    expect(trapCard(near, false)).toBeNull()
+
+    const lucky = at({ meters: 305, speed: 7, seconds: 51, traps: { next: 1, brakingSince: null, results: [passed({ lucky: true, speedKmh: 27 })] } })
+    expect(trapCard(lucky, false)).toMatchObject({ symbol: 'check', small: '5 km/h over the limit', big: 'MADE IT!' })
+
+    const spill = { ...spillFor(0, 60, 22)!, kind: 'chain' as const, repair: 8.2 }
+    expect(trapCard(at({ meters: 303, speed: 0, traps: { next: 1, brakingSince: null, spill, results: [] } }), false)).toMatchObject({ big: 'STOP PEDALING' })
+  })
+
   it('asks a rider who is slow enough to hold it', () => {
     expect(trapCard(at({ meters: 280, speed: 5 }))).toMatchObject({ symbol: 'check', big: 'HOLD IT', small: '22 km/h or less' })
   })

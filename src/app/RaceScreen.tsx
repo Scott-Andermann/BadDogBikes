@@ -6,12 +6,13 @@ import { createSimulatedClock } from '../core/simulated-clock'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { rigMessage, spillFrame, type FrameMsg } from '../race/protocol'
+import { createRaceMeter, raceLab, type RaceMeter } from '../race/raceMeter'
 import { useReducedMotion } from '../kennel/useReducedMotion'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { card, cardTuning, type CardId } from '../racing/cards'
 import { freshRider, rideDemo } from '../racing/demoRider'
-import { callout, clock, lapClock, ordinal } from '../racing/raceDisplay'
+import { callout, clock, lapClock, leaderboard, ordinal } from '../racing/raceDisplay'
 import { createLapTimer } from '../racing/lapTimer'
 import { createRaceGaps } from '../racing/raceGaps'
 import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
@@ -42,7 +43,7 @@ import { Bar, Button, H, P } from './ui'
 
 const tick = 0.1
 /** How long the finish stays on screen before the summary. */
-const finishSeconds = 6
+const finishSeconds = raceLab ? 600 : 6
 /** How long GO! stays up, in race time. */
 const goSeconds = 1.2
 
@@ -53,12 +54,12 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
   const rivals = useRef<ReturnType<typeof rivalRigs> | null>(null)
   if (!raceRef.current) {
-    const seed = Date.now()
+    const seed = choice.seed ?? Date.now()
     rivals.current = rivalRigs(rankForRep(profile.rep), seed)
     const traits = fieldTraits(profile.rig, rivals.current)
     const race = course.route
-      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits)
-      : createRace(course.lapMeters * choice.laps, seed, traits)
+      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase)
+      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize)
     raceRef.current = { ...race, cardsEnabled: choice.cardsEnabled }
   }
   const startRef = useRef(startOf(choice.warmupSeconds))
@@ -97,6 +98,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
   const virtualDistance = useRef(0)
   const paused = useRef(false)
+  const [meter] = useState(() => (raceLab ? createRaceMeter() : null))
   const hearTraps = useTrapSounds(profile, paused.current, choice.voice && choice.cardsEnabled)
   const [, render] = useState(0)
   const host = useRaceHost()
@@ -158,7 +160,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   }
 
   useEffect(() => {
-    host.send({ ...rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner), startsRide: true })
+    host.send({ ...rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.profile!.id, rivals.current![x.profile!.id])), dogOf(raceRef.current!).traits.corner), startsRide: true, ...(meter && { measure: true }) })
+    // Only the Race counts: not loading, the countdown, a pause or the roll-out.
+    if (meter) host.onPerf((w) => { if (startRef.current.phase === 'race' && !paused.current && !raceOver(raceRef.current!)) meter.unity(w) })
     const raceClock = createSimulatedClock()
     let stopHearing: (() => void) | undefined
     let stopDistance: (() => void) | undefined
@@ -202,7 +206,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
         if (startRef.current.phase === 'race') riderRef.current = { ...riderRef.current, legs: 1, tired: false }
         return
       }
+      const stepping = performance.now()
       raceRef.current = stepRace(r, tick, riderRef.current.effort, legs.current?.cadence())
+      if (!raceOver(r)) meter?.sim(performance.now() - stepping)
       const onRoad = raceOver(r) ? null : trapRider(raceRef.current, dogOf(raceRef.current))
       if (onRoad) hearTraps(onRoad)
       virtualDistance.current += Math.max(0, dogOf(raceRef.current).meters - dogOf(r).meters)
@@ -218,7 +224,10 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     })
     const stopClock = driveRideClock(raceClock, clockRate, (at) => {
       if (raceOver(raceRef.current!) && (sinceFinish.current += tick) >= finishSeconds) finish()
-      host.send({ ...frame(), at })
+      const message = { ...frame(), at }
+      const sending = performance.now()
+      const bytes = host.send(message)
+      if (startRef.current.phase === 'race' && !raceOver(raceRef.current!)) meter?.bridge(performance.now() - sending, bytes)
       render((n) => n + 1)
     })
     // A lost trainer, a locked phone or another app in front: the Race waits for the rider.
@@ -226,6 +235,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     if (trainer && trainer.link.getConnectionState() !== 'connected') pause()
     const appState = AppState.addEventListener('change', (state) => { if (state !== 'active') pause() })
     return () => {
+      host.onPerf(null)
       stopClock()
       stopWatching?.()
       stopHearing?.()
@@ -256,7 +266,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up) }
   }, [])
 
-  const order = standings(settled.current ?? race)
+  const rows = leaderboard(standings(settled.current ?? race), dog.id)
   const behind = gaps.behind(settled.current ?? race)
   const place = placeOf(settled.current ?? race, 'dog')
   const over = raceOver(race)
@@ -273,7 +283,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     startRef.current = endWarmup(startRef.current)
     render((n) => n + 1)
   }
-  const shownCard = onRoad && racing && !paused.current ? trapCard(onRoad) : null
+  const shownCard = onRoad && racing && !paused.current ? trapCard(onRoad, profile.brakePrompts) : null
   const covered = shownCard !== null && cardCovers
   const cells: Cell[] = warmingUp ? [
     { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },
@@ -286,15 +296,15 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcTint(x.style!) })), boosted: race.active.length > 0, window: 30 }} />
+      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
 
       <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} />
 
       {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ marginTop: covered ? belowCard - 72 : 0, backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
-          {order.map((x, i) => (
-            <Text key={x.id} numberOfLines={1} style={{ color: x.style ? npcTint(x.style) : color.text, fontSize: 13, fontWeight: x.style ? '600' : '900', fontVariant: ['tabular-nums'] }}>
-              {i + 1} {x.name}{i > 0 ? ` +${behind[i]!.toFixed(1)} s` : ''}
+          {rows.map(({ place, racer: x }) => (
+            <Text key={x.id} numberOfLines={1} style={{ color: x.profile ? npcTint(x.profile.id) : color.text, fontSize: 13, fontWeight: x.profile ? '600' : '900', fontVariant: ['tabular-nums'] }}>
+              {place} {x.name}{place > 1 ? ` +${behind[place - 1]!.toFixed(1)} s` : ''}
             </Text>
           ))}
         </View>
@@ -303,9 +313,10 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm, display: covered ? 'none' : 'flex' }}>
         <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" showProfileMarker={false}
-          rivals={warmingUp ? [] : race.racers.slice(1).map((rival) => ({ id: rival.id, meters: rival.meters, tint: npcTint(rival.style!) }))} />
+          rivals={warmingUp ? [] : race.racers.slice(1).map((rival) => ({ id: rival.id, meters: rival.meters, tint: npcTint(rival.profile!.id) }))} />
       </View>
 
+      {meter && racing && <LabReadout meter={meter} riders={race.racers.length} seed={choice.seed} />}
       <TrapCardView card={shownCard} reducedMotion={reduceMotion} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.background, opacity: darkness(start) }]} />
       {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reduceMotion} />}
@@ -361,6 +372,22 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
           </View>}
         </View>
       )}
+    </View>
+  )
+}
+
+/** The test mode's measurements, kept on screen after the finish so they can be written down. */
+function LabReadout({ meter, riders, seed }: { meter: RaceMeter; riders: number; seed?: number }) {
+  const m = meter.summary()
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: '38%', left: space.sm, backgroundColor: glass, borderRadius: 10, padding: 8 }}>
+      <Text style={{ color: m.passes ? color.connected : color.warning, fontSize: 12, fontVariant: ['tabular-nums'] }}>
+        {`${riders} riders · ${seed === undefined ? 'random seed' : `seed ${seed}`}\n`}
+        {`${m.fps.toFixed(1)} fps over ${m.seconds.toFixed(0)} s · worst ${m.worstMs.toFixed(0)} ms\n`}
+        {`${m.late} frames over 20 ms · ${m.slow} over 33 ms\n`}
+        {`sim ${m.simMs.toFixed(2)} ms, worst ${m.simWorstMs.toFixed(1)}\n`}
+        {`bridge ${m.bridgeMs.toFixed(2)} ms, worst ${m.bridgeWorstMs.toFixed(1)} · ${m.bytes.toFixed(0)} chars`}
+      </Text>
     </View>
   )
 }

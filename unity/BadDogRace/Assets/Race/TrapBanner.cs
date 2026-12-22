@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// An arch over a corner's entry showing the rider's target for the Speed Trap. It lights amber on the way in, flashes
-/// red while the rider has to be off the pedals, turns green once they are slow enough, and bursts green or red as they ride under it.
+/// An arch over a corner's entry showing the rider's target for the Speed Trap. It lights amber on the way in, red
+/// while the rider has to be off the pedals, turns green once they are slow enough, and bursts green or red as they ride under it.
 /// A symbol on both sides of the number says the same without color: down arrows, a square, a check mark and a cross. The app decides which (src/route/speedTraps.ts).
 public class TrapBanner : MonoBehaviour
 {
@@ -26,11 +26,6 @@ public class TrapBanner : MonoBehaviour
     MeshRenderer lights;
     readonly Dictionary<string, MeshRenderer> symbols = new();
     string state;
-    bool reducedMotion;
-    /// Only the frame and the number flash. The symbol stays lit.
-    public bool Flashing => state == "stop" && !reducedMotion;
-    /// Flashes a second: easy to notice, and well under the three that can trigger seizures.
-    const float FlashRate = 2f;
 
     /// Where each trap in a track's layout.json is, in meters along it.
     public static float[] CornerMeters(string layoutJson) =>
@@ -169,22 +164,15 @@ public class TrapBanner : MonoBehaviour
     /// `next` is the app's state for this trap, or null when it is unlit.
     public void Show(string next, bool reducedMotion)
     {
-        if (next == state && reducedMotion == this.reducedMotion) return;
-        var changed = next != state;
+        if (next == state) return;
         state = next;
-        this.reducedMotion = reducedMotion;
         lights.sharedMaterial = next switch { "slow" => look.amber, "ready" or "cleared" => look.green, "stop" or "busted" => look.red, _ => look.unlit };
         foreach (var symbol in symbols.Values) symbol.enabled = false;
         if (next != null && symbols.TryGetValue(next, out var shown)) shown.enabled = true;
-        if (!changed || reducedMotion || next is not ("cleared" or "busted")) return;
+        if (reducedMotion || next is not ("cleared" or "busted")) return;
         // In front of the rider, who has just passed under.
         var at = transform.position + transform.forward * 3f + Vector3.up * 2.6f;
         Burst.Shards(at, next == "cleared" ? Green : Red, 60, 6f, 0.14f);
-    }
-
-    void Update()
-    {
-        if (Flashing) lights.sharedMaterial = Mathf.Repeat(Time.time * FlashRate, 1f) < 0.6f ? look.red : look.unlit;
     }
 
     /// The attract ride's states, for previews: the even traps are cleared and the odd ones busted.
@@ -196,7 +184,7 @@ public class TrapBanner : MonoBehaviour
         {
             var bust = i % 2 == 1;
             var gap = banners[i].Meters - here;
-            if (gap > 0f && gap < 45f) signs.Add(new TrapSign { index = i, state = gap > 25f ? "slow" : bust ? "stop" : "ready" });
+            if (gap > 0f && gap < 90f) signs.Add(new TrapSign { index = i, state = gap > 25f ? "slow" : bust ? "stop" : "ready", brake = gap > 25f || bust ? 45f : 0f });
             else if (gap <= 0f && gap > -15f) signs.Add(new TrapSign { index = i, state = bust ? "busted" : "cleared" });
         }
         return signs.ToArray();

@@ -50,7 +50,11 @@ const styles: Record<Style, StyleTraits> = {
   },
 }
 
+export type RivalId =
+  'sparky' | 'rocket' | 'pepper' | 'tread' | 'biscuit' | 'diesel' | 'moxie' | 'nova' | 'ziggy'
+
 export type RivalProfile = Readonly<{
+  id: RivalId
   name: string
   style: Style
   /** Sustainable effort, as a share of the player's FTP. */
@@ -63,9 +67,11 @@ export type RivalProfile = Readonly<{
   aggression: number
 }>
 
+/** Every named rival. A small field takes one of each style, from the first two. */
 export const field = {
   attacker: [
     {
+      id: 'sparky',
       name: 'Sparky',
       style: 'attacker',
       ftp: 0.94,
@@ -74,6 +80,7 @@ export const field = {
       aggression: 0.84,
     },
     {
+      id: 'rocket',
       name: 'Rocket',
       style: 'attacker',
       ftp: 0.96,
@@ -81,17 +88,76 @@ export const field = {
       sprint: 1.64,
       aggression: 0.66,
     },
+    {
+      id: 'pepper',
+      name: 'Pepper',
+      style: 'attacker',
+      ftp: 0.95,
+      durability: 80,
+      sprint: 1.69,
+      aggression: 0.75,
+    },
   ],
   engine: [
-    { name: 'Tread', style: 'engine', ftp: 0.97, durability: 96, sprint: 1.62, aggression: 0.2 },
-    { name: 'Biscuit', style: 'engine', ftp: 0.95, durability: 108, sprint: 1.58, aggression: 0.3 },
+    {
+      id: 'tread',
+      name: 'Tread',
+      style: 'engine',
+      ftp: 0.97,
+      durability: 96,
+      sprint: 1.62,
+      aggression: 0.2,
+    },
+    {
+      id: 'biscuit',
+      name: 'Biscuit',
+      style: 'engine',
+      ftp: 0.95,
+      durability: 108,
+      sprint: 1.58,
+      aggression: 0.3,
+    },
+    {
+      id: 'diesel',
+      name: 'Diesel',
+      style: 'engine',
+      ftp: 0.96,
+      durability: 102,
+      sprint: 1.6,
+      aggression: 0.25,
+    },
   ],
   sitter: [
-    { name: 'Moxie', style: 'sitter', ftp: 0.93, durability: 73, sprint: 1.93, aggression: 0.14 },
-    { name: 'Nova', style: 'sitter', ftp: 0.92, durability: 83, sprint: 2.02, aggression: 0.08 },
+    {
+      id: 'moxie',
+      name: 'Moxie',
+      style: 'sitter',
+      ftp: 0.93,
+      durability: 73,
+      sprint: 1.93,
+      aggression: 0.14,
+    },
+    {
+      id: 'nova',
+      name: 'Nova',
+      style: 'sitter',
+      ftp: 0.92,
+      durability: 83,
+      sprint: 2.02,
+      aggression: 0.08,
+    },
+    {
+      id: 'ziggy',
+      name: 'Ziggy',
+      style: 'sitter',
+      ftp: 0.925,
+      durability: 78,
+      sprint: 1.97,
+      aggression: 0.11,
+    },
   ],
 } as const satisfies {
-  [S in Style]: readonly [RivalProfile & { style: S }, RivalProfile & { style: S }]
+  [S in Style]: readonly (RivalProfile & { style: S })[]
 }
 
 export const tactics = {

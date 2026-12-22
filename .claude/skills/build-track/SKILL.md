@@ -33,7 +33,7 @@ A local GPX works the same way as the input. If it warns that a Speed Trap was l
 
 ## 3. Check, then ask
 
-Propose a short name of letters, digits, spaces and hyphens. Run the check from [import-route](../import-route/SKILL.md) on the smoothed GPX with that name. Show the user distance, climb, steepest grade, Speed Traps, warnings, the name and the theme, and wait for approval.
+Propose a short name of letters, digits, spaces and hyphens. Run the check from [import-route](../import-route/SKILL.md) on the smoothed GPX with that name. For a made-up track, keep hills within what a trainer can hold: at most 15%, for about 150 m, and 8% on steady climbs. Show the user distance, climb, steepest grade, Speed Traps, warnings, the name and the theme, and wait for approval.
 
 The road's shape can reveal a home. If the start or finish may be one, say so and offer `--from-km` / `--to-km`.
 
@@ -54,7 +54,9 @@ If the theme is `race-night`, first write `{"theme": "race-night", "landmarks": 
 | `woods`      | trees, posts, paving joints; suits narrow trails  | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
 | `race-night` | barriers, shopfronts, bulb strings; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at)                                                             |
 
-Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide.
+Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide. Keep a `tunnel` or `canopy` off fast descents: its lights are 6 m apart, and above 64 km/h more than three a second would pass.
+
+Over 4 km, only `woods` builds its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
 
 A request for a new look is a new theme: a design and coding job. Say so and ask, instead of stretching an existing one.
 

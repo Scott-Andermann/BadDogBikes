@@ -88,6 +88,14 @@ public class RaceTrack
         return lane >= 0f ? Shortcuts[f.shortcutIndex].PoseAt(lane) : Offset(Main.PoseAt(f.dogMeters + lead), DogLane);
     }
 
+    /// The main road at `meters`. Before the start of an open road it runs straight back, so a Race's grid lines up behind the line.
+    public Pose RoadPose(float meters)
+    {
+        var pose = Main.PoseAt(meters);
+        if (!Closed && meters < 0f) pose.position += pose.rotation * Vector3.forward * meters;
+        return pose;
+    }
+
     public static Pose Offset(Pose p, float right) => new Pose(p.position + p.rotation * Vector3.right * right, p.rotation);
 
     /// Blender (x, y, z), Z up → Unity (-x, z, -y), Y up. Verified against the rl_check empties in track.fbx.
