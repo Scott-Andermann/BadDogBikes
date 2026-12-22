@@ -30,6 +30,7 @@ import { loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProf
 import { buildRide, type BuiltRide } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
 import { routeById } from './src/race/routes'
+import { RiderNotice } from './src/app/RiderNotice'
 import { SceneNotice } from './src/race/SceneNotice'
 
 type Screen =
@@ -271,6 +272,7 @@ export default function App() {
         <RaceHostProvider>
           <SafeAreaView style={{ flex: 1 }}>
             <SceneNotice />
+            <RiderNotice />
             <View style={{ flex: 1 }}>{body}</View>
           </SafeAreaView>
         </RaceHostProvider>
