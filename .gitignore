@@ -5,8 +5,8 @@ dist/
 .DS_Store
 
 # Native and Unity builds
-ios/
-android/
+/ios/
+/android/
 unity/builds/
 /unity/BadDogRace/Assets/Plugins/iOS/NativeCallProxy.*
 /unity/BadDogRace/Assets/Plugins/iOS.meta
