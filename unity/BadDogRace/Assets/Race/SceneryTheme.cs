@@ -19,4 +19,7 @@ public abstract class SceneryTheme
 
     /// Builds the roadside of one stretch, the same way every time. `Dress` has already run with no roadside.
     public virtual void DressStretch(RouteScenery scenery, Stretch stretch) { }
+
+    /// Moves whatever moves, every frame. `meters` is where the rider is: finite, though it may be far off the ends of the road.
+    public virtual void Step(RouteScenery scenery, float meters, bool reducedMotion) { }
 }

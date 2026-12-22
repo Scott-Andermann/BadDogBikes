@@ -13,29 +13,8 @@ public class WoodsTheme : SceneryTheme
     /// A tree beside the road at `meters`, taking the place of a post.
     public struct Tree { public Pose pose; public float meters, side, radius, height; public bool pine; }
 
-    /// Where the road runs and where the camera goes, to keep trees out of both.
-    class Room
-    {
-        readonly RoadGrid road, camera;
-        readonly float half;
-
-        public Room(RaceTrack track)
-        {
-            List<Vector2> middle = new(), behind = new();
-            for (var m = 0f; m < track.Main.Length; m += 1f)
-            {
-                var pose = track.Main.PoseAt(m);
-                middle.Add(Flat(pose.position));
-                foreach (var back in new[] { 6f, 9.5f }) behind.Add(Flat(pose.position - pose.rotation * Vector3.forward * back));
-            }
-            (road, camera, half) = (new RoadGrid(middle), new RoadGrid(behind), track.WidthMeters / 2f);
-        }
-
-        public bool For(Vector2 at, float radius) => !road.Any(at, half + radius + 0.3f) && !camera.Any(at, radius + 0.7f);
-    }
-
     Transform posts, trees;
-    Room room; // for stretches
+    RoadsideRoom room; // for stretches
 
     public override bool Knows(string type) => type is "tunnel" or "arch" or "canopy" or "crowd";
 
@@ -65,7 +44,7 @@ public class WoodsTheme : SceneryTheme
 
     public override void DressStretch(RouteScenery s, Stretch stretch)
     {
-        room ??= new Room(s.Track);
+        room ??= new RoadsideRoom(s.Track);
         var places = TreePlaces(s.Track, s.Traps, s.Joints, stretch.FirstJoint, stretch.EndJoint, s.Landmarks, room, new System.Random(75 + stretch.Index)).ToArray();
         if (places.Length > 0) AddTrees(s, places);
         AddPosts(s, PostPlaces(s.Track, s.Joints[stretch.FirstJoint..stretch.EndJoint], places));
@@ -75,14 +54,14 @@ public class WoodsTheme : SceneryTheme
     public static Tree[] TreePlaces(RaceTrack track, float[] traps, float spacing, RouteScenery.Landmark[] landmarks)
     {
         var joints = RouteScenery.JointMeters(track, spacing);
-        return TreePlaces(track, traps, joints, 0, joints.Length, landmarks, new Room(track), new System.Random(75)).ToArray(); // the same trees every ride
+        return TreePlaces(track, traps, joints, 0, joints.Length, landmarks, new RoadsideRoom(track), new System.Random(75)).ToArray(); // the same trees every ride
     }
 
-    static IEnumerable<Tree> TreePlaces(RaceTrack track, float[] traps, float[] joints, int first, int end, RouteScenery.Landmark[] landmarks, Room room, System.Random random)
+    static IEnumerable<Tree> TreePlaces(RaceTrack track, float[] traps, float[] joints, int first, int end, RouteScenery.Landmark[] landmarks, RoadsideRoom room, System.Random random)
     {
         float Between(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
         var length = track.Main.Length;
-        var taken = Taken(landmarks);
+        var taken = RoadsideRoom.Taken(landmarks);
         for (var i = first; i < end; i++)
         {
             var side = i % 2 == 0 ? -1f : 1f; // opposite sides take turns, so one passes at every joint
@@ -91,25 +70,9 @@ public class WoodsTheme : SceneryTheme
             tree.pose = RaceTrack.Offset(RouteScenery.Upright(track, tree.meters), side * (track.WidthMeters / 2f + tree.radius + Between(0.45f, 1.6f)));
             if (tree.meters < 4f || taken.Any(t => tree.meters > t.from && tree.meters < t.to)
                 || traps.Any(trap => Mathf.Repeat(trap - tree.meters, length) < RouteScenery.TrapSight)) continue;
-            if (room.For(Flat(tree.pose.position), tree.radius)) yield return tree;
+            if (room.For(SceneryStretches.Flat(tree.pose.position), tree.radius)) yield return tree;
         }
     }
-
-    /// The stretches landmarks take, with a margin. Two with no room for a tree between them are one.
-    static List<(float from, float to)> Taken(RouteScenery.Landmark[] landmarks)
-    {
-        var taken = new List<(float from, float to)>();
-        foreach (var mark in landmarks.OrderBy(m => m.fromMeters))
-        {
-            float from = mark.fromMeters - 6f, to = mark.toMeters + 6f;
-            var last = taken.Count - 1;
-            if (last >= 0 && from - taken[last].to < 8f) taken[last] = (taken[last].from, Mathf.Max(to, taken[last].to));
-            else taken.Add((from, to));
-        }
-        return taken;
-    }
-
-    static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
 
     /// Both roadsides at each joint, leaving out posts that would land on the road inside a tight turn, and those a tree replaces.
     public static Pose[] PostPlaces(RaceTrack track, float spacing, Tree[] trees = null) => PostPlaces(track, RouteScenery.JointMeters(track, spacing), trees);

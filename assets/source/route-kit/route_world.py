@@ -6,6 +6,7 @@ import random
 from mathutils import Vector, kdtree
 
 from kit import Mesh, ROAD, Sky, right, v3
+from looks import DEFAULT, LOOKS
 
 GRID = 14.0
 GROUND_REACH = 82.0
@@ -13,11 +14,7 @@ GROUND_MARGIN = 0.35
 BUDGET = 260_000
 UP = (0, 0, 1)
 ASPHALT = '282342'
-EDGE = 'A072CB'
-BANK = '21223D'
 WARN = 'FFAC54'
-CYAN = '62E6F2'
-TERRAIN_COLORS = ('221C36', '24223B', '25223A', '29233C', '26263F')
 DIGITS = ('abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg')
 SEGMENTS = dict(zip('abcdefg', (
     (0, 1, 1), (.48, .5, 0), (.48, -.5, 0), (0, -1, 1),
@@ -25,14 +22,14 @@ SEGMENTS = dict(zip('abcdefg', (
 )))
 
 
-def make_sky():
-    sky = Sky([(-34, '24223E'), (-1, '5364BA'), (6, '434DA6'), (19, '30377B'),
-               (38, '1E2352'), (90, '151935')])
-    sky.disc(108, 19, 3.6, 'D7D9EC', depth=.94, sides=32)
+def make_sky(look=DEFAULT):
+    colors = LOOKS[look]['sky']
+    sky = Sky(colors['bands'])
+    sky.disc(*colors['disc'], depth=.94, sides=32)
     stars = random.Random(914)
     for _ in range(132):
         sky.disc(stars.uniform(0, 360), stars.uniform(12, 79), stars.uniform(.03, .13),
-                 stars.choice(('ACB9DD', 'C5CCED', '879CC5')), sides=4)
+                 stars.choice(colors['stars']), sides=4)
     return sky
 
 
@@ -71,7 +68,7 @@ class Terrain:
         for x, y in sorted(cells):
             a, b, c, d = ((i * self.grid, j * self.grid, self.heights[i, j])
                           for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)))
-            color = rng.choice(TERRAIN_COLORS)
+            color = rng.choice(world.look['ground'])
             world.poly([a, b, c], color)
             world.poly([a, c, d], color)
 
@@ -91,6 +88,7 @@ class RouteWorld(Mesh):
     def __init__(self, route):
         super().__init__()
         self.route = route
+        self.look = LOOKS[route.get('theme', DEFAULT)]
         self.loop = route.get('loop', False)
         self.half = route.get('widthMeters', 2 * ROAD) / 2
         self.stations = route['stations']
@@ -157,18 +155,18 @@ class RouteWorld(Mesh):
             self.ribbon(a, da, b, db, -half, half, za, zb, ASPHALT)
             for side in (-1, 1):
                 lo, hi = sorted((side * (half - .20), side * (half - .39)))
-                self.ribbon(a, da, b, db, lo, hi, za + .027, zb + .027, EDGE)
+                self.ribbon(a, da, b, db, lo, hi, za + .027, zb + .027, self.look['edge'])
                 edge_a, edge_b = a + right(da) * side * half, b + right(db) * side * half
                 bottom_a = self.deck_base(edge_a, za)
                 bottom_b = self.deck_base(edge_b, zb)
                 self.facing([v3(edge_a, za), v3(edge_a, bottom_a), v3(edge_b, bottom_b), v3(edge_b, zb)],
-                            right(da) * side, BANK)
+                            right(da) * side, self.look['bank'])
         lanes = half >= 3  # a narrow track is one lane, so it has no centre line
         for m in range(12, int(self.stations[-1]) - 5, 18) if lanes else ():
             i = bisect.bisect_right(self.stations, m) - 1
             if self.route['drawn'][i] and self.route['drawn'][i + 1]:
                 self.poly([self.surface(m, .09, .04), self.surface(m + 4, .09, .04),
-                           self.surface(m + 4, -.09, .04), self.surface(m, -.09, .04)], '706286')
+                           self.surface(m + 4, -.09, .04), self.surface(m, -.09, .04)], self.look['lane'])
 
         for m in range(80, int(self.stations[-1]) - 1, 80):
             i = bisect.bisect_right(self.stations, m) - 1
@@ -176,7 +174,7 @@ class RouteWorld(Mesh):
                 self.poly([self.surface(m - .14, half - .4, .038),
                            self.surface(m + .14, half - .4, .038),
                            self.surface(m + .14, -half + .4, .038),
-                           self.surface(m - .14, -half + .4, .038)], '3F385E')
+                           self.surface(m - .14, -half + .4, .038)], self.look['joint'])
 
     def deck_base(self, edge, height):
         ground = self.terrain.at(edge)
@@ -189,8 +187,8 @@ class RouteWorld(Mesh):
         rng = random.Random(717)
         scenery = []
         spacing = max(19, round(self.stations[-1] / 400))
-        in_town = self.route.get('inTown', False)
-        up = Vector((1, 0))
+        farther = getattr(self, self.route.get('farther', self.look['farther']))
+        beside = getattr(self, self.look['beside'])
         for offset in range(14, int(self.stations[-1]) - 12, spacing):
             p, d, _ = self.at(offset)
             d = d.normalized()
@@ -199,47 +197,62 @@ class RouteWorld(Mesh):
                 continue
             for side in (-1, 1):
                 point = p + right(d) * side * rng.uniform(self.half + 5.5, 26)
-                block = in_town or offset // 200 % 5 == 2
-                radius = 6.4 if block else 2.6
+                radius, build = farther(offset)
                 if not self.clear(point, radius) or any((old - point).length < 2 * radius for old in scenery[-30:]):
                     continue
                 scenery.append(point)
-                ground = self.terrain.at(point)
-                if block:
-                    along, across = rng.uniform(5, 8), rng.uniform(5, 8)
-                    bottom = min(self.terrain.at(point + d * u * along / 2 + right(d) * v * across / 2)
-                                 for u in (-1, 1) for v in (-1, 1))
-                    top = max(ground, bottom + 2) + rng.uniform(5, 12)
-                    self.box(point, d, along, across, bottom - .5, top, rng.choice(('363354', '34365A', '484063')))
-                    self.box(point, d, along + .3, across + .3, top - .3, top, '555477')
-                    for u in (-1, 1):
-                        face = point + d * u * (along / 2 + .025)
-                        for z in (top - 2, top - 4):
-                            self.box(face, d, .08, across * .64, z, z + .42, 'FFD69D', True)
-                else:
-                    height = rng.uniform(3.6, 7.5)
-                    self.tower(point, .2, ground - .5, ground + height * .86, '413452', sides=5)
-                    for k in range(2):
-                        base = ground + height * (.31 + .25 * k)
-                        self.tower(point, 1.8 - .4 * k, base, base + height * .47,
-                                   ('24505E', '2D6974')[k], sides=5, top=.10)
+                build(point, d, rng)
             if offset % (spacing * 3) == 14:
-                point = p + right(d) * (self.half + 3.2)
-                if self.clear(point, .4):
-                    z = self.terrain.at(point)
-                    self.box(point, up, .23, .23, z - .25, z + 5, '504868')
-                    self.box(point, d, .42, .75, z + 4.9, z + 5.15, 'DBAAF0', True)
+                beside(p, d)
         assert all(self.clear(point, 2.6) for point in scenery), 'Scenery overlapped the route.'
+
+    # What stands farther out: each gives the room it needs at `offset` meters and how to build it.
+    def pines(self, offset):
+        # Every fifth stretch of 200 m is a block of buildings.
+        return self.buildings(offset) if offset // 200 % 5 == 2 else (2.6, self.pine)
+
+    def buildings(self, offset):
+        return 6.4, self.building
+
+    def pine(self, point, d, rng):
+        ground = self.terrain.at(point)
+        height = rng.uniform(3.6, 7.5)
+        self.tower(point, .2, ground - .5, ground + height * .86, '413452', sides=5)
+        for k in range(2):
+            base = ground + height * (.31 + .25 * k)
+            self.tower(point, 1.8 - .4 * k, base, base + height * .47,
+                       ('24505E', '2D6974')[k], sides=5, top=.10)
+
+    def building(self, point, d, rng):
+        ground = self.terrain.at(point)
+        along, across = rng.uniform(5, 8), rng.uniform(5, 8)
+        bottom = min(self.terrain.at(point + d * u * along / 2 + right(d) * v * across / 2)
+                     for u in (-1, 1) for v in (-1, 1))
+        top = max(ground, bottom + 2) + rng.uniform(5, 12)
+        self.box(point, d, along, across, bottom - .5, top, rng.choice(('363354', '34365A', '484063')))
+        self.box(point, d, along + .3, across + .3, top - .3, top, '555477')
+        for u in (-1, 1):
+            face = point + d * u * (along / 2 + .025)
+            for z in (top - 2, top - 4):
+                self.box(face, d, .08, across * .64, z, z + .42, 'FFD69D', True)
+
+    # What stands beside the road, every third place along it.
+    def lamps(self, p, d):
+        point = p + right(d) * (self.half + 3.2)
+        if self.clear(point, .4):
+            z = self.terrain.at(point)
+            self.box(point, Vector((1, 0)), .23, .23, z - .25, z + 5, '504868')
+            self.box(point, d, .42, .75, z + 4.9, z + 5.15, 'DBAAF0', True)
 
     def add_gates(self):
         finish = 0 if self.loop else self.stations[-1]
-        for meters, color in {0: CYAN, finish: 'CA9FF3'}.items():
+        for meters, color in {0: self.look['start'], finish: self.look['finish']}.items():
             p, d, z = self.at(meters)
             d = d.normalized()
             span = self.half + .85
             for side in (-1, 1):
                 pillar = p + right(d) * span * side
-                self.box(pillar, d, .72, .72, self.terrain.at(pillar) - .1, z + 5.1, '585175')
+                self.box(pillar, d, .72, .72, self.terrain.at(pillar) - .1, z + 5.1, self.look['pillar'])
                 self.box(pillar - d * .39, d, .08, .23, z + .75, z + 4.85, color, True)
             self.box(p, d, .75, 2 * span + .72, z + 4.9, z + 5.55, color, True)
             if meters == finish:

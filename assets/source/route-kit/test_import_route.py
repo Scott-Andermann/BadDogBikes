@@ -69,15 +69,42 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
     def built_route(self):
         return json.loads((self.source / 'route-hill-east/v1/route.json').read_text())
 
-    def test_only_an_in_town_theme_asks_the_model_for_buildings(self):
+    def assert_look(self, look, farther=None):
+        route = self.source / 'route-hill-east/v1/route.json'
+        line = self.runtime / 'route-hill-east/v1/racing-line.json'
+        for path in (route, line):
+            self.assertEqual(json.loads(path.read_text())['theme'], look)
+        entry, = json.loads(self.registry.read_text())
+        self.assertEqual(entry['theme'], look)
+        self.assertEqual(self.built_route().get('farther'), farther)
+
+    def test_the_settings_theme_picks_the_look_the_model_takes(self):
         self.write_route()
         self.assertEqual(self.run_import().returncode, 0)
-        self.assertFalse(self.built_route()['inTown'])
-        for theme, expected in (('woods', False), ('race-night', True)):
+        self.assert_look('blue-hour')
+        for theme, farther in (('race-night', 'buildings'), ('woods', None)):
             self.scenery(theme)
             result = self.run_import('--replace')
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIs(self.built_route()['inTown'], expected, theme)
+            self.assert_look('blue-hour', farther)
+
+    def test_settings_that_cannot_be_used_stop_the_import_and_the_check(self):
+        self.write_route()
+        self.assertEqual(self.run_import().returncode, 0)
+        built = (self.registry.read_bytes(), (self.source / 'route-hill-east/v1/route.json').read_bytes())
+        settings = self.scenery('woods')
+        broken = ('{"theme": "wods"}', '{"theme": "blue-hour"}', '{"theme": ["woods"]}', '{"theme": "woods",}',
+                  '{"landmarks": []}', '["woods"]', '')
+        for text in broken:
+            settings.write_text(text)
+            for option in ('--check', '--replace'):
+                result = self.run_import(option)
+                self.assertEqual(result.returncode, 1, f'{option} took {text!r}')
+                self.assertIn('assets/scenery/route-hill-east.json', result.stderr, text)
+                self.assertNotIn('Traceback', result.stderr)
+        self.assertEqual(self.calls.read_text(), 'build\n')
+        self.assertEqual(built, (self.registry.read_bytes(), (self.source / 'route-hill-east/v1/route.json').read_bytes()))
+        self.assertEqual(list(self.root.glob('.route-import-*')), [])
 
     def test_replace_keeps_scenery_settings_and_remove_deletes_them(self):
         self.write_route()
