@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { item } from '../progression/catalog'
+import { describeRide } from './rideHistoryRow'
 import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBackup, type Backup } from './backup'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, pickOffer, setChainGoal, setFtp, type Profile, type RaceResult, type RampRide, type RideResult, type RouteResult } from './profile'
 import { keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
@@ -185,7 +186,7 @@ describe('a file that is not a good backup', () => {
     ['an impossible Chain day', (text: string) => edited(text, (b) => { b.profile.chain = { length: 3, lastRideDay: '2026-02-31', week: null } })],
     ['a Dog in the Bike slot', (text: string) => edited(text, (b) => { b.profile.rig.bike = 'terrier' })],
     ['an item the app does not have', (text: string) => edited(text, (b) => { b.profile.owned.push('golden-saddle') })],
-    ['an item missing from the Rig', (text: string) => edited(text, (b) => { b.profile.rig.dog = 'cat' })],
+    ['a Dog the app does not have', (text: string) => edited(text, (b) => { b.profile.rig.dog = 'cat' })],
     ['an unknown item in an Offer', (text: string) => edited(text, (b) => { b.profile.pendingOffers = [{ rank: 2, itemIds: ['golden-saddle'] }] })],
     ['a Region that is not a Region', (text: string) => edited(text, (b) => { b.profile.depths = { Threshold: 1, Endurance: 1 } })],
     ['a best time under __proto__', (text: string) => text.replace('"routeBests":{', '"routeBests":{"__proto__":5,')],
@@ -198,7 +199,7 @@ describe('a file that is not a good backup', () => {
     ['a Ride summary that would crash the history screen', (text: string) => edited(text, (b) => { delete b.rides[0].summary.report.rep })],
     ['a Race summary with nobody in the standings', (text: string) => edited(text, (b) => { b.rides.push(raceWithStandings(b, [])) })],
   ])('turns away %s and leaves progress alone', async (_what, damage) => {
-    const file = damage(await goodBackup(), 0)
+    const file = damage(await goodBackup())
     const before = await currentProgress()
     const result = await choose(file)
     expect(result).toEqual({ ok: false, message: expect.stringMatching(/not changed/i) })
@@ -209,5 +210,124 @@ describe('a file that is not a good backup', () => {
 /** The first Ride's slot in a copy of the backup, as a Race with the given standings. */
 function raceWithStandings(backup: any, standings: unknown[]) {
   const { race } = realRides()
-  return JSON.parse(JSON.stringify({ ...race, id: 5, finishedAtMs: 5, summary: { ...race.summary, race: { ...race.summary!.race, standings } } }))
+  return JSON.parse(JSON.stringify({ ...race, id: 5, finishedAtMs: 5, summary: { ...race.summary, race: { ...(race.summary as { race: object }).race, standings } } }))
 }
+
+const undo: (() => void)[] = []
+/** The browser refuses the next `times` calls of one storage write. */
+function refuse(method: 'setItem' | 'multiSet', times = 1) {
+  const storage = AsyncStorage as unknown as Record<string, (...args: unknown[]) => Promise<void>>
+  const real = storage[method]!
+  let left = times
+  storage[method] = async (...args) => { if (left-- > 0) throw new Error('quota'); return real.apply(AsyncStorage, args) }
+  undo.push(() => { storage[method] = real })
+}
+
+describe('restoring', () => {
+  const restore = (text: string, extra: { pendingSaves?: Promise<void>; files?: RideFiles | null } = {}) =>
+    restoreBackup(checked(text), { pendingSaves: settled, files: null, ...extra })
+
+  afterEach(() => { while (undo.length > 0) undo.pop()!() })
+
+  it('leaves progress as it was when the profile cannot be written, even though the Rides were already replaced', async () => {
+    const text = await goodBackup()
+    const before = await currentProgress()
+    refuse('setItem')
+    expect(await restore(text)).toEqual({ ok: false, message: expect.stringMatching(/not restored.*not changed/i) })
+    expect(await stored()).toEqual(before)
+  })
+
+  it('leaves progress as it was when the Rides cannot be written, after the old ones were removed', async () => {
+    const text = await goodBackup()
+    const before = await currentProgress()
+    refuse('multiSet')
+    expect(await restore(text)).toMatchObject({ ok: false })
+    expect(await stored()).toEqual(before)
+  })
+
+  it('says so when the old progress cannot be put back either, so the rider restores again', async () => {
+    const text = await goodBackup()
+    await currentProgress()
+    refuse('setItem', Infinity)
+    refuse('multiSet', Infinity)
+    expect(await restore(text)).toEqual({ ok: false, message: expect.stringMatching(/restore it again/i) })
+  })
+
+  it('deletes the FIT files of Rides the restore removed, only after it worked, and does not mind failing to', async () => {
+    const text = await goodBackup()
+    const { files, kept } = fakeFiles()
+    await saveProfile(newProfile())
+    await saveRide(realRides().race, recording, files)
+    const [mine] = await loadRides()
+    expect(kept.has(mine!.fitFile!)).toBe(true)
+
+    refuse('setItem')
+    await restore(text, { files })
+    expect(kept.has(mine!.fitFile!)).toBe(true)
+
+    const remove = files.remove
+    files.remove = async () => { throw new Error('blocked') }
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    files.remove = remove
+    await saveRide(realRides().race, recording, files)
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    expect(kept.size).toBe(0)
+  })
+
+  it('waits for a Ride still being saved, so it cannot appear after the restore', async () => {
+    const text = await goodBackup()
+    const { files } = fakeFiles()
+    await saveProfile(newProfile())
+    const pending = new Promise<void>((resolve) => setTimeout(() => { void saveRide(realRides().ramp, undefined, files).then(() => resolve()) }, 20))
+    expect(await restore(text, { pendingSaves: pending })).toMatchObject({ ok: true })
+    expect((await loadRides()).map((ride) => ride.kind)).toEqual(['training'])
+  })
+
+  it('replaces the Rides and the profile with the backup, and nothing else', async () => {
+    const text = await goodBackup()
+    await currentProgress()
+    await AsyncStorage.setItem('badDogBikes.trainer.v1', '{"id":"t","name":"Kickr"}')
+    expect(await restore(text)).toMatchObject({ ok: true, profile: playedProfile() })
+    expect((await loadRides()).map((ride) => ride.kind)).toEqual(['training'])
+    expect(await AsyncStorage.getItem('badDogBikes.trainer.v1')).toBe('{"id":"t","name":"Kickr"}')
+  })
+})
+
+describe('progress an older version saved', () => {
+  it('survives a backup, with the Rides the history screen can still show', async () => {
+    const rides = realRides()
+    const raceSummary = rides.race.summary as { race: object; report: object; courseName: string }
+    const routeSummary = rides.route.summary as { layout: object; end: { traps: unknown[] }; report: object }
+    const saved: object[] = [
+      // Saved before summaries existed.
+      { ...rides.training, summary: undefined, id: at(1), finishedAtMs: at(1) },
+      // A Race with penalties instead of Spills, on a course this version has since lost.
+      { ...rides.race, id: at(2), finishedAtMs: at(2), course: 'route-removed', summary: { ...raceSummary, race: { ...raceSummary.race, track: 'route-removed', standings: [{ name: 'You', you: true, seconds: 100, meters: 2000, penaltySeconds: 5 }] } } },
+      // A Route that is no longer in the app, with a time penalty on a Speed Trap.
+      { ...rides.route, id: at(3), finishedAtMs: at(3), routeId: 'route-vanished', summary: { ...routeSummary, end: { ...routeSummary.end, traps: [{ index: 0, cleared: false, penaltySeconds: 5, speedKmh: 31 }] } } },
+      { ...rides.ramp, id: at(4), finishedAtMs: at(4) },
+    ].map((entry) => {
+      // Rides saved before trainers reported distance have none of these.
+      const { trainerActiveSeconds, trainerDistanceMeters, virtualDistanceMeters, ...old } = entry as RideEntry
+      return JSON.parse(JSON.stringify(old)) as object
+    })
+    for (const entry of saved) await AsyncStorage.setItem(keyPrefix + (entry as RideEntry).id, JSON.stringify(entry))
+    await AsyncStorage.setItem(profileKey, JSON.stringify({
+      version: 1, rep: 120, owned: ['terrier', 'coral-bmx', 'dalmatian'], rig: { dog: 'dalmatian', bike: 'coral-bmx', head: null, neck: 'red-bandana', trail: null },
+      chain: { length: 2, lastRideDay: '2026-12-19' }, pendingOffers: [{ rank: 2, itemIds: ['shiba'] }], depth: 3, rideCount: 4, dayOffset: 0, ftp: 250,
+    }))
+    const profile = await loadProfile()
+    const before = await loadRides()
+    expect(before).toHaveLength(4)
+
+    const file = await made()
+    await AsyncStorage.clear()
+    expect(await restoreBackup(checked(file.text), { pendingSaves: settled, files: null })).toMatchObject({ ok: true })
+
+    expect(await loadProfile()).toEqual(profile)
+    expect(profile.rig.move).toBe('spot-spin')
+    const after = await loadRides()
+    expect(after).toEqual(before)
+    expect(after.map((entry) => describeRide(entry).title)).toEqual(expect.arrayContaining([expect.stringContaining('Removed course')]))
+  })
+})
