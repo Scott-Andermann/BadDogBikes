@@ -31,12 +31,12 @@ export function trapCard(s: TrapRider): TrapCard | null {
       ? { ...plain, symbol: 'stop', tone: 'bad', small: `${spillName[cue.issue]} · ${cue.seconds} s left`, big: 'STOP PEDALING' }
       : { ...plain, symbol: 'cross', tone: 'info', small: spillName[cue.issue], big: 'FIXING IT', count: cue.seconds }
 
+  const fresh = last && s.seconds - last.at < routeTuning.resultSeconds
   const next = upcoming(s)
   const state = warning(s)
   if (next && state) {
     const targetKmh = Math.round(next.targetKmh)
     const change = `${Math.round(s.speed * 3.6)} → ${targetKmh} km/h`
-    const fresh = last && s.seconds - last.at < routeTuning.resultSeconds
     const base = { ...plain, targetKmh, result: fresh ? { text: last.spill ? spillName[last.spill] : last.cleared ? 'Cleared' : 'Too fast', cleared: last.cleared } : null }
     switch (cue?.kind) {
       case 'soon': return { ...base, symbol: 'slow', tone: 'info', small: change, big: 'STOP IN', count: cue.seconds }
@@ -48,6 +48,8 @@ export function trapCard(s: TrapRider): TrapCard | null {
       : { ...base, symbol: 'slow', tone: 'info', small: 'Speed Trap ahead', big: `${targetKmh} km/h` }
   }
 
+  // The corner itself can take a slow rider half a minute, too long to cover the map.
+  if (!fresh && !s.traps.spill) return null
   if (view.state === 'cleared') return { ...plain, symbol: 'check', tone: 'good', small: 'Speed Trap', big: 'CLEARED' }
   if (view.state === 'busted' && last) {
     const over = Math.max(1, Math.round(last.speedKmh - view.targetKmh))

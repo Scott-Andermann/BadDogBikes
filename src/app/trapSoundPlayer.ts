@@ -22,11 +22,13 @@ function audio(): typeof ExpoAudio | null {
 export function createTrapSoundPlayer(sharesMicrophone = false) {
   const module = audio()
   const players = new Map<TrapCue, AudioPlayer>()
+  let stops = 0
   // Mixes with the rider's music and follows Silent Mode.
   const ready = module?.setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {})
 
   /** Lets every sound go. A paused one would be played to its end by iOS after a phone call. */
   const stop = () => {
+    stops++
     players.forEach((player) => player.remove())
     players.clear()
   }
@@ -34,7 +36,9 @@ export function createTrapSoundPlayer(sharesMicrophone = false) {
   return {
     async play(cue: TrapCue, volume: number) {
       if (!module) return
+      const before = stops
       await ready
+      if (stops !== before) return
       const known = players.get(cue)
       const player = known ?? module.createAudioPlayer(files[cue], { keepAudioSessionActive: sharesMicrophone })
       players.set(cue, player)

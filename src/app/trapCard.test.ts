@@ -34,6 +34,12 @@ describe('the Speed Trap card', () => {
     expect(trapCard(failed)).toMatchObject({ symbol: 'slow', result: { text: 'Fishtail', cleared: false } })
   })
 
+  it('puts a result away after a moment, however slowly the rider leaves the corner', () => {
+    const s = at({ meters: 302, speed: 2, seconds: 52, traps: { next: 2, brakingSince: null, results: [passed()] } })
+    expect(trapCard(s)).toMatchObject({ big: 'CLEARED' })
+    expect(trapCard({ ...s, meters: 304, seconds: 53 })).toBeNull()
+  })
+
   it('asks a rider who is slow enough to hold it', () => {
     expect(trapCard(at({ meters: 280, speed: 5 }))).toMatchObject({ symbol: 'check', big: 'HOLD IT', small: '22 km/h or less' })
   })
