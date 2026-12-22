@@ -211,9 +211,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onFinis
         settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
       }
     })
-    const stopClock = driveRideClock(raceClock, clockRate, () => {
+    const stopClock = driveRideClock(raceClock, clockRate, (at) => {
       if (raceOver(raceRef.current!) && (sinceFinish.current += tick) >= finishSeconds) finish()
-      host.send(frame())
+      host.send({ ...frame(), at })
       render((n) => n + 1)
     })
     // A lost trainer, a locked phone or another app in front: the Race waits for the rider.

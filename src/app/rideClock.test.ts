@@ -28,3 +28,17 @@ it('does not count time the app was asleep as ridden', () => {
   stop()
   jest.restoreAllMocks()
 })
+
+it.each([1, 4])('stamps each tick at %sx with the real time of its last step, not of a late timer', (rate) => {
+  jest.useFakeTimers()
+  let now = 0
+  jest.spyOn(performance, 'now').mockImplementation(() => now)
+  const clock = createSimulatedClock()
+  let steps = 0
+  clock.every(100, () => { steps++ })
+  const stop = driveRideClock(clock, rate, (at) => expect(at).toBeCloseTo((steps * 0.1) / rate, 9))
+  for (let i = 0; i < 25; i++) { now += 110; jest.advanceTimersByTime(100) }
+  expect(steps).toBeGreaterThan(20)
+  stop()
+  jest.restoreAllMocks()
+})

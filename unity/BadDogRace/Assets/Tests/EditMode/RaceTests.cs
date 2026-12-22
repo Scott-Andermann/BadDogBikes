@@ -308,6 +308,84 @@ public class RaceTests
         Assert.AreEqual(4f, buffer.Sample(9f).dogMeters, 1e-4f);
     }
 
+    /// The app's timer runs late, so every tenth message carries two steps of riding. Read by the real parser.
+    [Test]
+    public void Sample_MovesAtAnEvenPaceWhenAMessageCarriesTwoSteps()
+    {
+        var buffer = new FrameBuffer(delay: 0.2f);
+        var received = 0f;
+        void Keep(RaceFrame f) => buffer.Push(f, received);
+        RaceMessages.FrameReceived += Keep;
+        try
+        {
+            var sent = 0;
+            var last = float.NaN;
+            for (var now = 0f; now < 12f; now += 1f / 60f)
+            {
+                while ((sent + 1) * 0.11f <= now)
+                {
+                    received = ++sent * 0.11f;
+                    var at = (sent * 110 / 100) / 10.0; // the last 100 ms step the app's clock had reached
+                    RaceMessages.Receive(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "{{\"v\":2,\"type\":\"frame\",\"at\":{0},\"dogMeters\":{1}}}", at, at * 8));
+                }
+                if (now < 2f) continue;
+                var meters = buffer.Sample(now).dogMeters;
+                if (!float.IsNaN(last)) Assert.AreEqual(8f, (meters - last) * 60f, 1.5f, $"drawn speed at {now} s");
+                last = meters;
+            }
+        }
+        finally { RaceMessages.FrameReceived -= Keep; }
+    }
+
+    /// The app's clock counts at most a second of a stall, so afterwards every message comes that much later.
+    [Test]
+    public void Sample_RunsEvenlyAgainSoonAfterTheAppStalls()
+    {
+        var buffer = new FrameBuffer(delay: 0.2f);
+        var sent = 0;
+        var last = float.NaN;
+        for (var now = 0f; now < 8f; now += 1f / 60f)
+        {
+            // Sent every 100 ms, except for a 1.4 s stall at 3 s of which the clock counts 1 s.
+            while (true)
+            {
+                var at = (sent + 1) * 0.1 + (sent >= 30 ? 0.9 : 0.0);
+                var arrives = (float)(sent >= 30 ? at + 0.4 : at);
+                if (arrives > now) break;
+                buffer.Push(new RaceFrame { at = at, dogMeters = (float)at * 8f }, arrives);
+                sent++;
+            }
+            if (now < 2f) continue;
+            var meters = buffer.Sample(now).dogMeters;
+            if (now > 5f) Assert.AreEqual(8f, (meters - last) * 60f, 1.5f, $"drawn speed at {now} s");
+            last = meters;
+        }
+    }
+
+    /// A new ride restarts the clock, and a suspended app leaves it behind: neither may strand the playback.
+    [TestCase(100.0, 0.1)] // a new ride
+    [TestCase(1.0, 1.2)] // the app slept for a minute
+    public void Sample_FollowsTheClockAfterItJumps(double before, double after)
+    {
+        var buffer = new FrameBuffer(delay: 0.1f);
+        buffer.Push(new RaceFrame { at = before, dogMeters = 500f }, 10f);
+        buffer.Push(new RaceFrame { at = before + 0.1, dogMeters = 501f }, 10.1f);
+        buffer.Push(new RaceFrame { at = after, dogMeters = 0f }, 70f);
+        buffer.Push(new RaceFrame { at = after + 0.1, dogMeters = 1f }, 70.1f);
+        Assert.AreEqual(0.5f, buffer.Sample(70.15f).dogMeters, 1e-3f);
+    }
+
+    /// While paused the app repeats itself, and a repeated time must not break the sampling.
+    [Test]
+    public void Sample_TakesTheNewestMessageForARepeatedTime()
+    {
+        var buffer = new FrameBuffer(delay: 0f);
+        buffer.Push(new RaceFrame { at = 1.0, dogMeters = 5f, cadence = 90f }, 1f);
+        buffer.Push(new RaceFrame { at = 1.0, dogMeters = 5f, cadence = 0f }, 1.1f);
+        Assert.AreEqual(0f, buffer.Sample(1.1f).cadence);
+    }
+
     /// The real message, parsed by the real parser: a renamed field would silently put every rider at 0 m.
     [Test]
     public void Receive_ReadsEveryRivalInAFrame()

@@ -53,7 +53,7 @@ public class RaceDirector : MonoBehaviour
     readonly Balance dogBalance = new();
     readonly List<Rival> rivals = new();
     ChaseCamera cam;
-    readonly FrameBuffer frames = new(delay: 0.15f);
+    readonly FrameBuffer frames = new(delay: 0.2f);
     float lastFrameAt = -99f, attractMeters = 230f, lastDogMain;
     Vector3 lastDogPos;
     bool snapCamera = true;
