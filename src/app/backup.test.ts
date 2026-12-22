@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { item } from '../progression/catalog'
 import { describeRide } from './rideHistoryRow'
+import { raceCourses } from './raceCourse'
+import { maxLaps, routes } from '../race/routes'
 import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBackup, type Backup } from './backup'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, pickOffer, setChainGoal, setFtp, type Profile, type RaceResult, type RampRide, type RideResult, type RouteResult } from './profile'
 import { keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
@@ -333,5 +335,70 @@ describe('progress an older version saved', () => {
     expect(after).toEqual(before)
     expect(after.map((entry) => describeRide(entry).title)).toHaveLength(4)
     expect(after.map((entry) => (entry.kind === 'race' ? entry.course : entry.kind === 'route' ? entry.routeId : null))).toEqual(expect.arrayContaining(['route-removed', 'route-vanished']))
+  })
+})
+
+describe('every Route and course the app has', () => {
+  it('backs up and brings back a Ride on each, at several lap counts, finished and forfeited', async () => {
+    const { files } = fakeFiles()
+    const base = playedProfile()
+    let id = 1_000
+    for (const layout of routes) {
+      for (const laps of new Set([1, 2, maxLaps(layout)])) {
+        for (const finishSeconds of [812.5, null]) {
+          const result: RouteResult = { routeId: layout.id, laps, minutesRidden: 13.5, finishSeconds, lengthMeters: layout.lengthMeters * laps, climbMeters: layout.climbMeters * laps }
+          const { report } = applyRouteRide(base, result, day)
+          const traps = layout.traps.flatMap((_, i) => Array.from({ length: laps }, (_l, lap) => ({ index: lap * layout.traps.length + i, cleared: i % 2 === 0, spill: i % 2 === 0 ? null : ('flat' as const), speedKmh: 21.5, at: 100 + i })))
+          await saveRide(routeEntry({ name: layout.name, traps: layout.traps }, { result, traps, ridingSeconds: 800 }, report, id++), undefined, files)
+        }
+      }
+    }
+    for (const course of raceCourses) {
+      for (const laps of [1, 2, 3]) {
+        for (const finished of [true, false]) {
+          const race: RaceResult = {
+            track: course.id, laps, lapMeters: course.lapMeters, lapTimes: [300.5], finished, place: finished ? 2 : 4, seconds: 600, warmupSeconds: 0, cardsPlayed: 0,
+            standings: [{ name: 'Rex', you: false, seconds: finished ? 590 : null, meters: 9000.5 }, { name: 'You', you: true, seconds: finished ? 600 : null, meters: 8000 }],
+          }
+          await saveRide(raceEntry(race, applyRace(base, race, day).report, id++), undefined, files)
+        }
+      }
+    }
+    const before = await loadRides()
+    expect(before.length).toBeGreaterThan(20)
+    expect(JSON.stringify(routes.flatMap((r) => r.traps.map((t) => t.brakeMeters)).some((m) => m < 0))).toBe('true')
+
+    const file = await made()
+    expect(file.leftOut).toBe(0)
+    await AsyncStorage.clear()
+    expect(await restoreBackup(checked(file.text), { pendingSaves: settled, files: null })).toMatchObject({ ok: true })
+    expect(await loadRides()).toEqual(before)
+  })
+
+  it('makes a backup of five thousand Rides, well past what the old limits allowed', async () => {
+    const ride = realRides().route
+    await AsyncStorage.multiSet(Array.from({ length: 5000 }, (_, i) => [keyPrefix + (i + 1), JSON.stringify({ ...ride, id: i + 1, finishedAtMs: i + 1 })] as [string, string]))
+    const file = await made()
+    expect(file.text.length).toBeGreaterThan(4 * 1024 * 1024)
+    expect(checkBackup(file.text)).toMatchObject({ ok: true })
+  })
+
+  it('leaves out a Ride the checker cannot accept, says how many, and still makes a valid backup', async () => {
+    const rides = realRides()
+    await saveProfile(playedProfile())
+    await saveRide(rides.training, undefined, null)
+    await AsyncStorage.setItem(keyPrefix + 77, JSON.stringify({ ...rides.ramp, id: 77, finishedAtMs: 77, summary: { nonsense: true } }))
+    await AsyncStorage.setItem(keyPrefix + 78, JSON.stringify({ ...rides.race, id: 78, finishedAtMs: 78, rep: 'lots' }))
+    const file = await made()
+    expect(file.leftOut).toBe(2)
+    expect(checked(file.text).rides.map((r) => r.kind)).toEqual(['training'])
+  })
+
+  it('says it is the browser being full when a restore does not fit, and changes nothing', async () => {
+    const text = await goodBackup()
+    const before = await currentProgress()
+    refuse('multiSet')
+    expect(await restoreBackup(checked(text), { pendingSaves: settled, files: null })).toEqual({ ok: false, message: expect.stringMatching(/full|space/i) })
+    expect(await stored()).toEqual(before)
   })
 })

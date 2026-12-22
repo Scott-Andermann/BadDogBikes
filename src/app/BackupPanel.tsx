@@ -35,7 +35,7 @@ export function BackupPanel({ profile, settled, onRestored }: { profile: Profile
     const made = await createBackup()
     if (!made.ok) { setMessage({ kind: 'error', text: made.message }); return }
     download(made.fileName, new TextEncoder().encode(made.text), undefined, 'application/json')
-    setMessage({ kind: 'done', text: `Downloaded ${made.fileName}. Keep it somewhere safe: it is all you need to bring your progress back.` })
+    setMessage({ kind: 'done', text: `Downloaded ${made.fileName}. Keep it somewhere safe: it is all you need to bring your progress back.${made.leftOut > 0 ? ` ${made.leftOut} ${made.leftOut === 1 ? 'Ride' : 'Rides'} could not be read and ${made.leftOut === 1 ? 'was' : 'were'} left out.` : ''}` })
   })
 
   // The chooser must open straight from the tap, before anything is awaited.

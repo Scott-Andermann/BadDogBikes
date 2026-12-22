@@ -64,7 +64,7 @@ export const parseProfile: Parse<Profile> = object({
   pendingOffers: array(offer, 100),
   depths: object(Object.fromEntries(regions.map((region) => [region, integer(1, 1_000_000)])) as Record<RideType, Parse<number>>),
   rideCount: count,
-  dayOffset: integer(-36_500, 36_500),
+  dayOffset: integer(-10_000_000, 10_000_000),
   ftp: number(ftpLimits.min, ftpLimits.max),
   ftpSource: nullable(oneOf('entered', 'estimated', 'tested')),
   ftpTested: boolean,
@@ -73,7 +73,7 @@ export const parseProfile: Parse<Profile> = object({
   trapSounds: boolean,
   trapVolume: check(number(0, 1), (volume) => volume > 0, 'above 0 and up to 1'),
   lapTimeDisplay: oneOf('all', 'personalBest', 'off'),
-  routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 200, 120),
+  routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 5000, 200),
 })
 
 
@@ -82,7 +82,7 @@ const amount = number(-1_000_000_000, 1_000_000_000)
 const seconds = number(0, 10_000_000)
 const meters = number(0, 100_000_000)
 const grade: Parse<Grade> = oneOf('Grey', 'Cyan', 'Magenta', 'Gold')
-const name = text(100, 1)
+const name = text(500, 1)
 
 const trainerMetrics = {
   trainerActiveSeconds: optional(seconds),
@@ -118,7 +118,7 @@ const routeReport: Parse<RouteReport> = object({ ...earningsShape, previousBest:
 const challenge: Parse<ChallengeResult> = object({
   grade,
   paidGrade: optional(grade),
-  streak: integer(0, 10_000),
+  streak: integer(0, 1_000_000),
   passed: boolean,
   raceWon: boolean,
   isBoss: boolean,
@@ -131,7 +131,7 @@ const challenge: Parse<ChallengeResult> = object({
 
 const trainingResult: Parse<Omit<RideResult, 'recording'>> = object({
   type: oneOf(...regions),
-  records: array(challenge, 200),
+  records: array(challenge, 10_000),
   repScale: number(0, 1000),
   minutesRidden: number(0, 100_000),
   forfeited: boolean,
@@ -148,7 +148,7 @@ const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
   seconds,
   warmupSeconds: orElse(seconds, 0),
   cardsEnabled: optional(boolean),
-  cardsPlayed: integer(0, 10_000),
+  cardsPlayed: integer(0, 1_000_000),
   // The Race summary shows the winner and the rider, so a Race without both would crash it.
   standings: check(
     array(object({ name, you: boolean, seconds: nullable(seconds), meters, penaltySeconds: optional(seconds) }), 100, 1),
@@ -178,7 +178,9 @@ const trapResult: Parse<TrapResult> = object({
   at: orElse(seconds, 0),
 })
 
-const speedTrap: Parse<SpeedTrap> = object({ id: text(100, 1), brakeMeters: meters, cornerMeters: meters, exitMeters: meters, targetKmh: number(0, 1000) })
+/** On a loop a zone may begin before the line, so these can be negative. */
+const along = number(-100_000_000, 100_000_000)
+const speedTrap: Parse<SpeedTrap> = object({ id: text(100, 1), brakeMeters: along, cornerMeters: along, exitMeters: along, targetKmh: number(0, 1000) })
 
 const rampResult: Parse<Omit<RampRide, 'recording'>> = object({
   minutesRidden: number(0, 100_000),
@@ -248,7 +250,7 @@ const entryKinds = {
   }),
 }
 
-const parseEntry: Parse<RideEntry> = (value, path) => {
+export const parseEntry: Parse<RideEntry> = (value, path) => {
   const kind = typeof value === 'object' && value !== null ? (value as { kind?: unknown }).kind : undefined
   if (kind !== 'training' && kind !== 'race' && kind !== 'route' && kind !== 'ramp') throw new Invalid(`${path}.kind`, 'training, race, route or ramp')
   const entry = entryKinds[kind](value, path) as RideEntry
@@ -256,4 +258,4 @@ const parseEntry: Parse<RideEntry> = (value, path) => {
   return entry
 }
 
-export const parseRides: Parse<RideEntry[]> = check(array(parseEntry, 5000), (rides) => new Set(rides.map((ride) => ride.id)).size === rides.length, 'no Ride twice')
+export const parseRides: Parse<RideEntry[]> = check(array(parseEntry, 1_000_000), (rides) => new Set(rides.map((ride) => ride.id)).size === rides.length, 'no Ride twice')

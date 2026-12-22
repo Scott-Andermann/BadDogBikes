@@ -1,7 +1,7 @@
 // A backup of progress: the profile and the Ride history, as one JSON file the rider keeps. Everything in a file is untrusted until `checkBackup` has built new values from it.
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Invalid, literal, object, timestamp, type Parse } from './backupParse'
-import { parseProfile, parseRides } from './backupSchema'
+import { parseEntry, parseProfile, parseRides } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
 import type { Profile } from './profile'
 import { keyPrefix, loadRides, type RideEntry, type RideFiles } from './rideHistory'
@@ -9,8 +9,8 @@ import { loadProfile, profileKey } from './storage'
 
 const marker = 'bad-dog-bikes-backup'
 const currentVersion = 1
-/** A real backup is a few hundred KB; this leaves room for years of Rides. */
-export const maxBackupBytes = 4 * 1024 * 1024
+/** More than a browser can keep for a site, so a backup the app makes always fits, while a file far bigger than any is still refused unread. */
+export const maxBackupBytes = 16 * 1024 * 1024
 
 export type Backup = { app: typeof marker; version: 1; exportedAt: string; profile: Profile; rides: RideEntry[] }
 
@@ -60,18 +60,21 @@ export async function checkBackupFile(file: { size: number; text(): Promise<stri
   }
 }
 
-export type MadeBackup = { ok: true; fileName: string; text: string } | { ok: false; message: string }
+export type MadeBackup = { ok: true; fileName: string; text: string; /** Rides that could not be put in the file. */ leftOut: number } | { ok: false; message: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** What the app would load now, so progress saved by an older version is already in today's shape. */
+/** What the app would load now, so progress saved by an older version is already in today's shape. A Ride the checker cannot accept is left out, so one bad entry never blocks the rest. */
 export async function createBackup(now: Date = new Date()): Promise<MadeBackup> {
   try {
-    const backup: Backup = { app: marker, version: currentVersion, exportedAt: now.toISOString(), profile: await loadProfile(), rides: await loadRides() }
+    const all = await loadRides()
+    const rides = all.filter((ride) => {
+      try { parseEntry(ride, 'ride'); return true } catch { return false }
+    })
+    const backup: Backup = { app: marker, version: currentVersion, exportedAt: now.toISOString(), profile: await loadProfile(), rides }
     const content = JSON.stringify(backup)
-    const result = checkBackup(content)
-    if (!result.ok) return { ok: false, message: 'Your progress could not be turned into a backup. Nothing was downloaded.' }
-    return { ok: true, fileName: `badDogBikes-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`, text: content }
+    if (!checkBackup(content).ok) return { ok: false, message: 'Your progress could not be turned into a backup. Nothing was downloaded.' }
+    return { ok: true, fileName: `badDogBikes-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`, text: content, leftOut: all.length - rides.length }
   } catch {
     return { ok: false, message: 'Your progress could not be read, so no backup was made. Try again.' }
   }
@@ -144,7 +147,7 @@ export async function restoreBackup(backup: Backup, { pendingSaves, files = devi
     await AsyncStorage.setItem(profileKey, JSON.stringify(backup.profile))
   } catch {
     return await rollBack(before)
-      ? { ok: false, message: `The browser would not save the backup, so it was not restored. ${untouched} Free up space for this site, then try again.` }
+      ? { ok: false, message: `The browser has no room to keep this backup, so it was not restored. ${untouched} Free up space for this site, then try again.` }
       : { ok: false, message: 'The browser stopped part way through restoring, and your progress could not be put back. Choose the same backup file and restore it again.' }
   }
 
