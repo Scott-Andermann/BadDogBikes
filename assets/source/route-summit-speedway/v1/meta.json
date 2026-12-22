@@ -1,0 +1,18 @@
+{
+  "id": "route-summit-speedway",
+  "loop": true,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "blue-hour",
+  "triangles": 54160,
+  "tiles": 53,
+  "skyTriangles": 534,
+  "lengthMeters": 3203.885931020243,
+  "climbMeters": 53.113827541077306,
+  "traps": 4,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}
