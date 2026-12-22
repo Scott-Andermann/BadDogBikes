@@ -28,7 +28,7 @@ def read(path):
         points = [p for stretch in read_gpx(path) for p in stretch]
         if any(p.ele is None for p in points):
             raise RouteError('This file has points without elevation, and the hills need it.')
-        return points
+        return [Fix(number(p.lat, 90), number(p.lon, 180), number(p.ele, 9000)) for p in points]
     try:
         if path.stat().st_size > MAX_FILE:
             raise RouteError(f'This file is over {MAX_FILE // 10**6} MB, which is too big for one route.')

@@ -57,7 +57,13 @@ class SmoothGpx(unittest.TestCase):
         road = self.written()
         self.assertLess(math.dist(road[0], road[-1]), .1)
         self.assertLess(max(math.dist(a, b) for a, b in zip(road, road[1:])), 3)
-        self.assertLess(max(min(math.dist(p, q) for q in road) for p in recorded), 2.5)
+        def away(p):
+            def gap(a, b):
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                t = min(max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1), 0), 1)
+                return math.dist(p, (a[0] + dx * t, a[1] + dy * t))
+            return min(map(gap, road, road[1:]))
+        self.assertLess(max(map(away, recorded)), 2.0)
         self.assertIn('Speed Traps', result.stdout)
 
     def test_open_route_keeps_its_ends(self):
@@ -82,6 +88,10 @@ class SmoothGpx(unittest.TestCase):
 
     def test_a_file_without_elevation_is_refused(self):
         self.assert_refused(self.run_smooth(gpx(rounded_square(), ele=False)), 'elevation')
+
+    def test_an_impossible_elevation_is_refused(self):
+        text = gpx(rounded_square()).replace('<ele>100</ele>', '<ele>1e308</ele>', 1)
+        self.assert_refused(self.run_smooth(text), 'point')
 
     def test_hostile_json_is_refused(self):
         good = {'x': 41, 'y': 0, 'e': 1}

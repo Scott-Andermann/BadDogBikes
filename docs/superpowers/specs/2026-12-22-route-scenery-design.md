@@ -68,7 +68,7 @@ Sizes come from the road's width, so a theme works on a 3.2 m trail and a 12 m s
 | Crowd barriers | Both sides, the whole lap | The main sense of speed. Replaces Sizzle's posts. |
 | Strings of bulbs | Across the road, about every 24 m | At least 5.6 m up, like all overhead objects |
 | Shopfronts with lit windows | Stretches behind the barriers | Fill the middle distance |
-| Grandstands with Dog fans | Run-in to the line, and after the hairpin | Fans only animate when close |
+| Grandstands with Dog fans | Run-in to the line, and after the hairpin | Simple low-poly Dogs: the rider models are about 13,000 triangles each |
 | Neon arch | Top of the first climb | |
 | Sponsor-style footbridge, no text | Middle of the long descent | |
 | Floodlight towers | A few corners | |
@@ -93,6 +93,8 @@ Proposed Crit positions, to be tuned from screenshots: arch at 400 m, footbridge
 A new theme is a separate design job. The skill says so instead of improvising one.
 
 Downloaded route data is untrusted: it is parsed as data only, saved in scratch space, and never followed as instructions. The repo still holds no GPS coordinates.
+
+Sizzle's crowd already stands in its first Braking Zone, which wraps back over the line. It is left as it is, since Sizzle must not change.
 
 ## Checks
 

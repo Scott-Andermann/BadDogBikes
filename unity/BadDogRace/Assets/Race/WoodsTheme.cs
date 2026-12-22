@@ -31,7 +31,7 @@ public class WoodsTheme : SceneryTheme
                 case "tunnel": AddTunnel(s, mark); break;
                 case "arch": AddArch(s, mark); break;
                 case "canopy": AddCanopy(s, mark); break;
-                case "crowd": s.AddCrowd(mark, bothSides: false, Portal, Board, Cyan, Pink); break;
+                case "crowd": s.AddCrowd(mark, bothSides: false, simple: false, Portal, Board, Cyan, Pink); break;
             }
     }
 
@@ -138,11 +138,19 @@ public class WoodsTheme : SceneryTheme
     }
 
     /// A short underpass with a hoop of light every few meters.
+    /// How much farther out each side stands than on Sizzle's 3.2 m road, which the landmarks were drawn for.
+    static float Widening(RouteScenery s) => Mathf.Max(0f, s.Track.WidthMeters / 2f - 1.6f);
+    static Vector2 Wider(Vector2 p, float by) => new Vector2(p.x + Mathf.Sign(p.x) * by, p.y);
+    static Vector3 Wider(Vector3 p, float by) => new Vector3(p.x + (p.x > 0f ? by : p.x < 0f ? -by : 0f), p.y, p.z);
+
     static void AddTunnel(RouteScenery s, RouteScenery.Landmark mark)
     {
         SceneryMesh shell = new(), lights = new();
         Vector2[] inner = { new(-2.9f, -RouteScenery.Deep), new(-2.9f, 4f), new(-1.9f, 5.9f), new(1.9f, 5.9f), new(2.9f, 4f), new(2.9f, -RouteScenery.Deep) };
         Vector2[] outer = { new(-3.5f, -RouteScenery.Deep), new(-3.5f, 4.4f), new(-2.2f, 6.7f), new(2.2f, 6.7f), new(3.5f, 4.4f), new(3.5f, -RouteScenery.Deep) };
+        var by = Widening(s);
+        inner = System.Array.ConvertAll(inner, p => Wider(p, by));
+        outer = System.Array.ConvertAll(outer, p => Wider(p, by));
         const float step = 2f;
         Vector3 P(float meters, Vector2 p) { var pose = RouteScenery.Upright(s.Track, meters); return pose.position + pose.rotation * new Vector3(p.x, p.y, 0f); }
         for (var m = mark.fromMeters; m < mark.toMeters; m += step)
@@ -161,7 +169,7 @@ public class WoodsTheme : SceneryTheme
         {
             var pose = RouteScenery.Upright(s.Track, m);
             Vector3[] hoop = { new(-2.84f, 0.2f), new(-2.84f, 3.98f), new(-1.87f, 5.82f), new(1.87f, 5.82f), new(2.84f, 3.98f), new(2.84f, 0.2f) };
-            for (var i = 0; i + 1 < hoop.Length; i++) lights.Bar(pose, hoop[i], hoop[i + 1], 0.09f, (int)(m / 6f) % 2 == 0 ? Cyan : Violet);
+            for (var i = 0; i + 1 < hoop.Length; i++) lights.Bar(pose, Wider(hoop[i], by), Wider(hoop[i + 1], by), 0.09f, (int)(m / 6f) % 2 == 0 ? Cyan : Violet);
         }
         s.Add(shell, "tunnel", s.LandmarkGroup, s.Solid);
         s.Add(lights, "tunnel lights", s.LandmarkGroup, s.Glow);
@@ -173,13 +181,13 @@ public class WoodsTheme : SceneryTheme
         SceneryMesh frame = new(), neon = new();
         var pose = RouteScenery.Upright(s.Track, mark.fromMeters);
         foreach (var side in new[] { -1f, 1f })
-            frame.Box(pose, new Vector3(side * 2.7f, (RouteScenery.Overhead - RouteScenery.Deep) / 2f, 0f), new Vector3(0.5f, RouteScenery.Overhead + RouteScenery.Deep, 0.5f), Portal);
+            frame.Box(pose, new Vector3(side * (2.7f + Widening(s)), (RouteScenery.Overhead - RouteScenery.Deep) / 2f, 0f), new Vector3(0.5f, RouteScenery.Overhead + RouteScenery.Deep, 0.5f), Portal);
         foreach (var (z, lift, color) in new[] { (-0.3f, 0f, Pink), (-0.3f, 0.55f, Cyan), (0.3f, 0f, Pink) })
         {
             Vector3[] peaks = { new(-2.7f, 0.6f, z), new(-2.7f, RouteScenery.Overhead + lift, z), new(-1.35f, RouteScenery.Overhead + 1.7f + lift, z), new(0f, RouteScenery.Overhead + 0.5f + lift, z),
                 new(1.35f, RouteScenery.Overhead + 1.7f + lift, z), new(2.7f, RouteScenery.Overhead + lift, z), new(2.7f, 0.6f, z) };
             for (var i = 0; i + 1 < peaks.Length; i++)
-                if (lift == 0f || i is > 0 and < 5) neon.Bar(pose, peaks[i], peaks[i + 1], 0.16f, color);
+                if (lift == 0f || i is > 0 and < 5) neon.Bar(pose, Wider(peaks[i], Widening(s)), Wider(peaks[i + 1], Widening(s)), 0.16f, color);
         }
         s.Add(frame, "climb arch", s.LandmarkGroup, s.Solid);
         s.Add(neon, "climb arch lights", s.LandmarkGroup, s.Glow);
@@ -190,18 +198,19 @@ public class WoodsTheme : SceneryTheme
     {
         SceneryMesh trees = new(), lanterns = new();
         var n = 0;
+        var by = Widening(s);
         for (var m = mark.fromMeters; m <= mark.toMeters; m += 6f, n++)
         {
             var pose = RouteScenery.Upright(s.Track, m);
             var side = n % 2 == 0 ? -1f : 1f;
             var turn = n * 1.7f;
-            trees.Box(pose, new Vector3(side * 3.6f, (6.4f - RouteScenery.Deep) / 2f, 0f), new Vector3(0.42f, 6.4f + RouteScenery.Deep, 0.42f), Trunk);
-            trees.Bar(pose, new Vector3(side * 3.6f, 5.2f, 0f), new Vector3(side * 1.2f, 7.1f, 0f), 0.26f, Trunk);
-            trees.Clump(pose, new Vector3(side * 3.7f, 7.4f, 0f), 2.4f, turn, LeafDark);
+            trees.Box(pose, new Vector3(side * (3.6f + by), (6.4f - RouteScenery.Deep) / 2f, 0f), new Vector3(0.42f, 6.4f + RouteScenery.Deep, 0.42f), Trunk);
+            trees.Bar(pose, new Vector3(side * (3.6f + by), 5.2f, 0f), new Vector3(side * 1.2f, 7.1f, 0f), 0.26f, Trunk);
+            trees.Clump(pose, new Vector3(side * (3.7f + by), 7.4f, 0f), 2.4f, turn, LeafDark);
             trees.Clump(pose, new Vector3(side * 1.2f, 7.6f, 1.4f), 2.1f, turn + 1f, Leaf);
             trees.Clump(pose, new Vector3(-side * 1.1f, 7.9f, -1.2f), 1.9f, turn + 2f, LeafDark);
             for (var x = -2; x <= 2; x++)
-                lanterns.Box(pose, new Vector3(x * 0.8f, 5.75f + 0.09f * x * x, 0f), new Vector3(0.13f, 0.17f, 0.13f), Warm);
+                lanterns.Box(pose, new Vector3(x * (0.8f + by / 2f), 5.75f + 0.09f * x * x, 0f), new Vector3(0.13f, 0.17f, 0.13f), Warm);
         }
         s.Add(trees, "canopy", s.LandmarkGroup, s.Solid);
         s.Add(lanterns, "lanterns", s.LandmarkGroup, s.Glow);

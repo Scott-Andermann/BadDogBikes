@@ -29,7 +29,7 @@ public class RaceNightTheme : SceneryTheme
         foreach (var mark in s.Landmarks)
             switch (mark.type)
             {
-                case "grandstand": s.AddCrowd(mark, bothSides: true, Stone, Board, Cyan, Pink); break;
+                case "grandstand": s.AddCrowd(mark, bothSides: true, simple: true, Stone, Board, Cyan, Pink); break;
                 case "arch": AddArch(s, mark.fromMeters); break;
                 case "footbridge": AddFootbridge(s, mark.fromMeters); break;
                 case "floodlight": AddFloodlight(s, mark.fromMeters); break;

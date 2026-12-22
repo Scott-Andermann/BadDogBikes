@@ -148,7 +148,8 @@ public class RouteScenery : MonoBehaviour
     }
 
     /// Dogs behind boards along `mark`, only there while the rider is close enough to see them.
-    public void AddCrowd(Landmark mark, bool bothSides, Color32 floor, Color32 board, Color32 first, Color32 second)
+    /// The rider models are about 13,000 triangles each, so only a small crowd can afford them; `simple` builds blocky Dogs instead.
+    public void AddCrowd(Landmark mark, bool bothSides, bool simple, Color32 floor, Color32 board, Color32 first, Color32 second)
     {
         var crowd = new Crowd
         {
@@ -170,11 +171,38 @@ public class RouteScenery : MonoBehaviour
                 stand.Box(pose, new Vector3(-side * 0.85f, 0.55f, 0f), new Vector3(0.1f, 1.1f, 3.8f), board);
                 stand.Box(pose, new Vector3(0f, 0.55f, -1.85f), new Vector3(1.8f, 1.1f, 0.1f), board);
                 strip.Box(pose, new Vector3(-side * 0.91f, 0.96f, 0f), new Vector3(0.05f, 0.1f, 3.8f), i % 4 < 2 ? first : second);
-                AddFan(crowd, dogs[(i + (bothSides && side > 0f ? 3 : 0)) % dogs.Length],
-                    new Pose(pose.position + pose.rotation * new Vector3(side * 0.2f, -0.25f, -0.9f), pose.rotation * Quaternion.Euler(0f, -side * 125f, 0f)), i);
+                if (simple)
+                    foreach (var z in new[] { -0.9f, 0.9f })
+                        AddSimpleFan(crowd, pose.position + pose.rotation * new Vector3(side * 0.2f, 0f, z), pose.rotation * Quaternion.Euler(0f, -side * 90f, 0f), crowd.fans.Count);
+                else
+                    AddFan(crowd, dogs[i % dogs.Length],
+                        new Pose(pose.position + pose.rotation * new Vector3(side * 0.2f, -0.25f, -0.9f), pose.rotation * Quaternion.Euler(0f, -side * 125f, 0f)), i);
             }
         Add(stand, "stand", crowd.group.transform, Solid);
         Add(strip, "stand lights", crowd.group.transform, Glow);
+    }
+
+    static readonly Color32[] Coats = { Hex(0xE89B4B), Hex(0xC9C6DA), Hex(0xD8B48A), Hex(0x8A5A44), Hex(0xF5F0FA), Hex(0x4A4466) };
+
+    /// A sitting Dog made of a few blocks, facing `facing`.
+    void AddSimpleFan(Crowd crowd, Vector3 at, Quaternion facing, int i)
+    {
+        var shape = new SceneryMesh();
+        var here = new Pose(Vector3.zero, Quaternion.identity);
+        var coat = Coats[i % Coats.Length];
+        shape.Box(here, new Vector3(0f, 0.75f, 0f), new Vector3(0.6f, 0.8f, 0.45f), coat);
+        shape.Box(here, new Vector3(0f, 1.42f, 0.05f), new Vector3(0.55f, 0.5f, 0.5f), coat);
+        shape.Box(here, new Vector3(0f, 1.33f, 0.38f), new Vector3(0.26f, 0.2f, 0.22f), Coats[4]);
+        foreach (var x in new[] { -0.18f, 0.18f })
+        {
+            shape.Cone(here, new Vector3(x, 1.65f, 0f), 0.13f, 0.28f, i, coat);
+            shape.Box(here, new Vector3(x * 0.7f, 1.5f, 0.31f), new Vector3(0.07f, 0.07f, 0.03f), Joint);
+        }
+        var holder = new GameObject("fan simple");
+        holder.transform.SetParent(crowd.group.transform, false);
+        holder.transform.SetPositionAndRotation(at, facing);
+        Add(shape, "fan mesh", holder.transform, Solid);
+        crowd.fans.Add(new Fan { body = holder.transform, rest = holder.transform.localPosition, phase = i * 1.3f });
     }
 
     void AddFan(Crowd crowd, string dog, Pose at, int i)
