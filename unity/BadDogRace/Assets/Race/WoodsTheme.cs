@@ -137,12 +137,12 @@ public class WoodsTheme : SceneryTheme
         }
     }
 
-    /// A short underpass with a hoop of light every few meters.
     /// How much farther out each side stands than on Sizzle's 3.2 m road, which the landmarks were drawn for.
     static float Widening(RouteScenery s) => Mathf.Max(0f, s.Track.WidthMeters / 2f - 1.6f);
     static Vector2 Wider(Vector2 p, float by) => new Vector2(p.x + Mathf.Sign(p.x) * by, p.y);
     static Vector3 Wider(Vector3 p, float by) => new Vector3(p.x + (p.x > 0f ? by : p.x < 0f ? -by : 0f), p.y, p.z);
 
+    /// A short underpass with a hoop of light every few meters.
     static void AddTunnel(RouteScenery s, RouteScenery.Landmark mark)
     {
         SceneryMesh shell = new(), lights = new();

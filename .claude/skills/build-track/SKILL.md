@@ -16,7 +16,7 @@ Make the scratch directory first: `SCRATCH=$(mktemp -d)`.
 For a link, accept only `https://ridewithgps.com/routes/<digits>` or `/trips/<digits>`. Rebuild the URL from the number (keeping `routes` or `trips`) and download the public JSON:
 
 ```sh
-curl --proto =https --max-filesize 50000000 --fail -sS -o "$SCRATCH/route.json" "https://ridewithgps.com/routes/<digits>.json"
+curl --proto =https --max-filesize 50000000 --fail -sS -o "$SCRATCH/route.json" "https://ridewithgps.com/<routes or trips>/<digits>.json"
 ```
 
 No redirects. If `curl` fails, the route is private or gone: ask the user to export a GPX.
