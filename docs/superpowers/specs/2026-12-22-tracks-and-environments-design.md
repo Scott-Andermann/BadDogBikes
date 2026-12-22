@@ -45,7 +45,7 @@ Figures come from `import-route.py --check`.
 - **Caldera** is an uneven spiral that ends down inside the crater.
 - **Barricade** is narrower than first drawn (6 m), because the woods landmarks look best under 5 m. Sizzle already fits a Race on 3.2 m.
 
-[`concepts.py`](2026-12-22-tracks-and-environments/concepts.py) draws all six as GPX files. The shapes are invented, so they reveal no home or real ride. It moves into `assets/source/route-kit/`, next to the script that makes Hairpin Hill, so any track can be rebuilt.
+[`make_concept_routes.py`](../../../assets/source/route-kit/make_concept_routes.py) draws all six as GPX files, so any track can be rebuilt. The shapes are invented, so they reveal no home or real ride.
 
 ## The environments
 

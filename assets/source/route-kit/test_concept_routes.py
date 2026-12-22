@@ -1,0 +1,36 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parent
+sys.path.insert(0, str(KIT))
+from route_geometry import clean_line, read_gpx
+from speed_traps import find_traps, place_line
+
+EXPECTED = {  # width, km, climb in m, Speed Traps, loop
+    'route-barricade': (4.5, 4.52, 137, 0, True),
+    'route-tailspin': (12, 3.78, 59, 2, True),
+    'route-rattlesnake': (10, 9.16, 219, 5, False),
+    'route-dog-bone': (10, 3.15, 9, 6, True),
+    'route-lighthouse-road': (10, 19.99, 404, 0, False),
+    'route-caldera': (9, 6.54, 358, 3, False),
+}
+
+
+class ConceptRoutes(unittest.TestCase):
+    def test_every_track_still_imports_as_approved(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / 'gpx'
+            subprocess.run([sys.executable, str(KIT / 'make_concept_routes.py'), str(folder)], check=True)
+            for name, (width, km, climb, traps, loop) in EXPECTED.items():
+                with self.subTest(name):
+                    line = place_line(clean_line(read_gpx(folder / f'{name}.gpx'), width=width))
+                    self.assertAlmostEqual(line.length / 1000, km, delta=.01)
+                    self.assertAlmostEqual(line.climb, climb, delta=1)
+                    self.assertEqual((len(find_traps(line)), line.loop, line.warnings), (traps, loop, []))
+
+
+if __name__ == '__main__':
+    unittest.main()
