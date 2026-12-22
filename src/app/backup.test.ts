@@ -145,7 +145,9 @@ const goodBackup = async () => {
   return text
 }
 /** The backup text with one change deep inside it. */
-const edited = (text: string, change: (backup: any) => void) => {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any
+const edited = (text: string, change: (backup: Loose) => void) => {
   const backup = JSON.parse(text)
   change(backup)
   return JSON.stringify(backup)
@@ -208,7 +210,7 @@ describe('a file that is not a good backup', () => {
 })
 
 /** The first Ride's slot in a copy of the backup, as a Race with the given standings. */
-function raceWithStandings(backup: any, standings: unknown[]) {
+function raceWithStandings(_backup: Loose, standings: unknown[]) {
   const { race } = realRides()
   return JSON.parse(JSON.stringify({ ...race, id: 5, finishedAtMs: 5, summary: { ...race.summary, race: { ...(race.summary as { race: object }).race, standings } } }))
 }
@@ -309,7 +311,7 @@ describe('progress an older version saved', () => {
       { ...rides.ramp, id: at(4), finishedAtMs: at(4) },
     ].map((entry) => {
       // Rides saved before trainers reported distance have none of these.
-      const { trainerActiveSeconds, trainerDistanceMeters, virtualDistanceMeters, ...old } = entry as RideEntry
+      const old = Object.fromEntries(Object.entries(entry).filter(([key]) => !['trainerActiveSeconds', 'trainerDistanceMeters', 'virtualDistanceMeters'].includes(key)))
       return JSON.parse(JSON.stringify(old)) as object
     })
     for (const entry of saved) await AsyncStorage.setItem(keyPrefix + (entry as RideEntry).id, JSON.stringify(entry))

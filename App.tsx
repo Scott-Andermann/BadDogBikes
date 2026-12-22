@@ -26,7 +26,7 @@ import { RecordsHallScreen } from './src/app/RecordsHallScreen'
 import { recordRace, recordRamp, recordRoute, recordTraining, type RideEntry } from './src/app/rideHistory'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
-import { loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
+import { askBrowserToKeepStorage, loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
 import { buildRide, type BuiltRide } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
 import { routeById } from './src/race/routes'
@@ -63,7 +63,7 @@ export default function App() {
 
   const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
-  useEffect(() => { loadProfile().then(setProfile); sensors.start() }, [])
+  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage() }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
   const trackRideSave = (save: Promise<void>) => {
@@ -143,6 +143,8 @@ export default function App() {
             onLapTimeDisplay={(lapTimeDisplay) => update({ ...profile, lapTimeDisplay })}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
+            settled={() => pendingRideSaves.current}
+            onRestored={setProfile}
             onDemo={(change) => setDemo((current) => ({ ...current, ...change }))}
             onDemoAction={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })

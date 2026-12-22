@@ -25,6 +25,10 @@ The rider's functional threshold power in watts, used to turn the Plan's zones i
 The list of every finished or Forfeited Ride, kept on the phone or in the browser only. A Ride recorded from a trainer keeps its FIT file there for export, when the device can store it. Resetting the save leaves it alone.
 _Avoid_: Log, activity feed
 
+**Backup**:
+A file a rider downloads in the browser holding the profile and Ride history, to restore after site data is cleared or on another computer. It leaves out the remembered trainer and FIT files. Restoring replaces all progress or none.
+_Avoid_: Export (that is a FIT file), save file
+
 **Ramp Test**:
 A special Ride that measures FTP. Finishing one resets every Depth.
 _Avoid_: FTP test, assessment

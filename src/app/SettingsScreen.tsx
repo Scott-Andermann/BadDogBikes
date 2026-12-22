@@ -5,6 +5,7 @@ import { color, space, touch } from '../design/theme'
 import { tuning } from '../progression/tuning'
 import { enableVoice } from '../voice/useVoiceCards'
 import type { LapTimeDisplay } from './lapTimeBanner'
+import { BackupPanel } from './BackupPanel'
 import { ftpNote, riderKgRange, type Profile, type TrapSoundSettings } from './profile'
 import type { Rider } from './RideScreen'
 import { SensorsPanel } from './SensorsPanel'
@@ -37,9 +38,13 @@ type Props = {
   onChainGoal: (goal: number) => void
   onDemo: (change: Partial<DemoOptions>) => void
   onDemoAction: (action: DemoAction) => void
+  /** Resolves once every finished Ride has been saved. */
+  settled: () => Promise<void>
+  /** The profile a restored backup brought, which the app must use from now on. */
+  onRestored: (profile: Profile) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction }: Props) {
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction, settled, onRestored }: Props) {
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
@@ -117,6 +122,8 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTra
             })}
           </View>
         </Panel>
+
+        {Platform.OS === 'web' && <BackupPanel profile={profile} settled={settled} onRestored={onRestored} />}
 
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoOpen }} onPress={() => setDemoOpen(!demoOpen)} style={{ minHeight: touch.minimum, justifyContent: 'center' }}>
           <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>{demoOpen ? '▾' : '▸'} Demo controls</Text>
