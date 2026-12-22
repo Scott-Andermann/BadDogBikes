@@ -81,6 +81,24 @@ public class EnvironmentTests
         }
     }
 
+    /// Every Route that has scenery, whatever its environment.
+    static string[] Dressed() => System.IO.Directory.GetDirectories("Assets/Resources/Tracks")
+        .Select(System.IO.Path.GetFileName).Where(n => Resources.Load<TextAsset>($"Tracks/{n}/scenery")).ToArray();
+
+    /// A face without a normal is shaded wrongly, differently from one GPU to the next.
+    [TestCaseSource(nameof(Dressed))]
+    public void EveryFaceOfTheSceneryHasANormal(string route) => On(route, (track, scenery) =>
+    {
+        var flat = new HashSet<string>();
+        for (var meters = 0f; meters <= track.Main.Length; meters += 200f)
+        {
+            scenery.Step(meters, false);
+            foreach (var filter in scenery.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh))
+                if (filter.sharedMesh.normals.Any(n => n.sqrMagnitude < 0.5f)) flat.Add(filter.name);
+        }
+        Assert.That(flat, Is.Empty);
+    });
+
     [TestCaseSource(nameof(Routes))]
     public void TheRoadsideLeavesRoomForRidersAndTheCamera(string route, string[] roadside, string[] drifting) => On(route, (track, scenery) =>
     {
@@ -306,6 +324,25 @@ public class EnvironmentTests
             }
             Assert.That(Meshes(scenery, Aloft).Length, Is.EqualTo(pool), "a fixed pool");
             Assert.That(seen, Is.GreaterThan(places.Count() * pool / 2), "mostly in sight");
+        }, theme: theme);
+    }
+
+    [TestCaseSource(nameof(Seaside))]
+    public void GullsKeepOutOfTheFerrisWheel(string route)
+    {
+        var theme = new LowTideTheme { Delta = () => 0.35f };
+        On(route, (track, scenery) =>
+        {
+            var hubs = Meshes(scenery, new[] { "wheel" }).Select(m => m.transform.TransformPoint(m.sharedMesh.bounds.center)).ToArray();
+            Assert.That(hubs, Is.Not.Empty);
+            foreach (var mark in scenery.Landmarks.Where(m => m.type == "pier-wheel"))
+                for (var meters = mark.fromMeters - 100f; meters <= mark.fromMeters + 40f; meters += 0.5f)
+                {
+                    scenery.Step(meters, false);
+                    var gulls = Meshes(scenery, Aloft).Where(m => m.gameObject.activeInHierarchy);
+                    foreach (var v in Vertices(gulls))
+                        if (hubs.Any(hub => Vector3.Distance(v, hub) < 12f)) Assert.Fail($"a gull in the wheel at {mark.fromMeters} m, rider at {meters} m");
+                }
         }, theme: theme);
     }
 

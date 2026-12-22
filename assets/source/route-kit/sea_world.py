@@ -113,7 +113,9 @@ class SeaTerrain(Ground):
     def supports(self):
         """The corners of the squares the road lies in, and the highest each may be without crossing it."""
         world, caps, beside = self.world, {}, self.world.half + 1.5
-        for a, b, za, zb in zip(world.positions, world.positions[1:], world.heights, world.heights[1:]):
+        stretches = list(zip(world.positions, world.positions[1:], world.heights, world.heights[1:]))
+        stretches += [(start, end, z, z) for start, end, _, z in world.run_offs()]
+        for a, b, za, zb in stretches:
             low = self.cell(Vector((min(a.x, b.x) - beside, min(a.y, b.y) - beside)))
             high = self.cell(Vector((max(a.x, b.x) + beside, max(a.y, b.y) + beside)))
             cap = min(za, zb) - self.margin

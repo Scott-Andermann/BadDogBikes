@@ -24,6 +24,13 @@ public class SceneryMesh
         else Quad(d, c, b, a, color);
     }
 
+    /// A triangle seen from the side that `way` points to, whichever order its corners come in.
+    public void Facing(Vector3 a, Vector3 b, Vector3 c, Vector3 way, Color32 color)
+    {
+        if (Vector3.Dot(Vector3.Cross(b - a, c - a), way) >= 0f) Triangle(a, b, c, color);
+        else Triangle(c, b, a, color);
+    }
+
     public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color32 color)
     {
         var n = vertices.Count;

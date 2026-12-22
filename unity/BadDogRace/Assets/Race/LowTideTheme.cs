@@ -15,7 +15,6 @@ public class LowTideTheme : SceneryTheme
         Turf = Hex(0x4F9060), TurfDark = Hex(0x3F7A54), Reed = Hex(0xA9BC68), ReedDark = Hex(0x6E9A52), Straw = Hex(0xCDC284),
         Glass = Hex(0x243A5E), Lamp = Hex(0xFFD08A), Beam = Hex(0xEDE6C0), Beak = Hex(0xE8943C), Tip = Hex(0x3A3E55);
     static readonly Color32[] Paints = { Coral, Teal, Sun, Rose, Navy };
-    static Color32 Hex(int rgb) => RouteScenery.Hex(rgb);
 
     /// Sea level lies this far below the lowest road, as route-kit/sea_world.py builds it.
     const float SeaDrop = 3f;
@@ -71,18 +70,7 @@ public class LowTideTheme : SceneryTheme
         posts = s.Group("railings", hiddenByReducedMotion: true).transform;
         huts = s.Group("beach huts", hiddenByReducedMotion: true).transform;
         grass = s.Group("beach grass", hiddenByReducedMotion: true).transform;
-        if (spacing > 0f)
-        {
-            var joints = RouteScenery.JointMeters(s.Track, spacing);
-            // In stretches, so the camera skips the ones it can't see.
-            var first = 0;
-            for (var i = 1; i <= joints.Length; i++)
-                if (i == joints.Length || (int)(joints[i] / RouteScenery.ChunkMeters) != (int)(joints[first] / RouteScenery.ChunkMeters))
-                {
-                    AddRoadside(s, joints, first, i, (int)(joints[first] / RouteScenery.ChunkMeters));
-                    first = i;
-                }
-        }
+        InStretches(s, spacing, AddRoadside);
         foreach (var mark in s.Landmarks)
             switch (mark.type)
             {
@@ -112,10 +100,6 @@ public class LowTideTheme : SceneryTheme
         Float(s, rider);
         if (!reducedMotion) Fly(s, rider); // hidden
     }
-
-    static float Between(System.Random random, float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
-
-    static readonly Pose Here = new(Vector3.zero, Quaternion.identity);
 
     // ------------------------------------------------------------ the roadside
 
@@ -183,7 +167,7 @@ public class LowTideTheme : SceneryTheme
             var a = P(x, eaves, -wide / 2f);
             var b = P(x, eaves, wide / 2f);
             var top = P(x, ridge, 0f);
-            mesh.Facing(a, top, top, b, way, White);
+            mesh.Facing(a, top, b, way, White);
         }
         foreach (var end in new[] { -1f, 1f })
             mesh.Facing(P(-deep / 2f - 0.15f, ridge + 0.06f, 0f), P(deep / 2f + 0.25f, ridge + 0.06f, 0f),
@@ -303,7 +287,7 @@ public class LowTideTheme : SceneryTheme
         foreach (var z in new[] { -1f, 1f })
         {
             var top = P(0f, ridge, z * wide / 2f);
-            mesh.Facing(P(-deep / 2f, eaves, z * wide / 2f), top, top, P(deep / 2f, eaves, z * wide / 2f), along * z, Cream);
+            mesh.Facing(P(-deep / 2f, eaves, z * wide / 2f), top, P(deep / 2f, eaves, z * wide / 2f), along * z, Cream);
         }
         foreach (var z in new[] { -1.3f, 1.3f })
         {
@@ -599,7 +583,7 @@ public class LowTideTheme : SceneryTheme
             mesh.Facing(a, b, Vector3.Scale(b, low), Vector3.Scale(a, low), (a + b) / 2f, paint);
             var rail = Vector3.up * 0.25f;
             mesh.Facing(a, a + rail, b + rail, b, (a + b) / 2f, White);
-            mesh.Facing(a, b, new Vector3(0f, 1.1f, 0f), new Vector3(0f, 1.1f, 0f), Vector3.up, WoodLight);
+            mesh.Facing(a, b, new Vector3(0f, 1.1f, 0f), Vector3.up, WoodLight);
         }
     }
 
@@ -715,10 +699,10 @@ public class LowTideTheme : SceneryTheme
             }
             var meters = track.Closed ? Mathf.Repeat(gull.home, length) : Mathf.Clamp(gull.home, 0f, length);
             var road = RouteScenery.Upright(track, meters);
-            // Not where a tunnel or the lighthouse would be in the way.
+            // Not where a tunnel, the lighthouse or the Ferris wheel would be in the way.
             var clear = 1f;
             foreach (var mark in s.Landmarks)
-                if (mark.type is "cliff-tunnel" or "lighthouse")
+                if (mark.type is "cliff-tunnel" or "lighthouse" or "pier-wheel")
                     clear = Mathf.Min(clear, Mathf.Clamp01((Mathf.Max(mark.fromMeters - meters, meters - mark.toMeters) - 20f) / 10f));
             var size = clear * Mathf.Clamp01((GullsAhead - lead) / 25f);
             gull.body.gameObject.SetActive(size > 0f);

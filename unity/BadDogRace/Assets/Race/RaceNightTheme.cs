@@ -9,7 +9,6 @@ public class RaceNightTheme : SceneryTheme
     static readonly Color32 Steel = Hex(0xA7A2C8), Stone = Hex(0x5B5488), Dark = Hex(0x262347), Board = Hex(0x3B3566),
         Coral = Hex(0xFF7A6B), Teal = Hex(0x2F8F9D), Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), White = Hex(0xF5F0FA);
     static readonly Color32[] Walls = { Hex(0x4A3F6E), Hex(0x3F4A73), Hex(0x6A3F63), Hex(0x355064) };
-    static Color32 Hex(int rgb) => RouteScenery.Hex(rgb);
 
     /// Meters of one barrier, between the bulb strings, and between shopfronts.
     const float Barrier = 2f, Strings = 24f, Shopfront = 8f;

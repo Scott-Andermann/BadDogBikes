@@ -1,3 +1,6 @@
+using System;
+using UnityEngine;
+
 /// The look of a Route's roadside: what stands along the whole lap, and how to build each landmark its settings can name.
 public abstract class SceneryTheme
 {
@@ -10,6 +13,28 @@ public abstract class SceneryTheme
         "low-tide" => new LowTideTheme(),
         _ => null,
     };
+
+    /// The place a shape's points are in when they are given as they are.
+    protected static readonly Pose Here = new(Vector3.zero, Quaternion.identity);
+
+    protected static Color32 Hex(int rgb) => RouteScenery.Hex(rgb);
+
+    protected static float Between(System.Random random, float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
+
+    /// Builds a whole roadside, unless `spacing` is 0, a stretch of joints at a time, so the camera skips the ones it
+    /// can't see. `build` is given the joints, the first and end of the stretch's and the stretch's number.
+    protected static void InStretches(RouteScenery scenery, float spacing, Action<RouteScenery, float[], int, int, int> build)
+    {
+        if (spacing <= 0f) return;
+        var joints = RouteScenery.JointMeters(scenery.Track, spacing);
+        var first = 0;
+        for (var i = 1; i <= joints.Length; i++)
+            if (i == joints.Length || (int)(joints[i] / RouteScenery.ChunkMeters) != (int)(joints[first] / RouteScenery.ChunkMeters))
+            {
+                build(scenery, joints, first, i, (int)(joints[first] / RouteScenery.ChunkMeters));
+                first = i;
+            }
+    }
 
     public abstract bool Knows(string type);
 

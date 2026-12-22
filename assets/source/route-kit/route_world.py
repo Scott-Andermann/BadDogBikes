@@ -11,6 +11,7 @@ from sea_world import Ground, SeaTerrain
 
 GRID = 14.0
 GROUND_REACH = 82.0
+RUN_OFF = 14.0
 GROUND_MARGIN = 0.35
 BUDGET = 260_000
 UP = (0, 0, 1)
@@ -163,8 +164,7 @@ class RouteWorld(Mesh):
         self.sea = route.get('sea')
         self.terrain = SeaTerrain(self, Terrain.grid_for(self), GROUND_REACH, GROUND_MARGIN + .3) if self.sea else Terrain(self)
         self.add_road()
-        if self.sea and not self.loop:
-            self.add_run_offs()
+        self.add_run_offs()
         self.add_scenery()
         self.add_gates()
         self.add_traps()
@@ -198,10 +198,12 @@ class RouteWorld(Mesh):
         return v3(p + right(d) * across, z + lift)
 
     def check_ground(self):
-        for meters in (*range(0, int(self.stations[-1]), 4), self.stations[-1]):
-            for across in (self.half * k / 3 for k in (-3, -2, 0, 2, 3)):
-                x, y, z = self.surface(meters, across)
-                assert self.terrain.at(Vector((x, y))) <= z - .29, 'Terrain crossed the road surface.'
+        across = [self.half * k / 3 for k in (-3, -2, 0, 2, 3)]
+        spots = [self.surface(meters, a) for meters in (*range(0, int(self.stations[-1]), 4), self.stations[-1]) for a in across]
+        spots += [v3(start.lerp(end, t / 7) + right(heading) * a, z)
+                  for start, end, heading, z in self.run_offs() for t in range(8) for a in across]
+        for x, y, z in spots:
+            assert self.terrain.at(Vector((x, y))) <= z - .29, 'Terrain crossed the road surface.'
 
     def add_road(self):
         half = self.half
@@ -240,13 +242,17 @@ class RouteWorld(Mesh):
                            self.surface(m + .14, -half + .4, .038),
                            self.surface(m - .14, -half + .4, .038)], self.look['joint'])
 
+    def run_offs(self):
+        """Where asphalt runs on past both ends of a one-way road by the sea, where the Dog would otherwise stand on
+        the edge of the beach: from, to, heading and height."""
+        if not self.sea or self.loop:
+            return []
+        return [(self.positions[end], self.positions[end] + self.headings[end] * way * RUN_OFF, self.headings[end],
+                 self.heights[end]) for end, way in ((0, -1), (-1, 1))]
+
     def add_run_offs(self):
-        """Asphalt running on past both ends of a one-way road by the sea, where the Dog would otherwise stand on
-        the edge of the beach."""
-        half, floor = self.half, self.terrain.sea_level - 1
-        for end, way in ((0, -1), (-1, 1)):
-            a, d, z = self.positions[end], self.headings[end], self.heights[end]
-            b = a + d * way * 14
+        for a, b, d, z in self.run_offs():
+            half, floor = self.half, self.terrain.sea_level - 1
             self.ribbon(a, d, b, d, -half, half, z, z, ASPHALT)
             for side in (-1, 1):
                 lo, hi = sorted((side * (half - .20), side * (half - .39)))

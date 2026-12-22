@@ -8,7 +8,6 @@ public class WoodsTheme : SceneryTheme
     static readonly Color32 Post = Hex(0x8C7FB8), Wall = Hex(0x33305A), WallDark = Hex(0x262347),
         Portal = Hex(0x5B5488), Trunk = Hex(0x4A3A5C), LeafDark = Hex(0x24505E), Leaf = Hex(0x2D6974), Board = Hex(0x3B3566);
     static readonly Color32 Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), Violet = Hex(0xA072CB);
-    static Color32 Hex(int rgb) => RouteScenery.Hex(rgb);
 
     /// A tree beside the road at `meters`, taking the place of a post.
     public struct Tree { public Pose pose; public float meters, side, radius, height; public bool pine; }

@@ -145,6 +145,7 @@ class SeaTests(unittest.TestCase):
                     x, y, z = world.surface(meters, across)
                     hit = drawn.ray_cast(Vector((x, y, z + 1)), Vector((0, 0, -1)))[0]
                     self.assertTrue(hit and hit.z > world.terrain.sea_level + 1, f'water or a gap at the road, {meters} m')
+                    self.assertLessEqual(hit.z, z + .1, f'something lies over the road, {meters} m')
 
 
 if __name__ == '__main__':
