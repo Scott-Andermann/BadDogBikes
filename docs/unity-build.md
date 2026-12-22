@@ -37,6 +37,10 @@ done
   -raceReducedMotion -raceShots /tmp/sizzle-reduced
 ```
 
+Sizzle's roadside posts and paving joints are 4 m apart. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them out.
+`-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
+the canopy (1150 m) and the crowd before the finish line (1450 m); `SizzleScenery.cs` places them.
+
 The baseline uses the original chase view. The low view lowers the camera to emphasize near-road scenery.
 The wide view also widens the lens to bring more scenery into the frame. This is the default for Sizzle
 at low speed. The view eases back to the standard framing between 5 and 10 m/s. Reduce Motion

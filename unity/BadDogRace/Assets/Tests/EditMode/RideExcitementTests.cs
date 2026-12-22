@@ -1,0 +1,138 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+/// What makes a ride on Sizzle feel lively: scenery close to the road, visible effort, and moving air.
+public class RideExcitementTests
+{
+    static RaceTrack Sizzle() => new RaceTrack(Resources.Load<TextAsset>("Tracks/route-sizzle/racing-line").text, "route-sizzle");
+
+    [TestCase(4f)]
+    [TestCase(8f)]
+    public void SomethingPassesAtAnEvenPaceEvenAcrossTheLapLine(float spacing)
+    {
+        var track = Sizzle();
+        var joints = SizzleScenery.JointMeters(track, spacing);
+        var gaps = joints.Zip(joints.Skip(1).Append(joints[0] + track.Main.Length), (a, b) => b - a).ToArray();
+        Assert.That(gaps.Min(), Is.EqualTo(spacing).Within(0.1f));
+        Assert.That(gaps.Max(), Is.EqualTo(spacing).Within(0.1f));
+    }
+
+    [Test]
+    public void PostsNeverStandOnTheRoadEvenInsideAHairpin()
+    {
+        var track = Sizzle();
+        var posts = SizzleScenery.PostPlaces(track, 4f);
+        Assert.That(posts.Length, Is.GreaterThan(650));
+        var road = Enumerable.Range(0, (int)(track.Main.Length * 4)).Select(i => Flat(track.Main.PoseAt(i / 4f).position)).ToArray();
+        foreach (var post in posts)
+            Assert.That(road.Min(p => Vector2.Distance(p, Flat(post.position))), Is.GreaterThan(track.WidthMeters / 2f));
+    }
+
+    [Test]
+    public void SceneryLeavesRoomForRidersAndTheCameraAllTheWayRound()
+    {
+        var track = Sizzle();
+        var parent = new GameObject("World");
+        try
+        {
+            var scenery = SizzleScenery.Build(track, parent.transform, 4f);
+            var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i).position).ToArray();
+            var meshes = scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh).ToArray();
+            Assert.That(meshes, Is.Not.Empty);
+            foreach (var mesh in meshes)
+                foreach (var v in mesh.sharedMesh.vertices)
+                {
+                    var at = mesh.transform.TransformPoint(v);
+                    foreach (var p in road)
+                    {
+                        // The camera rides up to 5 m over the road when others follow the Dog.
+                        var above = at.y - p.y;
+                        if (above > 0.5f && above < 5.1f && Vector2.Distance(Flat(at), Flat(p)) < track.WidthMeters / 2f)
+                            Assert.Fail($"{mesh.name} blocks the road at {at}");
+                    }
+                }
+        }
+        finally { Object.DestroyImmediate(parent); }
+    }
+
+    [Test]
+    public void ReduceMotionHidesThePostsAndBringsThemBack()
+    {
+        var parent = new GameObject("World");
+        try
+        {
+            var scenery = SizzleScenery.Build(Sizzle(), parent.transform, 4f);
+            bool Shown(string part) => scenery.transform.Find(part).gameObject.activeInHierarchy;
+            scenery.Step(100f, reducedMotion: true);
+            Assert.That(Shown("posts"), Is.False);
+            Assert.That(Shown("joints") && Shown("landmarks"), Is.True);
+            scenery.Step(100f, reducedMotion: false);
+            Assert.That(Shown("posts"), Is.True);
+        }
+        finally { Object.DestroyImmediate(parent); }
+    }
+
+    [Test]
+    public void PushingAboveFtpBuildsToFullAtThirtyPercentOverAndFadesOnRecovery()
+    {
+        Assert.That(Held(1f, 5f).Amount, Is.EqualTo(0f));
+        Assert.That(Held(1.15f, 5f).Amount, Is.EqualTo(0.5f).Within(0.02f));
+        var push = Held(1.3f, 5f);
+        Assert.That(push.Amount, Is.EqualTo(1f).Within(0.02f));
+        push.Step(0f, false, 0.05f);
+        Assert.That(push.Amount, Is.GreaterThan(0.8f), "a dropped reading must not make the Dog jump");
+        for (var i = 0; i < 100; i++) push.Step(0f, false, 0.05f);
+        Assert.That(push.Amount, Is.EqualTo(0f));
+        push = Held(1.3f, 5f);
+        push.Step(1.3f, true, 0.05f);
+        Assert.That(push.Amount, Is.EqualTo(0f), "Reduce Motion takes effect at once");
+    }
+
+    static EffortSurge Held(float effort, float seconds)
+    {
+        var surge = new EffortSurge();
+        for (var t = 0f; t < seconds; t += 0.05f) surge.Step(effort, false, 0.05f);
+        return surge;
+    }
+
+    [Test]
+    public void WindBlowsOnFastDescentsAndInADraft()
+    {
+        Assert.That(RideAir.Wind(12f, -0.07f, float.PositiveInfinity), Is.GreaterThan(0.8f));
+        Assert.That(RideAir.Wind(4f, -0.07f, float.PositiveInfinity), Is.EqualTo(0f), "too slow");
+        Assert.That(RideAir.Wind(12f, 0f, float.PositiveInfinity), Is.EqualTo(0f), "flat and alone");
+        Assert.That(RideAir.Wind(9f, 0f, 3.5f), Is.GreaterThan(0.5f), "on a wheel");
+        Assert.That(RideAir.Wind(9f, 0f, 14f), Is.EqualTo(0f), "out of the draft");
+        Assert.That(RideAir.Wind(9f, 0f, -3.5f), Is.EqualTo(0f), "the other rider is behind");
+    }
+
+    [Test]
+    public void DustNeedsAHardFastCorner()
+    {
+        Assert.That(RideAir.Dusty(9f, 20f), Is.True);
+        Assert.That(RideAir.Dusty(9f, -20f), Is.True);
+        Assert.That(RideAir.Dusty(9f, 5f), Is.False);
+        Assert.That(RideAir.Dusty(3f, 20f), Is.False);
+    }
+
+    [Test]
+    public void TuckingLowersTheHeadAndSittingUpRestoresIt()
+    {
+        var rider = Rider.Build("Dog", new RaceMessages.Part { id = "terrier" }, new RaceMessages.Part { id = "coral-bmx" }, null, null, null, Color.white);
+        try
+        {
+            var head = rider.GetComponentsInChildren<Transform>().First(t => t.name == "Head");
+            rider.Lean(0f);
+            var upright = head.position;
+            rider.Lean(0f, tuck: 1f);
+            Assert.That(upright.y - head.position.y, Is.GreaterThan(0.12f));
+            Assert.That(head.position.z, Is.GreaterThan(upright.z));
+            rider.Lean(0f);
+            Assert.That(Vector3.Distance(head.position, upright), Is.LessThan(1e-4f));
+        }
+        finally { Object.DestroyImmediate(rider.gameObject); }
+    }
+
+    static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
+}

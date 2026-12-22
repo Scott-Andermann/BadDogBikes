@@ -46,6 +46,9 @@ public class RaceDirector : MonoBehaviour
     TrapBanner[] banners;
     float[] spillTurns;
     float bannerCorner;
+    SizzleScenery scenery; // only on Sizzle
+    RideAir air;
+    readonly EffortSurge surge = new();
     ChallengeFinishLine finishLine;
     Rider dog;
     Pack pack;
@@ -64,6 +67,7 @@ public class RaceDirector : MonoBehaviour
         Application.targetFrameRate = 60;
         BuildStage();
         finishLine = ChallengeFinishLine.Build(transform);
+        air = RideAir.Build(transform);
         RaceMessages.RigReceived += OnRig;
         RaceMessages.FrameReceived += f => { frames.Push(f, Time.time); lastFrameAt = Time.time; };
         OnRig(new RaceMessages.Rig
@@ -85,11 +89,12 @@ public class RaceDirector : MonoBehaviour
     static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
     static readonly string SpillPreview = Argument("-raceSpill", "");
 
-    static readonly float PreviewSpeed = float.TryParse(Argument("-raceSpeed", ""),
-        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pace)
-        && float.IsFinite(pace) && pace >= 0f ? pace : 15f;
+    static readonly float PreviewSpeed = Number("-raceSpeed", 15f);
     static readonly bool PreviewReducedMotion = System.Environment.GetCommandLineArgs().Contains("-raceReducedMotion");
-    static readonly bool PreviewSizzle = StartTrack() == "route-sizzle";
+    static readonly bool PreviewSizzle = StartTrack() == SizzleScenery.Track;
+    static readonly float PreviewEffort = Number("-raceEffort", 1f);
+    /// Meters between Sizzle's posts and paving joints; 0 leaves them out.
+    static readonly float PostSpacing = Number("-racePosts", 4f);
     static readonly string PreviewCamera = Argument("-raceCamera", "");
 
     public RaceTrack Track => track;
@@ -109,6 +114,10 @@ public class RaceDirector : MonoBehaviour
         var i = System.Array.IndexOf(args, name);
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
     }
+
+    static float Number(string name, float fallback) =>
+        float.TryParse(Argument(name, ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)
+        && float.IsFinite(n) && n >= 0f ? n : fallback;
 
     /// Camera, light and effects, shared by every track.
     void BuildStage()
@@ -174,6 +183,7 @@ public class RaceDirector : MonoBehaviour
         }
 
         banners = null; // gone with the old world
+        scenery = name == SizzleScenery.Track ? SizzleScenery.Build(track, world.transform, PostSpacing) : null;
 
         RenderSettings.fogColor = theme.fog;
         RenderSettings.fogStartDistance = theme.fogStart;
@@ -278,7 +288,7 @@ public class RaceDirector : MonoBehaviour
         var previewSpill = duration > 0f && age >= 0f && age < duration;
         var pace = previewSpill ? PreviewSpeed * Mathf.Clamp01(1f - age / 1.5f) : PreviewSpeed;
         attractMeters = track.AttractLoop(attractMeters + pace * Time.deltaTime);
-        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = 1, reducedMotion = frames.ReduceMotion(PreviewReducedMotion), shortcut = "none", shortcutIndex = -1 };
+        var f = new RaceFrame { phase = "challenge", cadence = 90, effort = PreviewEffort, reducedMotion = frames.ReduceMotion(PreviewReducedMotion), shortcut = "none", shortcutIndex = -1 };
         var cut = track.AttractShortcut(attractMeters);
         if (cut >= 0) { f.shortcut = "riding"; f.shortcutIndex = cut; }
         f.dogMeters = attractMeters;
@@ -299,6 +309,16 @@ public class RaceDirector : MonoBehaviour
             f.spillRepair = Mathf.Clamp(18f - age, 0f, 15f);
         }
         return f;
+    }
+
+    /// Meters to the wheel the Dog is on, or infinity when nobody shelters it.
+    static float GapAhead(RaceFrame f)
+    {
+        var gap = float.PositiveInfinity;
+        if (!f.inLine || f.wide || f.rivals == null) return gap;
+        foreach (var r in f.rivals)
+            if (!r.wide && !SpillMoves.Active(r.spill) && r.meters > f.dogMeters) gap = Mathf.Min(gap, r.meters - f.dogMeters);
+        return gap;
     }
 
     void Update()
@@ -326,8 +346,12 @@ public class RaceDirector : MonoBehaviour
         var spillTurn = SpillTurn(f.spillTrap);
         var steered = dogDown ? SpillPose(0, pose, f.spill, f.spillAge, f.spillRepair, spillTurn) : Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
         dog.transform.SetPositionAndRotation(steered.position, steered.rotation);
-        dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion, spillTurn);
-        dog.Animate(dogDown ? 0f : f.cadence, speed, f.reducedMotion || dogDown);
+        surge.Step(f.effort, !scenery || f.reducedMotion || dogDown, Time.deltaTime);
+        dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion, spillTurn, surge.Amount);
+        dog.Animate(dogDown ? 0f : f.cadence, speed, f.reducedMotion || dogDown, surge: surge.Amount);
+        if (scenery) scenery.Step(f.dogMeters, f.reducedMotion);
+        air.Step(pose, dogBalance.Speed, RideAir.Wind(dogBalance.Speed, (pose.rotation * Vector3.forward).y, GapAhead(f)),
+            RideAir.Dusty(dogBalance.Speed, lean), !scenery || f.reducedMotion || dogDown || snap);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
         for (var i = 0; i < gates.Length; i++) gates[i].SetOpen(f.shortcutIndex == i && f.shortcut != "none");
@@ -372,7 +396,7 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        var sizzle = trackName == "route-sizzle" && !dogDown;
+        var sizzle = trackName == SizzleScenery.Track && !dogDown;
         var preview = !HasLiveFrames;
         var foreground = sizzle && (frames.HasFrame || PreviewSizzle) && (!preview || PreviewCamera != "baseline");
         var wideForeground = foreground && (!preview || PreviewCamera != "low");

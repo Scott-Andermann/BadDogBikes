@@ -125,7 +125,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onFinish }: { 
     const stopStep = clock.every(demoTick * 1000, step)
     const stopClock = driveRideClock(clock, 1, (at) => {
       if (done.current) return
-      host.send({ ...routeFrame(sim.current, reducedMotion.current), at })
+      host.send({ ...routeFrame(sim.current, reducedMotion.current, paused.current), at })
       if (sim.current.finished) { finish(false); return }
       if (routeTrainer) setSilent(routeTrainer.silent())
       render((n) => n + 1)

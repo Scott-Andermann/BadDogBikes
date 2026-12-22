@@ -99,14 +99,14 @@ public class Rider : MonoBehaviour
 
     /// Cadence drives the pedal stroke; ground speed spins the wheels.
     /// `treadmill` is how fast the air moves past a Bike that stays in place, as on the menu stage.
-    public void Animate(float cadence, float metersPerSecond, bool reducedMotion, Vector3 treadmill = default)
+    public void Animate(float cadence, float metersPerSecond, bool reducedMotion, Vector3 treadmill = default, float surge = 0f)
     {
         var revPerSec = Mathf.Max(0f, cadence) / 60f;
         foreach (var a in new[] { dogAnim, bikeAnim })
             if (a) foreach (AnimationState s in a) s.speed = revPerSec;
         var spin = metersPerSecond / 0.34f * Mathf.Rad2Deg * Time.deltaTime;
         foreach (var w in wheels) w.Rotate(Vector3.right, spin, Space.Self);
-        if (trail) trail.Drive(metersPerSecond, !reducedMotion && metersPerSecond > 0.5f, treadmill);
+        if (trail) trail.Drive(metersPerSecond, !reducedMotion && metersPerSecond > 0.5f, treadmill, surge);
         PopParts();
     }
 
@@ -127,10 +127,11 @@ public class Rider : MonoBehaviour
     }
 
     /// Tips the Rig over its tires, right for positive degrees. The Dog keeps its head more level and looks into the turn.
-    public void Lean(float degrees) =>
-        SetPose(new DogPose { roll = -degrees, headRoll = degrees * 0.4f, headYaw = degrees * 0.7f });
+    /// `tuck` brings it down over the handlebars, from 0 to 1.
+    public void Lean(float degrees, float tuck = 0f) =>
+        SetPose(new DogPose { roll = -degrees, headRoll = degrees * 0.4f, headYaw = degrees * 0.7f, tuck = tuck });
 
-    public void RidePose(float lean, string spill, float age, float repair, bool reducedMotion, float turn)
+    public void RidePose(float lean, string spill, float age, float repair, bool reducedMotion, float turn, float tuck = 0f)
     {
         if (SpillMoves.Active(spill))
         {
@@ -138,7 +139,7 @@ public class Rider : MonoBehaviour
             if (!reducedMotion && age < 0.5f && (spill != lastSpill || age < lastSpillAge))
                 Burst.Dust(transform.position - transform.forward * 0.55f);
         }
-        else Lean(lean);
+        else Lean(lean, tuck);
         lastSpill = spill;
         lastSpillAge = age;
     }
