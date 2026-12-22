@@ -60,7 +60,7 @@ function Card({ card, reducedMotion }: { card: TrapCard; reducedMotion: boolean 
           <Symbol name={card.symbol} size={low ? 44 : 58} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ color: ink, fontSize: 17, lineHeight: 21, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{card.small}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={{ color: ink, fontSize: 40, lineHeight: 46, fontWeight: '900', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{card.big}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1} style={{ color: ink, fontSize: card.big.length > 10 ? 32 : 40, lineHeight: 46, fontWeight: '900', letterSpacing: -1, fontVariant: ['tabular-nums'] }}>{card.big}</Text>
           </View>
           {card.count !== null && (
             <Text maxFontSizeMultiplier={1} style={{ color: ink, minWidth: 62, textAlign: 'center', fontSize: low ? 68 : 96, lineHeight: low ? 76 : 106, fontWeight: '900', letterSpacing: -4, fontVariant: ['tabular-nums'] }}>{card.count}</Text>
