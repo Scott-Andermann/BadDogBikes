@@ -91,6 +91,8 @@
 - `python3 scripts/smooth-gpx.py INPUT OUTPUT [--sigma 4]`: INPUT is a GPX or a Ride with GPS route JSON. Prints farthest drift and Speed Trap counts before and after. Refuses an existing OUTPUT, or one inside the repo.
 
 - [ ] Tests: `test_loop_stays_closed_and_near_the_recorded_points` (drift < 2 m), `test_open_route_keeps_its_ends`, `test_a_file_without_elevation_is_refused`, `test_output_inside_the_repo_is_refused`, `test_hostile_json_is_refused` (non-numeric and out-of-range coordinates).
+- [ ] Security requirements (from review), tested where they are logic: apply `MAX_FILE`; finite in-range latitude, longitude and elevation; cap length at `MAX_KM` before resampling; catch `RecursionError`; write only latitude, longitude and elevation; refuse an output under any folder holding `.git`, and create it with mode `x`; add `*.gpx` to `.gitignore`; synthetic fixtures only.
+- [ ] Skill requirements (from review): accept only `https://ridewithgps.com/(routes|trips)/<digits>` and rebuild the URL from the ID; download with `curl --proto =https --max-filesize` into a new scratch directory, no cross-host redirects; never open the downloaded file, only the script reads it (`python3 -I`); never reuse the fetched title, propose a name of letters, digits, spaces and hyphens; carry over `import-route`'s warning about a start or finish at a home, with `--from-km`/`--to-km`.
 - [ ] See them fail, implement (centripetal Catmull-Rom at 2 m, then Gaussian; GPX read through `route_geometry.read_gpx`). Verify on Crit's raw data: 1.84 km, 4 traps.
 - [ ] Write the skill per the spec's six steps, referring to `import-route` for the import.
 - [ ] Commit.
