@@ -2,6 +2,7 @@
 import type { TrainerConnectionState, TrainerDevice } from '../core/trainer-link'
 import {
   createBluetoothTrainer,
+  PickerClosedError,
   type BluetoothTrainer,
   type SensorKind,
   type TrainerRadio,
@@ -114,8 +115,30 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     }
   }
 
+  /** The browser's own picker: one tap picks a device and connects it. */
+  async function pick(kind: SensorKind, all: boolean) {
+    let device: TrainerDevice | undefined
+    try {
+      // Straight from the tap: the picker only opens before anything has been awaited.
+      device = (await radio!.scan(kind, undefined, { all }))[0]
+    } catch (reason) {
+      if (!(reason instanceof PickerClosedError))
+        set({ error: text(reason, 'Bluetooth scan failed.') })
+    } finally {
+      set({ busy: false })
+    }
+    if (!device) return
+    if (kind === 'heartRate') return connectStrap(device)
+    // The old trainer is let go only now, so closing the picker costs nothing.
+    if (state.trainer?.id === device.id && state.connection !== 'disconnected') return
+    await disconnectTrainer()
+    await connect(device, false)
+  }
+
   return {
     available: link !== null,
+    /** Pairing happens in the browser's picker, so scanning has no list to show. */
+    picker: radio?.picker === true,
     link,
     getState: () => state,
     subscribe(listener: () => void) {
@@ -128,14 +151,22 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     start() {
       if (started || !link) return
       started = true
-      void memory.load().then((device) => {
-        if (device && !state.trainer && !state.busy) void connect(device, true)
+      void memory.load().then(async (device) => {
+        if (!device || state.trainer || state.busy) return
+        // A browser forgets paired devices on reload unless it can hand them back.
+        if (radio?.reacquire && !(await radio.reacquire(device.id))) {
+          if (!state.trainer && !state.busy)
+            set({ error: `Pair ${device.name} again to reconnect.` })
+          return
+        }
+        if (!state.trainer && !state.busy) void connect(device, true)
       })
     },
     /** Looking for a trainer lets go of the current one, since a connected trainer doesn't show up in a scan. */
-    async scan(kind: SensorKind) {
+    async scan(kind: SensorKind, options?: { all?: boolean }) {
       if (!radio || !link || state.busy) return
       set({ kind, busy: true, devices: [], error: null })
+      if (radio.picker) return pick(kind, options?.all === true)
       try {
         if (kind === 'trainer') await disconnectTrainer()
         const devices = await radio.scan(kind)

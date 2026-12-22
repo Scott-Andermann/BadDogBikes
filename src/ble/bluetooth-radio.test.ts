@@ -25,16 +25,15 @@ const view = (bytes: number[], pad = 0) => {
 function fakeCharacteristic(uuid: string, properties: Record<string, boolean>, value?: DataView) {
   const events = emitter()
   const steps: string[] = []
-  const characteristic: Record<string, any> = {
+  const characteristic = {
     uuid,
     properties,
     value,
     events,
     addEventListener: events.add,
     removeEventListener: events.remove,
-    startNotifications: jest.fn(async (): Promise<unknown> => {
+    startNotifications: jest.fn(async () => {
       steps.push(`notify ${uuid}`)
-      return characteristic
     }),
     readValue: jest.fn(async (): Promise<DataView> => {
       steps.push(`read ${uuid}`)
@@ -127,7 +126,7 @@ const rejection = (name: string, message: string) => Object.assign(new Error(mes
 
 describe('the picker', () => {
   test('opens synchronously with FTMS devices first, and only FTMS and heart rate readable', async () => {
-    const requestDevice = jest.fn(async (_options: unknown) => fakeDevice('t1', 'Tacx'))
+    const requestDevice = jest.fn<Promise<unknown>, [object]>(async () => fakeDevice('t1', 'Tacx'))
     install({ requestDevice })
     const radio = createWebTrainerRadio()
 
@@ -141,7 +140,7 @@ describe('the picker', () => {
   })
 
   test('"all devices" is only asked for when requested, and still requests FTMS', async () => {
-    const requestDevice = jest.fn(async (_options: unknown) => fakeDevice('t1', 'Odd'))
+    const requestDevice = jest.fn<Promise<unknown>, [object]>(async () => fakeDevice('t1', 'Odd'))
     install({ requestDevice })
     const radio = createWebTrainerRadio()
 
@@ -244,7 +243,7 @@ describe('a trainer', () => {
 
   const withoutFtms = () => {
     const parts = trainerDevice('a')
-    parts.device.gatt.getPrimaryService = jest.fn(async (_uuid: string) => {
+    parts.device.gatt.getPrimaryService = jest.fn<Promise<never>, [string]>(async () => {
       throw rejection('NotFoundError', 'No Services matching UUID')
     })
     return parts

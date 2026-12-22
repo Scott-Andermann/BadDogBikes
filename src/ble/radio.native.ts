@@ -3,9 +3,16 @@ import { PermissionsAndroid, Platform } from 'react-native'
 import { BleManager, State, type Device, type Subscription } from 'react-native-ble-plx'
 import { parseHeartRateMeasurement } from '../core/ftms'
 import type { TrainerDevice } from '../core/trainer-link'
-import { bikeData, controlPoint, feature, ftms, heartRate, measurement, supportsPowerAndSlope } from './gatt'
+import {
+  bikeData,
+  controlPoint,
+  feature,
+  ftms,
+  heartRate,
+  measurement,
+  supportsPowerAndSlope,
+} from './gatt'
 import { UnsupportedTrainerError, type TrainerRadio } from './trainer'
-
 
 let manager: BleManager | undefined
 
