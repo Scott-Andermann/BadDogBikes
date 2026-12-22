@@ -76,12 +76,16 @@ public class BrakeSurface : MonoBehaviour
         return made;
     }
 
-    /// `brake` is where to ease off, in meters before the corner, or null when this isn't the next corner.
+    /// `brake` is where to ease off, in meters before the corner, 0 when there is no need to, or null when this corner is
+    /// neither the next one nor just taken. It follows the braking point only until the rider gets there (`coming`). From
+    /// then on, and once they are slow enough, it stays as it is through the corner; the banner says how they are doing.
     /// It takes `seconds` of its growth; Reduce Motion puts it there at once.
-    public void Show(float? brake, float seconds, bool reducedMotion)
+    public void Show(float? brake, bool coming, float seconds, bool reducedMotion)
     {
         var next = brake ?? 0f;
-        if (next <= 0f || goal <= 0f || Mathf.Abs(next - goal) > Settle) goal = Mathf.Max(0f, next);
+        if (brake == null) goal = 0f;
+        else if (!coming) goal = Mathf.Max(goal, next);
+        else if (goal <= 0f || Mathf.Abs(next - goal) > Settle) goal = next;
         shown = brake == null || reducedMotion ? goal : Mathf.MoveTowards(shown, goal, Growth * seconds);
         var count = Mathf.Min(strips, Mathf.FloorToInt(shown / Strip));
         if (count * Strip == Meters) return;

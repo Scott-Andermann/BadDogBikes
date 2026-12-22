@@ -369,7 +369,7 @@ public class RaceDirector : MonoBehaviour
             float? brake = null;
             if (f.traps != null) foreach (var sign in f.traps) if (sign.index == i) { lit = sign.state; brake = sign.brake; }
             banners[i].Show(lit, f.reducedMotion);
-            brakes[i].Show(brake, Time.deltaTime, f.reducedMotion);
+            brakes[i].Show(brake, lit == "slow", Time.deltaTime, f.reducedMotion);
         }
 
         var ridersBehind = false;

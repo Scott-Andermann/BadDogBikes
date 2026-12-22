@@ -312,8 +312,8 @@ export type TrapSign = {
 }
 
 /**
- * Where to ease off, in meters before the corner. Past that point it covers the road left, so the road ahead stays red
- * until the rider is slow enough, though a slowing rider's own braking point moves on. 0 when nothing is needed.
+ * Where to ease off, in meters before the corner. Past that point it covers the road left, though a
+ * slowing rider's own braking point moves on. 0 when nothing is needed; Unity keeps the red that is already there.
  */
 function redMeters(s: TrapRider, trap: SpeedTrap): number {
   if (!wouldBust(s, trap)) return 0

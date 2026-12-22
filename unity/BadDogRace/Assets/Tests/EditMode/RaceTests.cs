@@ -399,7 +399,7 @@ public class RaceTests
         try
         {
             var roads = BrakeSurface.BuildAll(track, "{\"traps\":[{\"cornerMeters\":300,\"exitMeters\":320},{\"cornerMeters\":365,\"exitMeters\":380}]}", world.transform);
-            float Red(int trap, float? brake) { roads[trap].Show(brake, 0f, true); return roads[trap].Meters; }
+            float Red(int trap, float? brake, bool coming = true) { roads[trap].Show(brake, coming, 0f, true); return roads[trap].Meters; }
             Assert.AreEqual(0f, Red(0, null));
             Assert.AreEqual(35f, Red(0, 36f));
             // What is drawn, not only what is counted: from 35 m before the corner up to the corner itself.
@@ -411,11 +411,15 @@ public class RaceTests
             Assert.That(Nearest(260f), Is.GreaterThan(4f));
             Assert.AreEqual(35f, Red(0, 33f), "wavering");
             Assert.AreEqual(10f, Red(0, 12f));
-            Assert.AreEqual(0f, Red(0, 0f), "slow enough");
+            Assert.AreEqual(10f, Red(0, 0f, coming: false), "slow enough, so it stays");
+            Assert.AreEqual(60f, Red(0, 60f));
+            Assert.AreEqual(60f, Red(0, 25f, coming: false), "past the braking point, so it stays");
+            Assert.AreEqual(0f, Red(0, null), "through the corner");
+            Assert.AreEqual(0f, Red(0, 0f, coming: false), "never too fast");
             Assert.AreEqual(BrakeSurface.Reach, Red(0, 400f));
             Assert.AreEqual(45f, Red(1, 100f), "back into the corner before");
-            roads[0].Show(null, 0f, false);
-            roads[0].Show(60f, 0.5f, false);
+            roads[0].Show(null, false, 0f, false);
+            roads[0].Show(60f, true, 0.5f, false);
             Assert.AreEqual(30f, roads[0].Meters, "grows out from the corner");
         }
         finally { Object.DestroyImmediate(world); }
