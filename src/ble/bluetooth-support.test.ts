@@ -11,17 +11,34 @@ function fakePage(over: Partial<Page['navigator']> = {}, secure = true) {
     removeEventListener: (_type: 'availabilitychanged', h: () => void) => handlers.delete(h),
   }
   const page: Page = {
-    navigator: { bluetooth, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/159', platform: 'MacIntel', maxTouchPoints: 0, ...over },
+    navigator: {
+      bluetooth,
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/159',
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+      ...over,
+    },
     isSecureContext: secure,
-    onRecheck: (cb) => { rechecks.add(cb); return () => rechecks.delete(cb) },
+    onRecheck: (cb) => {
+      rechecks.add(cb)
+      return () => rechecks.delete(cb)
+    },
   }
   return {
     page,
     bluetooth,
     /** Answers the oldest unanswered getAvailability() call. */
-    answer: async (value: boolean) => { answers.shift()!(value); await Promise.resolve(); await Promise.resolve() },
+    answer: async (value: boolean) => {
+      answers.shift()!(value)
+      await Promise.resolve()
+      await Promise.resolve()
+    },
     /** Answers the newest one, so an older one can arrive late. */
-    answerNewest: async (value: boolean) => { answers.pop()!(value); await Promise.resolve(); await Promise.resolve() },
+    answerNewest: async (value: boolean) => {
+      answers.pop()!(value)
+      await Promise.resolve()
+      await Promise.resolve()
+    },
     adapterChanged: () => handlers.forEach((h) => h()),
     lookAgain: () => rechecks.forEach((h) => h()),
     listeners: () => handlers.size + rechecks.size,
@@ -41,12 +58,33 @@ describe('a page without Web Bluetooth', () => {
   }
 
   test('on iPhone and on iPadOS (which says it is a Mac with a touch screen) points to the app, however the page is served', () => {
-    expect(without({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/159', platform: 'iPhone', maxTouchPoints: 5 })).toEqual(['apple'])
-    expect(without({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 }, false)).toEqual(['apple'])
+    expect(
+      without({
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/159',
+        platform: 'iPhone',
+        maxTouchPoints: 5,
+      }),
+    ).toEqual(['apple'])
+    expect(
+      without(
+        {
+          userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15',
+          platform: 'MacIntel',
+          maxTouchPoints: 5,
+        },
+        false,
+      ),
+    ).toEqual(['apple'])
   })
 
   test('a Mac without a touch screen is an ordinary unsupported browser', () => {
-    expect(without({ userAgent: 'Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 0 })).toEqual(['browser'])
+    expect(
+      without({
+        userAgent: 'Mozilla/5.0 (Macintosh) Version/18.0 Safari/605.1.15',
+        platform: 'MacIntel',
+        maxTouchPoints: 0,
+      }),
+    ).toEqual(['browser'])
   })
 
   test('an insecure page is told apart from an unsupported browser', () => {
