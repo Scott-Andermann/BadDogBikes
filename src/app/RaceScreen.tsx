@@ -368,7 +368,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
           </View>}
           {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Pad label="PEDAL" hint="hold a wheel · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
-            <Pad label="PUSH" hint={held.current.pedal && held.current.push ? `SPRINT · legs ${Math.round(rider.legs * 100)}%` : `legs ${Math.round(rider.legs * 100)}% · P · both = sprint`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
+            <Pad label="PUSH" hint={held.current.pedal && held.current.push ? `SPRINT · legs ${Math.round(rider.legs * 100)}%${webKey('P')}` : `legs ${Math.round(rider.legs * 100)}% · P · both = sprint`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
           </View>}
         </View>
       )}
