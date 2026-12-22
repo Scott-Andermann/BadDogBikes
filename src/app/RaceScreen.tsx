@@ -33,6 +33,7 @@ import { raceCourse } from './raceCourse'
 import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
 import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
+import { raceResult } from './rideResults'
 import { trapCard } from './trapCard'
 import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
 import { SpeakerButton } from './TrapSoundControls'
@@ -132,19 +133,12 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const finish = () => {
     if (done.current) return
     done.current = true
-    const r = settled.current ?? raceRef.current!
-    const seconds = dogOf(r).finishedAt ?? r.t
     const warmupSeconds = startRef.current.warmedSeconds
     recorder.current?.stop()
-    report.current({
-      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds, warmupSeconds,
-      cardsEnabled: r.cardsEnabled, cardsPlayed: r.cardsPlayed, lapTimes: [...lapTimer.times],
-      standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
-      trainerActiveSeconds: trainer ? warmupSeconds + seconds : undefined,
-      trainerDistanceMeters: recorder.current?.distanceMeters(),
-      virtualDistanceMeters: virtualDistance.current,
-      recording: recorder.current?.recording(),
-    })
+    report.current(raceResult({
+      race: settled.current ?? raceRef.current!, track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, lapTimes: lapTimer.times, warmupSeconds,
+      onTrainer: trainer !== null, recorder: recorder.current, virtualDistanceMeters: virtualDistance.current,
+    }))
   }
 
   const frame = (): FrameMsg => {

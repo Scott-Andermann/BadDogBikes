@@ -31,8 +31,9 @@ const browser: Downloader = {
 
 const fail = (error: unknown) => `Could not export the Ride: ${error instanceof Error ? error.message : 'unknown error'}`
 
-function download(fileName: string, bytes: Uint8Array, host: Downloader) {
-  const url = host.createUrl(bytes, mimeType)
+/** Hands the browser a file to save. */
+export function download(fileName: string, bytes: Uint8Array, host: Downloader = browser, type: string = mimeType) {
+  const url = host.createUrl(bytes, type)
   try {
     host.start(url, fileName)
   } finally {

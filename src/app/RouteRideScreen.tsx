@@ -22,6 +22,7 @@ import { Banner, Chip, DataRow, Pad, Sheet, glass, type Cell } from './RideHud'
 import { driveRideClock } from './rideClock'
 import { demoStep, demoTick } from './routeDemo'
 import { formatKm, formatTime, routeProfile } from './routeFormat'
+import { addLapTimes, routeRideEnd } from './rideResults'
 import { trapCard } from './trapCard'
 import { TrapCardView, useCardCoversCorners } from './TrapCardView'
 import { SpeakerButton } from './TrapSoundControls'
@@ -83,23 +84,10 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
     done.current = true
     const s = sim.current
     recorder.current?.stop()
-    const finished = !forfeited && s.finished
-    report.current({
-      result: {
-        lapTimes: [...lapTimes.current],
-        routeId: layout.id,
-        laps: s.laps,
-        minutesRidden: Math.round(s.seconds / 60),
-        finishSeconds: finished ? s.seconds : null,
-        lengthMeters: rideMeters(s),
-        climbMeters: layout.climbMeters * s.laps,
-        trainerActiveSeconds: trainer ? s.seconds : undefined,
-        trainerDistanceMeters: distance.meters(),
-        virtualDistanceMeters: s.meters,
-      },
-      traps: s.traps.results,
-      recording: recorder.current?.recording(),
-    })
+    report.current(routeRideEnd({
+      state: s, forfeited, lapTimes: lapTimes.current, onTrainer: trainer !== null,
+      trainerDistanceMeters: distance.meters(), recording: recorder.current?.recording(),
+    }))
   }
 
   useEffect(() => {
@@ -117,12 +105,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
       const next = routeTrainer
         ? routeTrainer.step(sim.current, demoTick)
         : demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
-      while (lapTimes.current.length < next.laps) {
-        const line = (lapTimes.current.length + 1) * layout.lengthMeters
-        if (next.meters < line || next.meters <= previous.meters) break
-        const at = previous.seconds + (next.seconds - previous.seconds) * (line - previous.meters) / (next.meters - previous.meters)
-        lapTimes.current.push(at - lapTimes.current.reduce((sum, value) => sum + value, 0))
-      }
+      addLapTimes(lapTimes.current, previous, next)
       sim.current = next
       hearTraps(next)
       recorder.current?.setDistance(next.meters)

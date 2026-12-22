@@ -16,6 +16,7 @@ import type { Profile, RampRide } from './profile'
 import { Banner, Chip, DataRow, Pad, Sheet, type Cell } from './RideHud'
 import { driveRideClock } from './rideClock'
 import { demo } from './ridePlan'
+import { rampRide } from './rideResults'
 import { formatTime } from './routeFormat'
 import { Bar, Button, H, P } from './ui'
 
@@ -48,11 +49,7 @@ export function RampTestScreen({ profile, trainer, onFinish }: { profile: Profil
     if (done.current) return
     done.current = true
     recorder?.stop()
-    const { minutes, result } = session.view()
-    const ride = { minutesRidden: Math.round(minutes), ftp: result?.ftp ?? null, bestMinuteWatts: result?.bestMinuteWatts ?? null }
-    onFinish(trainer
-      ? { ...ride, trainerActiveSeconds: minutes * 60, trainerDistanceMeters: recorder?.distanceMeters(), virtualDistanceMeters: place.current.dogMeters, recording: recorder?.recording() }
-      : { ...ride, demo: true })
+    onFinish(rampRide({ view: session.view(), onTrainer: trainer !== null, recorder, virtualDistanceMeters: place.current.dogMeters }))
   }
   const hold = (on: boolean) => { pedal.current = on; redraw() }
   const pause = () => { session.pause(); recorder?.pause(); redraw() }

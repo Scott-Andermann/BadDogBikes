@@ -12,7 +12,7 @@ import type { RouteRideEnd } from './RouteRideScreen'
 
 type SummaryRoute = Pick<RouteLayout, 'name' | 'traps'>
 
-const keyPrefix = 'badDogBikes.ride.v1.'
+export const keyPrefix = 'badDogBikes.ride.v1.'
 
 type Common = {
   version: 1
