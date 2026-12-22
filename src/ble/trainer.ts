@@ -13,7 +13,20 @@ import type {
 export type SensorKind = 'trainer' | 'heartRate'
 
 export interface TrainerRadio {
-  scan(kind: SensorKind, signal?: AbortSignal): Promise<readonly TrainerDevice[]>
+  /**
+   * Radios with a `picker` list nothing themselves: scan opens the system's own device picker and
+   * returns the one device the rider chose. It must be called straight from a tap, with nothing
+   * awaited before it. Closing the picker rejects with PickerClosedError.
+   */
+  readonly picker?: boolean
+  /** In a picker, `all` also offers devices that don't advertise the trainer service. */
+  scan(
+    kind: SensorKind,
+    signal?: AbortSignal,
+    options?: { all?: boolean },
+  ): Promise<readonly TrainerDevice[]>
+  /** Whether a device paired earlier can connect again without a picker, such as after a reload. */
+  reacquire?(id: string): Promise<boolean>
   openTrainer(
     id: string,
     signal: AbortSignal,
@@ -37,6 +50,9 @@ export interface TrainerRadio {
 }
 
 export class UnsupportedTrainerError extends Error {}
+
+/** The rider closed the system's device picker without choosing. */
+export class PickerClosedError extends Error {}
 
 type HeartRate = { bpm: number; at: number }
 
