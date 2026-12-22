@@ -15,6 +15,12 @@ MAX_HOLE = 200.0        # a longer jump between two recorded points splits the r
 MAX_MISSING = .05       # share of points that may lack elevation
 MAX_SLOPE = .25         # steeper than this is bad data
 STEP = 2.0              # spacing of the points
+
+# What a trainer can hold
+TRAINER_STEP = 10         # meters between grades, as in layout.json
+STEEPEST = .15            # `maxSlope` in src/core/trainer-link.ts
+STEADY = .08              # a climb may be steeper than this for SHORT_HILL, but not on average over CLIMB
+SHORT_HILL, CLIMB = 150, 300  # meters
 SAME = .5               # points closer than this are one point
 SPIKE, SPIKE_STEPS = 20.0, 5  # a stray point is this far off, and this many times the usual spacing
 SPIKE_HEIGHT = 15.0
@@ -429,3 +435,24 @@ def slopes(line, step=10.0):
     marks = [min(k * step, line.length) for k in range(n + 1)]
     z = [_at(line.points, line.stations, s)[2] for s in marks]
     return [(b - a) / (t - s) for a, b, s, t in zip(z, z[1:], marks, marks[1:])]
+
+
+def trainer_problems(line):
+    """Hills a trainer can't hold, in words. src/race/layouts.test.ts checks the built Routes for the same limits."""
+    grades = [slope / math.sqrt(1 - slope ** 2) for slope in slopes(line, TRAINER_STEP)]
+    road = grades * 2 if line.loop else grades  # a climb may run over the line
+    longest = stretch = 0
+    for grade in road:
+        stretch = stretch + TRAINER_STEP if grade > STEADY else 0
+        longest = max(longest, stretch)
+    window = min(CLIMB // TRAINER_STEP, len(grades))
+    climb = max(sum(road[i:i + window]) / window for i in range(len(road) - window + 1))
+    steepest = max(map(abs, grades))
+    problems = []
+    if steepest > STEEPEST:
+        problems.append(f'steepest grade is {steepest:.1%} (limit {STEEPEST:.0%})')
+    if longest > SHORT_HILL:
+        problems.append(f'stretch over {STEADY:.0%} lasts {min(longest, line.length):.0f} m (limit {SHORT_HILL} m)')
+    if climb > STEADY:
+        problems.append(f'climb averages {climb:.1%} over {window * TRAINER_STEP} m (limit {STEADY:.0%})')
+    return problems

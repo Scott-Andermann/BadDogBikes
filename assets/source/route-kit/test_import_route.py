@@ -46,10 +46,10 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
 """)
         self.blender.chmod(0o755)
 
-    def write_route(self, length=1000):
+    def write_route(self, length=1000, rise=30):
         # Sparse planned route on the equator, with longitude proportional to meters.
         self.gpx.write_text(f'<gpx><rte><rtept lat="0" lon="41"><ele>320</ele></rtept>'
-                            f'<rtept lat="0" lon="{41 + length / 111319.49}"><ele>350</ele></rtept>'
+                            f'<rtept lat="0" lon="{41 + length / 111319.49}"><ele>{320 + rise}</ele></rtept>'
                             '</rte></gpx>')
 
     def run_import(self, *args, name='Hill "East"', blender_exit=0):
@@ -127,11 +127,18 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('1.00 km', result.stdout)
         self.assertIn('climb', result.stdout)
+        self.assertNotIn('Warning', result.stdout)
         self.assertFalse(self.calls.exists())
         self.assertFalse(self.registry.exists())
         self.assertFalse(self.generated.exists())
         self.assertEqual(list(self.source.glob('route-*/v1')), [])
         self.assertFalse((self.source / 'route-kit/__pycache__').exists())
+
+    def test_check_warns_about_a_climb_a_trainer_cannot_hold(self):
+        self.write_route(rise=120)
+        result = self.run_import('--check')
+        self.assertEqual(result.returncode, 0, result.stderr)  # a real ride may keep its hills
+        self.assertIn('too steep for a trainer: climb averages 12.0% over 300 m', result.stdout)
 
     def test_replacement_failure_retains_the_previous_build_and_registry(self):
         self.write_route()

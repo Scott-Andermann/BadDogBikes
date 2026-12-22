@@ -33,7 +33,7 @@ A local GPX works the same way as the input. If it warns that a Speed Trap was l
 
 ## 3. Check, then ask
 
-Propose a short name of letters, digits, spaces and hyphens. Run the check from [import-route](../import-route/SKILL.md) on the smoothed GPX with that name. For a made-up track, keep hills within what a trainer can hold: at most 15%, for about 150 m, and 8% on steady climbs. Show the user distance, climb, steepest grade, Speed Traps, warnings, the name and the theme, and wait for approval.
+Propose a short name of letters, digits, spaces and hyphens. Run the check from [import-route](../import-route/SKILL.md) on the smoothed GPX with that name. Show the user distance, climb, steepest grade, Speed Traps, warnings, the name and the theme, and wait for approval.
 
 The road's shape can reveal a home. If the start or finish may be one, say so and offer `--from-km` / `--to-km`.
 

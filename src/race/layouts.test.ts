@@ -62,7 +62,44 @@ function routeProblems(r: RouteLayout): string[] {
   return out
 }
 
+/** Routes that break the trainer limits on purpose, such as a real ride the user approved after the importer's warning. */
+const steepOnPurpose = new Set<string>()
+
+/**
+ * Hills a trainer can't hold: over 15%, over 8% for more than 150 m, or over 8% on average for 300 m.
+ * `trainer_problems` in assets/source/route-kit/route_geometry.py warns about the same limits before a build.
+ */
+function trainerProblems(r: RouteLayout): string[] {
+  const grades = r.slopes.map((slope) => slope / Math.sqrt(1 - slope ** 2)) // slopes are along the road, grades along the ground
+  const road = r.loop ? [...grades, ...grades] : grades // a climb may run over the line
+  const out: string[] = []
+  if (grades.some((grade) => Math.abs(grade) > 0.15)) out.push('steepest')
+  let stretch = 0
+  if (road.some((grade) => (stretch = grade > 0.08 ? stretch + r.stepMeters : 0) > 150)) out.push('stretch')
+  const steps = Math.min(300 / r.stepMeters, grades.length)
+  if (road.some((_, i) => i + steps <= road.length && road.slice(i, i + steps).reduce((a, b) => a + b) / steps > 0.08)) out.push('climb')
+  return out
+}
+
 describe('imported routes', () => {
+  it.each(routes.filter((r) => !steepOnPurpose.has(r.id)).map((r) => [r.id, r] as const))('%s has hills a trainer can hold', (_, route) => {
+    expect(trainerProblems(route)).toEqual([])
+  })
+
+  it('spots hills that are too steep, or steep for too long', () => {
+    const problems = (slopes: number[], loop = false) =>
+      trainerProblems({ id: 'r', name: 'R', loop, lengthMeters: slopes.length * 10, climbMeters: 0, stepMeters: 10, slopes, traps: [] })
+    const hill = (meters: number, slope: number) => Array<number>(meters / 10).fill(slope)
+    const flat = hill(400, 0)
+    expect(problems([...flat, ...hill(130, 0.14), ...flat])).toEqual([])
+    expect(problems([...flat, ...hill(30, 0.18), ...flat])).toEqual(['steepest'])
+    expect(problems([...flat, ...hill(200, 0.09), ...flat])).toEqual(['stretch'])
+    expect(problems([...flat, ...hill(140, 0.12), ...hill(20, 0.07), ...hill(140, 0.12), ...flat])).toEqual(['climb'])
+    const overTheLine = [...hill(100, 0.09), ...flat, ...hill(100, 0.09)]
+    expect(problems(overTheLine)).toEqual([])
+    expect(problems(overTheLine, true)).toEqual(['stretch'])
+  })
+
   it.each(routes.map((r) => [r.id, r] as const))('%s has data the Route Ride can trust', (_, route) => {
     expect(routeProblems(route)).toEqual([])
   })
