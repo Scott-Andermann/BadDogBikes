@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { Animated, Easing, PanResponder, Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native'
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react'
+import { Animated, Easing, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native'
 import { itemArt } from '../design/itemArt'
+import { currentNotice, subscribeNotice } from '../app/noticeStore'
 import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import { useRaceHost } from '../race/RaceHost'
@@ -26,8 +27,9 @@ export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, c
   children?: ReactNode
 }) {
   const host = useRaceHost()
+  // A message above the screen moves the stage too, so it has to render again when one appears or closes.
+  useSyncExternalStore(subscribeNotice, currentNotice)
   const reducedMotion = useReducedMotion()
-  const window = useWindowDimensions()
   const box = useRef<ComponentRef<typeof View>>(null)
   const [height, setHeight] = useState(0)
   const [yaw, setYaw] = useState(0)
@@ -39,7 +41,8 @@ export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, c
   const report = () => box.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
     if (width > 0 && height > 0) host.setRect({ x, y, width, height })
   })
-  useEffect(report, [window.width, window.height])
+  // After every render: a notice above the screen can move the stage without resizing it, which onLayout does not say.
+  useEffect(() => { report() })
   useEffect(() => () => host.setRect(null), [])
   // Looking at another part starts from its best side.
   useEffect(() => setYaw(0), [focus])
