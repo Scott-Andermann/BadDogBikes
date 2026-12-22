@@ -164,4 +164,64 @@ public class EnvironmentTests
         Assert.That(Meshes(scenery, drifting).Length, Is.EqualTo(pool), "a fixed pool");
         Assert.That(seen, Is.GreaterThan(places.Count() * pool / 2), "mostly in sight");
     });
+
+    /// The drifting things themselves, shown or not.
+    static Transform[] Motes(RouteScenery scenery, string[] names) => Meshes(scenery, names).Select(m => m.transform.parent).ToArray();
+
+    [TestCaseSource(nameof(Routes))]
+    public void DriftingThingsNeverPassThroughALandmark(string route, string[] roadside, string[] drifting) => On(route, (track, scenery) =>
+    {
+        foreach (var mark in scenery.Landmarks)
+            for (var meters = mark.fromMeters - 60f; meters <= mark.toMeters + 10f; meters += 1f)
+            {
+                scenery.Step(meters, false);
+                var places = Enumerable.Range((int)mark.fromMeters, (int)(mark.toMeters - mark.fromMeters) + 1)
+                    .Select(m => Flat(track.Main.PoseAt(m).position)).ToArray();
+                foreach (var mote in Motes(scenery, drifting).Where(m => m.gameObject.activeInHierarchy))
+                    Assert.That(places.Min(p => Vector2.Distance(p, Flat(mote.position))), Is.GreaterThan(track.WidthMeters / 2f - 0.5f).And.Not.NaN);
+                foreach (var mote in Motes(scenery, drifting).Where(m => m.gameObject.activeInHierarchy))
+                {
+                    var along = Enumerable.Range((int)mark.fromMeters - 30, (int)(mark.toMeters - mark.fromMeters) + 60)
+                        .OrderBy(m => Vector2.Distance(Flat(track.Main.PoseAt(m).position), Flat(mote.position))).First();
+                    Assert.That(along < mark.fromMeters - 5f || along > mark.toMeters + 5f, Is.True,
+                        $"{mote.name} is among the {mark.type} at {mark.fromMeters} m, rider at {meters} m");
+                }
+            }
+    });
+
+    [TestCaseSource(nameof(Routes))]
+    public void DriftingThingsNeverPopIntoOrOutOfSight(string route, string[] roadside, string[] drifting) => On(route, (track, scenery) =>
+    {
+        const float small = 0.25f;
+        scenery.Step(0f, false);
+        var motes = Motes(scenery, drifting);
+        float Size(Transform mote) => mote.gameObject.activeInHierarchy ? mote.localScale.x : 0f;
+        var before = motes.Select(m => (size: Size(m), at: m.position)).ToArray();
+        var appeared = 0;
+        for (var meters = 0.5f; meters < 900f; meters += 0.5f)
+        {
+            scenery.Step(meters, false);
+            var rider = track.Main.PoseAt(meters);
+            // Anything well behind the rider is behind the camera too.
+            bool InView(Vector3 at) => Vector3.Dot(at - rider.position, rider.rotation * Vector3.forward) > -8f;
+            for (var i = 0; i < motes.Length; i++)
+            {
+                var (size, at) = (Size(motes[i]), motes[i].position);
+                var moved = Vector3.Distance(at, before[i].at) > 4f;
+                if (moved && InView(at)) Assert.That(size, Is.LessThan(small), $"popped in at {meters} m");
+                if (moved && InView(before[i].at)) Assert.That(before[i].size, Is.LessThan(small), $"popped out at {meters} m");
+                if (!moved && InView(at)) Assert.That(Mathf.Abs(size - before[i].size), Is.LessThan(small), $"blinked at {meters} m");
+                if (moved && size >= 0f) appeared++;
+                before[i] = (size, at);
+            }
+        }
+        Assert.That(appeared, Is.GreaterThan(motes.Length), "some start again up the road");
+    });
+
+    [TestCaseSource(nameof(Routes))]
+    public void SpacingZeroLeavesOutDriftingThings(string route, string[] roadside, string[] drifting) => On(route, (track, scenery) =>
+    {
+        scenery.Step(100f, false);
+        Assert.That(Meshes(scenery, roadside.Concat(drifting).ToArray()), Is.Empty);
+    }, spacing: 0f);
 }

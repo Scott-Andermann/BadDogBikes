@@ -162,7 +162,7 @@ public class DriveInTheme : SceneryTheme
         var dust = s.Group("dust", hiddenByReducedMotion: true).transform;
         drifting.Add(new SceneryDrift(s, room, new SceneryDrift.Kind
         {
-            name = "tumbleweed", count = 7, radius = 0.75f, beyond = new Vector2(0.2f, 2.5f), height = new Vector2(-0.05f, 0.2f),
+            name = "tumbleweed", count = 7, radius = 0.75f, beyond = new Vector2(0.3f, 2.5f), height = new Vector2(-0.05f, 0.2f),
             speed = -2.2f, hop = 0.5f, spin = 200f,
             shape = (mesh, random) =>
             {
@@ -179,7 +179,7 @@ public class DriveInTheme : SceneryTheme
         }, weeds, s.Solid));
         drifting.Add(new SceneryDrift(s, room, new SceneryDrift.Kind
         {
-            name = "dust", count = 9, radius = 1.2f, beyond = new Vector2(0f, 3.5f), height = new Vector2(-0.35f, 0.4f),
+            name = "dust", count = 9, radius = 1.2f, beyond = new Vector2(0.3f, 3.5f), height = new Vector2(-0.35f, 0.4f),
             speed = -5f, hop = 0.15f,
             shape = (mesh, random) =>
             {
