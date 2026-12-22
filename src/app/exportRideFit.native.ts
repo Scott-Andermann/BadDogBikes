@@ -1,5 +1,5 @@
 import { buildRideFit, type RideRecording } from '../core/ride-fit'
-import { deviceFiles } from './rideHistory'
+import { deviceFiles } from './deviceFiles'
 
 const fail = (error: unknown) => `Could not export the Ride: ${error instanceof Error ? error.message : 'unknown error'}`
 
