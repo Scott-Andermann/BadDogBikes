@@ -7,9 +7,9 @@ export function UnityLayer({ rect, onMessage, registerSend, onUnavailable }: Uni
   const [available, setAvailable] = useState(false)
 
   useEffect(() => {
-    registerSend((json) => frame.current?.contentWindow?.postMessage({ source: 'race-host', message: json }, '*'))
+    registerSend((json) => frame.current?.contentWindow?.postMessage({ source: 'race-host', message: json }, window.location.origin))
     const receive = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return
+      if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data?.source === 'race-unity' && typeof e.data.message === 'string') onMessage(e.data.message)
     }
     window.addEventListener('message', receive)
