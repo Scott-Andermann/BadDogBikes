@@ -25,6 +25,8 @@ public struct TrapSign
 public struct RaceFrame
 {
     public string phase;
+    /// Ride-clock time in seconds when these positions were true; 0 when not sent.
+    public double at;
     public float dogMeters;
     public RivalFrame[] rivals;
     /// Race mode: everyone shares the Dog's line at their true distance.

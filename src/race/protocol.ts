@@ -41,6 +41,8 @@ export type FrameMsg = {
   v: 2
   type: 'frame'
   phase: RacePhase
+  /** Ride-clock time, in real seconds, when these positions were true. Left out by screens with their own timer. */
+  at?: number
   /** Main-road distance since the Ride began; Unity works out where that falls on a Shortcut being ridden. */
   dogMeters: number
   rivals: RivalFrame[]
