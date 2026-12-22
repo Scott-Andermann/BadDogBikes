@@ -1,0 +1,14 @@
+{
+  "theme": "low-tide",
+  "sea": "right",
+  "landmarks": [
+    { "type": "cliff-tunnel", "fromMeters": 2600, "toMeters": 2660 },
+    { "type": "pier-wheel", "atMeters": 3400 },
+    { "type": "cliff-tunnel", "fromMeters": 7800, "toMeters": 7860 },
+    { "type": "pier-wheel", "atMeters": 10800 },
+    { "type": "cliff-tunnel", "fromMeters": 14200, "toMeters": 14260 },
+    { "type": "pier-wheel", "atMeters": 15900 },
+    { "type": "crowd", "fromMeters": 19900, "toMeters": 19940 },
+    { "type": "lighthouse", "atMeters": 19960 }
+  ]
+}

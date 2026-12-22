@@ -170,6 +170,8 @@ public class RideExcitementTests
             var settings = RouteScenery.Read(Text($"Tracks/{name}/scenery"));
             var theme = SceneryTheme.Named(settings.theme);
             Assert.That(theme, Is.Not.Null, $"{name}: theme {settings.theme}");
+            if (theme.NeedsSea) Assert.That(settings.sea, Is.EqualTo("left").Or.EqualTo("right"), name);
+            else Assert.That(settings.sea, Is.Null.Or.Empty, name);
             var lap = new RaceTrack(Text($"Tracks/{name}/racing-line"), name).Main.Length;
             var zones = JsonUtility.FromJson<Zones>(Text($"Tracks/{name}/layout")).traps;
             foreach (var mark in settings.landmarks)
@@ -191,6 +193,8 @@ public class RideExcitementTests
     [TestCase(null)]
     [TestCase("{\"theme\":\"nope\"}")]
     [TestCase("not json")]
+    [TestCase("{\"theme\":\"low-tide\"}")]
+    [TestCase("{\"theme\":\"low-tide\",\"sea\":\"Left\"}")]
     public void ARouteWithoutUsableSettingsHasNoScenery(string settings)
     {
         var parent = new GameObject("World");

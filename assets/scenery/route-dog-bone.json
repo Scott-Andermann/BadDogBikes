@@ -1,0 +1,10 @@
+{
+  "theme": "low-tide",
+  "sea": "left",
+  "landmarks": [
+    { "type": "pier-wheel", "atMeters": 150 },
+    { "type": "crowd", "fromMeters": 1440, "toMeters": 1480 },
+    { "type": "lighthouse", "atMeters": 1610 },
+    { "type": "crowd", "fromMeters": 3170, "toMeters": 3210 }
+  ]
+}

@@ -7,6 +7,7 @@ public abstract class SceneryTheme
         "woods" => new WoodsTheme(),
         "race-night" => new RaceNightTheme(),
         "drive-in" => new DriveInTheme(),
+        "low-tide" => new LowTideTheme(),
         _ => null,
     };
 
@@ -17,6 +18,9 @@ public abstract class SceneryTheme
 
     /// Whether the roadside can be built a stretch at a time, which a long Route needs. Those that can't are built whole at any length.
     public virtual bool ByStretch => false;
+
+    /// Whether settings have to say which side of the road the `sea` is on.
+    public virtual bool NeedsSea => false;
 
     /// Builds the roadside of one stretch, the same way every time. `Dress` has already run with no roadside.
     public virtual void DressStretch(RouteScenery scenery, Stretch stretch) { }
