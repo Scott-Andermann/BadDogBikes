@@ -347,3 +347,25 @@ test('a faster rider can pull out from a moving wheel below 2 m/s', () => {
   expect(Math.abs(dog.lateral!)).toBeGreaterThan(2)
   expect(dog.draft).toBe(0)
 })
+
+test('a center-file rider makes room for an outside rider waiting at a narrowing', () => {
+  const layout = {
+    ...routeById('route-crit')!,
+    loop: false,
+    traps: [],
+    slopes: [0],
+    widthSections: [{ fromMeters: 90, toMeters: 130, widthMeters: 4 }],
+  }
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  race.racers = race.racers.map((x, i) => ({
+    ...x,
+    meters: [89.99, 88, 30, 25][i]!,
+    lateral: [3.3, 0, 1.1, -1.1][i]!,
+  }))
+  for (let i = 0; i < 150; i++) {
+    race = stepRace(race, 0.1, 1, 90)
+    for (const rider of race.racers.filter((x) => x.meters >= 90 && x.meters < 130))
+      expect(rider.lateral).toBe(0)
+  }
+  expect(race.racers[0]!.meters).toBeGreaterThan(130)
+})

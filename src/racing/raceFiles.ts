@@ -160,12 +160,14 @@ export function fileSteps(
         for (const other of order) {
           if (other === rider) break
           const next = moved.get(other)
-          if (
-            next &&
-            other.finishedAt === null &&
-            !next.traps.spill &&
-            (joining || sharesSpace(lateral, next.lateral!))
-          ) {
+          if (!next || other.finishedAt !== null || next.traps.spill) continue
+          // The center rider must clear this gap before the stopped outside rider can enter it.
+          const clearingMerge =
+            lateral === 0 &&
+            outsideFile(next.lateral!) &&
+            next.speed === 0 &&
+            at(other) - at(rider) < clearance
+          if (sharesSpace(lateral, next.lateral!) || (joining && !clearingMerge)) {
             end = Math.min(end, rider.meters + projected(other) - at(rider) - drafting.wheel)
           }
         }
