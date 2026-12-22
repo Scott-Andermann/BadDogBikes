@@ -304,7 +304,7 @@ describe('progress an older version saved', () => {
       // A Race with penalties instead of Spills, on a course this version has since lost.
       { ...rides.race, id: at(2), finishedAtMs: at(2), course: 'route-removed', summary: { ...raceSummary, race: { ...raceSummary.race, track: 'route-removed', standings: [{ name: 'You', you: true, seconds: 100, meters: 2000, penaltySeconds: 5 }] } } },
       // A Route that is no longer in the app, with a time penalty on a Speed Trap.
-      { ...rides.route, id: at(3), finishedAtMs: at(3), routeId: 'route-vanished', summary: { ...routeSummary, end: { ...routeSummary.end, traps: [{ index: 0, cleared: false, penaltySeconds: 5, speedKmh: 31 }] } } },
+      { ...rides.route, id: at(3), finishedAtMs: at(3), routeId: 'route-vanished', summary: { ...routeSummary, end: { ...routeSummary.end, traps: [{ index: 0, cleared: false, penaltySeconds: 5, speedKmh: 31, at: 200 }] } } },
       { ...rides.ramp, id: at(4), finishedAtMs: at(4) },
     ].map((entry) => {
       // Rides saved before trainers reported distance have none of these.
