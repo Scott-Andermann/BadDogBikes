@@ -47,6 +47,11 @@ public class ArtSync : AssetPostprocessor
             Directory.CreateDirectory($"Assets/Resources/Tracks/{route.id}");
             foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json", "layout.json" })
                 File.Copy(Path.Combine(Repo, "assets/runtime", route.folder, file), $"Assets/Resources/Tracks/{route.id}/{file}", true);
+            // Settings live outside the route's folders, so re-importing the route keeps them.
+            var scenery = Path.Combine(Repo, "assets/scenery", route.id + ".json");
+            var copy = $"Assets/Resources/Tracks/{route.id}/scenery.json";
+            if (File.Exists(scenery)) File.Copy(scenery, copy, true);
+            else if (File.Exists(copy)) AssetDatabase.DeleteAsset(copy);
         }
         // A route removed from routes.json must not stay in the build.
         foreach (var dir in Directory.GetDirectories("Assets/Resources/Tracks", "route-*"))

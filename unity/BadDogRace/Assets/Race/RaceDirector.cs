@@ -46,7 +46,7 @@ public class RaceDirector : MonoBehaviour
     TrapBanner[] banners;
     float[] spillTurns;
     float bannerCorner;
-    SizzleScenery scenery; // only on Sizzle
+    RouteScenery scenery; // only on a Route with a settings file
     RideAir air;
     readonly EffortSurge surge = new();
     ChallengeFinishLine finishLine;
@@ -91,9 +91,8 @@ public class RaceDirector : MonoBehaviour
 
     static readonly float PreviewSpeed = Number("-raceSpeed", 15f);
     static readonly bool PreviewReducedMotion = System.Environment.GetCommandLineArgs().Contains("-raceReducedMotion");
-    static readonly bool PreviewSizzle = StartTrack() == SizzleScenery.Track;
     static readonly float PreviewEffort = Number("-raceEffort", 1f);
-    /// Meters between Sizzle's posts and paving joints; 0 leaves them out.
+    /// Meters between a Route's roadside posts and paving joints; 0 leaves them out.
     static readonly float PostSpacing = Number("-racePosts", 4f);
     static readonly string PreviewCamera = Argument("-raceCamera", "");
 
@@ -183,7 +182,9 @@ public class RaceDirector : MonoBehaviour
         }
 
         banners = null; // gone with the old world
-        scenery = name == SizzleScenery.Track ? SizzleScenery.Build(track, world.transform, PostSpacing) : null;
+        var settings = Resources.Load<TextAsset>($"Tracks/{name}/scenery");
+        var roads = Resources.Load<TextAsset>($"Tracks/{name}/layout"); // Routes only
+        scenery = settings ? RouteScenery.Build(track, settings.text, roads ? roads.text : null, world.transform, PostSpacing) : null;
 
         RenderSettings.fogColor = theme.fog;
         RenderSettings.fogStartDistance = theme.fogStart;
@@ -396,9 +397,9 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        var sizzle = trackName == SizzleScenery.Track && !dogDown;
+        var lively = scenery && !dogDown;
         var preview = !HasLiveFrames;
-        var foreground = sizzle && (frames.HasFrame || PreviewSizzle) && (!preview || PreviewCamera != "baseline");
+        var foreground = lively && (frames.HasFrame || trackName == StartTrack()) && (!preview || PreviewCamera != "baseline");
         var wideForeground = foreground && (!preview || PreviewCamera != "low");
         cam.Follow(pose, ahead.position, speed, onCut, f.reducedMotion, snap, ridersBehind,
             dogDown ? 0f : lean, foreground, wideForeground);

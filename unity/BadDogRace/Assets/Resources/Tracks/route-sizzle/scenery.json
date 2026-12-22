@@ -1,0 +1,9 @@
+{
+  "theme": "woods",
+  "landmarks": [
+    { "type": "tunnel", "fromMeters": 452, "toMeters": 486 },
+    { "type": "arch", "atMeters": 1132 },
+    { "type": "canopy", "fromMeters": 1150, "toMeters": 1222 },
+    { "type": "crowd", "fromMeters": 1450, "toMeters": 1468 }
+  ]
+}
