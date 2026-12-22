@@ -7,12 +7,16 @@ public class RideExcitementTests
 {
     static RaceTrack Sizzle() => new RaceTrack(Resources.Load<TextAsset>("Tracks/route-sizzle/racing-line").text, "route-sizzle");
 
+    static string Text(string path) => Resources.Load<TextAsset>(path).text;
+    static RouteScenery Scenery(RaceTrack track, string name, Transform parent) =>
+        RouteScenery.Build(track, Text($"Tracks/{name}/scenery"), Text($"Tracks/{name}/layout"), parent, 4f);
+
     [TestCase(4f)]
     [TestCase(8f)]
     public void SomethingPassesAtAnEvenPaceEvenAcrossTheLapLine(float spacing)
     {
         var track = Sizzle();
-        var joints = SizzleScenery.JointMeters(track, spacing);
+        var joints = RouteScenery.JointMeters(track, spacing);
         var gaps = joints.Zip(joints.Skip(1).Append(joints[0] + track.Main.Length), (a, b) => b - a).ToArray();
         Assert.That(gaps.Min(), Is.EqualTo(spacing).Within(0.1f));
         Assert.That(gaps.Max(), Is.EqualTo(spacing).Within(0.1f));
@@ -22,7 +26,7 @@ public class RideExcitementTests
     public void PostsNeverStandOnTheRoadEvenInsideAHairpin()
     {
         var track = Sizzle();
-        var posts = SizzleScenery.PostPlaces(track, 4f);
+        var posts = WoodsTheme.PostPlaces(track, 4f);
         Assert.That(posts.Length, Is.GreaterThan(650));
         var road = Enumerable.Range(0, (int)(track.Main.Length * 4)).Select(i => Flat(track.Main.PoseAt(i / 4f).position)).ToArray();
         foreach (var post in posts)
@@ -35,7 +39,7 @@ public class RideExcitementTests
         var track = Sizzle();
         var traps = TrapBanner.CornerMeters(Resources.Load<TextAsset>("Tracks/route-sizzle/layout").text);
         Assert.That(traps.Length, Is.EqualTo(9));
-        var trees = SizzleScenery.TreePlaces(track, traps, 4f);
+        var trees = WoodsTheme.TreePlaces(track, traps, 4f, RouteScenery.Read(Text("Tracks/route-sizzle/scenery")).landmarks);
         Assert.That(trees.Length, Is.GreaterThan(150));
         var riders = Enumerable.Range(0, (int)(track.Main.Length * 2)).Select(i => track.Main.PoseAt(i / 2f)).ToArray();
         foreach (var tree in trees)
@@ -57,7 +61,7 @@ public class RideExcitementTests
         var parent = new GameObject("World");
         try
         {
-            var scenery = SizzleScenery.Build(track, parent.transform, 4f);
+            var scenery = Scenery(track, "route-sizzle", parent.transform);
             var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i).position).ToArray();
             var meshes = scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh).ToArray();
             Assert.That(meshes, Is.Not.Empty);
@@ -83,7 +87,7 @@ public class RideExcitementTests
         var parent = new GameObject("World");
         try
         {
-            var scenery = SizzleScenery.Build(Sizzle(), parent.transform, 4f);
+            var scenery = Scenery(Sizzle(), "route-sizzle", parent.transform);
             bool Shown(string part) => scenery.transform.Find(part).gameObject.activeInHierarchy;
             scenery.Step(100f, reducedMotion: true);
             Assert.That(Shown("posts") || Shown("trees"), Is.False);
@@ -154,6 +158,159 @@ public class RideExcitementTests
         }
         finally { Object.DestroyImmediate(rider.gameObject); }
     }
+
+    [Test]
+    public void EverySettingsFileNamesRealThingsAndStaysOutOfBrakingZones()
+    {
+        var routes = System.IO.Directory.GetDirectories("Assets/Resources/Tracks", "route-*")
+            .Select(System.IO.Path.GetFileName).Where(n => Resources.Load<TextAsset>($"Tracks/{n}/scenery")).ToArray();
+        Assert.That(routes, Is.SupersetOf(new[] { "route-sizzle", "route-crit" }));
+        foreach (var name in routes)
+        {
+            var settings = RouteScenery.Read(Text($"Tracks/{name}/scenery"));
+            var theme = SceneryTheme.Named(settings.theme);
+            Assert.That(theme, Is.Not.Null, $"{name}: theme {settings.theme}");
+            var lap = new RaceTrack(Text($"Tracks/{name}/racing-line"), name).Main.Length;
+            var zones = JsonUtility.FromJson<Zones>(Text($"Tracks/{name}/layout")).traps;
+            foreach (var mark in settings.landmarks)
+            {
+                var what = $"{name}: {mark.type} at {mark.fromMeters}";
+                Assert.That(theme.Knows(mark.type), what);
+                Assert.That(mark.fromMeters >= 0f && mark.fromMeters <= mark.toMeters && mark.toMeters <= lap, what);
+                // A zone that starts before the line also covers the end of the lap. Sizzle's crowd has always stood there.
+                if (name == "route-sizzle" && mark.type == "crowd") continue;
+                Assert.That(zones.Any(z => new[] { 0f, lap }.Any(shift =>
+                    mark.fromMeters <= z.cornerMeters + shift && mark.toMeters >= z.brakeMeters + shift)), Is.False, what);
+            }
+        }
+    }
+
+    [System.Serializable] class Zone { public float brakeMeters, cornerMeters; }
+    [System.Serializable] class Zones { public Zone[] traps; }
+
+    [TestCase(null)]
+    [TestCase("{\"theme\":\"nope\"}")]
+    [TestCase("not json")]
+    public void ARouteWithoutUsableSettingsHasNoScenery(string settings)
+    {
+        var parent = new GameObject("World");
+        try
+        {
+            Assert.That(RouteScenery.Build(Sizzle(), settings, null, parent.transform, 4f), Is.Null);
+            Assert.That(parent.transform.childCount, Is.EqualTo(0));
+        }
+        finally { Object.DestroyImmediate(parent); }
+    }
+
+    static RaceTrack Crit() => new RaceTrack(Text("Tracks/route-crit/racing-line"), "route-crit");
+
+    static void OnCrit(System.Action<RaceTrack, RouteScenery> check)
+    {
+        var track = Crit();
+        var parent = new GameObject("World");
+        try { check(track, Scenery(track, "route-crit", parent.transform)); }
+        finally { Object.DestroyImmediate(parent); }
+    }
+
+    static Vector3[] Vertices(Component scenery, string mesh = null) => scenery.GetComponentsInChildren<MeshFilter>(true)
+        .Where(m => m.sharedMesh && (mesh == null || m.name == mesh))
+        .SelectMany(m => m.sharedMesh.vertices.Select(v => m.transform.TransformPoint(v))).ToArray();
+
+    [Test]
+    public void BarriersLineTheWholeLapAndNeverStandOnTheRoad() => OnCrit((track, scenery) =>
+    {
+        var barriers = Vertices(scenery, "barriers");
+        var road = Enumerable.Range(0, (int)(track.Main.Length * 2)).Select(i => Flat(track.Main.PoseAt(i / 2f).position)).ToArray();
+        Assert.That(barriers.Min(v => road.Min(p => Vector2.Distance(p, Flat(v)))), Is.GreaterThan(track.WidthMeters / 2f));
+        for (var m = 0f; m < track.Main.Length; m += 10f)
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var edge = Flat(RaceTrack.Offset(track.Main.PoseAt(m), side * (track.WidthMeters / 2f + 0.25f)).position);
+                Assert.That(barriers.Min(v => Vector2.Distance(edge, Flat(v))), Is.LessThan(1.5f), $"gap at {m} m, side {side}");
+            }
+    });
+
+    /// Fails if any part of the scenery, sampled along every edge and across every face, is where riders or the camera go.
+    static void AssertClear(RaceTrack track, Component scenery)
+    {
+        var half = track.WidthMeters / 2f;
+        (int, int) Cell(Vector3 p) => (Mathf.FloorToInt(p.x / half), Mathf.FloorToInt(p.z / half));
+        var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i).position).ToLookup(Cell);
+        foreach (var mesh in scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh && m.name != "joints")) // joints are paint on the road
+        {
+            var vertices = mesh.sharedMesh.vertices.Select(v => mesh.transform.TransformPoint(v)).ToArray();
+            var triangles = mesh.sharedMesh.triangles;
+            for (var t = 0; t < triangles.Length; t += 3)
+            {
+                Vector3 a = vertices[triangles[t]], b = vertices[triangles[t + 1]], c = vertices[triangles[t + 2]];
+                var steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Vector3.Distance(a, b), Vector3.Distance(a, c)) / 0.5f));
+                for (var i = 0; i <= steps; i++)
+                    for (var j = 0; i + j <= steps; j++)
+                    {
+                        var at = a + (b - a) * ((float)i / steps) + (c - a) * ((float)j / steps);
+                        var (x, z) = Cell(at);
+                        for (var dx = -1; dx <= 1; dx++)
+                            for (var dz = -1; dz <= 1; dz++)
+                                foreach (var p in road[(x + dx, z + dz)])
+                                    // The camera rides up to 5 m over the road when others follow the Dog.
+                                    if (at.y - p.y > 0.5f && at.y - p.y < 5.1f && Vector2.Distance(Flat(at), Flat(p)) < half)
+                                        Assert.Fail($"{mesh.name} blocks the road at {at}, {at.y - p.y:F2} m up");
+                    }
+            }
+        }
+    }
+
+    [Test]
+    public void RaceNightLeavesRoomForRidersAndTheCamera() => OnCrit(AssertClear);
+
+    [Test]
+    public void WoodsLandmarksClearAWideRoadToo()
+    {
+        var track = Crit();
+        var parent = new GameObject("World");
+        try
+        {
+            var settings = "{\"theme\":\"woods\",\"landmarks\":[{\"type\":\"tunnel\",\"fromMeters\":200,\"toMeters\":235},"
+                + "{\"type\":\"arch\",\"atMeters\":400},{\"type\":\"canopy\",\"fromMeters\":850,\"toMeters\":920}]}";
+            var scenery = RouteScenery.Build(track, settings, Text("Tracks/route-crit/layout"), parent.transform, 4f);
+            AssertClear(track, scenery.transform.Find("landmarks"));
+        }
+        finally { Object.DestroyImmediate(parent); }
+    }
+
+    [Test]
+    public void ShopfrontsKeepSpeedTrapSignsInView() => OnCrit((track, scenery) =>
+    {
+        var shopfronts = Vertices(scenery, "shopfronts");
+        Assert.That(shopfronts, Is.Not.Empty);
+        foreach (var corner in TrapBanner.CornerMeters(Text("Tracks/route-crit/layout")))
+            for (var back = 4f; back < 28f; back += 4f)
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var beside = Flat(RaceTrack.Offset(track.Main.PoseAt(corner - back), side * (track.WidthMeters / 2f + 2f)).position);
+                    Assert.That(shopfronts.Min(v => Vector2.Distance(beside, Flat(v))), Is.GreaterThan(1.5f), $"{back} m before {corner} m");
+                }
+    });
+
+    [Test]
+    public void RaceNightStaysWithinItsTriangleBudget() => OnCrit((track, scenery) =>
+    {
+        var triangles = scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh)
+            .GroupBy(m => m.name).Select(g => (g.Key, count: g.Sum(m => m.sharedMesh.triangles.Length / 3))).ToArray();
+        Assert.That(triangles.Sum(t => t.count), Is.LessThan(100_000), string.Join(", ", triangles.Select(t => $"{t.Key} {t.count}")));
+        Assert.That(scenery.GetComponentsInChildren<SkinnedMeshRenderer>(true), Is.Empty);
+        Assert.That(scenery.GetComponentsInChildren<Animation>(true), Is.Empty, "rider models are too heavy for this crowd");
+    });
+
+    [Test]
+    public void ReduceMotionHidesTheBarriersAndBringsThemBack() => OnCrit((track, scenery) =>
+    {
+        var barriers = scenery.transform.Find("barriers").gameObject;
+        scenery.Step(100f, reducedMotion: true);
+        Assert.That(barriers.activeInHierarchy, Is.False);
+        scenery.Step(100f, reducedMotion: false);
+        Assert.That(barriers.activeInHierarchy, Is.True);
+    });
 
     static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
 }

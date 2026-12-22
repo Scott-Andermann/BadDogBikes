@@ -5,6 +5,8 @@ description: Turn a local GPX file into a Bad Dog Bikes Route when asked to impo
 
 # Import a Route
 
+To start from a GPS link, or to add corner smoothing and scenery, use [build-track](../build-track/SKILL.md), which calls this.
+
 Run from the Bad Dog Bikes repo root. The Python script reads the GPX locally. Keep the original GPX outside the repo. The generated files omit GPS coordinates and timestamps, but the road shape may still reveal a home or other private stop.
 
 ## Check the route
@@ -39,4 +41,4 @@ Use the exact ID from `assets/runtime/routes.json` when the user asks to remove 
 python3 scripts/import-route.py --remove route-example
 ```
 
-This deletes the generated source and runtime files for the ID, and updates the app catalog. Sync Unity again to remove its copy. Rebuild any player that included the Route.
+This deletes the generated source and runtime files and the scenery settings for the ID, and updates the app catalog. Sync Unity again to remove its copy. Rebuild any player that included the Route.
