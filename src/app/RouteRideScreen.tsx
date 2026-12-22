@@ -40,7 +40,7 @@ export type RouteRideEnd = {
 export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; trainer: PairedTrainer | null; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onFinish: (end: RouteRideEnd) => void }) {
   useKeepAwake()
   const host = useRaceHost()
-  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps))
+  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps, { seed: Date.now(), easeOff: profile.brakeOnEase }))
   const [, render] = useState(0)
   const lapTimes = useRef<number[]>([])
   const held = useRef({ pedal: false, push: false })
@@ -183,7 +183,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
   const s = sim.current
   const kmh = s.speed * 3.6
   const slope = Math.round(routeSlope(layout, s.meters) * 100)
-  const card = trapCard(s)
+  const card = trapCard(s, profile.brakePrompts)
   const best = profile.routeBests[routeBestKey(layout.id, s.laps)]
   const slowed = fast && nearTrap(s)
   const cells: Cell[] = [

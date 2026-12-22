@@ -390,18 +390,33 @@ public class RaceTests
         finally { Object.DestroyImmediate(world); }
     }
 
+    /// Where the red starts is where to ease off, so it has to be the right place, and stay put while the speed wavers.
     [Test]
-    public void TrapBanners_StopFlashingWhenReduceMotionComesOnAtTheTrap()
+    public void BrakeSurface_RunsFromTheBrakingPointToTheCorner()
     {
         var track = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-hairpin-hill/racing-line").text, "route-hairpin-hill");
         var world = new GameObject("world");
         try
         {
-            var banner = TrapBanner.BuildAll(track, "{\"traps\":[{\"cornerMeters\":100,\"targetKmh\":25}]}", world.transform)[0];
-            banner.Show("stop", false);
-            Assert.IsTrue(banner.Flashing);
-            banner.Show("stop", true);
-            Assert.IsFalse(banner.Flashing);
+            var roads = BrakeSurface.BuildAll(track, "{\"traps\":[{\"cornerMeters\":300,\"exitMeters\":320},{\"cornerMeters\":365,\"exitMeters\":380}]}", world.transform);
+            float Red(int trap, float? brake) { roads[trap].Show(brake, 0f, true); return roads[trap].Meters; }
+            Assert.AreEqual(0f, Red(0, null));
+            Assert.AreEqual(35f, Red(0, 36f));
+            // What is drawn, not only what is counted: from 35 m before the corner up to the corner itself.
+            var mesh = roads[0].GetComponent<MeshFilter>().sharedMesh;
+            var drawn = mesh.GetIndices(0).Select(i => mesh.vertices[i]).ToArray();
+            float Nearest(float meters) => drawn.Min(v => Vector3.Distance(v, RaceTrack.Offset(track.Main.PoseAt(meters), track.WidthMeters / 2f - 0.42f).position));
+            Assert.That(Nearest(300f), Is.LessThan(0.1f));
+            Assert.That(Nearest(265f), Is.LessThan(0.1f));
+            Assert.That(Nearest(260f), Is.GreaterThan(4f));
+            Assert.AreEqual(35f, Red(0, 33f), "wavering");
+            Assert.AreEqual(10f, Red(0, 12f));
+            Assert.AreEqual(0f, Red(0, 0f), "slow enough");
+            Assert.AreEqual(BrakeSurface.Reach, Red(0, 400f));
+            Assert.AreEqual(45f, Red(1, 100f), "back into the corner before");
+            roads[0].Show(null, 0f, false);
+            roads[0].Show(60f, 0.5f, false);
+            Assert.AreEqual(30f, roads[0].Meters, "grows out from the corner");
         }
         finally { Object.DestroyImmediate(world); }
     }

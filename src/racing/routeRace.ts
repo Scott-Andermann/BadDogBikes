@@ -14,6 +14,8 @@ export type RaceRoad = {
   stretch: number
   /** The rider is on a trainer, which brakes for Speed Traps for real. */
   trainer?: boolean
+  /** The trainer's brake waits until the rider eases off. */
+  easeOff?: boolean
 }
 
 const top = routeTuning.maxKmh / 3.6

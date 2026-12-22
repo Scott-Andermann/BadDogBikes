@@ -58,9 +58,21 @@ export const routeTuning = {
   wallReleaseSeconds: 2.3,
   /** Pedaling at this share of FTP or more cancels the brake. */
   brakeFreeFtp: 0.5,
+  /**
+   * With the brake that waits for the rider (`easeOff`), easing below `brakeFreeFtp` puts it on. Only pushing this hard
+   * takes it off again: the slope raises the watts of legs that keep turning, which must not count as pushing.
+   */
+  brakeLetGoFtp: 1,
   /** A result stays on screen at least this long, in seconds. */
   resultSeconds: 2.5,
   toleranceKmh: 1,
+
+  /**
+   * The chance of making a corner taken too fast: this just over the tolerance, then falling evenly to none at
+   * `luckEndsKmh` over the target.
+   */
+  bestLuck: 0.85,
+  luckEndsKmh: 16,
 
   /** Spills: the most km/h over the target for each kind. Anything faster also breaks the bike. */
   fishtailKmh: 6,

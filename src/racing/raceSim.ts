@@ -128,9 +128,10 @@ export const createRouteRace = (
   trainer = false,
   traits: FieldTraits = {},
   fieldSize: number = raceTuning.fieldSize,
+  easeOff = false,
 ): RaceState => ({
   ...createRace(rideMeters({ layout, laps }), seed, traits, fieldSize),
-  road: { ...raceRoad(layout, laps, rider), trainer },
+  road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
 })
 
 /** The NPCs in grid order: one of each style, then anyone left over until the field is full. */
@@ -176,7 +177,8 @@ export function createRace(
     frontSince: null,
     lastAttackEnd: -999,
     finishedAt: null,
-    traps: startTraps(),
+    // Everyone's luck in the corners is their own.
+    traps: startTraps((seed + Math.imul(row + 1, 0x9e3779b1)) >>> 0),
     late: 0,
     traits: traits[profile?.id ?? 'rider'] ?? standardRider,
   })
@@ -226,6 +228,8 @@ export const trapRider = (r: RaceState, x: Racer): TrapRider | null =>
     ftp: r.road.ftp,
     riderKg: r.road.riderKg,
     trainer: r.road.trainer && x.style === null,
+    // Autopilot holds the watts, so its rider has no way to ease off.
+    easeOff: r.road.easeOff && !activeCard(r, 'autopilot'),
     meters: x.meters,
     speed: x.speed,
     seconds: r.t,
