@@ -150,7 +150,15 @@ export type RideResult = TrainerRideMetrics & {
 }
 
 /** A finished Ramp Test. `ftp` is the measured value, or null if the rider never finished a minute. */
-export type RampRide = { minutesRidden: number; ftp: number | null; bestMinuteWatts: number | null }
+export type RampRide = TrainerRideMetrics & {
+  minutesRidden: number
+  ftp: number | null
+  bestMinuteWatts: number | null
+  /** Ridden without a trainer: the watts are made up, so they never count as the rider's own. */
+  demo?: boolean
+  /** For the FIT file only. */
+  recording?: RideRecording
+}
 
 /** What any Ride earns: Rep, Chain and Offers. */
 export type Earnings = {
@@ -307,10 +315,10 @@ export function applyRace(profile: Profile, race: RaceResult, rideDay: string): 
   return { profile: next, report: earnings }
 }
 
-/** Earns Rep and Chain for a Ramp Test. A finished one resets every Depth, since the Plans now start from a fresh FTP. FTP stays as it was until the rider accepts the new one (`setFtp`). */
+/** Earns Rep and Chain for a Ramp Test. A finished one resets every Depth, since the Plans now start from a fresh FTP; a demo only earns its minutes. FTP stays as it was until the rider accepts the new one (`setFtp`). */
 export function applyRampTest(profile: Profile, ride: RampRide, rideDay: string): { profile: Profile; earnings: Earnings } {
   // A finished Ramp Test keeps the Chain however short it was.
-  const finished = ride.ftp !== null && validFtp(ride.ftp)
+  const finished = !ride.demo && ride.ftp !== null && validFtp(ride.ftp)
   const qualifying = finished || ride.minutesRidden >= tuning.chainQualifyingMinutes
   const earned = earn(profile, { records: [], minutesRidden: ride.minutesRidden, bossDepth: null, qualifying }, rideDay)
   if (!finished) return earned

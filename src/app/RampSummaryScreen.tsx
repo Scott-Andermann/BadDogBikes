@@ -17,7 +17,7 @@ type Props = {
 }
 
 export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep }: Props) {
-  const ftp = ride.ftp !== null && validFtp(ride.ftp) ? ride.ftp : null
+  const ftp = !ride.demo && ride.ftp !== null && validFtp(ride.ftp) ? ride.ftp : null
   const change = ftp === null ? 0 : ftp - currentFtp
   const rank = rankForRep(earnings.repAfter)
   const offers = earnings.newOffers.filter((o) => !o.bonus).length
@@ -25,13 +25,13 @@ export function RampSummaryScreen({ ride, earnings, currentFtp, onAccept, onKeep
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
-      <H size="title">{ftp === null ? 'Ramp Test stopped' : 'Ramp Test done'}</H>
+      <H size="title">{ride.demo ? 'Ramp Test demo' : ftp === null ? 'Ramp Test stopped' : 'Ramp Test done'}</H>
 
       <Panel>
         {ftp === null ? (
           <>
             <H size="sub">No new FTP</H>
-            <P dim>{onKeep ? `Ride at least a minute, and stay with the Pacer until you drop, to get a result. Your FTP stays at ${currentFtp} W.` : `FTP before this test was ${currentFtp} W.`}</P>
+            <P dim>{ride.demo ? `${ride.ftp === null ? '' : `The demo rider scored ${ride.ftp} W. `}Connect a trainer to measure your own FTP. ${onKeep ? `It stays at ${currentFtp} W.` : ''}` : onKeep ? `Ride at least a minute, and stay with the Pacer until you drop, to get a result. Your FTP stays at ${currentFtp} W.` : `FTP before this test was ${currentFtp} W.`}</P>
             {onKeep && <Button label="Home" onPress={onKeep} />}
           </>
         ) : (

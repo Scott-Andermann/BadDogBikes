@@ -70,7 +70,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
             style={({ pressed }) => [s.panel, { gap: space.xs, opacity: pressed ? 0.75 : 1 }, !profile.ftpTested && { backgroundColor: color.warning }]}>
             {profile.ftpTested ? <H>FTP Test</H> : <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 26 }}>FTP Test</Text>}
             <P dim={profile.ftpTested} style={profile.ftpTested ? undefined : { color: color.onPrimary }}>
-              {profile.ftpTested ? 'Take the Ramp Test again to update your FTP.' : 'Start here. About 20 minutes sets the right watts for every ride.'}
+              {profile.ftpTested ? 'Take the Ramp Test again to update your FTP.' : 'Start here. About 25 minutes sets the right watts for every ride.'}
             </P>
             <P dim={profile.ftpTested} style={profile.ftpTested ? undefined : { color: color.onPrimary }}>Finishing a Ramp Test starts every Depth again at 1.</P>
           </Pressable>

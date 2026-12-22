@@ -76,6 +76,9 @@ function simulate(s: RampState, dt: number, target: number, pedaling: boolean) {
   }
 }
 
+/** Ends the test because the rider says so. If they were already dropping off, it ended when that began. */
+export const endRamp = (s: RampState): RampState => (s.over ? s : { ...s, over: true, shortSince: s.shortSince ?? s.t })
+
 export type RampResult = { bestMinuteWatts: number; ftp: number }
 
 /** The best minute before the rider was dropped, or null if they never rode a full one. */
