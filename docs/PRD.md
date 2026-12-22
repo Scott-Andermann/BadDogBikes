@@ -10,7 +10,7 @@ Structured indoor training is effective but boring. Riders staring at an ERG wor
 
 ## Solution
 
-A mobile app that controls the rider's smart trainer in ERG mode through a real training Plan, while playing a roguelike game on top of it. The rider picks a Level Type (Endurance, Threshold, VO2 Max), a duration and a Depth; the app builds the Plan and generates a Run: a branching Map of Nodes where every hard interval is a Challenge, a race against an NPC Rival Dog, ending in a Region Boss. Compliance with the Plan decides each Pass; opt-in Shortcuts are how the rider plays for higher-Grade Rewards. Between Challenges, during Recovery, the rider picks Upgrades, visits Shops and resolves Events. Beating a Boss pushes the rider one Depth deeper into that Level Type's Region, which brings tougher NPCs and harder Plans: progressive overload, delivered as game progression. The game can make the ride harder by opt-in, but never easier than the Plan, and a Run never ends before the Ride does. Everything is styled in a retro neon, Tron-like 2.5D look with Dogs as characters.
+An app for phones and desktop Chrome that controls the rider's smart trainer in ERG mode through a real training Plan, while playing a roguelike game on top of it. The rider picks a Level Type (Endurance, Threshold, VO2 Max), a duration and a Depth; the app builds the Plan and generates a Run: a branching Map of Nodes where every hard interval is a Challenge, a race against an NPC Rival Dog, ending in a Region Boss. Compliance with the Plan decides each Pass; opt-in Shortcuts are how the rider plays for higher-Grade Rewards. Between Challenges, during Recovery, the rider picks Upgrades, visits Shops and resolves Events. Beating a Boss pushes the rider one Depth deeper into that Level Type's Region, which brings tougher NPCs and harder Plans: progressive overload, delivered as game progression. The game can make the ride harder by opt-in, but never easier than the Plan, and a Run never ends before the Ride does. Everything is styled in a retro neon, Tron-like 2.5D look with Dogs as characters.
 
 ## User Stories
 
@@ -111,7 +111,7 @@ A mobile app that controls the rider's smart trainer in ERG mode through a real 
 
 ### Export
 
-72. As a rider, I want to export a finished Ride as a FIT file through the share sheet, so that I can upload it to Strava, Garmin or anywhere else.
+72. As a rider, I want to export a finished Ride as a FIT file through the share sheet, or as a download in Chrome, so that I can upload it to Strava, Garmin or anywhere else.
 73. As a rider, I want the FIT file to contain power, cadence, heart rate and timestamps, so that other platforms analyse it correctly.
 
 ### Development
@@ -139,10 +139,10 @@ Route Rides use simulated pedal input. The importer runs locally from the repo a
 
 ### Stack
 
-- Expo + React Native, TypeScript throughout, targeting iOS and Android phones.
+- Expo + React Native, TypeScript throughout, targeting iOS and Android phones and desktop Chrome ([ADR 0010](adr/0010-support-desktop-chrome.md)).
 - A Unity scene inside the Expo app for the 3D race ([ADR 0003](adr/0003-unity-race-scene-in-expo.md)). React Native draws the data, pads and menus on top.
-- A native BLE library for FTMS trainer control and heart rate.
-- On-device persistence only; no accounts or backend in v1.
+- A native BLE library for FTMS trainer control and heart rate on phones. Web Bluetooth does the same in Chrome.
+- On-device persistence only; no accounts or backend in v1. In Chrome, saves live in that browser at that address.
 
 ### Modules
 
@@ -157,7 +157,7 @@ Core logic modules are pure TypeScript with no React, Unity or BLE dependencies,
 7. **FTMS Codec** (pure). Parses FTMS Indoor Bike Data and Heart Rate Measurement characteristics into telemetry; encodes Fitness Machine Control Point commands (request control, set target power, start/stop).
 8. **Ramp Test Scorer** (pure). Produces the Ramp Test step schedule and computes FTP from the result using a standard ramp protocol (e.g. a fixed fraction of best one-minute power).
 9. **Progression Store** (persistence). Holds FTP, Depth per Region, Bones, unlocked Dogs and cosmetics, selected Dog, paired devices and Ride history. Applies Run outcomes atomically at Ride end (Forfeit: Rewards kept, no Depth).
-10. **FIT Exporter**. Converts a Ride's sample log into a FIT activity file and hands it to the system share sheet.
+10. **FIT Exporter**. Converts a Ride's sample log into a FIT activity file and hands it to the system share sheet on phones, or downloads it in Chrome.
 
 ### UI
 
@@ -197,7 +197,8 @@ A good test catches a plausible bug by asserting observable behavior at a module
 ## Out of Scope
 
 - PvP (live races or ghost replays).
-- Desktop builds (Mac, Windows, web).
+- Native desktop builds (Mac, Windows).
+- Browsers other than desktop Chrome. Chrome on Android is unverified. iPhone and iPad are not supported in a browser.
 - Accounts, cloud sync and any backend.
 - Direct Strava/Garmin upload (FIT export only).
 - Monetization (paid app, subscription or real-money cosmetics).
@@ -209,7 +210,7 @@ A good test catches a plausible bug by asserting observable behavior at a module
 
 ## Further Notes
 
-- Bluetooth: iOS Safari has no Web Bluetooth, which is why this is a native app rather than a web app.
+- Bluetooth: Web Bluetooth works in desktop Chrome, so the game runs there too. iPhone and iPad have no Web Bluetooth in any browser, which is why the phone app stays native.
 - The Simulated Trainer is a first-class deliverable, not a test helper: it unblocks UI work, demos and Ride Engine tests without hardware.
 - Deferred decisions to revisit before launch: monetization (affects the Bones economy) and PvP shape.
 - Balance numbers (Compliance tolerance, Shortcut frequency and ground, Rival quirks, Depth progression curves) are tuning constants expected to change after playtesting; keep them in one place.
