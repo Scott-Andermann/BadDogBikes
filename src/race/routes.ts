@@ -11,6 +11,8 @@ export type RouteLayout = {
   loop?: boolean
   /** One lap of a loop. */
   lengthMeters: number
+  widthMeters?: number
+  widthSections?: { fromMeters: number; toMeters: number; widthMeters: number }[]
   climbMeters: number
   stepMeters: number
   slopes: number[]

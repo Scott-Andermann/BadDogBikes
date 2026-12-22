@@ -14,6 +14,15 @@ import {
 } from '../route/speedTraps'
 import { drafting, draftSaving, effortFor, speedAt } from './physics'
 import {
+  fileEnd,
+  fileOffset,
+  fileSteps,
+  mergeLookahead,
+  outsideFile,
+  twoFileWidth,
+  type FileStep,
+} from './raceFiles'
+import {
   effortToGain,
   flatView,
   lateBrake,
@@ -54,6 +63,7 @@ export type Racer = {
   draft: number
   /** Out of the line and into the wind, passing or dropping back. */
   wide: boolean
+  lateral?: number
   legs: number
   tired: boolean
   move: Move
@@ -77,6 +87,7 @@ export type RaceState = {
   raceMeters: number
   /** The Route being raced, or null on a Region track, which is flat and has no Speed Traps. */
   road: RaceRoad | null
+  widthMeters?: number
   /** Index 0 is always the rider. */
   racers: Racer[]
   cardsEnabled: boolean
@@ -129,10 +140,27 @@ export const createRouteRace = (
   traits: FieldTraits = {},
   fieldSize: number = raceTuning.fieldSize,
   easeOff = false,
-): RaceState => ({
-  ...createRace(rideMeters({ layout, laps }), seed, traits, fieldSize),
-  road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
-})
+  widthMeters = layout.widthMeters ?? 0,
+): RaceState => {
+  const wide = widthMeters >= twoFileWidth
+  const twoWideStart = wide && fileEnd(layout, 0, twoFileWidth) > mergeLookahead
+  const race = createRace(
+    rideMeters({ layout, laps }),
+    seed,
+    traits,
+    fieldSize,
+    twoWideStart ? widthMeters : 0,
+  )
+  return {
+    ...race,
+    ...(wide &&
+      !twoWideStart && {
+        widthMeters,
+        racers: race.racers.map((x) => ({ ...x, lateral: 0 })),
+      }),
+    road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
+  }
+}
 
 /** The NPCs in grid order: one of each style, then anyone left over until the field is full. */
 function lineUp(fieldSize: number, random: () => number): RivalProfile[] {
@@ -158,14 +186,17 @@ export function createRace(
   seed: number,
   traits: FieldTraits = {},
   fieldSize: number = raceTuning.fieldSize,
+  widthMeters = 0,
 ): RaceState {
   const random = draws(seed)
+  const twoWide = widthMeters >= twoFileWidth
   const racer = (profile: RivalProfile | null, row: number): Racer => ({
     id: profile?.id ?? 'dog',
     name: profile?.name ?? 'You',
     style: profile?.style ?? null,
     profile,
-    meters: -row * drafting.wheel,
+    meters: -(twoWide ? Math.floor(row / 2) : row) * drafting.wheel,
+    ...(twoWide && { lateral: row % 2 === 0 ? fileOffset : -fileOffset }),
     speed: 0,
     effort: 0,
     draft: 0,
@@ -187,6 +218,7 @@ export function createRace(
     t: 0,
     raceMeters,
     road: null,
+    ...(twoWide && { widthMeters }),
     racers: [racer(null, 0), ...npcs],
     cardsEnabled: true,
     hand: [],
@@ -279,6 +311,7 @@ function around(racers: Racer[], self: Racer): Around {
     behind: Racer | null = null
   for (const x of racers) {
     if (x === self || x.finishedAt !== null || x.traps.spill) continue
+    if (self.lateral !== undefined && x.lateral !== self.lateral) continue
     const gap = x.meters - self.meters
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
       if ((x.wide || self.wide) && gap < drafting.wheel * 0.6) continue
@@ -293,6 +326,7 @@ function around(racers: Racer[], self: Racer): Around {
           x !== ahead &&
           x !== self &&
           !x.wide &&
+          (self.lateral === undefined || x.lateral === self.lateral) &&
           !x.traps.spill &&
           x.meters > ahead!.meters &&
           x.meters - ahead!.meters < drafting.wheel * 1.6,
@@ -327,6 +361,7 @@ type RoadStep = {
   saving: number
   move: Move
   random: ReturnType<typeof draws>
+  file?: FileStep
 }
 
 /**
@@ -346,6 +381,7 @@ function stepOnRoad({
   saving,
   move,
   random,
+  file,
 }: RoadStep) {
   const isDog = x.style === null
   const slope = routeSlope(road.layout, x.meters)
@@ -365,7 +401,14 @@ function stepOnRoad({
   // Down or sliding: watts do nothing, and NPCs rest.
   const effort = isDog ? want : 0
   const fall = tumble({ ...me, power: effort * road.ftp, cadence }, dt)
-  if (fall) return { ...enter(fall.speed, fall.traps), effort, draft: 0, wide: false }
+  if (fall) {
+    const previous = x.traps.spill
+    const traps =
+      previous && !fall.traps.spill && file && !file.canRejoin(fall.speed)
+        ? { ...fall.traps, spill: { ...previous, age: previous.age + dt, repair: 0 } }
+        : fall.traps
+    return { ...enter(fall.speed, traps), effort, draft: 0, wide: false }
+  }
 
   const trap = upcoming(me)
   const ahead = near.ahead
@@ -409,16 +452,20 @@ function stepOnRoad({
     }
   }
   const swapping = move.kind === 'swap' && ahead === null && !isDog
+  const lateral = file?.choose(!follow && faster)
+  const changedFiles = lateral !== x.lateral
   const wide =
-    swapping ||
-    (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
-    (!follow && faster) ||
-    (x.wide && beside)
+    lateral !== undefined
+      ? outsideFile(lateral)
+      : swapping ||
+        (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
+        (!follow && faster) ||
+        (x.wide && beside)
 
-  const left = wide ? own : drag
+  const left = wide || changedFiles ? own : drag
   let used = want
   let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
-  if (!wide && ahead && near.gap < drafting.wheel * 4) {
+  if (!wide && !changedFiles && ahead && near.gap < drafting.wheel * 4) {
     const onWheel = Math.max(0, ahead.speed + (near.gap - drafting.wheel) * 0.6)
     if (onWheel < free) {
       free =
@@ -434,7 +481,13 @@ function stepOnRoad({
     routeTuning.maxKmh / 3.6,
     brakedSpeed({ ...me, power: used * road.ftp }, free, slope, dt),
   )
-  return { ...enter(speed, x.traps), effort: used, draft: wide ? 0 : saving, wide }
+  return {
+    ...enter(lateral === undefined ? speed : file!.limit(lateral, speed), x.traps),
+    effort: used,
+    draft: wide || changedFiles ? 0 : saving,
+    wide,
+    ...(lateral !== undefined && { lateral }),
+  }
 }
 
 /** Debit the power the rival actually used, including any savings from sitting in the draft. */
@@ -454,7 +507,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   const toy = activeCard(r, 'squeaky-toy'),
     autopilot = activeCard(r, 'autopilot')
 
-  const racers = r.racers.map((x): Racer => {
+  const ride = (x: Racer, file?: FileStep): Racer => {
     const near = around(r.racers, x)
     const isDog = x.style === null
 
@@ -542,6 +595,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         saving,
         move,
         random,
+        file,
       })
       return {
         ...x,
@@ -573,16 +627,20 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
     )
     const swapping = move.kind === 'swap' && x.style !== null && frontSince !== null
+    const lateral = file?.choose(!follow && close && faster)
+    const changedFiles = lateral !== x.lateral
     const wide =
-      swapping ||
-      (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
-      (!follow && close && faster) ||
-      (x.wide && beside)
+      lateral !== undefined
+        ? outsideFile(lateral)
+        : swapping ||
+          (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
+          (!follow && close && faster) ||
+          (x.wide && beside)
 
-    let goal = wide ? alone : pace(drag)
+    let goal = wide || changedFiles ? alone : pace(drag)
     let settle: number = goal > x.speed ? raceTuning.accelerate : raceTuning.coast
     let used = want
-    if (!wide && near.ahead && near.gap < drafting.wheel * 4) {
+    if (!wide && !changedFiles && near.ahead && near.gap < drafting.wheel * 4) {
       const onWheel = Math.max(0, near.ahead.speed + (near.gap - drafting.wheel) * 0.6)
       if (onWheel < goal) {
         // Soft-pedaling on the wheel: an NPC only spends what the draft needs.
@@ -591,7 +649,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         settle = goal < x.speed ? raceTuning.brake : Math.min(settle, 1.2)
       }
     }
-    const speed = x.speed + (goal - x.speed) * Math.min(1, dt / settle)
+    const free = x.speed + (goal - x.speed) * Math.min(1, dt / settle)
+    const speed = lateral === undefined ? free : file!.limit(lateral, free)
     const meters = x.meters + speed * dt
     const finishedAt =
       meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
@@ -600,8 +659,9 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       meters,
       speed,
       effort: used,
-      draft: saving,
+      draft: file && (wide || changedFiles) ? 0 : saving,
       wide,
+      ...(lateral !== undefined && { lateral }),
       ...rivalLegs(x, used, dt),
       move,
       nextThink,
@@ -609,7 +669,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       lastAttackEnd,
       finishedAt,
     }
-  })
+  }
+  const racers =
+    r.widthMeters !== undefined
+      ? fileSteps(r.racers, r.road?.layout, r.widthMeters, dt)(ride)
+      : r.racers.map((x) => ride(x))
 
   const earned =
     !r.cardsEnabled || autopilot || raceOver(r)

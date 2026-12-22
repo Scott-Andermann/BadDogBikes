@@ -322,7 +322,9 @@ public class RaceDirector : MonoBehaviour
         var gap = float.PositiveInfinity;
         if (!f.inLine || f.wide || f.rivals == null) return gap;
         foreach (var r in f.rivals)
-            if (!r.wide && !SpillMoves.Active(r.spill) && r.meters > f.dogMeters) gap = Mathf.Min(gap, r.meters - f.dogMeters);
+            if (!r.wide && !SpillMoves.Active(r.spill) && r.meters > f.dogMeters &&
+                (!f.hasLateral || Mathf.Abs(f.lateral - r.lateral) < 0.6f))
+                gap = Mathf.Min(gap, r.meters - f.dogMeters);
         return gap;
     }
 
@@ -334,12 +336,12 @@ public class RaceDirector : MonoBehaviour
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
         var snap = snapCamera || Mathf.Abs(f.dogMeters - lastDogMain) > 30f;
         var dogDown = SpillMoves.Active(f.spill);
-        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true, down = dogDown };
+        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true, down = dogDown, hasLateral = f.hasLateral, lateral = f.lateral };
         for (var i = 0; i < rivals.Count; i++)
         {
             var present = f.rivals != null && i < f.rivals.Length;
             var meters = !present ? spots[i + 1].meters : f.inLine ? f.rivals[i].meters : RivalPlacement.Clamp(f.dogMeters, f.rivals[i].meters);
-            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present, down = present && SpillMoves.Active(f.rivals[i].spill) };
+            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present, down = present && SpillMoves.Active(f.rivals[i].spill), hasLateral = f.hasLateral, lateral = present ? f.rivals[i].lateral : 0f };
         }
         pack.Step(spots, f.inLine, Time.deltaTime, snap);
         var pose = Ride(0, f, out var bend);

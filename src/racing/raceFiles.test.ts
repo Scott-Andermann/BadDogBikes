@@ -1,0 +1,187 @@
+import { createRace, createRouteRace, raceOver, settleRace, standings, stepRace } from './raceSim'
+
+test('a ten-rider wide grid starts in five rows, with two distinct positions in each row', () => {
+  const { racers } = createRace(1000, 7, {}, 10, 12)
+  expect(racers.map((x) => x.meters + 0)).toEqual([
+    0, 0, -3.4, -3.4, -6.8, -6.8, -10.2, -10.2, -13.6, -13.6,
+  ])
+  expect(new Set(racers.slice(0, 2).map((x) => x.lateral)).size).toBe(2)
+  expect(racers[0]!.id).toBe('dog')
+})
+
+test('both grid files get a wheel while the riders beside each other at the front get no Draft', () => {
+  const race = stepRace(createRace(1000, 7, {}, 4, 12), 0.1, 0.85)
+  expect(race.racers.slice(0, 2).map((x) => x.draft)).toEqual([0, 0])
+  expect(race.racers.slice(2).every((x) => x.draft >= 0.3)).toBe(true)
+})
+
+function blockedPack(width: number): ReturnType<typeof createRace> {
+  const r = createRace(500, 7, {}, 4, width)
+  return {
+    ...r,
+    racers: r.racers.map((x, i) => ({
+      ...x,
+      meters: [94, 98, 98, 82][i]!,
+      speed: 12,
+      effort: 0.75,
+      lateral: [1.1, 1.1, -1.1, -1.1][i]!,
+      move: { kind: 'pull' as const, from: 0, least: 100, until: 100, effort: 0.75 },
+      nextThink: 100,
+    })),
+  }
+}
+
+test('a faster rider passes both files on the outside and merges ahead', () => {
+  let race = blockedPack(12)
+  let passedOutside = false
+  for (let i = 0; i < 120; i++) {
+    race = stepRace(race, 0.1, 2)
+    const [dog, ...rivals] = race.racers
+
+    if (Math.abs(dog!.lateral!) > 2) {
+      expect(dog!.draft).toBe(0)
+      passedOutside ||= rivals.slice(0, 2).every((x) => dog!.meters > x.meters)
+    }
+  }
+  expect(passedOutside).toBe(true)
+  expect(Math.abs(race.racers[0]!.lateral!)).toBeLessThan(2)
+})
+
+test('with just two files, a faster rider waits until a file opens', () => {
+  let race = blockedPack(6)
+  for (let i = 0; i < 20; i++) {
+    race = stepRace(race, 0.1, 2)
+    const [dog, first, second] = race.racers
+    expect(dog!.meters).toBeLessThan(Math.min(first!.meters, second!.meters))
+    expect(Math.abs(dog!.lateral!)).toBeLessThan(2)
+  }
+  race = {
+    ...race,
+    racers: race.racers.map((x, i) => (i === 2 ? { ...x, meters: x.meters + 25 } : x)),
+  }
+  race = stepRace(race, 0.1, 2)
+  expect(race.racers[0]!.lateral).toBe(-1.1)
+})
+
+test('a pack merges before a narrowing and a Speed Trap, then reopens both files', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    lengthMeters: 400,
+    climbMeters: 0,
+    stepMeters: 400,
+    slopes: [0],
+    widthSections: [{ fromMeters: 90, toMeters: 130, widthMeters: 4 }],
+    traps: [{ id: 'bend', brakeMeters: 215, cornerMeters: 240, exitMeters: 260, targetKmh: 70 }],
+  }
+  const start = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  let race = start
+  let replay = start
+  const visited = new Set<string>()
+  for (let i = 0; i < 850 && !raceOver(race); i++) {
+    race = stepRace(race, 0.1, 1)
+    replay = stepRace(replay, 0.1, 1)
+    expect(race).toEqual(replay)
+    for (const x of race.racers) {
+      if (x.meters >= 90 && x.meters < 130) {
+        visited.add('narrow section')
+        expect(x.lateral).toBe(0)
+      }
+      if (x.meters >= 215 && x.meters < 260) {
+        visited.add('trap')
+        expect(x.lateral).toBe(0)
+      }
+      if (x.meters > 260 && x.lateral !== 0) visited.add('reopened')
+      for (const other of race.racers) {
+        if (other === x || other.finishedAt !== null || x.finishedAt !== null) continue
+        expect(
+          Math.abs(other.meters - x.meters) >= 3.39 || Math.abs(other.lateral! - x.lateral!) >= 2,
+        ).toBe(true)
+      }
+    }
+  }
+  expect([...visited]).toEqual(['narrow section', 'trap', 'reopened'])
+  expect(standings(settleRace(race)).every((x) => x.finishedAt !== null)).toBe(true)
+})
+
+test('an entirely narrow Route keeps the same race as the single-file comparison', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 4.5,
+    lengthMeters: 400,
+    climbMeters: 0,
+    stepMeters: 400,
+    slopes: [0],
+    traps: [],
+  }
+  const rider = { ftp: 250, riderKg: 75 }
+  let narrow = createRouteRace(layout, 1, rider, 7)
+  let single = createRouteRace(layout, 1, rider, 7, false, {}, 4, false, 0)
+  for (let i = 0; i < 200; i++) {
+    narrow = stepRace(narrow, 0.1, 1)
+    single = stepRace(single, 0.1, 1)
+  }
+  expect(narrow).toEqual(single)
+})
+
+test('a rider stopped at a narrowing can merge into an exactly wheel-sized gap', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    lengthMeters: 700,
+    climbMeters: 0,
+    stepMeters: 700,
+    slopes: [0],
+    traps: [],
+    widthSections: [{ fromMeters: 498.9, toMeters: 550, widthMeters: 4 }],
+  }
+  const race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  race.racers[0] = { ...race.racers[0]!, meters: 498.89, lateral: 1.1 }
+  race.racers[1] = { ...race.racers[1]!, meters: 495.49, lateral: 0 }
+  const next = stepRace(race, 0.1, 1)
+  expect(next.racers[0]!.lateral).toBe(0)
+  expect(next.racers[0]!.meters).toBeGreaterThan(498.89)
+})
+
+test('a rider finishing a Spill waits for a passing wheel to clear before rejoining', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    lengthMeters: 400,
+    climbMeters: 0,
+    stepMeters: 400,
+    slopes: [0],
+    traps: [{ id: 'bend', brakeMeters: 80, cornerMeters: 100, exitMeters: 150, targetKmh: 30 }],
+  }
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  const dog = race.racers[0]!
+  race.racers[0] = {
+    ...dog,
+    lateral: 0,
+    meters: 110,
+    speed: 5,
+    traps: {
+      ...dog.traps,
+      next: 1,
+      spill: { kind: 'fishtail', trapIndex: 0, from: 10, to: 5, age: 0.95, repair: 0 },
+    },
+  }
+  race.racers[1] = {
+    ...race.racers[1]!,
+    lateral: 0,
+    meters: 108,
+    speed: 12,
+    effort: 0.9,
+    traps: { ...race.racers[1]!.traps, next: 1 },
+  }
+  race = stepRace(race, 0.1, 1)
+  expect(race.racers[0]!.traps.spill).toBeTruthy()
+  const passing = race.racers[1]!.meters
+  for (let i = 0; i < 30; i++) race = stepRace(race, 0.1, 1)
+  expect(race.racers[0]!.traps.spill).toBeFalsy()
+  expect(race.racers[1]!.meters).toBeGreaterThan(passing + 10)
+})
