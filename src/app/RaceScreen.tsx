@@ -33,7 +33,8 @@ import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
 import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
-import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
+import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell, webKey } from './RideHud'
+import { raceResult } from './rideResults'
 import { trapCard } from './trapCard'
 import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
 import { SpeakerButton } from './TrapSoundControls'
@@ -134,19 +135,12 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const finish = () => {
     if (done.current) return
     done.current = true
-    const r = settled.current ?? raceRef.current!
-    const seconds = dogOf(r).finishedAt ?? r.t
     const warmupSeconds = startRef.current.warmedSeconds
     recorder.current?.stop()
-    report.current({
-      track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, finished: raceOver(r), place: placeOf(r, 'dog'), seconds, warmupSeconds,
-      cardsEnabled: r.cardsEnabled, cardsPlayed: r.cardsPlayed, lapTimes: [...lapTimer.times],
-      standings: standings(r).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
-      trainerActiveSeconds: trainer ? warmupSeconds + seconds : undefined,
-      trainerDistanceMeters: recorder.current?.distanceMeters(),
-      virtualDistanceMeters: virtualDistance.current,
-      recording: recorder.current?.recording(),
-    })
+    report.current(raceResult({
+      race: settled.current ?? raceRef.current!, track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, lapTimes: lapTimer.times, warmupSeconds,
+      onTrainer: trainer !== null, recorder: recorder.current, virtualDistanceMeters: virtualDistance.current,
+    }))
   }
 
   const frame = (): FrameMsg => {
@@ -304,7 +298,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     <View style={{ flex: 1 }}>
       <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
 
-      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} />
+      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} pauseKey="Esc" />
 
       {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ marginTop: covered ? belowCard - 72 : 0, backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
@@ -334,7 +328,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
         <Sheet>
           <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>
           <P dim>{connected ? 'The Race waits for you.' : trainer?.link.getError() || 'Your Race is safe. Resume when the trainer is back.'}</P>
-          <Button label="Resume" disabled={!connected} onPress={resume} />
+          <Button label={`Resume${webKey('Esc')}`} disabled={!connected} onPress={resume} />
           <Button kind="secondary" label="Quit Race" onPress={finish} />
         </Sheet>
       ) : (
@@ -353,12 +347,12 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
           ))}
           {race.hand.length > 0 && (
             <View style={{ flexDirection: 'row', gap: space.sm }}>
-              {race.hand.map((id) => (
+              {race.hand.map((id, i) => (
                 <Pressable key={id} accessibilityRole="button" accessibilityLabel={`Play ${card(id).name}: ${card(id).text}`} disabled={over} onPress={() => play(id)}
                   style={({ pressed }) => ({ flex: 1, minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: 16, borderWidth: 2, borderColor: color.primary, backgroundColor: pressed ? color.raised : glass })}>
                   <Image source={upgradeArt[id]} accessible={false} style={{ width: 52, height: 52, borderRadius: 8 }} />
                   <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ color: color.text, fontSize: 16, fontWeight: '900' }}>{card(id).name}</Text>
+                    <Text numberOfLines={1} style={{ color: color.text, fontSize: 16, fontWeight: '900' }}>{card(id).name}{webKey(`${i + 1}`)}</Text>
                     <Text numberOfLines={2} style={{ color: color.secondary, fontSize: 12 }}>{card(id).text}</Text>
                   </View>
                 </Pressable>
@@ -374,7 +368,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
           </View>}
           {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Pad label="PEDAL" hint="hold a wheel · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />
-            <Pad label="PUSH" hint={held.current.pedal && held.current.push ? `SPRINT · legs ${Math.round(rider.legs * 100)}%` : `legs ${Math.round(rider.legs * 100)}% · P · both = sprint`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
+            <Pad label="PUSH" hint={held.current.pedal && held.current.push ? `SPRINT · legs ${Math.round(rider.legs * 100)}%${webKey('P')}` : `legs ${Math.round(rider.legs * 100)}% · P · both = sprint`} on={held.current.push} tint={color.primary} onHold={(on) => hold('push', on)} />
           </View>}
         </View>
       )}

@@ -3,15 +3,19 @@ import { PermissionsAndroid, Platform } from 'react-native'
 import { BleManager, State, type Device, type Subscription } from 'react-native-ble-plx'
 import { parseHeartRateMeasurement } from '../core/ftms'
 import type { TrainerDevice } from '../core/trainer-link'
+import {
+  bikeData,
+  controlPoint,
+  feature,
+  ftms,
+  heartRate,
+  measurement,
+  supportsPowerAndSlope,
+} from './gatt'
 import { UnsupportedTrainerError, type TrainerRadio } from './trainer'
 
-const uuid = (id: string) => `0000${id}-0000-1000-8000-00805f9b34fb`
-const ftms = uuid('1826')
-const bikeData = uuid('2ad2')
-const controlPoint = uuid('2ad9')
-const feature = uuid('2acc')
-const heartRate = uuid('180d')
-const measurement = uuid('2a37')
+/** Only a browser has reasons of its own to lack Bluetooth; the apps report theirs from a scan. */
+export const watchBluetooth = undefined
 
 let manager: BleManager | undefined
 
@@ -199,12 +203,7 @@ export function createTrainerRadio(): TrainerRadio {
           )
           const capabilities = (await device.readCharacteristicForService(ftms, feature)).value
           const bytes = capabilities ? toByteArray(capabilities) : new Uint8Array()
-          const required = (1 << 3) | (1 << 13)
-          if (
-            bytes.length < 8 ||
-            (new DataView(bytes.buffer).getUint32(4, true) & required) !== required
-          )
-            throw unsupported()
+          if (!supportsPowerAndSlope(bytes)) throw unsupported()
         },
       )
       return {

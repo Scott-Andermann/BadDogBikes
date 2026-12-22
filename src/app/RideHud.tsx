@@ -1,6 +1,6 @@
 // Pieces drawn over the race scene, shared by Rides and the Ramp Test.
 import type { ReactNode } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { Icon } from './ui'
 
@@ -8,8 +8,11 @@ export const glass = '#180F24D9' // panels over the scene
 
 export type Cell = { label: string; value: string; tint: string; icon?: number }
 
+/** Names the key for a control, after its label. A phone has no keyboard, so it shows nothing there. */
+export const webKey = (key: string) => (Platform.OS === 'web' ? ` · ${key}` : '')
+
 /** The one data row on top of the race, with quit and optional pause buttons and an optional progress bar under it. */
-export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfeit)', pauseLabel = 'Pause Ride', children }: { cells: Cell[]; onQuit: () => void; onPause?: () => void; quitLabel?: string; pauseLabel?: string; children?: ReactNode }) {
+export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfeit)', pauseLabel = 'Pause Ride', pauseKey, children }: { cells: Cell[]; onQuit: () => void; onPause?: () => void; quitLabel?: string; pauseLabel?: string; pauseKey?: string; children?: ReactNode }) {
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
@@ -23,9 +26,12 @@ export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfei
           </View>
         ))}
         {onPause && (
-          <Pressable accessibilityRole="button" accessibilityLabel={pauseLabel} onPress={onPause} style={{ width: 40, height: 48, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 5, height: 18, borderRadius: 1, backgroundColor: color.text }} />
-            <View style={{ width: 5, height: 18, borderRadius: 1, backgroundColor: color.text }} />
+          <Pressable accessibilityRole="button" accessibilityLabel={pauseLabel} onPress={onPause} style={{ width: 40, height: 48, gap: 2, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 5 }}>
+              <View style={{ width: 5, height: 18, borderRadius: 1, backgroundColor: color.text }} />
+              <View style={{ width: 5, height: 18, borderRadius: 1, backgroundColor: color.text }} />
+            </View>
+            {Platform.OS === 'web' && pauseKey && <Text style={{ color: color.secondary, fontSize: 11, fontWeight: '600' }}>{pauseKey}</Text>}
           </Pressable>
         )}
         <Pressable accessibilityRole="button" accessibilityLabel={quitLabel} onPress={onQuit} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>

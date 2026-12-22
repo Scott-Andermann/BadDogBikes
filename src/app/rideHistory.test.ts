@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
-import { loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
+import { keepRide, loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
 import { recordsFromRides } from './recordsHall'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
@@ -23,6 +23,9 @@ function fakeFiles(failWrites = false) {
   const files: RideFiles = {
     write: async (name, bytes) => { if (failWrites) throw new Error('disk full'); written.set(name, bytes) },
     uri: async (name) => `file:///rides/${name}`,
+    read: async (name) => written.get(name)!,
+    has: async (name) => written.has(name),
+    remove: async (name) => { written.delete(name) },
   }
   return { files, written }
 }
@@ -152,4 +155,24 @@ it('keeps player splits in saved races and ranks the fastest lap independently o
     summary: { race: { lapTimes: [57, 39, 49] } },
   })
   expect(recordsFromRides(rides).raceLapBests).toEqual([{ ride: fastestLap, lap: 2, seconds: 39 }])
+})
+
+describe('keepRide', () => {
+  const entry = buildRoute(route, Date.UTC(2026, 11, 19, 9))
+
+  it('tells the rider when the entry cannot be saved, and keeps nothing', async () => {
+    const tell = jest.fn()
+    ;(AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('quota'))
+    await keepRide(entry, undefined, tell)
+    expect(tell).toHaveBeenCalledTimes(1)
+    expect(tell.mock.calls[0]![0]).toBe('Ride not saved')
+    expect(await loadRides()).toEqual([])
+  })
+
+  it('says nothing when the entry is saved', async () => {
+    const tell = jest.fn()
+    await keepRide(entry, undefined, tell)
+    expect(tell).not.toHaveBeenCalled()
+    expect(await loadRides()).toHaveLength(1)
+  })
 })

@@ -1,6 +1,6 @@
 ---
 name: verify-project
-description: 'Repeatable iOS journey verification for badDogBikes: confirms prerequisites, runs doctor check, and tracks feature journey status.'
+description: 'Repeatable iOS and browser journey verification for badDogBikes: confirms prerequisites, runs doctor check, and tracks feature journey status.'
 ---
 
 # verify-project
@@ -15,7 +15,9 @@ Before writing, changing, or reviewing verification tests, read `~/.agents/skill
 
 ## 1. Prerequisites
 
-Verify only on iOS. Android is outside the current scope. Leave its matrix entries unverified and do not start an Android build or emulator.
+For the web app in Chrome, use the [browser journeys](features/README.md#browser-journeys-91); the device steps below do not apply to them.
+
+On devices, verify only on iOS. Android is outside the current scope. Leave its matrix entries unverified and do not start an Android build or emulator.
 
 **Before any early exit**, including setup, doctor, Metro, device, connection, and journey failures, finalize the affected run:
 

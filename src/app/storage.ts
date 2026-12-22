@@ -2,11 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { TrainerDevice } from '../core/trainer-link'
 import { newProfile, restoreProfile, type Profile } from './profile'
 
-const key = 'badDogBikes.profile.v1'
+export const profileKey = 'badDogBikes.profile.v1'
 
 export async function loadProfile(): Promise<Profile> {
   try {
-    const raw = await AsyncStorage.getItem(key)
+    const raw = await AsyncStorage.getItem(profileKey)
     if (!raw) return newProfile()
     const parsed = JSON.parse(raw) as Profile
     return parsed.version === 1 ? restoreProfile(parsed) : newProfile()
@@ -15,7 +15,7 @@ export async function loadProfile(): Promise<Profile> {
   }
 }
 
-export const saveProfile = (profile: Profile): Promise<void> => AsyncStorage.setItem(key, JSON.stringify(profile))
+export const saveProfile = (profile: Profile): Promise<void> => AsyncStorage.setItem(profileKey, JSON.stringify(profile))
 
 export function localDay(offsetDays: number): string {
   const d = new Date()
@@ -41,3 +41,17 @@ export async function loadRememberedTrainer(): Promise<TrainerDevice | undefined
 
 export const rememberTrainer = (device: TrainerDevice): Promise<void> =>
   AsyncStorage.setItem(trainerKey, JSON.stringify(device))
+
+type Persistable = { storage?: { persist?: () => Promise<boolean> } }
+const asked = new WeakSet<object>()
+
+/** Asks the browser not to clear this site's storage when space runs short. Once, in the background; a no, or a browser without it, changes nothing. */
+export function askBrowserToKeepStorage(browser: Persistable | undefined = globalThis.navigator as Persistable | undefined): void {
+  if (!browser || asked.has(browser)) return
+  asked.add(browser)
+  try {
+    void browser.storage?.persist?.().catch(() => {})
+  } catch {
+    // Nothing to do: the progress is still saved.
+  }
+}

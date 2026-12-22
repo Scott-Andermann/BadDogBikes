@@ -12,19 +12,120 @@
 <body>
   <canvas id="race" tabindex="-1"></canvas>
   <script>
+    // This is an inline script (a point for #99's Content-Security-Policy). The app and this frame share one
+    // origin, and both sides send to and accept messages from that origin only.
     // Messages from the app (src/race/UnityLayer.web.tsx) are queued until Unity has loaded.
     var instance = null, queue = [];
     window.addEventListener('message', function (e) {
+      if (e.source !== window.parent || e.origin !== window.location.origin) return;
       if (!e.data || e.data.source !== 'race-host') return;
       if (instance) instance.SendMessage('RaceBridge', 'OnMessage', e.data.message);
       else queue.push(e.data.message);
     });
-    function fail(message) {
-      if (window.parent !== window) window.parent.postMessage({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: String(message) }) }, '*');
+    function post(data) {
+      if (window.parent !== window) window.parent.postMessage(data, window.location.origin);
     }
+    // The app words every failure itself, so this sends a short code only: 'webgl2', 'files' (the download had not
+    // finished) or 'error'.
+    function fail(code) {
+      post({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: code }) });
+    }
+    function hasWebGL2() {
+      try {
+        var gl = document.createElement('canvas').getContext('webgl2');
+        var lose = gl && gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+        return !!gl;
+      } catch (_) { return false; }
+    }
+    // Unity's progress is an estimate: with a Content-Encoding header it reaches its end while data still arrives. So
+    // the download is complete only when no request for a build file is still being read, and every byte read is
+    // counted to show the app that the download is alive. Unity reads the same responses, so nothing is fetched twice.
+    var pending = {}, received = 0, fraction = 0, unsized = false, downloaded = false, shown, toldBytes = 0, toldAt = 0;
+    function report() {
+      if (downloaded) return;
+      // Unity reports 0.9 when its files are in and spends the rest unpacking and starting. The app is sent the
+      // download alone, 0 to 1, a percent at a time, and bytes at least every second while they arrive. A file sent
+      // without its length leaves the total unknown, and then there is no percentage to send.
+      downloaded = fraction >= 0.9 && !Object.keys(pending).length;
+      var percent = downloaded ? 100 : unsized ? null : Math.min(99, Math.floor(fraction / 0.9 * 100)), now = performance.now();
+      if (percent === shown && (received === toldBytes || now - toldAt < 1000)) return;
+      shown = percent;
+      toldBytes = received;
+      toldAt = now;
+      post({ source: 'race-unity', progress: percent === null ? null : percent / 100, bytes: received });
+    }
+    function watch(url, response) {
+      function finished() { delete pending[url]; report(); }
+      if (!response.body || response.status === 304) { finished(); return response; }
+      if (response.headers.get('Content-Length') === null) unsized = true;
+      var body;
+      // A getter, because Unity clones the response first, which gives it a new body stream.
+      Object.defineProperty(response, 'body', { get: function () {
+        var stream = Reflect.get(Response.prototype, 'body', response);
+        if (stream === body) return stream;
+        body = stream;
+        var getReader = stream.getReader;
+        stream.getReader = function () {
+          var reader = getReader.apply(stream, arguments), read = reader.read;
+          reader.read = function () {
+            return read.apply(reader, arguments).then(function (step) {
+              if (step.done) finished();
+              else { received += step.value.byteLength; report(); }
+              return step;
+            });
+          };
+          return reader;
+        };
+        return stream;
+      } });
+      return response;
+    }
+    // The build's files are kept here, not by Unity's cache or the browser's: both keep whatever body came with a 200,
+    // so one proxy page in place of a file would fail every later load. A file goes in only once Unity has started
+    // from it. Without a cache, or with one that does not answer, the server is asked about each file every time.
+    var storeName = 'race-build', used = {}, fresh = [];
+    function soon(promise) {
+      return Promise.race([promise, new Promise(function (done) { setTimeout(done, 2000); })]).catch(function () {});
+    }
+    var store = soon(new Promise(function (done) { done(window.caches.open(storeName)); }));
+    var fetchFile = window.fetch.bind(window);
+    function load(url, init) {
+      var href = new URL(url, window.location.href).href;
+      used[href] = true;
+      return store.then(function (cache) {
+        return Promise.resolve(cache && soon(cache.match(href, { ignoreVary: true }))).then(function (kept) {
+          if (kept) return kept;
+          return fetchFile(href, Object.assign({}, init, { cache: cache ? 'no-store' : 'no-cache' })).then(function (response) {
+            if (cache && response.status === 200) fresh.push([href, response.clone()]);
+            return response;
+          });
+        });
+      });
+    }
+    function keep() {
+      store.then(function (cache) {
+        if (!cache) return;
+        return Promise.all(fresh.splice(0).map(function (f) { return cache.put(f[0], f[1]); }))
+          .then(function () { return cache.keys(); })
+          .then(function (keys) {
+            // An earlier release's files, and the copy Unity's own cache made before this one replaced it.
+            keys.forEach(function (key) { if (!used[key.url]) cache.delete(key); });
+            return window.caches.delete('UnityCache_{{{ COMPANY_NAME }}}_{{{ PRODUCT_NAME }}}');
+          });
+      }).catch(function () {});
+    }
+    window.fetch = function (input, init) {
+      var url = String(input && input.url || input);
+      if (url.indexOf('Build/') === -1) return fetchFile(input, init);
+      pending[url] = true;
+      return load(url, init).then(function (response) { return watch(url, response); });
+    };
     var script = document.createElement('script');
-    script.src = 'Build/{{{ LOADER_FILENAME }}}';
     script.onload = function () {
+      // A wrong body in place of the loader runs as a script that defines nothing.
+      if (typeof createUnityInstance !== 'function') return fail('files');
+      if (!hasWebGL2()) return fail('webgl2');
       createUnityInstance(document.getElementById('race'), {
         dataUrl: 'Build/{{{ DATA_FILENAME }}}',
         frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
@@ -32,15 +133,34 @@
         streamingAssetsUrl: 'StreamingAssets',
         companyName: '{{{ COMPANY_NAME }}}',
         productName: '{{{ PRODUCT_NAME }}}',
-        productVersion: '{{{ PRODUCT_VERSION }}}',
+        productVersion: '{{{ DATA_FILENAME }}}',
+        // Unity's own cache stays out of it (see `load`).
+        cacheControl: function () { return 'no-store'; },
         matchWebGLToCanvasSize: true,
+      }, function (progress) {
+        fraction = progress;
+        report();
       }).then(function (u) {
         instance = u;
+        keep();
         queue.splice(0).forEach(function (m) { u.SendMessage('RaceBridge', 'OnMessage', m); });
-      }).catch(fail);
+      }).catch(function () {
+        // Unity counts a refused request as downloaded, so ask the page which files the server turned away.
+        var refused = performance.getEntriesByType('resource').some(function (r) {
+          return r.name.indexOf('/Build/') !== -1 && r.responseStatus >= 400;
+        });
+        fail(downloaded && !refused ? 'error' : 'files');
+      });
     };
-    script.onerror = function () { fail('Unity loader missing'); };
-    document.body.appendChild(script);
+    script.onerror = function () { fail('files'); };
+    // The loader goes through the same cache, so it is a script from a blob (another point for #99's policy).
+    load('Build/{{{ LOADER_FILENAME }}}').then(function (response) {
+      if (!response.ok) return fail('files');
+      return response.blob().then(function (body) {
+        script.src = URL.createObjectURL(new Blob([body], { type: 'application/javascript' }));
+        document.body.appendChild(script);
+      });
+    }).catch(function () { fail('files'); });
   </script>
 </body>
 </html>

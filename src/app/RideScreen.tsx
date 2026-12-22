@@ -19,7 +19,7 @@ import { rideTypes, type BuiltRide } from './ridePlan'
 import type { PairedTrainer } from '../ble/sensors'
 import { driveRideClock } from './rideClock'
 import { CourseMinimap } from './CourseMinimap'
-import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell } from './RideHud'
+import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell, webKey } from './RideHud'
 import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, H, Icon, IconRow, P } from './ui'
 import { useRaceHost } from '../race/RaceHost'
@@ -206,7 +206,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     <View style={{ flex: 1 }}>
       <RaceView style={{ flex: 1 }} strip={{ dog: s?.dogDist ?? 0, rivals: s ? [{ at: s.rivalDist, tint: c?.tint ?? '#AC8AFF' }] : [], boosted: holding, finishLeadMeters: view.finish ? view.finish.meters - dogMeters : undefined }} />
 
-      <DataRow cells={cells} onQuit={askToEnd} onPause={paused ? undefined : togglePause}>
+      <DataRow cells={cells} onQuit={askToEnd} onPause={paused ? undefined : togglePause} pauseKey="Esc">
         {/* Share of the Challenge on target: green once it is enough for a Pass. */}
         {s && <Bar value={comp} max={1} height={4} tint={comp >= passShare ? color.connected : color.warning} />}
       </DataRow>
@@ -232,7 +232,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
             {ending ? 'You keep the Rep you earned, but the Ride ends here and adds no Depth.'
               : view.connected ? 'The clock and the race wait for you.' : (typeof rider === 'object' && rider.link.getError()) || 'Your Ride is safe. Resume when the trainer is back.'}
           </P>
-          <Button label={ending ? 'Keep riding' : 'Resume'} disabled={!view.connected} onPress={resume} />
+          <Button label={`${ending ? 'Keep riding' : 'Resume'}${webKey('Esc')}`} disabled={!view.connected} onPress={resume} />
           <Button kind="secondary" label="End Ride" onPress={() => (ending ? act((x) => x.forfeit()) : setEnding(true))} />
         </Sheet>
       ) : s ? (
@@ -240,7 +240,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
           {open ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Take the Shortcut" onPress={() => act((x) => x.takeShortcut())} style={{ backgroundColor: color.primary, borderRadius: 16, minHeight: 76, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: color.onPrimary, fontSize: 24, fontWeight: '900' }}>{'⤴\uFE0E'} TAKE SHORTCUT</Text>
-              <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>+10% watts for {Math.round(open.duration)} s · {Math.ceil(open.closesAt - s.t)} s to decide</Text>
+              <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '700' }}>+10% watts for {Math.round(open.duration)} s · {Math.ceil(open.closesAt - s.t)} s to decide{webKey('S or Enter')}</Text>
             </Pressable>
           ) : onShortcut(s) ? (
             <Banner tint={holding ? color.connected : color.warning}>{holding ? `Shortcut: holding ${target} W, gaining` : `Shortcut: hold ${target} W to gain`}{hill} · {Math.ceil(s.active!.until - s.t)}s</Banner>
@@ -275,7 +275,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
               <UpgradeHand offer={recovery.offer} owned={owned} preview={recovery.preview} choice={recovery.choice}
                 seconds={Math.ceil(Math.min(recovery.confirmInMs ?? Infinity, recovery.closesInMs) / 1000)}
                 onPick={(i) => act((x) => x.chooseUpgrade(i))} />
-              {redrawsLeft > 0 && <Button kind="secondary" label="Redraw cards · once a Run" onPress={() => act((x) => x.redraw())} />}
+              {redrawsLeft > 0 && <Button kind="secondary" label={`Redraw cards · once a Run${webKey('R')}`} onPress={() => act((x) => x.redraw())} />}
               <Button label={recovery.choice ? `Ready · ${next!.name} in ${clockText(phase.remainingMs)}` : 'Pick this Upgrade'} disabled={!recovery.preview || recovery.choice !== null} onPress={() => act((x) => x.confirmUpgrade())} />
             </>
           ) : <P style={{ fontWeight: '700' }}>{next!.name} in {clockText(phase.remainingMs)}. Spin easy.</P>}
@@ -307,7 +307,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
               <P dim>{challengeWatts[i]} W</P>
             </View>
           ))}
-          <P dim style={{ fontSize: 14 }}>{hint}</P>
+          <P dim style={{ fontSize: 14 }}>{hint}{pads && Platform.OS === 'web' ? ' In a Challenge, hold Space to PEDAL and P to PUSH.' : ''}</P>
         </Sheet>
       ) : null}
     </View>

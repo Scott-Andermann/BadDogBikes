@@ -16,6 +16,7 @@ import type { Profile, RampRide } from './profile'
 import { Banner, Chip, DataRow, Pad, Sheet, type Cell } from './RideHud'
 import { driveRideClock } from './rideClock'
 import { demo } from './ridePlan'
+import { rampRide } from './rideResults'
 import { formatTime } from './routeFormat'
 import { Bar, Button, H, P } from './ui'
 
@@ -48,11 +49,7 @@ export function RampTestScreen({ profile, trainer, onFinish }: { profile: Profil
     if (done.current) return
     done.current = true
     recorder?.stop()
-    const { minutes, result } = session.view()
-    const ride = { minutesRidden: Math.round(minutes), ftp: result?.ftp ?? null, bestMinuteWatts: result?.bestMinuteWatts ?? null }
-    onFinish(trainer
-      ? { ...ride, trainerActiveSeconds: minutes * 60, trainerDistanceMeters: recorder?.distanceMeters(), virtualDistanceMeters: place.current.dogMeters, recording: recorder?.recording() }
-      : { ...ride, demo: true })
+    onFinish(rampRide({ view: session.view(), onTrainer: trainer !== null, recorder, virtualDistanceMeters: place.current.dogMeters }))
   }
   const hold = (on: boolean) => { pedal.current = on; redraw() }
   const pause = () => { session.pause(); recorder?.pause(); redraw() }
@@ -178,7 +175,7 @@ export function RampTestScreen({ profile, trainer, onFinish }: { profile: Profil
               <P dim style={{ fontSize: 14 }}>
                 The ramp starts at {ramp.startWatts} W and adds {ramp.stepWatts} W every minute. {trainer
                   ? 'The road is flat until then, so ride and shift as you like. In the ramp the trainer sets the load: keep your cadence steady and don’t shift. When you can’t hold on, stop pedaling: the load drops, and your best minute sets your FTP.'
-                  : `Hold PEDAL to keep up. This is a demo, so a minute takes ${ramp.stepSeconds / demoPace.ramp} s and your FTP stays as it is.`}
+                  : `Hold PEDAL${Platform.OS === 'web' ? ' (Space)' : ''} to keep up. This is a demo, so a minute takes ${ramp.stepSeconds / demoPace.ramp} s and your FTP stays as it is.`}
               </P>
             </>
           ) : (
