@@ -86,7 +86,7 @@ python3 scripts/import-route.py "$SCRATCH/gpx/route-tailspin.gpx" --name Tailspi
 python3 scripts/import-route.py "$SCRATCH/gpx/route-rattlesnake.gpx" --name Rattlesnake --width 10
 ```
 
-Expected: `3.78 km loop · 59 m climb · 13% steepest grade · 2 Speed Traps`, and `9.16 km · 219 m climb · 8% steepest grade · 5 Speed Traps`. No other Route's files change.
+Expected: `3.77 km loop · 59 m climb · 8% steepest grade · 4 Speed Traps`, and `9.16 km · 219 m climb · 8% steepest grade · 5 Speed Traps`. No other Route's files change.
 
 - [ ] **Step 3:** `ArtSync.Sync`, then all EditMode tests. Expected: PASS.
 - [ ] **Step 4:** Build the Mac preview. Capture 30 m before every landmark, 30 m before every Speed Trap corner, the start, the finish, and one `-raceReducedMotion` view. Look at each frame, compare with the sketch, and fix what looks wrong: floating or buried objects, gaps in the ground, hard fog edges, a hidden sign, a landmark that doesn't read as what it is.
@@ -108,7 +108,7 @@ The bright sky makes Speed Trap banners and ride numbers harder to read: banners
 Import widths: 10 for both.
 
 - [ ] **Step 1:** Write failing tests: those of Task 2 for this environment; `sea` missing, misspelled or on another theme is refused; terrain on the sea side ends below sea level and on the land side stays above it, on both Routes; pier-wheel stands on the sea side; beam, wheel and boats hold still during Reduce Motion and resume. `route-lighthouse-road` joins the long Route cases.
-- [ ] **Step 2:** Implement, write the settings, import `Dog Bone` and `Lighthouse Road`. Expected: `3.15 km loop · 9 m climb · 2% · 6 Speed Traps`, and `19.99 km · 400 m climb · 13% · 0 Speed Traps`.
+- [ ] **Step 2:** Implement, write the settings, import `Dog Bone` and `Lighthouse Road`. Expected: `3.24 km loop · 14 m climb · 3% · 7 Speed Traps`, and `19.99 km · 400 m climb · 13% · 0 Speed Traps`.
 - [ ] **Step 3 to 6:** As Task 2's Steps 3 to 6. Also capture the sea beside the road at three more places on each Route.
 
 ### Task 4: Hothouse, with Caldera
