@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { item } from '../progression/catalog'
+import { catalog, item } from '../progression/catalog'
 import { describeRide } from './rideHistoryRow'
 import { raceCourses } from './raceCourse'
 import { maxLaps, routes } from '../race/routes'
@@ -192,6 +192,12 @@ describe('a file that is not a good backup', () => {
     ['an item the app does not have', (text: string) => edited(text, (b) => { b.profile.owned.push('golden-saddle') })],
     ['a Dog the app does not have', (text: string) => edited(text, (b) => { b.profile.rig.dog = 'cat' })],
     ['an unknown item in an Offer', (text: string) => edited(text, (b) => { b.profile.pendingOffers = [{ rank: 2, itemIds: ['golden-saddle'] }] })],
+    ['an Offer with nothing to pick', (text: string) => edited(text, (b) => { b.profile.pendingOffers = [{ rank: 2, itemIds: [] }] })],
+    ['an Offer of an item already owned', (text: string) => edited(text, (b) => { b.profile.pendingOffers = [{ rank: 2, itemIds: [b.profile.owned[0]] }] })],
+    ['one item in two Offers', (text: string) => edited(text, (b) => {
+      const { id } = catalog.find((item) => !b.profile.owned.includes(item.id))!
+      b.profile.pendingOffers = [{ rank: 2, itemIds: [id] }, { rank: 3, itemIds: [id] }]
+    })],
     ['a Region that is not a Region', (text: string) => edited(text, (b) => { b.profile.depths = { Threshold: 1, Endurance: 1 } })],
     ['a best time under __proto__', (text: string) => text.replace('"routeBests":{', '"routeBests":{"__proto__":5,')],
     ['a Ride that is not an object', (text: string) => edited(text, (b) => { b.rides.push(7) })],

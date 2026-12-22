@@ -36,7 +36,7 @@ const count = integer(0, 1_000_000_000)
 const offer: Parse<Offer> = object({
   // Legend Ranks go on for ever.
   rank: integer(1, 1_000_000_000),
-  itemIds: array(anyItem, 12),
+  itemIds: array(anyItem, 12, 1),
   bonus: optional(oneOf('depth', 'ftpTest')),
 })
 
@@ -48,7 +48,7 @@ const chain = object({
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 
-export const parseProfile: Parse<Profile> = object({
+const profileFields: Parse<Profile> = object({
   version: literal(1),
   rep: number(0, 1_000_000_000),
   owned: check(array(anyItem, 200), unique, 'no repeats'),
@@ -77,6 +77,13 @@ export const parseProfile: Parse<Profile> = object({
   lapTimeDisplay: oneOf('all', 'personalBest', 'off'),
   routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 5000, 200),
 })
+
+/** Picking an item clears the one Offer it is in, so an item owned already or offered twice would leave the Garage stuck. */
+export const parseProfile: Parse<Profile> = check(
+  profileFields,
+  (profile) => unique([...profile.owned, ...profile.pendingOffers.flatMap((o) => o.itemIds)]),
+  'Offers of items not owned yet, each offered once',
+)
 
 
 // Ride history. A number is as big as anything a Ride could plausibly hold, and the lists are as long as anything a Ride could plausibly make.
