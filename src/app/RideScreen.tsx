@@ -307,7 +307,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
               <P dim>{challengeWatts[i]} W</P>
             </View>
           ))}
-          <P dim style={{ fontSize: 14 }}>{hint}</P>
+          <P dim style={{ fontSize: 14 }}>{hint}{pads && Platform.OS === 'web' ? ' In a Challenge, hold Space to PEDAL and P to PUSH.' : ''}</P>
         </Sheet>
       ) : null}
     </View>
