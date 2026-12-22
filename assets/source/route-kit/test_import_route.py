@@ -60,6 +60,37 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
                  'BLENDER_EXIT': str(blender_exit)},
         )
 
+    def scenery(self, theme):
+        path = self.root / 'assets/scenery/route-hill-east.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'theme': theme, 'landmarks': []}))
+        return path
+
+    def built_route(self):
+        return json.loads((self.source / 'route-hill-east/v1/route.json').read_text())
+
+    def test_only_an_in_town_theme_asks_the_model_for_buildings(self):
+        self.write_route()
+        self.assertEqual(self.run_import().returncode, 0)
+        self.assertFalse(self.built_route()['inTown'])
+        for theme, expected in (('woods', False), ('race-night', True)):
+            self.scenery(theme)
+            result = self.run_import('--replace')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIs(self.built_route()['inTown'], expected, theme)
+
+    def test_replace_keeps_scenery_settings_and_remove_deletes_them(self):
+        self.write_route()
+        self.assertEqual(self.run_import().returncode, 0)
+        settings = self.scenery('race-night')
+        before = settings.read_text()
+        self.assertEqual(self.run_import('--replace').returncode, 0)
+        self.assertEqual(settings.read_text(), before)
+        removed = subprocess.run([sys.executable, str(self.cli), '--remove', 'route-hill-east'],
+                                 cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(removed.returncode, 0, removed.stderr)
+        self.assertFalse(settings.exists())
+
     def test_oversize_is_rejected_before_building(self):
         self.write_route(20800)
         result = self.run_import()

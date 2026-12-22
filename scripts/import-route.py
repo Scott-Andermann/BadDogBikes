@@ -19,6 +19,8 @@ SOURCE = ROOT / 'assets/source'
 RUNTIME = ROOT / 'assets/runtime'
 KIT = SOURCE / 'route-kit'
 REGISTRY = RUNTIME / 'routes.json'
+SCENERY = ROOT / 'assets/scenery'
+IN_TOWN = {'race-night'}  # themes whose model has buildings where others have trees
 GENERATED = ROOT / 'src/race/routes.generated.ts'
 THEME = 'blue-hour'
 REVISION = 'v1'
@@ -91,6 +93,14 @@ def install(stage, items):
         raise
 
 
+def in_town(identifier):
+    """Whether the Route's scenery settings ask for a town around it. Unreadable settings don't."""
+    try:
+        return json.loads((SCENERY / f'{identifier}.json').read_text(encoding='utf-8'))['theme'] in IN_TOWN
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def read_catalog():
     return json.loads(REGISTRY.read_text(encoding='utf-8')) if REGISTRY.exists() else []
 
@@ -105,7 +115,7 @@ def remove_route(identifier):
             raise RouteError(f'{identifier} is not in the route catalog.')
         stage = Path(tmp)
         write_catalog(stage, keep)
-        install(stage, [(None, SOURCE / identifier), (None, RUNTIME / identifier),
+        install(stage, [(None, SOURCE / identifier), (None, RUNTIME / identifier), (None, SCENERY / f'{identifier}.json'),
                         (stage / REGISTRY.name, REGISTRY), (stage / GENERATED.name, GENERATED)])
     print(f'Removed {identifier}. Sync Unity to remove its copy.')
 
@@ -118,6 +128,7 @@ def stage_build(identifier, name, line, traps, width, stage):
     write_json(source / 'route.json', {
         'id': identifier, 'name': name, 'theme': THEME, 'loop': line.loop, 'lengthMeters': line.length, 'widthMeters': width,
         'points': line.points, 'stations': line.stations, 'drawn': line.drawn, 'traps': traps,
+        'inTown': in_town(identifier),
     }, pretty=False)
     write_json(runtime / 'layout.json', {
         'id': identifier, 'name': name, 'loop': line.loop, 'lengthMeters': line.length, 'climbMeters': line.climb,
