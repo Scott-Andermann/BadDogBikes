@@ -2,9 +2,14 @@
 import { ftpLimits } from '../game/rampTest'
 import { item, type Slot } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
-import { array, boolean, check, day, integer, Invalid, literal, nullable, number, object, oneOf, optional, record, type Parse } from './backupParse'
-import { riderKgRange, type Offer, type Profile } from './profile'
+import { array, boolean, check, day, integer, Invalid, literal, nullable, number, object, oneOf, optional, orElse, pattern, record, text, type Parse } from './backupParse'
+import type { Grade } from '../design/theme'
+import type { ChallengeResult } from '../game/ledger'
+import { riderKgRange, type Earnings, type Offer, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport, type RouteResult } from './profile'
 import type { RideEntry } from './rideHistory'
+import type { SpeedTrap } from '../race/routes'
+import type { TrapResult } from '../route/speedTraps'
+import type { RouteRideEnd } from './RouteRideScreen'
 import type { RideType } from './ridePlan'
 
 /** An id the catalog has, for this slot. The catalog throws on any other, so a profile holding one would crash the app. */
@@ -71,4 +76,184 @@ export const parseProfile: Parse<Profile> = object({
   routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 200, 120),
 })
 
-export const parseEntry: Parse<RideEntry> = (_value, path) => { throw new Invalid(path, 'not supported yet') }
+
+// Ride history. A number is as big as anything a Ride could plausibly hold, and the lists are as long as anything a Ride could plausibly make.
+const amount = number(-1_000_000_000, 1_000_000_000)
+const seconds = number(0, 10_000_000)
+const meters = number(0, 100_000_000)
+const grade: Parse<Grade> = oneOf('Grey', 'Cyan', 'Magenta', 'Gold')
+const name = text(100, 1)
+
+const trainerMetrics = {
+  trainerActiveSeconds: optional(seconds),
+  trainerDistanceMeters: optional(meters),
+  virtualDistanceMeters: optional(meters),
+}
+
+const repBreakdown = object({
+  challengeRep: amount, upgradeRep: amount, ridingRep: amount, bossRep: amount, chainRep: amount, routeRep: orElse(amount, 0), raceRep: orElse(amount, 0), total: amount,
+})
+
+const earningsShape = {
+  rep: repBreakdown,
+  repBefore: number(0, 1_000_000_000),
+  repAfter: number(0, 1_000_000_000),
+  chainBefore: integer(0, 100_000),
+  chainAfter: integer(0, 100_000),
+  chainBonusEligible: boolean,
+  qualifying: boolean,
+  newOffers: array(offer, 100),
+}
+const earnings: Parse<Earnings> = object(earningsShape)
+
+const rideReport: Parse<RideReport> = object({
+  ...earningsShape,
+  depthBefore: integer(1, 1_000_000),
+  depthAfter: integer(1, 1_000_000),
+  bossWon: boolean,
+})
+
+const routeReport: Parse<RouteReport> = object({ ...earningsShape, previousBest: nullable(seconds), isBest: boolean })
+
+const challenge: Parse<ChallengeResult> = object({
+  grade,
+  paidGrade: optional(grade),
+  streak: integer(0, 10_000),
+  passed: boolean,
+  raceWon: boolean,
+  isBoss: boolean,
+  shieldUsed: boolean,
+  bumped: boolean,
+  streakCap: optional(number(0, 100)),
+  bonusRep: orElse(amount, 0),
+  repMultiplier: orElse(amount, 1),
+})
+
+const trainingResult: Parse<Omit<RideResult, 'recording'>> = object({
+  type: oneOf(...regions),
+  records: array(challenge, 200),
+  repScale: number(0, 1000),
+  minutesRidden: number(0, 100_000),
+  forfeited: boolean,
+  ...trainerMetrics,
+})
+
+const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
+  track: text(100, 1) as Parse<RaceResult['track']>,
+  laps: integer(1, 10_000),
+  lapMeters: meters,
+  lapTimes: optional(array(seconds, 10_000)),
+  finished: boolean,
+  place: integer(1, 100),
+  seconds,
+  warmupSeconds: orElse(seconds, 0),
+  cardsEnabled: optional(boolean),
+  cardsPlayed: integer(0, 10_000),
+  // The Race summary shows the winner and the rider, so a Race without both would crash it.
+  standings: check(
+    array(object({ name, you: boolean, seconds: nullable(seconds), meters, penaltySeconds: optional(seconds) }), 100, 1),
+    (rows) => rows.filter((row) => row.you).length === 1,
+    'the rider exactly once',
+  ),
+  ...trainerMetrics,
+})
+
+const routeResult: Parse<RouteResult> = object({
+  lapTimes: optional(array(seconds, 10_000)),
+  routeId: text(100, 1),
+  laps: integer(1, 10_000),
+  minutesRidden: number(0, 100_000),
+  finishSeconds: nullable(seconds),
+  lengthMeters: meters,
+  climbMeters: meters,
+  ...trainerMetrics,
+})
+
+const trapResult: Parse<TrapResult> = object({
+  index: integer(0, 100_000),
+  cleared: boolean,
+  spill: optional(nullable(oneOf('fishtail', 'spinout', 'wipeout', 'flat', 'chain'))),
+  penaltySeconds: optional(seconds),
+  speedKmh: number(0, 1000),
+  at: orElse(seconds, 0),
+})
+
+const speedTrap: Parse<SpeedTrap> = object({ id: text(100, 1), brakeMeters: meters, cornerMeters: meters, exitMeters: meters, targetKmh: number(0, 1000) })
+
+const rampResult: Parse<Omit<RampRide, 'recording'>> = object({
+  minutesRidden: number(0, 100_000),
+  ftp: nullable(number(0, 10_000)),
+  bestMinuteWatts: nullable(number(0, 10_000)),
+  demo: optional(boolean),
+  ...trainerMetrics,
+})
+
+const routeEnd: Parse<Omit<RouteRideEnd, 'recording'>> = object({
+  result: routeResult,
+  traps: array(trapResult, 100_000),
+  ridingSeconds: optional(seconds),
+})
+
+const entryCommon = {
+  version: literal(1),
+  id: integer(1, Number.MAX_SAFE_INTEGER),
+  finishedAtMs: integer(1, Number.MAX_SAFE_INTEGER),
+  minutesRidden: number(0, 100_000),
+  virtualDistanceMeters: optional(nullable(meters)),
+  trainerDistanceMeters: optional(nullable(meters)),
+  trainerActiveSeconds: optional(nullable(seconds)),
+  rep: amount,
+  averageWatts: nullable(number(0, 10_000)),
+  /** Exactly what `fitFileName` makes: nothing else may name a file in this browser. */
+  fitFile: nullable(pattern(/^badDogBikes-\d{4}-\d{2}-\d{2}-\d{6}\.fit$/, 'a FIT file name this app makes')),
+}
+
+const entryKinds = {
+  training: object({
+    ...entryCommon,
+    kind: oneOf('training'),
+    rideType: oneOf(...regions),
+    depth: integer(1, 1_000_000),
+    passes: integer(0, 10_000),
+    challenges: integer(0, 10_000),
+    bossWon: boolean,
+    forfeited: boolean,
+    summary: optional(object({ ride: trainingResult, report: rideReport })),
+  }),
+  race: object({
+    ...entryCommon,
+    kind: oneOf('race'),
+    course: text(100, 1) as Parse<RaceResult['track']>,
+    laps: integer(1, 10_000),
+    finished: boolean,
+    place: integer(1, 100),
+    fieldSize: integer(1, 100),
+    seconds,
+    summary: optional(object({ race: raceResult, report: earnings, courseName: name })),
+  }),
+  route: object({
+    ...entryCommon,
+    kind: oneOf('route'),
+    routeId: text(100, 1),
+    laps: integer(1, 10_000),
+    finishSeconds: nullable(seconds),
+    isBest: boolean,
+    summary: optional(object({ layout: object({ name, traps: array(speedTrap, 1000) }), end: routeEnd, report: routeReport })),
+  }),
+  ramp: object({
+    ...entryCommon,
+    kind: oneOf('ramp'),
+    ftp: nullable(number(0, 10_000)),
+    summary: optional(object({ ride: rampResult, earnings, currentFtp: number(0, 10_000) })),
+  }),
+}
+
+const parseEntry: Parse<RideEntry> = (value, path) => {
+  const kind = typeof value === 'object' && value !== null ? (value as { kind?: unknown }).kind : undefined
+  if (kind !== 'training' && kind !== 'race' && kind !== 'route' && kind !== 'ramp') throw new Invalid(`${path}.kind`, 'training, race, route or ramp')
+  const entry = entryKinds[kind](value, path) as RideEntry
+  if (entry.id !== entry.finishedAtMs) throw new Invalid(`${path}.id`, 'the time the Ride finished')
+  return entry
+}
+
+export const parseRides: Parse<RideEntry[]> = check(array(parseEntry, 5000), (rides) => new Set(rides.map((ride) => ride.id)).size === rides.length, 'no Ride twice')

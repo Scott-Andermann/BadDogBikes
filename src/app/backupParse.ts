@@ -19,7 +19,7 @@ export const number = (min: number, max: number): Parse<number> => (value, path)
 export const integer = (min: number, max: number): Parse<number> => (value, path) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max ? value : reject(path, `a whole number from ${min} to ${max}`)
 
-export const literal = <T extends number>(expected: T): Parse<T> => (value, path) => (value === expected ? expected : reject(path, `${expected}`))
+export const literal = <T extends number | string>(expected: T): Parse<T> => (value, path) => (value === expected ? expected : reject(path, `${expected}`))
 
 export const boolean: Parse<boolean> = (value, path) => (typeof value === 'boolean' ? value : reject(path, 'true or false'))
 

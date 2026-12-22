@@ -1,28 +1,25 @@
 // A backup of progress: the profile and the Ride history, as one JSON file the rider keeps. Everything in a file is untrusted until `checkBackup` has built new values from it.
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { array, Invalid, literal, object, text, timestamp, type Parse } from './backupParse'
-import { parseEntry, parseProfile } from './backupSchema'
+import { Invalid, literal, object, timestamp, type Parse } from './backupParse'
+import { parseProfile, parseRides } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
 import type { Profile } from './profile'
 import { keyPrefix, loadRides, type RideEntry, type RideFiles } from './rideHistory'
-import { loadProfile } from './storage'
+import { loadProfile, profileKey } from './storage'
 
 const marker = 'bad-dog-bikes-backup'
 const currentVersion = 1
 /** A real backup is a few hundred KB; this leaves room for years of Rides. */
 export const maxBackupBytes = 4 * 1024 * 1024
-const maxRides = 5000
 
 export type Backup = { app: typeof marker; version: 1; exportedAt: string; profile: Profile; rides: RideEntry[] }
-
-const profileKey = 'badDogBikes.profile.v1'
 
 const parseBackup: Parse<Backup> = object({
   app: literal(marker),
   version: literal(currentVersion),
   exportedAt: timestamp,
   profile: parseProfile,
-  rides: array(parseEntry, maxRides),
+  rides: parseRides,
 })
 
 export type Preview = { exportedAt: string; rep: number; rides: number }
@@ -66,11 +63,79 @@ export async function createBackup(now: Date = new Date()): Promise<MadeBackup> 
 
 export type Restored = { ok: true; profile: Profile } | { ok: false; message: string }
 
-export async function restoreBackup(backup: Backup, { pendingSaves, files = deviceFiles }: { pendingSaves: Promise<void>; files?: RideFiles | null }): Promise<Restored> {
-  await pendingSaves
-  await AsyncStorage.multiSet([[profileKey, JSON.stringify(backup.profile)]])
-  return { ok: true, profile: backup.profile }
+type Snapshot = { profile: string | null; rides: Map<string, string> }
+
+const rideKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(keyPrefix))
+
+async function snapshot(): Promise<Snapshot> {
+  const keys = await rideKeys()
+  const pairs = await AsyncStorage.multiGet(keys)
+  return { profile: await AsyncStorage.getItem(profileKey), rides: new Map(pairs.flatMap(([key, raw]) => (raw === null ? [] : [[key, raw] as const]))) }
 }
 
-void text
-void keyPrefix
+/** Puts back exactly what was there. Returns false if even that failed. */
+async function rollBack(before: Snapshot): Promise<boolean> {
+  try {
+    const added = (await rideKeys()).filter((key) => !before.rides.has(key))
+    if (added.length > 0) await AsyncStorage.multiRemove(added)
+    if (before.rides.size > 0) await AsyncStorage.multiSet([...before.rides])
+    if (before.profile === null) await AsyncStorage.removeItem(profileKey)
+    else await AsyncStorage.setItem(profileKey, before.profile)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const fitFileOf = (raw: string): string | null => {
+  try {
+    const { fitFile } = JSON.parse(raw) as { fitFile?: unknown }
+    return typeof fitFile === 'string' ? fitFile : null
+  } catch {
+    return null
+  }
+}
+
+/** A Ride keeps its FIT file only if this browser still has it. */
+async function withFilesHeld(rides: RideEntry[], files: RideFiles | null): Promise<RideEntry[]> {
+  const held = new Map<string, boolean>()
+  for (const name of new Set(rides.flatMap((ride) => (ride.fitFile === null ? [] : [ride.fitFile])))) {
+    held.set(name, files !== null && (await files.has(name).catch(() => false)))
+  }
+  return rides.map((ride) => (ride.fitFile !== null && held.get(ride.fitFile) !== true ? { ...ride, fitFile: null } : ride))
+}
+
+/**
+ * Replaces the profile and every Ride with the backup's, or changes nothing. Waits for Rides still being saved, takes a copy of what is stored,
+ * writes the profile last, and puts the copy back if any write fails. FIT files of Rides that are gone are deleted only once it has worked.
+ */
+export async function restoreBackup(backup: Backup, { pendingSaves, files = deviceFiles }: { pendingSaves: Promise<void>; files?: RideFiles | null }): Promise<Restored> {
+  await pendingSaves.catch(() => {})
+  let before: Snapshot
+  try {
+    before = await snapshot()
+  } catch {
+    return { ok: false, message: `Your current progress could not be read, so nothing was restored. ${untouched} Try again.` }
+  }
+
+  const rides = await withFilesHeld(backup.rides, files)
+  const writes: [string, string][] = rides.map((ride) => [keyPrefix + ride.id, JSON.stringify(ride)])
+  const wanted = new Set(writes.map(([key]) => key))
+  try {
+    const gone = [...before.rides.keys()].filter((key) => !wanted.has(key))
+    if (gone.length > 0) await AsyncStorage.multiRemove(gone)
+    if (writes.length > 0) await AsyncStorage.multiSet(writes)
+    await AsyncStorage.setItem(profileKey, JSON.stringify(backup.profile))
+  } catch {
+    return await rollBack(before)
+      ? { ok: false, message: `The browser would not save the backup, so it was not restored. ${untouched} Free up space for this site, then try again.` }
+      : { ok: false, message: 'The browser stopped part way through restoring, and your progress could not be put back. Choose the same backup file and restore it again.' }
+  }
+
+  if (files) {
+    const kept = new Set(rides.flatMap((ride) => (ride.fitFile === null ? [] : [ride.fitFile])))
+    const orphans = new Set([...before.rides.values()].flatMap((raw) => fitFileOf(raw) ?? []).filter((name) => !kept.has(name)))
+    await Promise.allSettled([...orphans].map((name) => files.remove(name)))
+  }
+  return { ok: true, profile: backup.profile }
+}
