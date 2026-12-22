@@ -1,6 +1,6 @@
 # Speed Trap cues
 
-Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough; no trainer is needed.
+Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough; no trainer is needed. All but the last section can run in the web build.
 
 ## Route Ride
 
@@ -10,7 +10,6 @@ Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough;
 4. Hold PUSH through the next trap. The badge is red, and the Dog stays in view for the whole Spill.
 5. Where traps are close together, the badge for one trap and the card for the next show at the same time.
 6. In the second Lap every trap warns again.
-7. Pause at a warning and resume. No earlier sound plays.
 
 ## Mute and restart
 
@@ -21,7 +20,8 @@ Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough;
 ## Race
 
 1. Race on Sizzle. The card, badge and speaker button work as above, and rivals' traps make no sound.
-2. Mute during the Race and finish it. The sounds are still off on the next ride.
+2. Pause at a warning, wait, and resume. No earlier sound plays. (A Route Ride only has a pause with a trainer.)
+3. Mute during the Race and finish it. The sounds are still off on the next ride.
 
 ## Reduce Motion
 

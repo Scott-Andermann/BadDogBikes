@@ -189,6 +189,7 @@ class RouteWorld(Mesh):
         rng = random.Random(717)
         scenery = []
         spacing = max(19, round(self.stations[-1] / 400))
+        in_town = self.route.get('inTown', False)
         up = Vector((1, 0))
         for offset in range(14, int(self.stations[-1]) - 12, spacing):
             p, d, _ = self.at(offset)
@@ -198,7 +199,7 @@ class RouteWorld(Mesh):
                 continue
             for side in (-1, 1):
                 point = p + right(d) * side * rng.uniform(self.half + 5.5, 26)
-                block = offset // 200 % 5 == 2
+                block = in_town or offset // 200 % 5 == 2
                 radius = 6.4 if block else 2.6
                 if not self.clear(point, radius) or any((old - point).length < 2 * radius for old in scenery[-30:]):
                     continue

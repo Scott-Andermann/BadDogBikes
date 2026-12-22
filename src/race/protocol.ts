@@ -18,6 +18,8 @@ export type RaceTrackId = TrackId | `route-${string}`
 export type RigMsg = {
   v: 2
   type: 'rig'
+  /** The first rig message of a Ride or Race, before its first frame. */
+  startsRide?: true
   track: RaceTrackId
   dog: RigPart
   bike: RigPart
@@ -41,6 +43,8 @@ export type FrameMsg = {
   v: 2
   type: 'frame'
   phase: RacePhase
+  /** Ride-clock time, in real seconds, when these positions were true. Left out by screens with their own timer. */
+  at?: number
   /** Main-road distance since the Ride began; Unity works out where that falls on a Shortcut being ridden. */
   dogMeters: number
   rivals: RivalFrame[]
@@ -53,7 +57,7 @@ export type FrameMsg = {
   finishMeters?: number
   finishShortcutIndex?: number
   cadence: number
-  /** Power relative to the Plan; 1 = on target. */
+  /** Power relative to the Plan, or to FTP on a Route and in a Race; 1 = on target. */
   effort: number
   shortcut: 'none' | 'open' | 'riding'
   /** Shortcut corner index in the track layout, or -1. */
@@ -124,9 +128,9 @@ export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'i
   ({ rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }], inLine: false, wide: false })
 
 /** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
-export const routeFrame = (s: RouteState, reducedMotion: boolean): FrameMsg => ({
+export const routeFrame = (s: RouteState, reducedMotion: boolean, paused = false): FrameMsg => ({
   v: 2, type: 'frame', phase: 'challenge',
-  dogMeters: s.meters, ...besideRival(null), cadence: s.cadence, effort: s.power / s.ftp,
+  dogMeters: s.meters, ...besideRival(null), cadence: paused ? 0 : s.cadence, effort: paused ? 0 : s.power / s.ftp,
   shortcut: 'none', shortcutIndex: -1, traps: trapSigns(s), ...spillFrame(s.traps), reducedMotion,
 })
 

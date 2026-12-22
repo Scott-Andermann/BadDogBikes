@@ -100,14 +100,14 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     let finished = false
     let racing = -1
     let stopClock = () => {}
-    const onTick = () => {
+    const onTick = (at: number) => {
       const view = sessionRef.current!.view()
       const rival = view.race ? view.challengeIndex : -1
       if (rival !== racing) {
         racing = rival
         host.send(rigMessage(trackId, profile.rig, rival < 0 ? [] : [rivalRig(ride.rivals[rival]!)]))
       }
-      host.send(frameFor(view))
+      host.send({ ...frameFor(view), at })
       if (view.result && !finished) {
         finished = true
         stopClock()

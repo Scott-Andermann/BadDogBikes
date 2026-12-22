@@ -1,9 +1,105 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class RaceTests
 {
+    [Test]
+    public void EnablingReduceMotionImmediatelyRestoresTheStandardCamera()
+    {
+        var go = new GameObject("Chase camera");
+        try
+        {
+            var camera = go.AddComponent<Camera>();
+            var chase = go.AddComponent<ChaseCamera>();
+            var dog = new Pose(Vector3.zero, Quaternion.identity);
+            var ahead = Vector3.forward * 10f;
+            chase.Follow(dog, dog.position, ahead, 4f, false, true, true);
+            var position = go.transform.position;
+            var rotation = go.transform.rotation;
+            var fov = camera.fieldOfView;
+
+            chase.Follow(dog, dog.position, ahead, 4f, false, false, true, lean: 20f, showForeground: true, wideForeground: true);
+            Assert.That(go.transform.position.y, Is.LessThan(position.y));
+            Assert.That(camera.fieldOfView, Is.GreaterThan(fov));
+
+            chase.Follow(dog, dog.position, ahead, 4f, false, true, false, lean: 20f, showForeground: true, wideForeground: true);
+            Assert.That(go.transform.position, Is.EqualTo(position));
+            Assert.That(Quaternion.Angle(go.transform.rotation, rotation), Is.LessThan(0.001f));
+            Assert.That(camera.fieldOfView, Is.EqualTo(fov));
+        }
+        finally { Object.DestroyImmediate(go); }
+    }
+
+    [Test]
+    public void IdenticalStartupRigClearsAnEnhancedFrameFromThePreviousRide()
+    {
+        const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var scene = SceneManager.GetActiveScene();
+        var originalRoots = scene.GetRootGameObjects();
+        var go = new GameObject("Race director");
+        try
+        {
+            var director = go.AddComponent<RaceDirector>();
+            var type = typeof(RaceDirector);
+            type.GetMethod("BuildStage", privateInstance).Invoke(director, null);
+            var onRig = type.GetMethod("OnRig", privateInstance);
+            var rig = new RaceMessages.Rig
+            {
+                track = "route-sizzle", startsRide = true,
+                dog = new RaceMessages.Part { id = "terrier" },
+                bike = new RaceMessages.Part { id = "coral-bmx" }
+            };
+            onRig.Invoke(director, new object[] { rig });
+            var frames = (FrameBuffer)type.GetField("frames", privateInstance).GetValue(director);
+            frames.Push(new RaceFrame { reducedMotion = false }, Time.time);
+            Assert.That(frames.ReduceMotion(true), Is.False);
+
+            onRig.Invoke(director, new object[] { rig });
+            Assert.That(frames.HasFrame, Is.False);
+            var next = (RaceFrame)type.GetMethod("Current", privateInstance).Invoke(director, null);
+            Assert.That(next.reducedMotion, Is.True);
+        }
+        finally
+        {
+            foreach (var root in scene.GetRootGameObjects().Except(originalRoots))
+                Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void NewRideKeepsStandardCameraUntilItsFirstFrame()
+    {
+        var frames = new FrameBuffer(delay: 0.15f);
+        frames.Push(new RaceFrame { dogMeters = 300f, reducedMotion = false }, 1f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "a gap within the ride retains its preference");
+
+        frames.BeginRide();
+        Assert.That(frames.HasFrame, Is.False, "the last ride must not supply poses to the next");
+        Assert.That(frames.ReduceMotion(false), Is.True, "a new ride starts with standard framing even after an enhanced ride");
+
+        frames.Push(new RaceFrame { dogMeters = 2f, reducedMotion = true }, 4f);
+        Assert.That(frames.Sample(4f).dogMeters, Is.EqualTo(2f));
+        Assert.That(frames.ReduceMotion(false), Is.True);
+        frames.Push(new RaceFrame { reducedMotion = false }, 4.1f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "the new ride owns the preference once its frame arrives");
+    }
+
+    [Test]
+    public void ReduceMotionUsesTheLatestPreferenceThroughFrameGaps()
+    {
+        var frames = new FrameBuffer(delay: 0.15f);
+        Assert.That(frames.ReduceMotion(true), Is.True, "the preview supplies the preference before live frames");
+        frames.Push(new RaceFrame { reducedMotion = false }, 1f);
+        frames.Push(new RaceFrame { reducedMotion = true }, 1.1f);
+        Assert.That(frames.Sample(1.1f).reducedMotion, Is.True, "the preference takes effect before the delayed pose");
+        Assert.That(frames.ReduceMotion(false), Is.True, "a timeout keeps the live preference");
+        frames.Push(new RaceFrame { reducedMotion = false }, 4f);
+        Assert.That(frames.ReduceMotion(true), Is.False, "a resumed ride can clear the preference");
+    }
+
     static SplinePath Square() => new SplinePath(new[]
     {
         new Vector3(0, 0, 0), new Vector3(10, 0, 0), new Vector3(10, 0, 10), new Vector3(0, 0, 10),
@@ -372,6 +468,84 @@ public class RaceTests
         buffer.Push(new RaceFrame { dogMeters = 3f }, 0f);
         buffer.Push(new RaceFrame { dogMeters = 4f }, 0.1f);
         Assert.AreEqual(4f, buffer.Sample(9f).dogMeters, 1e-4f);
+    }
+
+    /// The app's timer runs late, so every tenth message carries two steps of riding. Read by the real parser.
+    [Test]
+    public void Sample_MovesAtAnEvenPaceWhenAMessageCarriesTwoSteps()
+    {
+        var buffer = new FrameBuffer(delay: 0.2f);
+        var received = 0f;
+        void Keep(RaceFrame f) => buffer.Push(f, received);
+        RaceMessages.FrameReceived += Keep;
+        try
+        {
+            var sent = 0;
+            var last = float.NaN;
+            for (var now = 0f; now < 12f; now += 1f / 60f)
+            {
+                while ((sent + 1) * 0.11f <= now)
+                {
+                    received = ++sent * 0.11f;
+                    var at = (sent * 110 / 100) / 10.0; // the last 100 ms step the app's clock had reached
+                    RaceMessages.Receive(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "{{\"v\":2,\"type\":\"frame\",\"at\":{0},\"dogMeters\":{1}}}", at, at * 8));
+                }
+                if (now < 2f) continue;
+                var meters = buffer.Sample(now).dogMeters;
+                if (!float.IsNaN(last)) Assert.AreEqual(8f, (meters - last) * 60f, 1.5f, $"drawn speed at {now} s");
+                last = meters;
+            }
+        }
+        finally { RaceMessages.FrameReceived -= Keep; }
+    }
+
+    /// The app's clock counts at most a second of a stall, so afterwards every message comes that much later.
+    [Test]
+    public void Sample_RunsEvenlyAgainSoonAfterTheAppStalls()
+    {
+        var buffer = new FrameBuffer(delay: 0.2f);
+        var sent = 0;
+        var last = float.NaN;
+        for (var now = 0f; now < 8f; now += 1f / 60f)
+        {
+            // Sent every 100 ms, except for a 1.4 s stall at 3 s of which the clock counts 1 s.
+            while (true)
+            {
+                var at = (sent + 1) * 0.1 + (sent >= 30 ? 0.9 : 0.0);
+                var arrives = (float)(sent >= 30 ? at + 0.4 : at);
+                if (arrives > now) break;
+                buffer.Push(new RaceFrame { at = at, dogMeters = (float)at * 8f }, arrives);
+                sent++;
+            }
+            if (now < 2f) continue;
+            var meters = buffer.Sample(now).dogMeters;
+            if (now > 5f) Assert.AreEqual(8f, (meters - last) * 60f, 1.5f, $"drawn speed at {now} s");
+            last = meters;
+        }
+    }
+
+    /// A new ride restarts the clock, and a suspended app leaves it behind: neither may strand the playback.
+    [TestCase(100.0, 0.1)] // a new ride
+    [TestCase(1.0, 1.2)] // the app slept for a minute
+    public void Sample_FollowsTheClockAfterItJumps(double before, double after)
+    {
+        var buffer = new FrameBuffer(delay: 0.1f);
+        buffer.Push(new RaceFrame { at = before, dogMeters = 500f }, 10f);
+        buffer.Push(new RaceFrame { at = before + 0.1, dogMeters = 501f }, 10.1f);
+        buffer.Push(new RaceFrame { at = after, dogMeters = 0f }, 70f);
+        buffer.Push(new RaceFrame { at = after + 0.1, dogMeters = 1f }, 70.1f);
+        Assert.AreEqual(0.5f, buffer.Sample(70.15f).dogMeters, 1e-3f);
+    }
+
+    /// While paused the app repeats itself, and a repeated time must not break the sampling.
+    [Test]
+    public void Sample_TakesTheNewestMessageForARepeatedTime()
+    {
+        var buffer = new FrameBuffer(delay: 0f);
+        buffer.Push(new RaceFrame { at = 1.0, dogMeters = 5f, cadence = 90f }, 1f);
+        buffer.Push(new RaceFrame { at = 1.0, dogMeters = 5f, cadence = 0f }, 1.1f);
+        Assert.AreEqual(0f, buffer.Sample(1.1f).cadence);
     }
 
     /// The real message, parsed by the real parser: a renamed field would silently put every rider at 0 m.

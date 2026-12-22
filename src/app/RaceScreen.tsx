@@ -164,7 +164,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   }
 
   useEffect(() => {
-    host.send(rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner))
+    host.send({ ...rigMessage(choice.track, profile.rig, raceRef.current!.racers.slice(1).map((x) => rivalLook(x.style!, rivals.current![x.style!])), dogOf(raceRef.current!).traits.corner), startsRide: true })
     const raceClock = createSimulatedClock()
     let stopHearing: (() => void) | undefined
     let stopDistance: (() => void) | undefined
@@ -222,9 +222,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
         settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
       }
     })
-    const stopClock = driveRideClock(raceClock, clockRate, () => {
+    const stopClock = driveRideClock(raceClock, clockRate, (at) => {
       if (raceOver(raceRef.current!) && (sinceFinish.current += tick) >= finishSeconds) finish()
-      host.send(frame())
+      host.send({ ...frame(), at })
       render((n) => n + 1)
     })
     // A lost trainer, a locked phone or another app in front: the Race waits for the rider.

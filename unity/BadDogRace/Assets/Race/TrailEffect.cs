@@ -4,16 +4,18 @@ using static UnityEngine.Mathf;
 
 public sealed class TrailEffect : MonoBehaviour
 {
-    const float Step = .125f;
+    const float Step = .125f, Reach = 2.6f;
+    /// At a full surge the Trail is this much longer, wider and brighter.
+    const float Longer = .6f, Wider = .6f, Brighter = 1.6f, Glow = .85f;
     struct Point { public Vector3 position; public float age; public int seed; }
-    readonly Point[] points = new Point[21];
+    readonly Point[] points = new Point[34];
     readonly List<Vector3> vertices = new(1600);
     readonly List<Vector3> normals = new(1600);
     readonly List<Color32> colors = new(1600);
     readonly List<int> indices = new(4500);
     static readonly Color[] bands = { RGB(0xAC8AFF), RGB(0x54DDF0), RGB(0x75E6BF), RGB(0xF2CB68), RGB(0xFF786A), RGB(0xF477DC) };
     static Color RGB(int hex) => new Color32((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex, 255);
-    static readonly Vector3 Up = Vector3.up;
+    Vector3 Up = Vector3.up; // as long as the Trail is wide
     Mesh mesh;
     Material material;
     string style;
@@ -34,7 +36,7 @@ public sealed class TrailEffect : MonoBehaviour
         fx.mesh = new Mesh { name = "Wheel wake" };
         fx.mesh.MarkDynamic();
         go.GetComponent<MeshFilter>().sharedMesh = fx.mesh;
-        fx.material = RaceLook.Make(.85f, outline: 0);
+        fx.material = RaceLook.Make(Glow, outline: 0);
         fx.material.SetShaderPassEnabled("SRPDefaultUnlit", false);
         var renderer = go.GetComponent<MeshRenderer>();
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -55,8 +57,11 @@ public sealed class TrailEffect : MonoBehaviour
         points[0] = new Point { position = p, seed = serial++ };
     }
 
-    public void Drive(float speed, bool emitting, Vector3 treadmill)
+    public void Drive(float speed, bool emitting, Vector3 treadmill, float surge = 0f)
     {
+        float reach = Reach * (1 + Longer * surge), wide = 1 + Wider * surge;
+        Up = Vector3.up * wide;
+        material.SetFloat("_Emission", Glow + Brighter * surge);
         float dt = Time.deltaTime;
         clock += dt;
         var here = transform.position;
@@ -65,7 +70,7 @@ public sealed class TrailEffect : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             points[i].position += drift;
-            points[i].age += dt * (emitting ? Max(Max(speed, treadmill.magnitude), 3f) / 2.6f : 3f);
+            points[i].age += dt * (emitting ? Max(Max(speed, treadmill.magnitude), 3f) / reach : 3f);
             if (points[i].age >= 1) { count = i; break; }
         }
         if (emitting)
@@ -85,7 +90,7 @@ public sealed class TrailEffect : MonoBehaviour
                 {
                     remainder -= Step;
                     Push(here - delta.normalized * remainder);
-                    points[0].age = remainder / 2.6f;
+                    points[0].age = remainder / reach;
                 }
             }
         }
@@ -100,7 +105,7 @@ public sealed class TrailEffect : MonoBehaviour
             if (i == 0 && !running) b = a;
             var forward = (b.position - a.position).normalized;
             if (forward == Vector3.zero && i + 1 < count) forward = (a.position - points[i+1].position).normalized;
-            var side = Vector3.Cross(Up, forward).normalized;
+            var side = Vector3.Cross(Vector3.up, forward).normalized * wide;
             Draw(a, b, side, forward);
         }
         mesh.Clear();
@@ -118,7 +123,7 @@ public sealed class TrailEffect : MonoBehaviour
         vertices.Add(local.MultiplyPoint3x4(c)); vertices.Add(local.MultiplyPoint3x4(d));
         // Opposite windings share vertices, so averaging face normals would cancel.
         var normal = Vector3.Cross(vertices[n+1]-vertices[n], vertices[n+2]-vertices[n]).normalized;
-        if (normal == Vector3.zero) normal = Up;
+        if (normal == Vector3.zero) normal = Vector3.up;
         for (int j = 0; j < 4; j++) normals.Add(normal);
         colors.Add(low); colors.Add(low); colors.Add(high); colors.Add(high);
         Triangle(n,n+1,n+2); Triangle(n,n+2,n+3);

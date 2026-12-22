@@ -29,3 +29,6 @@ __pycache__/
 /build/
 /evidence/
 .superpowers/
+
+# GPS tracks hold coordinates; keep them out of the repo
+*.gpx

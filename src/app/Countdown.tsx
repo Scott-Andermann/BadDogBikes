@@ -20,7 +20,11 @@ export function Countdown({ value, still }: { value: number | 'GO!'; still: bool
   const stamp = useRef(new Animated.Value(still ? 1 : 0)).current
   const splash = useRef(new Animated.Value(0)).current
   useEffect(() => {
-    if (still) return
+    if (still) {
+      stamp.setValue(1)
+      splash.setValue(0)
+      return
+    }
     const moves = Animated.parallel([
       Animated.spring(stamp, { toValue: 1, speed: 22, bounciness: 14, useNativeDriver: native }),
       Animated.timing(splash, { toValue: 1, duration: go ? 900 : 620, easing: Easing.out(Easing.cubic), useNativeDriver: native }),

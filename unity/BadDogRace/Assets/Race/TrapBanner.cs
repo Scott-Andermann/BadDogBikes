@@ -32,6 +32,10 @@ public class TrapBanner : MonoBehaviour
     /// Flashes a second: easy to notice, and well under the three that can trigger seizures.
     const float FlashRate = 2f;
 
+    /// Where each trap in a track's layout.json is, in meters along it.
+    public static float[] CornerMeters(string layoutJson) =>
+        Array.ConvertAll(JsonUtility.FromJson<Layout>(layoutJson).traps ?? new Trap[0], trap => trap.cornerMeters);
+
     /// One banner for each trap in the track's layout.json, in the order the app numbers them.
     /// `corner` is the share of the posted speeds the rider is allowed.
     public static TrapBanner[] BuildAll(RaceTrack track, string layoutJson, Transform parent, float corner = 1f)

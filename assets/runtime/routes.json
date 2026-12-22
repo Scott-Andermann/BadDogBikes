@@ -10,5 +10,17 @@
     "name": "Sizzle",
     "folder": "route-sizzle/v1",
     "theme": "blue-hour"
+  },
+  {
+    "id": "route-crit",
+    "name": "Crit",
+    "folder": "route-crit/v1",
+    "theme": "blue-hour"
+  },
+  {
+    "id": "route-summit-speedway",
+    "name": "Summit Speedway",
+    "folder": "route-summit-speedway/v1",
+    "theme": "blue-hour"
   }
 ]

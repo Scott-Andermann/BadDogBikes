@@ -64,4 +64,9 @@ describe('race protocol', () => {
       shortcut: 'none', shortcutIndex: -1, traps: [], reducedMotion: true,
     })
   })
+
+  it('stops the legs and the effort while a Route Ride is paused, without moving the Dog', () => {
+    const s = { ...startRoute(routes.find((r) => r.id === 'route-sizzle')!, { ftp: 200, riderKg: 75 }), meters: 300, power: 260, cadence: 95 }
+    expect(routeFrame(s, false, true)).toMatchObject({ dogMeters: 300, cadence: 0, effort: 0 })
+  })
 })

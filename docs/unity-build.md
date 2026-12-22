@@ -21,6 +21,37 @@ cd unity/BadDogRace
 
 `ArtSync` takes every `dog-`, `bike-`, `head-` and `neck-` model in `assets/runtime` at its newest revision, and pins the tracks (`Tracks`). How to model a part: `assets/source/riders/README.md`. A new item also needs a line in `src/design/itemArt.ts`; `src/kennel/rigArt.test.ts` fails when a catalog item has no model or picture. The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
 
+## Compare the Sizzle chase camera
+
+Build the Mac preview player, then capture the same stretch at a fixed 4 m/s (14.4 km/h).
+Run these commands from the repo root.
+
+```sh
+PLAYER=unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace
+for view in baseline low wide; do
+  "$PLAYER" -batchmode -raceTrack route-sizzle -raceClip 35 -raceSpeed 4 \
+    -raceCamera "$view" -raceShots "/tmp/sizzle-$view"
+done
+"$PLAYER" -batchmode -raceTrack route-sizzle -raceClip 35 -raceSpeed 12 -raceShots /tmp/sizzle-fast
+"$PLAYER" -batchmode -raceTrack route-sizzle -raceClip 35 -raceSpeed 4 \
+  -raceReducedMotion -raceShots /tmp/sizzle-reduced
+```
+
+The baseline uses the original chase view. The low view lowers the camera to emphasize near-road scenery.
+The wide view also widens the lens to bring more scenery into the frame. This is the default on a Route with scenery
+at low speed. The view eases back to the standard framing between 5 and 10 m/s. Reduce Motion
+uses the original framing at every speed. These previews use the same
+rider, distance and time step. They show Unity road guidance in a phone-shaped frame.
+Check the Expo HUD and compare frame rate separately in matched device builds.
+
+## Route scenery
+
+`assets/scenery/<route-id>.json` gives a Route a theme (`woods` or `race-night`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
+
+Sizzle's roadside posts and paving joints are 4 m apart, with trees in place of about half the posts on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
+`-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
+the canopy (1150 m) and the crowd before the finish line (1450 m).
+
 ## The menu stage
 
 Home and the Kennel show the Rig live through the same Unity player. The app sends a `stage` message (`src/race/protocol.ts`); `KennelStage.cs` pauses the race, shows the garage, and gives the screen back on the next `rig` or `frame` message. Signature moves are C# poses in `SignatureMoves.cs`, applied to the Dogs' separate joints.

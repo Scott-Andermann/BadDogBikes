@@ -63,6 +63,9 @@ Once around a Route that is a loop, from the finish line banner back to it. Each
 **Route Ride**:
 A timed Ride on a Route. The rider sets the effort and the clock runs until the finish line.
 
+**Scenery**:
+The themed roadside and landmarks on a Route: woods or race night. It decorates only; speed and Speed Traps don't depend on it.
+
 **Speed Trap**:
 A sharp corner with a target speed. Only the speed at the corner's entry counts. More than 1 km/h over the target causes a Spill.
 

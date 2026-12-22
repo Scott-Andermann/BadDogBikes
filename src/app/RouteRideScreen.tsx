@@ -103,7 +103,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
   }
 
   useEffect(() => {
-    host.send(rigMessage(trackId, profile.rig, []))
+    host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true })
     const clock = createSimulatedClock()
     if (trainer) {
       recorder.current = createRideRecorder(Date.now)
@@ -128,9 +128,9 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
       recorder.current?.setDistance(next.meters)
     }
     const stopStep = clock.every(demoTick * 1000, step)
-    const stopClock = driveRideClock(clock, 1, () => {
+    const stopClock = driveRideClock(clock, 1, (at) => {
       if (done.current) return
-      host.send(routeFrame(sim.current, reducedMotion.current))
+      host.send({ ...routeFrame(sim.current, reducedMotion.current, paused.current), at })
       if (sim.current.finished) { finish(false); return }
       if (routeTrainer) setSilent(routeTrainer.silent())
       render((n) => n + 1)
