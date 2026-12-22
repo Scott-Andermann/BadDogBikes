@@ -42,7 +42,7 @@ export function trapLine(passes: TrapResult[]): string {
   // Rides saved before Spills have penalties instead.
   const penalty = passes.reduce((sum, r) => sum + (r.penaltySeconds ?? 0), 0)
   const cost = penalty > 0 ? ` · +${penalty.toFixed(1)} s` : ''
-  if (passes.length === 1) return first.cleared ? '✓ Cleared' : `✕ ${Math.round(first.speedKmh)} km/h${first.spill ? ` · ${spillName[first.spill]}` : cost}`
+  if (passes.length === 1) return first.lucky ? `✓ Made it · ${Math.round(first.speedKmh)} km/h` : first.cleared ? '✓ Cleared' : `✕ ${Math.round(first.speedKmh)} km/h${first.spill ? ` · ${spillName[first.spill]}` : cost}`
   return cleared === passes.length ? `✓ Cleared ${cleared}×` : `✕ Cleared ${cleared} of ${passes.length}${cost}`
 }
 

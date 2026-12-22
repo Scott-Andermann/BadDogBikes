@@ -57,7 +57,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     rivals.current = rivalRigs(rankForRep(profile.rep), seed)
     const traits = fieldTraits(profile.rig, rivals.current)
     const race = course.route
-      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize)
+      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase)
       : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize)
     raceRef.current = { ...race, cardsEnabled: choice.cardsEnabled }
   }
@@ -289,7 +289,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     startRef.current = endWarmup(startRef.current)
     render((n) => n + 1)
   }
-  const shownCard = onRoad && racing && !paused.current ? trapCard(onRoad) : null
+  const shownCard = onRoad && racing && !paused.current ? trapCard(onRoad, profile.brakePrompts) : null
   const covered = shownCard !== null && cardCovers
   const cells: Cell[] = warmingUp ? [
     { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },

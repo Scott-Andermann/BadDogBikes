@@ -18,6 +18,20 @@ export type Spill = {
 
 export const isIssue = (kind: SpillKind): kind is BikeIssue => kind === 'flat' || kind === 'chain'
 
+/** The chance, 0 to 1, of making a corner taken `overKmh` above its target. */
+export function holdChance(overKmh: number): number {
+  if (overKmh <= t.toleranceKmh) return 1
+  return t.bestLuck * Math.max(0, (t.luckEndsKmh - overKmh) / (t.luckEndsKmh - t.toleranceKmh))
+}
+
+/** A rider's luck in one corner, 0 to 1. It follows from the seed, so the same Ride always goes the same way. */
+export function cornerLuck(seed: number, trapIndex: number): number {
+  const a = (seed + Math.imul(trapIndex + 1, 0x6d2b79f5)) >>> 0
+  let x = Math.imul(a ^ (a >>> 15), 1 | a)
+  x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+  return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+}
+
 /** What a corner taken `overKmh` above its target leads to, or null within the tolerance. */
 export function spillFor(trapIndex: number, speedKmh: number, targetKmh: number): Spill | null {
   const overKmh = speedKmh - targetKmh

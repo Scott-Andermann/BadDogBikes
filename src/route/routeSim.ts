@@ -20,6 +20,8 @@ export type RouteState = {
   seconds: number
   power: number
   trainer?: boolean
+  /** The trainer's brake waits until the rider eases off. */
+  easeOff?: boolean
   cadence: number
   /** Simulated rider's freshness, 0–1. */
   legs: number
@@ -31,6 +33,7 @@ export const startRoute = (
   layout: RouteLayout,
   rider: { ftp: number; riderKg: number },
   laps = 1,
+  { seed, easeOff }: { seed?: number; easeOff?: boolean } = {},
 ): RouteState => ({
   layout,
   ftp: rider.ftp,
@@ -43,7 +46,8 @@ export const startRoute = (
   cadence: t.idleCadence,
   legs: 1,
   finished: false,
-  traps: startTraps(),
+  traps: startTraps(seed),
+  ...(easeOff && { easeOff }),
 })
 
 export const rideMeters = (s: Pick<RouteState, 'layout' | 'laps'>): number =>

@@ -44,6 +44,7 @@ public class RaceDirector : MonoBehaviour
     Light sun;
     ShortcutGate[] gates;
     TrapBanner[] banners;
+    BrakeSurface[] brakes;
     float[] spillTurns;
     float bannerCorner;
     RouteScenery scenery; // only on a Route with a settings file
@@ -185,6 +186,7 @@ public class RaceDirector : MonoBehaviour
         banners = null; // gone with the old world
         var settings = Resources.Load<TextAsset>($"Tracks/{name}/scenery");
         var roads = Resources.Load<TextAsset>($"Tracks/{name}/layout"); // Routes only
+        brakes = BrakeSurface.BuildAll(track, roads ? roads.text : null, world.transform);
         scenery = settings ? RouteScenery.Build(track, settings.text, roads ? roads.text : null, world.transform, PostSpacing) : null;
 
         RenderSettings.fogColor = theme.fog;
@@ -364,8 +366,10 @@ public class RaceDirector : MonoBehaviour
         for (var i = 0; i < banners.Length; i++)
         {
             string lit = null;
-            if (f.traps != null) foreach (var sign in f.traps) if (sign.index == i) lit = sign.state;
+            float? brake = null;
+            if (f.traps != null) foreach (var sign in f.traps) if (sign.index == i) { lit = sign.state; brake = sign.brake; }
             banners[i].Show(lit, f.reducedMotion);
+            brakes[i].Show(brake, lit == "slow", Time.deltaTime, f.reducedMotion);
         }
 
         var ridersBehind = false;
