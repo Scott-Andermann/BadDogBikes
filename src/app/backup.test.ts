@@ -328,6 +328,7 @@ describe('progress an older version saved', () => {
     expect(profile.rig.move).toBe('spot-spin')
     const after = await loadRides()
     expect(after).toEqual(before)
-    expect(after.map((entry) => describeRide(entry).title)).toEqual(expect.arrayContaining([expect.stringContaining('Removed course')]))
+    expect(after.map((entry) => describeRide(entry).title)).toHaveLength(4)
+    expect(after.map((entry) => (entry.kind === 'race' ? entry.course : entry.kind === 'route' ? entry.routeId : null))).toEqual(expect.arrayContaining(['route-removed', 'route-vanished']))
   })
 })
