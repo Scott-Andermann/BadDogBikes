@@ -12,15 +12,18 @@
 <body>
   <canvas id="race" tabindex="-1"></canvas>
   <script>
+    // This is an inline script (a point for #99's Content-Security-Policy). The app and this frame share one
+    // origin, and both sides send to and accept messages from that origin only.
     // Messages from the app (src/race/UnityLayer.web.tsx) are queued until Unity has loaded.
     var instance = null, queue = [];
     window.addEventListener('message', function (e) {
+      if (e.source !== window.parent || e.origin !== window.location.origin) return;
       if (!e.data || e.data.source !== 'race-host') return;
       if (instance) instance.SendMessage('RaceBridge', 'OnMessage', e.data.message);
       else queue.push(e.data.message);
     });
     function fail(message) {
-      if (window.parent !== window) window.parent.postMessage({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: String(message) }) }, '*');
+      if (window.parent !== window) window.parent.postMessage({ source: 'race-unity', message: JSON.stringify({ v: 2, type: 'error', message: String(message) }) }, window.location.origin);
     }
     var script = document.createElement('script');
     script.src = 'Build/{{{ LOADER_FILENAME }}}';
@@ -32,7 +35,14 @@
         streamingAssetsUrl: 'StreamingAssets',
         companyName: '{{{ COMPANY_NAME }}}',
         productName: '{{{ PRODUCT_NAME }}}',
-        productVersion: '{{{ PRODUCT_VERSION }}}',
+        // Unity's cache drops entries of any other productVersion, so a new release (a new data file name)
+        // replaces the old cached copy instead of piling up next to it.
+        productVersion: '{{{ DATA_FILENAME }}}',
+        // The data file is named by its content hash, so its cached copy never needs asking the server again.
+        cacheControl: function (url) {
+          if (/\/[0-9a-f]{32}\.data/.test(url)) return 'immutable';
+          return /\.data|\.bundle/.test(url) ? 'must-revalidate' : 'no-store';
+        },
         matchWebGLToCanvasSize: true,
       }).then(function (u) {
         instance = u;

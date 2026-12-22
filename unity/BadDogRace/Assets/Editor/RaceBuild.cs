@@ -18,7 +18,8 @@ public static class RaceBuild
     public static void Setup()
     {
         EnsurePipeline();
-        BuildRaceScene();
+        // The scene is committed. Rebuilding it gives every object new random IDs, which changes the web build's data file on every build.
+        if (!File.Exists(ScenePath)) BuildRaceScene();
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         PlayerSettings.companyName = "badDogBikes";
         PlayerSettings.productName = "BadDogRace";
@@ -62,18 +63,56 @@ public static class RaceBuild
     }
 
     /// Builds the WebGL player into <repo>/public/unity for the Expo web demo, with the marker the app checks for.
+    /// Optional: -webCompression gzip|brotli|none (default brotli), -webSize off to skip the size cuts.
+    /// The web-only settings below are put back afterwards, so ProjectSettings.asset (and any phone build from
+    /// this checkout) is left as it was.
     public static void BuildWebGL()
     {
         ArtSync.Sync();
         Setup();
-        PlayerSettings.WebGL.template = "PROJECT:Race";
-        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-        PlayerSettings.WebGL.decompressionFallback = false;
-        PlayerSettings.colorSpace = ColorSpace.Linear;
-        var output = Path.GetFullPath("../../public/unity");
-        if (Directory.Exists(output)) Directory.Delete(output, true);
-        Build(BuildTarget.WebGL, output);
-        File.WriteAllText(Path.Combine(output, "race.json"), "{\"build\":\"race\"}\n");
+        var target = UnityEditor.Build.NamedBuildTarget.WebGL;
+        var before = (
+            PlayerSettings.WebGL.template, PlayerSettings.WebGL.compressionFormat, PlayerSettings.WebGL.decompressionFallback,
+            PlayerSettings.WebGL.nameFilesAsHashes, PlayerSettings.GetIl2CppCodeGeneration(target));
+        try
+        {
+            PlayerSettings.WebGL.template = "PROJECT:Race";
+            // Brotli files carry no header on the dev server or an unknown host, so Unity's decompression fallback
+            // unpacks them in the page. A host that sends Content-Encoding makes the browser do it instead.
+            var compression = CommandLineArg("-webCompression") ?? "brotli";
+            PlayerSettings.WebGL.compressionFormat = compression switch
+            {
+                "gzip" => WebGLCompressionFormat.Gzip,
+                "none" => WebGLCompressionFormat.Disabled,
+                _ => WebGLCompressionFormat.Brotli,
+            };
+            PlayerSettings.WebGL.decompressionFallback = compression != "none";
+            // A file's name is its content hash, so a release that changes it gets a new URL, and an unchanged one keeps its cached copy.
+            PlayerSettings.WebGL.nameFilesAsHashes = true;
+            if (CommandLineArg("-webSize") != "off")
+                PlayerSettings.SetIl2CppCodeGeneration(target, UnityEditor.Build.Il2CppCodeGeneration.OptimizeSize);
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            var output = Path.GetFullPath("../../public/unity");
+            if (Directory.Exists(output)) Directory.Delete(output, true);
+            Build(BuildTarget.WebGL, output);
+            File.WriteAllText(Path.Combine(output, "race.json"), "{\"build\":\"race\"}\n");
+        }
+        finally
+        {
+            PlayerSettings.WebGL.template = before.template;
+            PlayerSettings.WebGL.compressionFormat = before.compressionFormat;
+            PlayerSettings.WebGL.decompressionFallback = before.decompressionFallback;
+            PlayerSettings.WebGL.nameFilesAsHashes = before.nameFilesAsHashes;
+            PlayerSettings.SetIl2CppCodeGeneration(target, before.Item5);
+            AssetDatabase.SaveAssets();
+        }
+    }
+
+    static string CommandLineArg(string name)
+    {
+        var args = System.Environment.GetCommandLineArgs();
+        var i = System.Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
 
     /// Builds a macOS player for visual checks: run it with -raceShots <dir>.
