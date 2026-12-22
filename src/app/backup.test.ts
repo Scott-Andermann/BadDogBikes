@@ -3,10 +3,10 @@ import { item } from '../progression/catalog'
 import { describeRide } from './rideHistoryRow'
 import { raceCourses } from './raceCourse'
 import { maxLaps, routes } from '../race/routes'
-import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBackup, type Backup } from './backup'
+import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBackup, storedRides, type Backup } from './backup'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, pickOffer, setChainGoal, setFtp, type Profile, type RaceResult, type RampRide, type RideResult, type RouteResult } from './profile'
 import { keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
-import { loadProfile, profileKey, saveProfile } from './storage'
+import { loadProfile, localDay, profileKey, saveProfile } from './storage'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -24,7 +24,7 @@ function playedProfile(): Profile {
 }
 
 const made = async () => {
-  const result = await createBackup(noon)
+  const result = await createBackup(await loadProfile(), noon)
   if (!result.ok) throw new Error(result.message)
   return result
 }
@@ -399,6 +399,145 @@ describe('every Route and course the app has', () => {
     const before = await currentProgress()
     refuse('multiSet')
     expect(await restoreBackup(checked(text), { pendingSaves: settled, files: null })).toEqual({ ok: false, message: expect.stringMatching(/full|space/i) })
+    expect(await stored()).toEqual(before)
+  })
+})
+
+describe('the backup is of the progress on screen', () => {
+  it.each([
+    ['an older profile, after a save that failed', JSON.stringify(newProfile())],
+    ['data nothing can read', '{"version":1,'],
+    ['nothing', null],
+  ])('uses the live profile when storage holds %s', async (_what, raw) => {
+    if (raw !== null) await AsyncStorage.setItem(profileKey, raw)
+    const result = await createBackup(playedProfile(), noon)
+    expect(result.ok && checked(result.text).profile).toEqual(playedProfile())
+  })
+
+  it('fails, with no file, for a profile that could not be restored', async () => {
+    expect(await createBackup({ ...playedProfile(), rep: Number.NaN }, noon)).toEqual({ ok: false, message: expect.stringMatching(/nothing was downloaded/i) })
+  })
+})
+
+describe('the demo day offset', () => {
+  it('is refused where it would push dates past four-digit years', async () => {
+    const file = edited(await goodBackup(), (b) => { b.profile.dayOffset = 10_000_000 })
+    expect(checkBackup(file)).toMatchObject({ ok: false })
+  })
+
+  it('still allows far more days than the demo buttons could add, all with four-digit years', async () => {
+    const file = edited(await goodBackup(), (b) => { b.profile.dayOffset = 365_000 })
+    const { profile } = checked(file)
+    expect(localDay(profile.dayOffset)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(localDay(-profile.dayOffset)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+})
+
+describe('stored Rides a backup cannot hold', () => {
+  const spoil = async () => {
+    await saveRide(realRides().training, undefined, null)
+    await AsyncStorage.setItem(keyPrefix + 1, 'not json')
+    await AsyncStorage.setItem(keyPrefix + 2, JSON.stringify({ version: 9 }))
+    await AsyncStorage.setItem(keyPrefix + 3, JSON.stringify({ ...realRides().ramp, id: 3, finishedAtMs: 3, rep: 'lots' }))
+  }
+
+  it('are counted as left out of the backup, even the ones the history screen never shows', async () => {
+    await spoil()
+    expect((await made()).leftOut).toBe(3)
+  })
+
+  it('are counted before a restore removes them', async () => {
+    await spoil()
+    expect(await storedRides()).toEqual({ total: 4, unreadable: 3 })
+  })
+
+  it('do not stop the backup when two stored Rides claim the same id', async () => {
+    const { training } = realRides()
+    await saveRide(training, undefined, null)
+    await AsyncStorage.setItem(keyPrefix + 'copy', JSON.stringify(training))
+    const file = await made()
+    expect(file.leftOut).toBe(1)
+    expect(checked(file.text).rides).toHaveLength(1)
+  })
+})
+
+describe('FIT files when the browser cannot say whether it has them', () => {
+  afterEach(() => { jest.useRealTimers() })
+
+  /** A backup of one recorded Ride, with that Ride and its FIT file still here. */
+  async function recorded() {
+    const { files, kept } = fakeFiles()
+    await saveRide(realRides().race, recording, files)
+    const text = (await made()).text
+    const [ride] = await loadRides()
+    return { files, kept, text, name: ride!.fitFile! }
+  }
+
+  it('keeps the file, and the Ride’s link to it, when the lookup fails', async () => {
+    const { files, kept, text, name } = await recorded()
+    files.has = async () => { throw new Error('IndexedDB did not answer.') }
+    expect(await restoreBackup(checked(text), { pendingSaves: settled, files })).toMatchObject({ ok: true })
+    expect(kept.has(name)).toBe(true)
+    expect((await loadRides())[0]!.fitFile).toBe(name)
+  })
+
+  it('finishes in seconds, however many files never answer, and keeps them all', async () => {
+    const { files } = fakeFiles()
+    for (let i = 0; i < 40; i++) await saveRide({ ...realRides().race, id: at(12) + i * 1000, finishedAtMs: at(12) + i * 1000 }, recording, files)
+    const text = (await made()).text
+    files.has = () => new Promise<boolean>(() => {})
+    jest.useFakeTimers()
+    let result: unknown
+    void restoreBackup(checked(text), { pendingSaves: settled, files }).then((r) => { result = r })
+    await jest.advanceTimersByTimeAsync(15_000)
+    expect(result).toMatchObject({ ok: true })
+    expect((await loadRides()).filter((ride) => ride.fitFile !== null)).toHaveLength(40)
+  })
+
+  it('does not wait for a deletion that never answers', async () => {
+    const { files } = await recorded()
+    const empty = edited((await made()).text, (b) => { b.rides = [] })
+    files.remove = () => new Promise<void>(() => {})
+    await expect(restoreBackup(checked(empty), { pendingSaves: settled, files })).resolves.toMatchObject({ ok: true })
+  }, 1000)
+
+  it('keeps the file of a Ride the backup still has, though the backup was made where there was no file', async () => {
+    const { files, kept, text, name } = await recorded()
+    const elsewhere = edited(text, (b) => { b.rides[0].fitFile = null })
+    expect(await restoreBackup(checked(elsewhere), { pendingSaves: settled, files })).toMatchObject({ ok: true })
+    expect(kept.has(name)).toBe(true)
+    expect((await loadRides())[0]!.fitFile).toBe(name)
+  })
+})
+
+describe('putting progress back when storage is nearly full', () => {
+  it('frees what the restore wrote before writing the old Rides again', async () => {
+    const rides = realRides()
+    const entry = (id: number, note: string) => JSON.stringify({ ...rides.ramp, id, finishedAtMs: id, note })
+    await saveProfile(newProfile())
+    // The Ride the backup removes is stored first, so it would be written back first.
+    await AsyncStorage.setItem(keyPrefix + 1, entry(1, 'x'.repeat(3000)))
+    await AsyncStorage.setItem(keyPrefix + 2, entry(2, ''))
+    const backup = checked(edited((await made()).text, (b) => {
+      const [first] = b.rides.filter((r: { id: number }) => r.id === 2)
+      b.rides = [{ ...first, summary: { ...first.summary, ride: { ...first.summary.ride } } }]
+      b.profile.routeBests = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`route-${i}`, 100]))
+    }))
+    // Ride 2 comes back far bigger than it is now.
+    backup.rides[0]!.summary = { ...rides.route.summary, layout: { name: 'n'.repeat(500), traps: Array.from({ length: 25 }, () => (rides.route.summary as { layout: { traps: object[] } }).layout.traps[0]!) } } as never
+    const before = await stored()
+    const quota = Object.entries(before).reduce((sum, [k, v]) => sum + k.length + v!.length, 0) + 100
+    const real = { setItem: AsyncStorage.setItem, multiSet: AsyncStorage.multiSet }
+    const write = async (key: string, value: string) => {
+      const others = Object.entries(await stored()).filter(([k]) => k !== key).reduce((sum, [k, v]) => sum + k.length + v!.length, 0)
+      if (others + key.length + value.length > quota) throw new Error('QuotaExceededError')
+      await real.multiSet([[key, value]])
+    }
+    AsyncStorage.setItem = write
+    AsyncStorage.multiSet = (async (pairs: [string, string][]) => { for (const [k, v] of pairs) await write(k, v) }) as typeof AsyncStorage.multiSet
+    const result = await restoreBackup(backup, { pendingSaves: settled, files: null })
+    Object.assign(AsyncStorage, real)
+    expect(result).toEqual({ ok: false, message: expect.stringMatching(/not changed/i) })
     expect(await stored()).toEqual(before)
   })
 })

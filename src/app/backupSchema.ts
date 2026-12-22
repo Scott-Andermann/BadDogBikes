@@ -64,7 +64,8 @@ export const parseProfile: Parse<Profile> = object({
   pendingOffers: array(offer, 100),
   depths: object(Object.fromEntries(regions.map((region) => [region, integer(1, 1_000_000)])) as Record<RideType, Parse<number>>),
   rideCount: count,
-  dayOffset: integer(-10_000_000, 10_000_000),
+  // About a thousand years either way: every date the app makes from it keeps a four-digit year, which is all `day` accepts.
+  dayOffset: integer(-365_000, 365_000),
   ftp: number(ftpLimits.min, ftpLimits.max),
   ftpSource: nullable(oneOf('entered', 'estimated', 'tested')),
   ftpTested: boolean,
@@ -196,6 +197,8 @@ const routeEnd: Parse<Omit<RouteRideEnd, 'recording'>> = object({
   ridingSeconds: optional(seconds),
 })
 
+export const fitFilePattern = /^badDogBikes-\d{4}-\d{2}-\d{2}-\d{6}\.fit$/
+
 const entryCommon = {
   version: literal(1),
   id: integer(1, Number.MAX_SAFE_INTEGER),
@@ -207,7 +210,7 @@ const entryCommon = {
   rep: amount,
   averageWatts: nullable(number(0, 10_000)),
   /** Exactly what `fitFileName` makes: nothing else may name a file in this browser. */
-  fitFile: nullable(pattern(/^badDogBikes-\d{4}-\d{2}-\d{2}-\d{6}\.fit$/, 'a FIT file name this app makes')),
+  fitFile: nullable(pattern(fitFilePattern, 'a FIT file name this app makes')),
 }
 
 const entryKinds = {

@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { color, space } from '../design/theme'
-import { checkBackupFile, createBackup, restoreBackup, type Backup, type Preview } from './backup'
+import { checkBackupFile, createBackup, restoreBackup, storedRides, type Backup, type Preview } from './backup'
 import { download } from './downloadFit'
 import { pickBackupFile } from './pickBackupFile'
 import type { Profile } from './profile'
-import { loadRides } from './rideHistory'
 import { Button, H, P, Panel } from './ui'
 
 type Message = { kind: 'done' | 'error'; text: string }
-type Choice = { backup: Backup; preview: Preview; ridesNow: number | null }
+type Choice = { backup: Backup; preview: Preview; stored: { total: number; unreadable: number } | null }
 
 const rides = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'Ride' : 'Rides'}`
 const saved = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -24,6 +23,8 @@ export function BackupPanel({ profile, settled, onRestored }: { profile: Profile
     setBusy(true)
     try {
       await work()
+    } catch {
+      setMessage({ kind: 'error', text: 'Something went wrong. Reload the page and try again.' })
     } finally {
       setBusy(false)
     }
@@ -32,7 +33,7 @@ export function BackupPanel({ profile, settled, onRestored }: { profile: Profile
   const downloadBackup = () => run(async () => {
     setMessage(null)
     await settled()
-    const made = await createBackup()
+    const made = await createBackup(profile)
     if (!made.ok) { setMessage({ kind: 'error', text: made.message }); return }
     download(made.fileName, new TextEncoder().encode(made.text), undefined, 'application/json')
     setMessage({ kind: 'done', text: `Downloaded ${made.fileName}. Keep it somewhere safe: it is all you need to bring your progress back.${made.leftOut > 0 ? ` ${made.leftOut} ${made.leftOut === 1 ? 'Ride' : 'Rides'} could not be read and ${made.leftOut === 1 ? 'was' : 'were'} left out.` : ''}` })
@@ -47,8 +48,8 @@ export function BackupPanel({ profile, settled, onRestored }: { profile: Profile
       setChoice(null)
       const checked = await checkBackupFile(file)
       if (!checked.ok) { setMessage({ kind: 'error', text: checked.message }); return }
-      const ridesNow = await settled().then(loadRides).then((all) => all.length, () => null)
-      setChoice({ backup: checked.backup, preview: checked.preview, ridesNow })
+      const stored = await settled().then(storedRides).catch(() => null)
+      setChoice({ backup: checked.backup, preview: checked.preview, stored })
     })
   }
 
@@ -67,7 +68,8 @@ export function BackupPanel({ profile, settled, onRestored }: { profile: Profile
       {choice ? (
         <View style={{ gap: space.sm, borderWidth: 2, borderColor: color.warning, borderRadius: 12, padding: space.md }} accessibilityRole="alert">
           <H size="sub">Replace your progress?</H>
-          <P>This replaces what this browser has now: Rep {profile.rep.toLocaleString()}{choice.ridesNow === null ? '' : `, ${rides(choice.ridesNow)}`}.</P>
+          <P>This replaces what this browser has now: Rep {profile.rep.toLocaleString()}{choice.stored === null ? ', and every saved Ride' : `, ${rides(choice.stored.total - choice.stored.unreadable)}`}.</P>
+          {choice.stored !== null && choice.stored.unreadable > 0 && <P style={{ color: color.warning }}>Also here: {rides(choice.stored.unreadable)} that cannot be read, so no backup can hold {choice.stored.unreadable === 1 ? 'it' : 'them'}. Restoring removes {choice.stored.unreadable === 1 ? 'it' : 'them'} for good.</P>}
           <P>It is replaced by the backup saved {saved(choice.preview.exportedAt)}: Rep {choice.preview.rep.toLocaleString()}, {rides(choice.preview.rides)}.</P>
           <P dim>A Ride keeps its FIT download only if this browser still has the file.</P>
           <Button label="Replace my progress" disabled={busy} onPress={() => { void restore(choice) }} />
