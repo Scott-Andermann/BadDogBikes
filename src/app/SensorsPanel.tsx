@@ -46,6 +46,7 @@ export function SensorsPanel({ sensors }: { sensors: Sensors }) {
         <Button kind="secondary" style={action} disabled={busy} label={trainer ? 'Change' : 'Scan'} accessibilityLabel={trainer ? 'Change trainer' : 'Scan for trainers'} onPress={() => { void sensors.scan('trainer') }} />
       </DeviceRow>
       {connected && <Button kind="secondary" label="Disconnect trainer" disabled={busy} onPress={() => { void sensors.disconnectTrainer() }} />}
+      {sensors.picker && <Button kind="secondary" label="My trainer isn't listed" disabled={busy} onPress={() => { void sensors.scan('trainer', { all: true }) }} />}
       {kind === 'trainer' && <>{scanning}{found}</>}
       <DeviceRow name={strap?.name ?? 'Heart rate strap'} note={strap ? `${hr ?? '—'} bpm` : 'Not connected'} on={strap !== null}>
         {strap
