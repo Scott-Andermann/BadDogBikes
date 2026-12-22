@@ -1,0 +1,18 @@
+{
+  "id": "route-barricade",
+  "loop": true,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "blue-hour",
+  "triangles": 79656,
+  "tiles": 95,
+  "skyTriangles": 534,
+  "lengthMeters": 4517.599491516007,
+  "climbMeters": 137.42014310037138,
+  "traps": 0,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

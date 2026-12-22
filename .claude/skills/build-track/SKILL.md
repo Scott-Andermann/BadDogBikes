@@ -54,7 +54,9 @@ If the theme is `race-night`, first write `{"theme": "race-night", "landmarks": 
 | `woods`      | trees, posts, paving joints; suits narrow trails  | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
 | `race-night` | barriers, shopfronts, bulb strings; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at)                                                             |
 
-Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide.
+Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide. Keep a `tunnel` or `canopy` off fast descents: its lights are 6 m apart, and above 64 km/h more than three a second would pass.
+
+Over 4 km, only `woods` builds its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
 
 A request for a new look is a new theme: a design and coding job. Say so and ask, instead of stretching an existing one.
 

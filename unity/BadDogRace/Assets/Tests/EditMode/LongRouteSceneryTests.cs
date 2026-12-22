@@ -78,6 +78,7 @@ public class LongRouteSceneryTests
     }
 
     [TestCase("loop")]
+    [TestCase("route-barricade")]
     public void EveryRoadInViewHasPosts(string route) => On(route, (track, scenery) =>
     {
         for (var m = 0f; m < 2f * track.Main.Length; m += 50f)
@@ -88,6 +89,7 @@ public class LongRouteSceneryTests
     });
 
     [TestCase("loop")]
+    [TestCase("route-barricade")]
     public void AJumpLeavesNoBareRoad(string route) => On(route, (track, scenery) =>
     {
         scenery.Step(100f, false);
@@ -110,6 +112,7 @@ public class LongRouteSceneryTests
     });
 
     [TestCase("loop")]
+    [TestCase("route-barricade")]
     public void ALongRideStaysInBudgetAndFreesWhatItLeaves(string route) => On(route, (track, scenery) =>
     {
         int Meshes() => Resources.FindObjectsOfTypeAll<Mesh>().Length;
@@ -154,6 +157,7 @@ public class LongRouteSceneryTests
     });
 
     [TestCase("loop")]
+    [TestCase("route-barricade")]
     public void TheRoadsideLeavesRoomForRidersAndTheCamera(string route) => On(route, (track, scenery) =>
     {
         foreach (var meters in new[] { 0f, 1100f, 2200f, 3300f })

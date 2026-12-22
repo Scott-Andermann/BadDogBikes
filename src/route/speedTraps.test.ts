@@ -79,7 +79,7 @@ describe('Speed Trap judging', () => {
     expect(end.traps.results).toMatchObject([{ cleared: true, spill: null }])
   })
 
-  it.each(routes)(
+  it.each(routes.filter((r) => r.traps.length > 0))(
     'costs more time to ride through the traps of $name, at any excess, than to brake for them',
     (route) => {
       /** Takes every corner `over` km/h too fast; all of them at full speed for Infinity. */
