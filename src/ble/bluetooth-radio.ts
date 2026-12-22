@@ -81,6 +81,8 @@ function pickerError(reason: unknown): Error {
 
 export function createWebTrainerRadio(): TrainerRadio {
   const devices = new Map<string, WebDevice>()
+  /** The newest attempt on each device. An older one must not cut its link. */
+  const newest = new Map<string, symbol>()
 
   type Setup = {
     server: Server
@@ -100,6 +102,9 @@ export function createWebTrainerRadio(): TrainerRadio {
     if (!device || !gatt) throw new Error('Pair this device again to connect it.')
     if (signal.aborted) throw new Error('Bluetooth operation cancelled.')
 
+    const attempt = Symbol(id)
+    newest.set(id, attempt)
+    const superseded = () => newest.get(id) !== attempt
     let closed = false
     let ready = false
     let reported = false
@@ -117,7 +122,7 @@ export function createWebTrainerRadio(): TrainerRadio {
         clearTimeout(timer)
         signal.removeEventListener('abort', cancel)
         removers.splice(0).forEach((remove) => remove())
-        gatt!.disconnect()
+        if (!superseded()) gatt!.disconnect()
       }
       return Promise.resolve()
     }
@@ -157,7 +162,7 @@ export function createWebTrainerRadio(): TrainerRadio {
       // Chrome has no timeout of its own. A connect that lands after we gave up must not stay open.
       connecting.then(
         () => {
-          if (closed) gatt.disconnect()
+          if (closed && !superseded()) gatt.disconnect()
         },
         () => {},
       )

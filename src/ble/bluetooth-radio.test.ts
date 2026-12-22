@@ -58,7 +58,7 @@ function fakeDevice(
   services: Record<string, ReturnType<typeof fakeCharacteristic>['characteristic'][]> = {},
 ) {
   const events = emitter()
-  let connecting: { resolve(): void; reject(error: Error): void } | undefined
+  const connects: { resolve(): void; reject(error: Error): void }[] = []
   const device = {
     id,
     name,
@@ -70,13 +70,13 @@ function fakeDevice(
       connect: jest.fn(
         () =>
           new Promise((resolve, reject) => {
-            connecting = {
+            connects.push({
               resolve: () => {
                 device.gatt.connected = true
                 resolve(device.gatt)
               },
               reject,
-            }
+            })
           }),
       ),
       disconnect: jest.fn(() => {
@@ -90,7 +90,7 @@ function fakeDevice(
         return { getCharacteristics: async () => list }
       }),
     },
-    finishConnect: () => connecting!.resolve(),
+    finishConnect: (index = connects.length - 1) => connects[index]!.resolve(),
     dropLink: () => {
       device.gatt.connected = false
       events.emit('gattserverdisconnected', device)
@@ -302,6 +302,27 @@ describe('a trainer', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(device.gatt.disconnect).toHaveBeenCalled()
+  })
+
+  test('a late connect from a cancelled attempt does not cut a newer live link', async () => {
+    const { radio, id, device } = await pairedTrainer()
+    const abort = new AbortController()
+    const first = radio.openTrainer(id, abort.signal, handlers())
+    await Promise.resolve()
+    abort.abort()
+    await expect(first).rejects.toThrow(/cancel/i)
+
+    const second = radio.openTrainer(id, new AbortController().signal, handlers())
+    await Promise.resolve()
+    device.finishConnect(1)
+    await second
+    device.gatt.disconnect.mockClear()
+
+    device.finishConnect(0)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(device.gatt.disconnect).not.toHaveBeenCalled()
+    expect(device.gatt.connected).toBe(true)
   })
 
   test('a connect that never answers times out, and so does any later step', async () => {

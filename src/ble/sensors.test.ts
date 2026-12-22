@@ -90,6 +90,7 @@ test('a scan gives up on a sleeping remembered trainer, then connects and rememb
 /** A browser radio: scan is the system picker, answered by whoever calls `answer`. */
 function pickerRadio(reacquirable = true) {
   const log: string[] = []
+  const held = { reset: false, ack: undefined as (() => void) | undefined }
   const pending: Array<{ resolve(device: TrainerDevice): void; reject(error: Error): void }> = []
   const scan = jest.fn((kind: SensorKind, _signal?: AbortSignal, options?: { all?: boolean }) => {
     log.push(`picker ${kind}${options?.all ? ' all' : ''}`)
@@ -105,7 +106,9 @@ function pickerRadio(reacquirable = true) {
       log.push(`open ${id}`)
       return {
         write: async (bytes) => {
-          void Promise.resolve().then(() => events.indication(Uint8Array.of(0x80, bytes[0]!, 1)))
+          const ack = () => events.indication(Uint8Array.of(0x80, bytes[0]!, 1))
+          if (held.reset && bytes[0] === 0x01) held.ack = ack
+          else void Promise.resolve().then(ack)
         },
         close: async () => {
           log.push(`close ${id}`)
@@ -121,6 +124,11 @@ function pickerRadio(reacquirable = true) {
     radio,
     log,
     scan,
+    /** Holds a trainer's reset, so letting go of it takes as long as the test wants. */
+    holdReset: () => {
+      held.reset = true
+    },
+    releaseReset: () => held.ack?.(),
     answer: (device: TrainerDevice) => pending.shift()!.resolve(device),
     closePicker: () =>
       pending.shift()!.reject(new PickerClosedError('The device picker was closed.')),
@@ -218,6 +226,74 @@ describe('picking a trainer in a browser', () => {
   })
 })
 
+describe('overlapping changes in a browser', () => {
+  const opens = (log: string[]) => log.filter((line) => line.startsWith('open'))
+  const y = { id: 'y', name: 'Y' }
+  const z = { id: 'z', name: 'Z' }
+
+  test('picking again while the old trainer is still letting go: the latest pick wins', async () => {
+    const { sensors, answer, holdReset, releaseReset, log } = await connectedOld()
+    holdReset()
+    void sensors.scan('trainer')
+    answer(y)
+    await flush()
+    const second = sensors.scan('trainer')
+    answer(z)
+    await flush()
+    releaseReset()
+    await second
+    await flush()
+    expect(opens(log)).toEqual(['open z'])
+    expect(sensors.getState()).toMatchObject({ connection: 'connected', trainer: z, error: null })
+  })
+
+  test('"Disconnect trainer" during a change cancels the change', async () => {
+    const { sensors, answer, holdReset, releaseReset, log } = await connectedOld()
+    holdReset()
+    void sensors.scan('trainer')
+    answer(y)
+    await flush()
+    const disconnecting = sensors.disconnectTrainer()
+    releaseReset()
+    await disconnecting
+    await flush()
+    expect(opens(log)).toEqual([])
+    expect(sensors.getState()).toMatchObject({ connection: 'disconnected', trainer: null })
+  })
+
+  test("a remembered trainer still being looked up does not reconnect over the rider's pick", async () => {
+    const fake = pickerRadio()
+    let release!: () => void
+    const loaded = new Promise<void>((resolve) => (release = resolve))
+    const sensors = createSensors(fake.radio, {
+      load: async () => {
+        await loaded
+        return old
+      },
+      save: jest.fn(async () => {}),
+    })
+    sensors.start()
+    void sensors.scan('trainer')
+    fake.answer(y)
+    await flush()
+    release()
+    await flush()
+    expect(opens(fake.log)).toEqual(['open y'])
+    expect(sensors.getState()).toMatchObject({ connection: 'connected', trainer: y, error: null })
+  })
+
+  test('no second picker opens while a strap is still connecting', async () => {
+    const fake = pickerRadio()
+    fake.radio.openHeartRate = () => new Promise(() => {})
+    const sensors = createSensors(fake.radio, memory())
+    void sensors.scan('heartRate')
+    fake.answer({ id: 'strap', name: 'Strap' })
+    await flush()
+    void sensors.scan('trainer')
+    expect(fake.scan).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('after a reload in a browser', () => {
   test('a saved trainer the browser can no longer reach asks to pair again, not "Connecting…"', async () => {
     const fake = pickerRadio(false)
@@ -229,7 +305,6 @@ describe('after a reload in a browser', () => {
     expect(sensors.getState().error).toMatch(/pair/i)
 
     const scanning = sensors.scan('trainer')
-    expect(sensors.getState().error).toBeNull()
     fake.answer(next)
     await scanning
     await flush()
@@ -238,6 +313,21 @@ describe('after a reload in a browser', () => {
       trainer: next,
       error: null,
     })
+  })
+
+  test('closing the picker puts the "pair again" prompt back as it was', async () => {
+    const fake = pickerRadio(false)
+    const sensors = createSensors(fake.radio, memory('old'))
+    sensors.start()
+    await flush()
+    const prompt = sensors.getState().error
+    expect(prompt).toMatch(/pair/i)
+
+    const scanning = sensors.scan('trainer')
+    expect(sensors.getState().error).toBe(prompt)
+    fake.closePicker()
+    await scanning
+    expect(sensors.getState()).toMatchObject({ connection: 'disconnected', error: prompt })
   })
 
   test('a saved trainer the browser returns reconnects by itself', async () => {

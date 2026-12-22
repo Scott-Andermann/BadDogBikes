@@ -50,6 +50,8 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
   }
   const listeners = new Set<() => void>()
   let started = false
+  /** Counts the rider's changes of trainer, so a slower, older one gives way to the latest. */
+  let swap = 0
   let strap: { abort: AbortController; close?: () => Promise<void> } | null = null
 
   function set(change: Partial<SensorsState>) {
@@ -71,9 +73,14 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     }
   }
 
-  async function disconnectTrainer() {
+  async function letGoOfTrainer() {
     set({ trainer: null })
     await link?.disconnect()
+  }
+
+  function disconnectTrainer() {
+    swap++
+    return letGoOfTrainer()
   }
 
   async function disconnectStrap() {
@@ -131,8 +138,9 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     if (kind === 'heartRate') return connectStrap(device)
     // The old trainer is let go only now, so closing the picker costs nothing.
     if (state.trainer?.id === device.id && state.connection !== 'disconnected') return
-    await disconnectTrainer()
-    await connect(device, false)
+    const mine = ++swap
+    await letGoOfTrainer()
+    if (swap === mine) await connect(device, false)
   }
 
   return {
@@ -151,22 +159,27 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     start() {
       if (started || !link) return
       started = true
+      const asked = swap
       void memory.load().then(async (device) => {
-        if (!device || state.trainer || state.busy) return
+        const free = () => !state.trainer && !state.busy && swap === asked
+        if (!device || !free()) return
         // A browser forgets paired devices on reload unless it can hand them back.
         if (radio?.reacquire && !(await radio.reacquire(device.id))) {
-          if (!state.trainer && !state.busy)
-            set({ error: `Pair ${device.name} again to reconnect.` })
+          if (free()) set({ error: `Pair ${device.name} again to reconnect.` })
           return
         }
-        if (!state.trainer && !state.busy) void connect(device, true)
+        if (free()) void connect(device, true)
       })
     },
     /** Looking for a trainer lets go of the current one, since a connected trainer doesn't show up in a scan. */
     async scan(kind: SensorKind, options?: { all?: boolean }) {
       if (!radio || !link || state.busy) return
+      // A picker the rider closes leaves the panel as it was, so its message stays until a device is chosen.
+      if (radio.picker) {
+        set({ kind, busy: true, devices: [] })
+        return pick(kind, options?.all === true)
+      }
       set({ kind, busy: true, devices: [], error: null })
-      if (radio.picker) return pick(kind, options?.all === true)
       try {
         if (kind === 'trainer') await disconnectTrainer()
         const devices = await radio.scan(kind)
