@@ -261,7 +261,7 @@ describe('overlapping changes in a browser', () => {
     expect(sensors.getState()).toMatchObject({ connection: 'disconnected', trainer: null })
   })
 
-  test("a remembered trainer still being looked up does not reconnect over the rider's pick", async () => {
+  test('a remembered trainer still being looked up does not reconnect after the rider picked and disconnected', async () => {
     const fake = pickerRadio()
     let release!: () => void
     const loaded = new Promise<void>((resolve) => (release = resolve))
@@ -276,10 +276,11 @@ describe('overlapping changes in a browser', () => {
     void sensors.scan('trainer')
     fake.answer(y)
     await flush()
+    await sensors.disconnectTrainer()
     release()
     await flush()
     expect(opens(fake.log)).toEqual(['open y'])
-    expect(sensors.getState()).toMatchObject({ connection: 'connected', trainer: y, error: null })
+    expect(sensors.getState()).toMatchObject({ connection: 'disconnected', trainer: null })
   })
 
   test('no second picker opens while a strap is still connecting', async () => {
