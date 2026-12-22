@@ -14,13 +14,16 @@ import {
   type FieldTraits,
   type RaceState,
 } from './raceSim'
-import { fieldTraits, rivalRigs } from './rivalGear'
+import { fieldTraits, rivalLook, rivalRigs } from './rivalGear'
+import type { RivalId } from './tactics'
 import { standardRider, type RaceTraits } from './traits'
 import { trapCard } from '../app/trapCard'
 
 const rider = { ftp: 250, riderKg: 75 }
 const sizzle = routes.find((r) => r.id === 'route-sizzle')!
 const worst = raceTraits({ cornering: 0, braking: 0, cards: 0, aero: 0, drafting: 0, wake: 0 })
+/** Gear for whichever engine the seed draws. */
+const engines = (traits: RaceTraits): FieldTraits => ({ tread: traits, biscuit: traits })
 const run = (r: RaceState, seconds: number, effort: number): RaceState => {
   for (let i = 0; i < seconds * 10; i++) r = stepRace(r, 0.1, effort)
   return r
@@ -115,7 +118,7 @@ describe('the rest of a Race', () => {
   it('Drafting saves more for whoever has it', () => {
     expect(inLine({ rider: drafter }, false).dog).toBeCloseTo(0.36)
     expect(inLine({ rider: drafter }, true).rival).toBeCloseTo(0.3)
-    expect(inLine({ engine: drafter }, true).rival).toBeCloseTo(0.36)
+    expect(inLine(engines(drafter), true).rival).toBeCloseTo(0.36)
   })
 
   it('Slipstream never saves more than the cap', () => {
@@ -127,7 +130,7 @@ describe('the rest of a Race', () => {
     expect(inLine({ rider: small }, true).rival).toBeCloseTo(0.18)
     expect(inLine({ rider: small }, true, 'aero').rival).toBeCloseTo(0.09)
     expect(inLine({ rider: small }, false).dog).toBeCloseTo(0.3)
-    expect(inLine({ engine: small }, false).dog).toBeCloseTo(0.18)
+    expect(inLine(engines(small), false).dog).toBeCloseTo(0.18)
   })
 })
 
@@ -137,12 +140,10 @@ describe('rival gear', () => {
 
   it('starts level with a new rider, then adds a piece a Rank from tiers the rider can win', () => {
     const start = raceTraits(rigStats(newProfile().rig))
-    expect(fieldTraits(newProfile().rig, rivalRigs(1, 7))).toEqual({
-      rider: start,
-      attacker: start,
-      engine: start,
-      sitter: start,
-    })
+    const traits = fieldTraits(newProfile().rig, rivalRigs(1, 7))
+    for (const { id } of createRace(5000, 1, {}, 10).racers.slice(1))
+      expect(traits[id as RivalId]).toEqual(start)
+    expect(traits.rider).toEqual(start)
     for (const [rank, pieces, tier] of [
       [2, 1, 1],
       [4, 3, 1],
@@ -160,14 +161,22 @@ describe('rival gear', () => {
   it('suits how each one races, and works on real seeds', () => {
     for (const seed of [1, 1_797_000_000_000]) {
       const rigs = rivalRigs(20, seed)
-      expect(rigStats(rigs.attacker).aero).toBeGreaterThanOrEqual(9)
-      expect(rigStats(rigs.engine).cornering).toBeGreaterThanOrEqual(6)
-      expect(rigStats(rigs.sitter).drafting).toBeGreaterThanOrEqual(9)
+      expect(rigStats(rigs.sparky).aero).toBeGreaterThanOrEqual(9)
+      expect(rigStats(rigs.tread).cornering).toBeGreaterThanOrEqual(6)
+      expect(rigStats(rigs.moxie).drafting).toBeGreaterThanOrEqual(9)
     }
   })
 
+  it('lets the rider tell all nine rivals apart, whatever their gear', () => {
+    const rigs = rivalRigs(20, 7)
+    const looks = (Object.keys(rigs) as RivalId[]).map((id) => rivalLook(id, rigs[id]))
+    expect(looks).toHaveLength(9)
+    expect(new Set(looks.map((x) => x.dog)).size).toBe(9)
+    expect(new Set(looks.map((x) => x.tint)).size).toBe(9)
+  })
+
   it('makes a rival faster for the same watts, on the flat and on a Route', () => {
-    const aero = { engine: { ...standardRider, drag: 0.9 } }
+    const aero = engines({ ...standardRider, drag: 0.9 })
     const speed = (r: RaceState) => {
       const engine = r.racers.find((x) => x.style === 'engine')!
       const move = { kind: 'pull' as const, effort: 0.9, from: 0, least: 1e9, until: 1e9 }

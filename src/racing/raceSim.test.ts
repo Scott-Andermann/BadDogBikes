@@ -250,7 +250,7 @@ describe('whole Races', () => {
     expect(wins(alone)).toBeLessThanOrEqual(2)
     expect(wins(smart)).toBeGreaterThanOrEqual(8)
     expect(wins(smart)).toBeLessThanOrEqual(28)
-    expect(new Set(smart.map((l) => standings(l.race)[0]!.id))).toEqual(
+    expect(new Set(smart.map((l) => standings(l.race)[0]!.style ?? 'dog'))).toEqual(
       new Set(['dog', 'attacker', 'engine', 'sitter']),
     )
   })

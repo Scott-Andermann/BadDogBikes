@@ -307,7 +307,7 @@ export function applyRace(profile: Profile, race: RaceResult, rideDay: string): 
   const raceMinutes = race.seconds / 60
   const minutesRidden = race.warmupSeconds / 60 + raceMinutes
   const finishRep = raceMinutes * (tuning.challengeRepPerMinute + tuning.bossRepPerDepth / tuning.raceRepBenchmarkMinutes)
-  const placeMultiplier = tuning.racePlaceMultiplier[race.place - 1] ?? 0
+  const placeMultiplier = tuning.racePlaceMultiplier[Math.min(race.place, tuning.racePlaceMultiplier.length) - 1] ?? 0
   const { profile: next, earnings } = earn(profile, {
     records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
     raceRep: race.finished ? Math.round(finishRep * placeMultiplier) : 0,

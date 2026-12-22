@@ -30,10 +30,13 @@ public class RaceBridge : MonoBehaviour
             failed = true;
             Send(JsonUtility.ToJson(new Error { message = message }));
         };
+        RaceMessages.Outgoing += Send;
         if (!FindAnyObjectByType<RaceDirector>()) new GameObject("RaceDirector").AddComponent<RaceDirector>();
     }
 
     bool failed;
+
+    void OnDestroy() => RaceMessages.Outgoing -= Send;
 
     void Start() { if (!failed) Send($"{{\"v\":{RaceMessages.Version},\"type\":\"ready\"}}"); }
 

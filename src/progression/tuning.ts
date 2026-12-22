@@ -30,7 +30,7 @@ export const tuning = {
   bossRepPerDepth: 200,
   /** Second place matches an all-pass Ride with a Depth 1 Boss win at this duration. */
   raceRepBenchmarkMinutes: 45,
-  /** Race Rep relative to second place, in finishing order. */
+  /** Race Rep relative to second place, in finishing order. Every later place pays the same as the last one here. */
   racePlaceMultiplier: [1.5, 1, 0.625, 0.25],
   chainRepPerDay: 25,
   chainRepCap: 250,

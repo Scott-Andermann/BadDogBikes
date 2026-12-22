@@ -61,6 +61,7 @@ public class RaceDirector : MonoBehaviour
     Vector3 lastDogPos;
     bool snapCamera = true;
     string rigKey;
+    FrameMeter meter;
 
     void Awake()
     {
@@ -215,6 +216,7 @@ public class RaceDirector : MonoBehaviour
             frames.BeginRide();
             snapCamera = true;
         }
+        meter = rig.measure ? new FrameMeter() : null;
         var key = JsonUtility.ToJson(rig);
         if (key == rigKey) return;
         rigKey = key;
@@ -247,7 +249,7 @@ public class RaceDirector : MonoBehaviour
         if (i == 0 && f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters + lead) >= 0f)
             return RaceTrack.Offset(track.DogPose(f, lead), pack.Swing(0));
         var meters = spots[i].meters + lead;
-        return RaceTrack.Offset(track.Main.PoseAt(meters), pack.Side(i, meters));
+        return RaceTrack.Offset(track.RoadPose(meters), pack.Side(i, meters));
     }
 
     /// Stands rider `i` on its path, facing along it, and gives how sharply the path turns there.
@@ -273,7 +275,7 @@ public class RaceDirector : MonoBehaviour
         var meters = spots[i].meters;
         var shoulder = track.DogLane + track.OnRoad(-turn * track.WidthMeters);
         var side = Mathf.Lerp(pack.Side(i, meters), shoulder, share);
-        pose.position = RaceTrack.Offset(track.Main.PoseAt(meters), side).position;
+        pose.position = RaceTrack.Offset(track.RoadPose(meters), side).position;
         return pose;
     }
 
@@ -324,6 +326,7 @@ public class RaceDirector : MonoBehaviour
 
     void Update()
     {
+        if (meter != null && meter.Add(Time.unscaledDeltaTime) is { } report) RaceMessages.Post(report);
         if (!dog) return;
         var f = Current();
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;

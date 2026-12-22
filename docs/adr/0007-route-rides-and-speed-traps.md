@@ -31,7 +31,7 @@ While voice commands listen, iOS lets sound through in Silent Mode. The app then
 
 ## Racing on a Route
 
-A Race can be held on a Route. All four racers get its slopes and Speed Traps, weigh the same and share the rider's FTP, so equal effort is equal speed. NPCs ease off at the braking point, hold the target, and now and then brake late and spill. A rider in a Spill gives no Draft and riders can pass freely. NPCs choose moves with the tactics tuned on the flat Region tracks, by seeing distances and speeds scaled to those (`flatView`).
+A Race can be held on a Route. All racers get its slopes and Speed Traps, weigh the same and share the rider's FTP, so equal effort is equal speed. NPCs ease off at the braking point, hold the target, and now and then brake late and spill. A rider in a Spill gives no Draft and riders can pass freely. NPCs choose moves with the tactics tuned on the flat Region tracks, by seeing distances and speeds scaled to those (`flatView`).
 
 The first rider across the line wins. When the rider finishes, the Race is run on for everyone else to find their finish times. Cards change what watts are worth instead of setting a speed. A trainer is sent the slope of the road, up to 15%.
 
