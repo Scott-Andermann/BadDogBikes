@@ -60,6 +60,44 @@ Home and the Kennel show the Rig live through the same Unity player. The app sen
 
 `npx expo start --web`, then start a Ride. The app finds the build through `public/unity/race.json` and shows it in an iframe; without it, or if the build speaks an older protocol version, the app uses its 2D pictures. After a change to `src/race/protocol.ts`, run `BuildWebGL` again.
 
+`BuildWebGL` takes `-webCompression brotli|gzip|none` (default `brotli`) and `-webSize off` (skips the smaller-code setting). It sets its web-only options for the build and puts them back, so a later phone build from the same checkout is unaffected. The only trace is two entries keyed `WebGL` in `ProjectSettings.asset` (`il2cppCodeGeneration`, `managedStrippingLevel`), which no phone target reads; they are committed so a web build leaves `git status` clean. Rebuilding with the same settings gives the same file names. The first build after changing settings or Unity's cache state can differ (that is only a new release).
+
+### Download size (#96)
+
+What changed: Brotli with Unity's decompression fallback, files named by content hash, IL2CPP code generation "Optimize Size" for WebGL (raw `unity.wasm` 37.2 MB to 28.6 MB). Managed stripping is already High and engine code stripping already on, so there was no cut left there. No package or module was removed: a removal affects every platform and the engine already strips what the scene does not use.
+
+Measured 2026-12-22 in Chrome 159 headless (a fresh temporary profile for each run, DevTools protocol), on the M-series Mac that built it. Transfer is the bytes on the wire for everything under `/unity/`. Ready is the time from navigation start to the scene's `ready` message. "Slow" is a local server that limits all responses together to 1.25 MB/s (10 Mbit/s) with 40 ms before each response; its runs load the Unity frame in a bare same-origin page, because the app gives up on Unity after `readyTimeoutMs` (10 s), which a first visit on that link cannot meet.
+
+| Build | Transfer | Ready, unthrottled | Ready, slow |
+| --- | --- | --- | --- |
+| Before: no compression | 70.8 MB | 3.3 s | 60.1 s |
+| Gzip + fallback (+ smaller code) | 27.9 MB | 3.7 s | 26.3 s |
+| Gzip, host sends `Content-Encoding` | 27.9 MB | 3.3 s | 25.9 s |
+| **Brotli + fallback (chosen)** | **20.6 MB** | 3.8 s | 20.4 s |
+| Brotli, host sends `Content-Encoding` | 20.6 MB | 3.4 s | 20.0 s |
+
+Brotli is not slower than Gzip, so it is the choice; the fallback costs about 0.4 s unthrottled and nothing measurable on the slow link. The same numbers came from `npx expo start --web` (cold 20.6 MB, 3.9 s; 20.3 s slow) and from `npx expo export -p web` served statically. Files: loader 0.12 MB, framework 0.07 MB, `.wasm` 6.6 MB, `.data` 13.8 MB, all far under Cloudflare Pages' 25 MiB per file.
+
+Cache, measured on the static server and the dev server: a second visit makes no request for the Unity files (static: 482 bytes for `race.json` and `index.html`); a different release fetched only what changed (21.5 MB: new loader, `.wasm`, `.data`; the framework kept its name and was reused). On the dev server a second visit still downloads 6.7 MB, because it sends `no-store` for every file; `.data` is kept by Unity's own cache.
+
+### What each file needs from the host (for #99)
+
+Files are named by the hash of their content, so `index.html` is the only thing that points at a release.
+
+| File | `Cache-Control` | Notes |
+| --- | --- | --- |
+| `unity/index.html`, `unity/race.json` | `no-cache` (revalidate) | Never cache forever: they name the release. Answer `If-None-Match` and `If-Modified-Since` with 304. |
+| `unity/Build/<hash>.loader.js`, `.framework.js.unityweb`, `.wasm.unityweb`, `.data.unityweb` | `public, max-age=31536000, immutable` | Only these may be cached forever, because their name changes with their content. |
+| `.unityweb` files | none required | With no `Content-Encoding` Unity unpacks them in the page. If the host sends `Content-Encoding: br` (Brotli build) or `gzip` (Gzip build), the browser unpacks them and starts about 0.4 s faster; Unity checks the file for its marker, so both work from the same build. The header must match the compression, never both. `.wasm.unityweb` as `application/wasm`; the others `application/octet-stream`. |
+
+The loader asks the server again for a cached `.data` only if its name is not a 32-character hash; the template marks hashed names `immutable`. Unity's cache key is the URL and its version is the `.data` name, so loading a new release removes the old cached copy. The loader sends `If-Modified-Since` (or `If-None-Match` without `Last-Modified`) with `Cache-Control: no-cache`; a host that ignores conditional requests when it sees `no-cache` (Expo's dev server does) sends the whole file again.
+
+Other requirements, from reading the loader and template; not tested under a policy:
+
+- Unity stays on the app's own origin (`/unity/`). The app and the frame post to and accept messages from `window.location.origin` only, and check `source` and `origin` (`UnityLayer.web.tsx`, the template, `RaceHost.jslib`). Checked in Chrome: a message carrying the frame's window but a foreign origin is ignored; the frame embedded from another origin never reaches its embedder.
+- Content-Security-Policy: the template has an inline script whose text embeds the file names, so it changes per build (a hash or nonce has to be made at deploy, or the script moved to a file). The decompression fallback unpacks in a `blob:` Worker (`worker-src blob:`) and the player needs `'wasm-unsafe-eval'`. The iframe needs `frame-src 'self'`.
+- iOS and Android: an iOS export before and after this change differs only in generated IDs (`build-guid`, `level0` object IDs, entry order in `project.pbxproj`) and the player settings file was identical. Android has no module here; its settings are unchanged, and the only new keys are `WebGL`.
+
 ## App and scene versions
 
 To preview a Spill in the Mac player, add `-raceTrack route-sizzle -raceSpill spinout`. The other options are `fishtail`, `wipeout`, `flat`, and `chain`. Rebuild the Unity player to see the animations. Older version 2 players ignore the optional Spill fields.
