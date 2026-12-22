@@ -27,13 +27,19 @@ export type Checked = { ok: true; backup: Backup; preview: Preview } | { ok: fal
 
 const untouched = 'Your progress was not changed.'
 
+const tooBig: Checked = { ok: false, message: `That file is too big to be a Bad Dog Bikes backup. ${untouched} Choose the backup file you downloaded from Settings.` }
+
 export function checkBackup(content: string): Checked {
-  if (content.length > maxBackupBytes) return { ok: false, message: `That file is too big to be a Bad Dog Bikes backup. ${untouched} Choose the backup file you downloaded from Settings.` }
+  if (content.length > maxBackupBytes) return tooBig
   let data: unknown
   try {
     data = JSON.parse(content)
   } catch {
     return { ok: false, message: `That file is not a Bad Dog Bikes backup. ${untouched} Choose the .json file you downloaded from Settings.` }
+  }
+  const version = typeof data === 'object' && data !== null ? (data as { app?: unknown; version?: unknown }) : {}
+  if (version.app === marker && typeof version.version === 'number' && version.version > currentVersion) {
+    return { ok: false, message: `That backup was made by a newer version of Bad Dog Bikes. ${untouched} Update the app, then choose it again.` }
   }
   try {
     const backup = parseBackup(data, 'backup')
@@ -41,6 +47,16 @@ export function checkBackup(content: string): Checked {
   } catch (error) {
     if (!(error instanceof Invalid)) throw error
     return { ok: false, message: `That file is damaged or has been changed (${error.path}). ${untouched} Download a new backup and choose that one.` }
+  }
+}
+
+/** Looks at the size before reading a byte, so a huge file never gets into memory. */
+export async function checkBackupFile(file: { size: number; text(): Promise<string> }): Promise<Checked> {
+  if (file.size > maxBackupBytes) return tooBig
+  try {
+    return checkBackup(await file.text())
+  } catch {
+    return { ok: false, message: `That file could not be read. ${untouched} Choose it again.` }
   }
 }
 
