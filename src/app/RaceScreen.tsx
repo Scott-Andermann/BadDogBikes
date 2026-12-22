@@ -59,7 +59,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     const traits = fieldTraits(profile.rig, rivals.current)
     const race = course.route
       ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase)
-      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize, course.widthMeters)
+      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize, course.widthMeters, course.lapMeters)
     raceRef.current = { ...race, cardsEnabled: choice.cardsEnabled }
   }
   const startRef = useRef(startOf(choice.warmupSeconds))
@@ -297,7 +297,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, lateral: dog.lateral, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, lateral: x.lateral, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
+      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, lateral: dog.lateral, lapMeters: !course.route || course.route.loop ? course.lapMeters : undefined, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, lateral: x.lateral, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
 
       <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} pauseKey="Esc" />
 

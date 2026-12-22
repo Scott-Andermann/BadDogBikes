@@ -41,6 +41,31 @@ export type FileStep = {
   canRejoin: (speed: number) => boolean
 }
 
+export function roadGap(from: number, to: number, lap?: number): number {
+  const gap = to - from
+  return lap === undefined ? gap : gap - Math.round(gap / lap) * lap
+}
+
+function roadPositions(racers: Racer[], lap?: number): Map<Racer, number> {
+  const positions = new Map(
+    racers.map((x) => [x, lap ? x.meters - Math.floor(x.meters / lap) * lap : x.meters]),
+  )
+  if (!lap || racers.length < 2) return positions
+  const sorted = [...racers].sort((a, b) => positions.get(a)! - positions.get(b)!)
+  // Cut the loop in the largest empty space so the pack can be processed front to back.
+  let widest = positions.get(sorted[0]!)! + lap - positions.get(sorted.at(-1)!)!
+  let seam = 0
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = positions.get(sorted[i]!)! - positions.get(sorted[i - 1]!)!
+    if (gap > widest) {
+      widest = gap
+      seam = i
+    }
+  }
+  for (const rider of sorted.slice(0, seam)) positions.set(rider, positions.get(rider)! + lap)
+  return positions
+}
+
 /** Work front to back so a following rider can use the space the rider ahead actually leaves. */
 export function fileSteps(
   racers: Racer[],
@@ -48,8 +73,13 @@ export function fileSteps(
   width: number,
   dt: number,
   brakingAt: (rider: Racer) => number,
+  lap?: number,
 ) {
-  const order = [...racers].sort((a, b) => b.meters - a.meters || (a.id < b.id ? -1 : 1))
+  const positions = roadPositions(racers, lap)
+  const at = (rider: Racer) => positions.get(rider)!
+  const order = [...racers].sort(
+    (a, b) => at(b) - at(a) || b.meters - a.meters || (a.id < b.id ? -1 : 1),
+  )
   const moved = new Map<Racer, Racer>()
 
   const stepFor = (rider: Racer): FileStep => {
@@ -64,12 +94,15 @@ export function fileSteps(
       const next = nextOf(other)
       return other !== rider && other.finishedAt === null && !next.traps.spill
     })
-    const projected = (other: Racer) => moved.get(other)?.meters ?? other.meters + other.speed * dt
+    const projected = (other: Racer) => {
+      const next = moved.get(other)
+      return at(other) + (next ? next.meters - other.meters : other.speed * dt)
+    }
     const canEnter = (target: number, ahead = clearance) =>
       neighbors.every((other) => {
         const next = nextOf(other)
-        const gap = other.meters - rider.meters
-        const projectedGap = projected(other) - (rider.meters + rider.speed * dt)
+        const gap = at(other) - at(rider)
+        const projectedGap = projected(other) - (at(rider) + rider.speed * dt)
         return (
           !sharesSpace(target, next.lateral!) ||
           (gap >= ahead && projectedGap >= clearance) ||
@@ -79,7 +112,7 @@ export function fileSteps(
 
     return {
       canRejoin(speed) {
-        const meters = rider.meters + speed * dt
+        const meters = at(rider) + speed * dt
         return neighbors.every((other) => {
           const next = nextOf(other)
           return (
@@ -100,8 +133,8 @@ export function fileSteps(
           const nearbyAhead = neighbors.some(
             (other) =>
               !outsideFile(nextOf(other).lateral!) &&
-              other.meters >= rider.meters - drafting.wheel &&
-              other.meters < rider.meters + roomAhead,
+              at(other) >= at(rider) - drafting.wheel &&
+              at(other) < at(rider) + roomAhead,
           )
           return (closing || !nearbyAhead) && canEnter(own) ? own : current
         }
@@ -110,8 +143,7 @@ export function fileSteps(
           const outside = side * outsideOffset
           const otherOutside = neighbors.some(
             (other) =>
-              nextOf(other).lateral === -outside &&
-              Math.abs(other.meters - rider.meters) < roomAhead,
+              nextOf(other).lateral === -outside && Math.abs(at(other) - at(rider)) < roomAhead,
           )
           if (
             width >= passingWidth &&
@@ -134,7 +166,7 @@ export function fileSteps(
             !next.traps.spill &&
             (joining || sharesSpace(lateral, next.lateral!))
           ) {
-            end = Math.min(end, next.meters - drafting.wheel)
+            end = Math.min(end, rider.meters + projected(other) - at(rider) - drafting.wheel)
           }
         }
         return Math.min(speed, Math.max(0, (end - rider.meters) / dt))

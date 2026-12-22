@@ -7,6 +7,7 @@ import {
   brakePoint,
   brakedSpeed,
   judgeTraps,
+  speedBeforeBraking,
   startTraps,
   tumble,
   upcoming,
@@ -20,6 +21,7 @@ import {
   fileSteps,
   mergeLookahead,
   outsideFile,
+  roadGap,
   twoFileWidth,
   type FileStep,
 } from './raceFiles'
@@ -89,6 +91,7 @@ export type RaceState = {
   /** The Route being raced, or null on a Region track, which is flat and has no Speed Traps. */
   road: RaceRoad | null
   widthMeters?: number
+  lapMeters?: number
   /** Index 0 is always the rider. */
   racers: Racer[]
   cardsEnabled: boolean
@@ -181,6 +184,7 @@ export function createRace(
   traits: FieldTraits = {},
   fieldSize: number = raceTuning.fieldSize,
   widthMeters = 0,
+  lapMeters?: number,
 ): RaceState {
   const random = draws(seed)
   const twoWide = widthMeters >= twoFileWidth
@@ -212,7 +216,7 @@ export function createRace(
     t: 0,
     raceMeters,
     road: null,
-    ...(twoWide && { widthMeters }),
+    ...(twoWide && { widthMeters, lapMeters }),
     racers: [racer(null, 0), ...npcs],
     cardsEnabled: true,
     hand: [],
@@ -300,41 +304,36 @@ type Around = {
 }
 
 /** Who is around a rider. Someone in a Spill is off the line: no Draft, nothing to pass. Riders out in the wind don't count as a wheel until they are clear ahead. */
-function around(racers: Racer[], self: Racer): Around {
-  let ahead: Racer | null = null,
-    behind: Racer | null = null
+function around(racers: Racer[], self: Racer, lap?: number): Around {
+  let ahead: Racer | null = null
+  let behind: Racer | null = null
+  let gapAhead = Infinity
+  let gapBehind = Infinity
   for (const x of racers) {
     if (x === self || x.finishedAt !== null || x.traps.spill) continue
     if (self.lateral !== undefined && x.lateral !== self.lateral) continue
-    const gap = x.meters - self.meters
+    const gap = roadGap(self.meters, x.meters, lap)
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
       if ((x.wide || self.wide) && gap < drafting.wheel * 0.6) continue
       if (x.move.kind === 'swap' && x.wide) continue
-      if (!ahead || x.meters < ahead.meters) ahead = x
-    } else if (!behind || x.meters > behind.meters) behind = x
+      if (gap < gapAhead) {
+        ahead = x
+        gapAhead = gap
+      }
+    } else if (-gap < gapBehind) {
+      behind = x
+      gapBehind = -gap
+    }
   }
-  const wheels = ahead
-    ? 1 +
-      (racers.some(
-        (x) =>
-          x !== ahead &&
-          x !== self &&
-          !x.wide &&
-          (self.lateral === undefined || x.lateral === self.lateral) &&
-          !x.traps.spill &&
-          x.meters > ahead!.meters &&
-          x.meters - ahead!.meters < drafting.wheel * 1.6,
-      )
-        ? 1
-        : 0)
-    : 0
-  return {
-    ahead,
-    gap: ahead ? ahead.meters - self.meters : Infinity,
-    behind,
-    gapBehind: behind ? self.meters - behind.meters : Infinity,
-    wheels,
-  }
+  const secondWheel =
+    ahead &&
+    racers.some((x) => {
+      if (x === ahead || x === self || x.wide || x.traps.spill) return false
+      if (self.lateral !== undefined && x.lateral !== self.lateral) return false
+      const gap = roadGap(ahead.meters, x.meters, lap)
+      return gap > 0 && gap < drafting.wheel * 1.6
+    })
+  return { ahead, gap: gapAhead, behind, gapBehind, wheels: ahead ? (secondWheel ? 2 : 1) : 0 }
 }
 
 function stoppedDog(ahead: Racer | null): boolean {
@@ -475,8 +474,10 @@ function stepOnRoad({
     routeTuning.maxKmh / 3.6,
     brakedSpeed({ ...me, power: used * road.ftp }, free, slope, dt),
   )
+  const limited = lateral === undefined ? speed : file!.limit(lateral, speed)
+  const pace = lateral && trap ? speedBeforeBraking(me, trap, limited, dt) : limited
   return {
-    ...enter(lateral === undefined ? speed : file!.limit(lateral, speed), x.traps),
+    ...enter(pace, x.traps),
     effort: used,
     draft: wide || changedFiles ? 0 : saving,
     wide,
@@ -501,8 +502,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   const toy = activeCard(r, 'squeaky-toy'),
     autopilot = activeCard(r, 'autopilot')
 
+  const route = r.road?.layout
+  const lap =
+    r.widthMeters === undefined ? undefined : route?.loop ? route.lengthMeters : r.lapMeters
   const ride = (x: Racer, file?: FileStep): Racer => {
-    const near = around(r.racers, x)
+    const near = around(r.racers, x, lap)
     const isDog = x.style === null
 
     if (x.finishedAt !== null) {
@@ -666,13 +670,20 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   }
   const racers =
     r.widthMeters !== undefined
-      ? fileSteps(r.racers, r.road?.layout, r.widthMeters, dt, (x) => {
-          const rider = trapRider(r, x)
-          const trap = rider && upcoming(rider)
-          if (!rider || !trap) return Infinity
-          if (x.traps.brakingSince !== null) return x.meters
-          return x.speed * 3.6 > trap.targetKmh ? brakePoint(rider, trap) : Infinity
-        })(ride)
+      ? fileSteps(
+          r.racers,
+          route,
+          r.widthMeters,
+          dt,
+          (x) => {
+            const rider = trapRider(r, x)
+            const trap = rider && upcoming(rider)
+            if (!rider || !trap) return Infinity
+            if (x.traps.brakingSince !== null) return x.meters
+            return x.speed * 3.6 > trap.targetKmh ? brakePoint(rider, trap) : Infinity
+          },
+          lap,
+        )(ride)
       : r.racers.map((x) => ride(x))
 
   const earned =

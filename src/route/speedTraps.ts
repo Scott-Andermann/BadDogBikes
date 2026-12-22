@@ -118,6 +118,28 @@ export function brakePoint(s: TrapRider, trap: SpeedTrap): number {
 /** Over the target, beyond rounding. */
 const tooFast = (s: TrapRider, trap: SpeedTrap): boolean => s.speed * 3.6 > trap.targetKmh + 0.05
 
+const needsBrake = (s: TrapRider, trap: SpeedTrap): boolean =>
+  tooFast(s, trap) && s.meters >= brakePoint(s, trap)
+
+/** Keep enough room to finish a merge before entering the braking approach. */
+export function speedBeforeBraking(
+  s: TrapRider,
+  trap: SpeedTrap,
+  speed: number,
+  dt: number,
+): number {
+  const entering = (v: number) => needsBrake({ ...s, speed: v, meters: s.meters + v * dt }, trap)
+  if (!entering(speed)) return speed
+  let low = trap.targetKmh / 3.6
+  let high = speed
+  for (let i = 0; i < 10; i++) {
+    const mid = (low + high) / 2
+    if (entering(mid)) high = mid
+    else low = mid
+  }
+  return low
+}
+
 /** Fast enough for a Spill. Cues use this, so they don't flicker while a rider pedals to hold the target. */
 const wouldBust = (s: TrapRider, trap: SpeedTrap): boolean =>
   s.speed * 3.6 > trap.targetKmh + t.toleranceKmh
@@ -185,7 +207,7 @@ export function judgeTraps<S extends TrapRider>(s: S): S {
       continue
     }
     if (spill) break
-    if (tooFast(s, trap) && s.meters >= brakePoint(s, trap)) brakingSince ??= s.seconds
+    if (needsBrake(s, trap)) brakingSince ??= s.seconds
     if (brakingSince !== null && !tooFast(s, trap)) slowed = true
     if (brakingSince !== null && waits(s)) {
       if (easing(s)) easedSince ??= s.seconds

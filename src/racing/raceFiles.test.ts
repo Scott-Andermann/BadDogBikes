@@ -269,3 +269,50 @@ test('two riders recovering from Spills in the same tick rejoin with wheel clear
   expect(next.racers[0]!.traps.spill).toBeFalsy()
   expect(next.racers[1]!.traps.spill).toBeTruthy()
 })
+
+test('riders caught abreast at the braking point ease up to merge before braking', () => {
+  const layout = {
+    id: 'test',
+    name: 'Test',
+    widthMeters: 12,
+    lengthMeters: 450,
+    climbMeters: 0,
+    stepMeters: 450,
+    slopes: [0],
+    traps: [{ id: 'bend', brakeMeters: 275, cornerMeters: 300, exitMeters: 350, targetKmh: 30 }],
+  }
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  race.racers = race.racers.map((x, i) => ({ ...x, meters: i < 2 ? 146.822222 : 116, speed: 17 }))
+  for (let i = 0; i < 200; i++) {
+    race = stepRace(race, 0.1, 2, 90)
+    const dog = race.racers[0]!
+    if (dog.traps.brakingSince !== null) {
+      expect(dog.lateral).toBe(0)
+      return
+    }
+  }
+  throw new Error('The Dog failed to merge and resume riding into the Speed Trap')
+})
+
+test('riders on different laps keep clearance when sharing the same physical file', () => {
+  const layout = routeById('route-crit')!
+  const race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, 7)
+  const lap = layout.lengthMeters
+  const [dog, rival] = race.racers
+  race.racers[0] = {
+    ...dog!,
+    meters: lap + 100,
+    speed: 6,
+    lateral: 0,
+    traps: { ...dog!.traps, next: layout.traps.length, brakingSince: 0 },
+  }
+  race.racers[1] = {
+    ...rival!,
+    meters: 96.5,
+    speed: 13,
+    lateral: 0,
+    traps: { ...rival!.traps, brakingSince: 0 },
+  }
+  const next = stepRace(race, 0.1, 0.7, 90)
+  expect(next.racers[0]!.meters - lap - next.racers[1]!.meters).toBeGreaterThanOrEqual(3.39)
+})
