@@ -1,6 +1,8 @@
 // The rider's trainer and heart rate strap. They stay connected between rides and while screens change.
 import type { TrainerConnectionState, TrainerDevice } from '../core/trainer-link'
+import type { BluetoothIssue, BluetoothWatch } from './bluetooth-support'
 import {
+  BluetoothUnavailableError,
   createBluetoothTrainer,
   PickerClosedError,
   type BluetoothTrainer,
@@ -24,6 +26,8 @@ export type SensorsState = {
   kind: SensorKind
   busy: boolean
   error: string | null
+  /** Web only: why Bluetooth cannot be used, until it can. */
+  issue: BluetoothIssue | null
 }
 
 export type Sensors = ReturnType<typeof createSensors>
@@ -36,8 +40,8 @@ type Memory = {
 const text = (reason: unknown, fallback: string) =>
   reason instanceof Error ? reason.message : fallback
 
-/** `radio` is null where the app has no Bluetooth, such as on the web. */
-export function createSensors(radio: TrainerRadio | null, memory: Memory) {
+/** `radio` is null where the app has no Bluetooth, such as a browser without Web Bluetooth. */
+export function createSensors(radio: TrainerRadio | null, memory: Memory, watch?: BluetoothWatch) {
   const link = radio && createBluetoothTrainer(radio)
   let state: SensorsState = {
     connection: 'disconnected',
@@ -47,6 +51,7 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     kind: 'trainer',
     busy: false,
     error: null,
+    issue: null,
   }
   const listeners = new Set<() => void>()
   let started = false
@@ -58,6 +63,16 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     state = { ...state, ...change }
     listeners.forEach((listener) => listener())
   }
+
+  // What the page can tell, and what a failed picker found out, which says more.
+  let watched: BluetoothIssue | null = null
+  let picked: 'off' | 'blocked' | null = null
+  const report = () => set({ issue: picked ?? watched })
+  watch?.((issue) => {
+    watched = issue
+    if (issue === null) picked = null
+    report()
+  })
 
   link?.subscribeConnectionState((connection) => set({ connection, error: link.getError() }))
 
@@ -128,8 +143,14 @@ export function createSensors(radio: TrainerRadio | null, memory: Memory) {
     try {
       // Straight from the tap: the picker only opens before anything has been awaited.
       device = (await radio!.scan(kind, undefined, { all }))[0]
+      picked = null
+      report()
     } catch (reason) {
-      if (!(reason instanceof PickerClosedError))
+      // A picker that could not open says why; one that opened shows Bluetooth works.
+      picked = reason instanceof BluetoothUnavailableError ? reason.reason : null
+      report()
+      if (reason instanceof BluetoothUnavailableError) set({ error: null })
+      else if (!(reason instanceof PickerClosedError))
         set({ error: text(reason, 'Bluetooth scan failed.') })
     } finally {
       set({ busy: false })

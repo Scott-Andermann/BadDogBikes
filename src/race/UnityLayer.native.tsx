@@ -4,7 +4,7 @@ import UnityView from '@azesmway/react-native-unity'
 import type { UnityLayerProps } from './UnityLayer.types'
 
 /** The embedded Unity player. Mounted once for the app session and never unloaded (Unity can't restart on iOS). */
-export function UnityLayer({ rect, onMessage, registerSend }: UnityLayerProps) {
+export function UnityLayer({ rect, attempt, onMessage, registerSend }: UnityLayerProps) {
   const unity = useRef<UnityView>(null)
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export function UnityLayer({ rect, onMessage, registerSend }: UnityLayerProps) {
         androidKeepPlayerMounted
         fullScreen={false}
         style={{ position: 'absolute', left: box.x, top: box.y, width: box.width, height: box.height }}
-        onUnityMessage={(e: { nativeEvent: { message: string } }) => onMessage(e.nativeEvent.message)}
+        onUnityMessage={(e: { nativeEvent: { message: string } }) => onMessage(e.nativeEvent.message, attempt)}
       />
     </View>
   )

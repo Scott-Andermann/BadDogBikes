@@ -14,6 +14,9 @@ import {
 } from './gatt'
 import { UnsupportedTrainerError, type TrainerRadio } from './trainer'
 
+/** Only a browser has reasons of its own to lack Bluetooth; the apps report theirs from a scan. */
+export const watchBluetooth = undefined
+
 let manager: BleManager | undefined
 
 async function poweredRadio() {

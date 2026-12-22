@@ -18,7 +18,7 @@ import { createRouteTrainer } from '../route/routeTrainer'
 import { nearTrap, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { routeBestKey, type Profile, type RouteResult, type TrapSoundSettings } from './profile'
-import { Banner, Chip, DataRow, Pad, Sheet, glass, type Cell } from './RideHud'
+import { Banner, Chip, DataRow, Pad, Sheet, glass, type Cell, webKey } from './RideHud'
 import { driveRideClock } from './rideClock'
 import { demoStep, demoTick } from './routeDemo'
 import { formatKm, formatTime, routeProfile } from './routeFormat'
@@ -215,7 +215,7 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
           <Pressable accessibilityRole="button" accessibilityState={{ selected: fast }} accessibilityLabel={fast ? 'Demo speed ×5 on' : 'Demo speed ×5 off'} onPress={() => setFast(!fast)}
             style={{ width: 76, borderRadius: 16, backgroundColor: fast ? color.warning : glass, borderWidth: 2, borderColor: color.warning, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: fast ? color.onPrimary : color.warning, fontSize: 22, fontWeight: '900' }}>{slowed ? '×1' : '×5'}</Text>
-            <Text style={{ color: fast ? color.onPrimary : color.secondary, fontSize: 12, fontWeight: '600' }}>{slowed ? 'trap' : fast ? 'on · F' : 'F'}</Text>
+            <Text style={{ color: fast ? color.onPrimary : color.secondary, fontSize: 12, fontWeight: '600' }}>{slowed ? `trap${webKey('F')}` : fast ? 'on · F' : 'F'}</Text>
           </Pressable>
         </View>}
       </View>}

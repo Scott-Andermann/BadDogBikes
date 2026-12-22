@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Image, PanResponder, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
+import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
 import { color, radius, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { upgrade, type Upgrade, type UpgradeId } from '../game/upgrades'
@@ -11,16 +11,20 @@ type Props = {
   selected: boolean
   side?: number
   narrow?: boolean
+  /** The number key that picks this card, shown on web. */
+  hotkey?: number
   onPress: () => void
 }
 
-export function UpgradeCard({ upgrade, artwork, copies, selected, side = 0, narrow, onPress }: Props) {
+export function UpgradeCard({ upgrade, artwork, copies, selected, side = 0, narrow, hotkey, onPress }: Props) {
   const covered = narrow ? 24 : 37 // how much of a side card the next one hides
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected }}
       accessibilityLabel={`${upgrade.name}: ${upgrade.text(copies)}`} onPress={onPress}
       style={({ pressed }) => [s.card, selected && s.selected, pressed && { borderColor: color.pressed }]}>
       <Image source={artwork} accessible={false} style={s.art} />
+      {/* On the outer corner, which the next card does not cover. */}
+      {hotkey !== undefined && <Text style={[s.key, side > 0 ? { right: 6 } : { left: 6 }]}>{hotkey}</Text>}
       <View style={[s.plate, { paddingLeft: side > 0 ? covered : 0, paddingRight: side < 0 ? covered : 0 }]}>
         <Text style={[s.name, side !== 0 && { fontSize: 14 }, narrow && s.narrowName]}>{upgrade.name}</Text>
       </View>
@@ -61,7 +65,7 @@ export function UpgradeHand({ offer, owned, preview, choice, seconds, onPick }: 
               transform: [{ rotate: `${four ? (i - 1.5) * 5 : side * 12}deg` }],
             }, four && s.narrow]}>
               <UpgradeCard upgrade={option} artwork={upgradeArt[id]} copies={copies(id)}
-                side={side} narrow={four} selected={choice === id} onPress={() => onPick(i)} />
+                side={side} narrow={four} selected={choice === id} hotkey={Platform.OS === 'web' ? i + 1 : undefined} onPress={() => onPick(i)} />
             </View>
           )
         })}
@@ -84,6 +88,10 @@ const s = StyleSheet.create({
     borderColor: color.outline, backgroundColor: color.background,
   },
   selected: { borderColor: color.primary },
+  key: {
+    position: 'absolute', top: 6, minWidth: 18, textAlign: 'center', borderRadius: 4, overflow: 'hidden',
+    backgroundColor: color.background, color: color.secondary, fontSize: 12, fontWeight: '700',
+  },
   art: { width: '100%', height: 116, borderRadius: 6, backgroundColor: color.raised, resizeMode: 'contain' },
   plate: { minHeight: 38, justifyContent: 'center', borderTopWidth: 2, borderColor: color.primary, marginTop: 3 },
   name: { fontWeight: '900', fontSize: 16, lineHeight: 18, letterSpacing: -0.4, textAlign: 'center', color: color.text },

@@ -9,7 +9,7 @@ import { HomeScreen } from './src/app/HomeScreen'
 import { RideSetupScreen } from './src/app/RideSetupScreen'
 import { ConnectScreen } from './src/app/ConnectScreen'
 import { SettingsScreen, type DemoOptions } from './src/app/SettingsScreen'
-import { createTrainerRadio } from './src/ble/radio'
+import { createTrainerRadio, watchBluetooth } from './src/ble/radio'
 import { createSensors, type PairedTrainer } from './src/ble/sensors'
 import { KennelScreen } from './src/app/KennelScreen'
 import { RampSummaryScreen } from './src/app/RampSummaryScreen'
@@ -55,7 +55,7 @@ type Screen =
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
-  const [sensors] = useState(() => createSensors(createTrainerRadio(), { load: loadRememberedTrainer, save: rememberTrainer }))
+  const [sensors] = useState(() => createSensors(createTrainerRadio(), { load: loadRememberedTrainer, save: rememberTrainer }, watchBluetooth))
   const [demo, setDemo] = useState<DemoOptions>({ short: true, rider: 'pads', fastRace: false })
   const pendingRideSaves = useRef(Promise.resolve())
   /** The key of the Route Ride already reported, so one Ride is only ever settled once. */

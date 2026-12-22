@@ -175,7 +175,7 @@ export function RampTestScreen({ profile, trainer, onFinish }: { profile: Profil
               <P dim style={{ fontSize: 14 }}>
                 The ramp starts at {ramp.startWatts} W and adds {ramp.stepWatts} W every minute. {trainer
                   ? 'The road is flat until then, so ride and shift as you like. In the ramp the trainer sets the load: keep your cadence steady and don’t shift. When you can’t hold on, stop pedaling: the load drops, and your best minute sets your FTP.'
-                  : `Hold PEDAL to keep up. This is a demo, so a minute takes ${ramp.stepSeconds / demoPace.ramp} s and your FTP stays as it is.`}
+                  : `Hold PEDAL${Platform.OS === 'web' ? ' (Space)' : ''} to keep up. This is a demo, so a minute takes ${ramp.stepSeconds / demoPace.ramp} s and your FTP stays as it is.`}
               </P>
             </>
           ) : (
