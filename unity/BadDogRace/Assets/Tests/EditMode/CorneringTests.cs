@@ -9,7 +9,7 @@ public class CorneringTests
     static Pack.Spot At(float meters, bool wide = false) => new Pack.Spot { meters = meters, wide = wide, present = true };
 
     static Vector3 Point(RaceTrack track, Pack pack, int rider, float m) =>
-        RaceTrack.Offset(track.Main.PoseAt(m), pack.Side(rider, m)).position;
+        RaceTrack.Offset(track.RoadPose(m), pack.Side(rider, m)).position;
 
     static Pack Alone(RaceTrack track)
     {
@@ -155,5 +155,50 @@ public class CorneringTests
                 pack.Step(new[] { At(m), At(m + gap) }, false, 0f, snap: true);
                 Assert.That(pack.Side(0, m) - pack.Side(1, m + gap), Is.GreaterThan(bike), $"at {m} m, {gap} m apart");
             }
+    }
+
+    static Pack.Spot[] TenInLine(float dog, float gap) => Enumerable.Range(0, 10).Select(i => At(dog - i * gap)).ToArray();
+
+    [TestCase("furnace")]
+    [TestCase("route-hairpin-hill")]
+    [TestCase("route-crit")]
+    public void OnTheGrid_TenRidersEachHaveTheirOwnPlace(string name)
+    {
+        var track = Track(name);
+        var pack = new Pack(track, 10);
+        var spots = TenInLine(0f, 3.4f);
+        pack.Step(spots, true, 0f, snap: true);
+        var places = spots.Select((s, i) => Point(track, pack, i, s.meters)).ToArray();
+        for (var i = 1; i < 10; i++)
+            Assert.That(Vector3.Distance(places[i], places[i - 1]), Is.InRange(2.5f, 5f), $"rider {i} and the one ahead");
+    }
+
+    [TestCase("furnace")]
+    [TestCase("route-crit")]
+    public void InALine_TenRidersFollowOnePathAndStayOnTheRoad(string name)
+    {
+        var track = Track(name);
+        var pack = new Pack(track, 10);
+        var edge = track.WidthMeters / 2f;
+        for (var m = 100f; m < 700f; m += 1.4f)
+        {
+            var spots = TenInLine(m, 3.4f);
+            pack.Step(spots, true, 0.1f, snap: m == 100f);
+            for (var i = 0; i < 10; i++) Assert.That(Mathf.Abs(pack.Side(i, spots[i].meters)), Is.LessThan(edge), $"rider {i} at {m}");
+            // Everyone behind the Dog rides the same path, so the line doesn't zigzag.
+            for (var i = 3; i < 10; i++) Assert.AreEqual(pack.Side(2, m), pack.Side(i, m), 0.02f, $"rider {i} at {m}");
+        }
+    }
+
+    [Test]
+    public void FrameMeter_ReportsOnceASecondAndStartsOver()
+    {
+        var meter = new FrameMeter();
+        for (var i = 0; i < 57; i++) Assert.IsNull(meter.Add(0.016f));
+        Assert.IsNull(meter.Add(0.025f));
+        var report = meter.Add(0.07f);
+        StringAssert.Contains("\"type\":\"perf\"", report);
+        StringAssert.Contains("\"frames\":59,\"late\":2,\"slow\":1", report);
+        Assert.IsNull(meter.Add(0.016f), "the next second starts empty");
     }
 }

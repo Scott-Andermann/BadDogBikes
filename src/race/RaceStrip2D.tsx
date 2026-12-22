@@ -24,8 +24,9 @@ export function RaceStrip2D({ width, dog, rivals, boosted, window, finishLeadMet
     const left = hasFinish ? dogLeft + (d - dog) * 8 : window ? ((d - dog) / window + 1) * (room / 2) : (d / span) * room
     return Math.max(0, Math.min(room, left))
   }
-  // Everyone rides on the waterfront road, the Dog nearest.
-  const lane = (i: number) => `${62 - (rivals.length - i) * 4}%` as const
+  // Everyone rides on the waterfront road, the Dog nearest. A big field rides closer together, to stay on it.
+  const spacing = Math.min(4, 12 / Math.max(1, rivals.length))
+  const lane = (i: number) => `${62 - (rivals.length - i) * spacing}%` as const
   return (
     <View style={{ flex: 1, backgroundColor: '#120A1C', justifyContent: 'center' }}>
       <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.5 }} resizeMode="cover" />

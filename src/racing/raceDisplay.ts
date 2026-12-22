@@ -26,6 +26,25 @@ export function callout(r: RaceState, seconds = 4): string | null {
   return news ? `${news.name} ${shout[news.move.kind]}` : null
 }
 
+/** Rows on the leaderboard during a Race. The summary lists everyone. */
+const leaderboardRows = 5
+
+/** The leader, then the rider with those nearest, two ahead where there are any. `order` is in race order. */
+export function leaderboard<T extends { id: string }>(
+  order: readonly T[],
+  id: string,
+): { place: number; racer: T }[] {
+  const all = order.map((racer, i) => ({ place: i + 1, racer }))
+  const at = order.findIndex((x) => x.id === id)
+  const near = leaderboardRows - 1
+  const from = Math.max(1, Math.min(at - 2, order.length - near))
+  return [...all.slice(0, 1), ...all.slice(from, from + near)]
+}
+
+const counts = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+/** The rivals in a field of `fieldSize` riders, as words. */
+export const rivalCount = (fieldSize: number): string => `${counts[fieldSize - 1]} rivals`
+
 export const clock = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 export const ordinal = (n: number): string =>

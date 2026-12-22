@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Image, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native'
 import { color, displayFont, radius, space } from '../design/theme'
 import { clock } from '../racing/raceDisplay'
+import { raceTuning } from '../racing/raceSim'
 import { raceStart, warmupDuration } from '../racing/raceStart'
 import { raceCourse, raceCourses, raceLaps, raceMinutes } from './raceCourse'
 import { formatKm } from './routeFormat'
@@ -9,8 +10,9 @@ import { TrackRibbon } from './TrackRibbon'
 import { ScreenHeader, Step, Toggle } from './ui'
 import { Wheel } from './Wheel'
 import type { RaceTrackId } from '../race/protocol'
+import { raceLab } from '../race/raceMeter'
 
-export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number; cardsEnabled: boolean }
+export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number; cardsEnabled: boolean; fieldSize: number; /** Fixed in the test mode, to ride the same Race again. */ seed?: number }
 export type RaceChoice = RacePick & { voice: boolean; clock: 1 | 3; onTrainer: boolean }
 
 /** Picks a course, a number of laps and a warm-up. A Race is never set by time. */
@@ -64,6 +66,16 @@ export function RaceSetup({ rider, pick, onPick, onBack, onStart }: {
               }} onStep={(by) => setWarmup(Math.max(0, Math.min(raceStart.mostWarmupSeconds, pick.warmupSeconds + by * raceStart.warmupStepSeconds)))} />
           </View>
           <Toggle label="Race cards" note="Earn power-ups by riding above FTP." on={pick.cardsEnabled} onPress={() => onPick({ ...pick, cardsEnabled: !pick.cardsEnabled })} />
+          {raceLab && (
+            <View style={row}>
+              <Stepper value={String(pick.fieldSize)} label="Riders" inputMode="numeric" editable={false} onEdit={() => {}}
+                less="Fewer riders" more="More riders" least={pick.fieldSize <= raceTuning.leastField} most={pick.fieldSize >= raceTuning.mostField}
+                onStep={(by) => onPick({ ...pick, fieldSize: pick.fieldSize + by })} />
+              <Stepper value={pick.seed === undefined ? 'Any' : `#${pick.seed}`} label="Seed" inputMode="numeric" editable={false} onEdit={() => {}}
+                less="Lower seed" more="Higher seed" least={pick.seed === undefined} most={false}
+                onStep={(by) => onPick({ ...pick, seed: ((pick.seed ?? 0) + by) || undefined })} />
+            </View>
+          )}
           <Pressable accessibilityRole="button" accessibilityLabel={`Race, ${formatKm(course.lapMeters * laps)}, about ${minutes} minutes`} onPress={onStart}
             style={({ pressed }) => ({ minHeight: 64, borderRadius: radius.panel, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? color.pressed : color.primary })}>
             <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 23 }}>Race</Text>

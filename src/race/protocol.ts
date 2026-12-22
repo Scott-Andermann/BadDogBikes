@@ -7,6 +7,7 @@ import type { RouteState } from '../route/routeSim'
 import type { SpillKind } from '../route/spill'
 import { trapSigns, type TrapSign, type TrapState } from '../route/speedTraps'
 import type { TrackId } from './layouts'
+import type { FrameWindow } from './raceMeter'
 
 export type RacePhase = 'warmup' | 'challenge' | 'recovery' | 'cooldown' | 'race'
 export type RivalRig = { dog: string; bike: string; head: string | null; tint: string }
@@ -28,6 +29,8 @@ export type RigMsg = {
   trail: RigPart
   /** Everyone else on the road, in the same order as each frame's rivals. */
   rivals: { dog: RigPart; bike: RigPart; head: RigPart; tint: string }[]
+  /** Asks Unity to report its frame times, in the Race test mode. */
+  measure?: true
   /** Share of the posted corner speeds the rider is allowed, for the numbers on the Speed Trap banners. */
   corner: number
 }
@@ -90,7 +93,7 @@ export type StageMsg = {
 }
 
 export type ToUnity = RigMsg | FrameMsg | StageMsg
-export type FromUnity = { type: 'ready' } | { type: 'mismatch' } | { type: 'error'; message: string }
+export type FromUnity = { type: 'ready' } | { type: 'mismatch' } | { type: 'error'; message: string } | ({ type: 'perf' } & FrameWindow)
 
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
@@ -143,6 +146,7 @@ export function decode(raw: string): FromUnity | null {
     if (m.v !== 2) return { type: 'mismatch' }
     if (m.type === 'ready') return { type: 'ready' }
     if (m.type === 'error') return { type: 'error', message: String(m.message ?? '') }
+    if (m.type === 'perf') return { type: 'perf', frames: m.frames, seconds: m.seconds, late: m.late, slow: m.slow, worstMs: m.worstMs }
     return null
   } catch {
     return null

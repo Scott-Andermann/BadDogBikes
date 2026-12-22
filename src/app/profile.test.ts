@@ -258,6 +258,8 @@ describe('Rep across Regions', () => {
     expect(rep(1).raceRep).toBeGreaterThan(rep(2).raceRep)
     expect(rep(3).raceRep).toBeLessThan(rep(2).raceRep)
     expect(rep(4).raceRep).toBeLessThan(rep(3).raceRep)
+    // A bigger field never turns a finish into nothing.
+    for (const place of [5, 10]) expect(rep(place).raceRep).toBe(rep(4).raceRep)
   })
 
   it('the same minutes with every Challenge passed pay the same everywhere, Boss won or not', () => {

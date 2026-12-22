@@ -4,14 +4,21 @@ import { tierForRank } from '../progression/club'
 import { raceTraits, rigStats, type Rig } from '../progression/rig'
 import type { RivalRig } from '../race/protocol'
 import type { FieldTraits } from './raceSim'
-import type { Style } from './tactics'
+import { field, type RivalId, type RivalProfile, type Style } from './tactics'
 
-const looks: Record<Style, { dog: string; bike: string; tint: string }> = {
-  attacker: { dog: 'terrier', bike: 'paper-fixie', tint: '#FF786A' },
-  engine: { dog: 'greyhound', bike: 'alley-cruiser', tint: '#F2CB68' },
-  sitter: { dog: 'greyhound', bike: 'coral-bmx', tint: '#AC8AFF' },
+/** Each rival has a Dog and a color of its own. The bike is what it rides before it has earned gear. */
+const looks: Record<RivalId, { dog: string; bike: string; tint: string }> = {
+  sparky: { dog: 'terrier', bike: 'paper-fixie', tint: '#FF786A' },
+  rocket: { dog: 'whippet', bike: 'paper-fixie', tint: '#FF9F2E' },
+  pepper: { dog: 'shiba', bike: 'paper-fixie', tint: '#FF7AC6' },
+  tread: { dog: 'greyhound', bike: 'alley-cruiser', tint: '#F2E05A' },
+  biscuit: { dog: 'husky', bike: 'alley-cruiser', tint: '#D9AE84' },
+  diesel: { dog: 'bulldog', bike: 'alley-cruiser', tint: '#5FD08A' },
+  moxie: { dog: 'border-collie', bike: 'coral-bmx', tint: '#AC8AFF' },
+  nova: { dog: 'dalmatian', bike: 'coral-bmx', tint: '#5CB6FF' },
+  ziggy: { dog: 'corgi', bike: 'coral-bmx', tint: '#B4E83C' },
 }
-export const npcTint = (style: Style): string => looks[style].tint
+export const npcTint = (id: RivalId): string => looks[id].tint
 
 /** What each style looks for in gear. NPCs play no cards, so Cards is worth nothing to them. */
 const wants: Record<Style, Partial<Record<Stat, number>>> = {
@@ -19,7 +26,8 @@ const wants: Record<Style, Partial<Record<Stat, number>>> = {
   engine: { aero: 2, cornering: 2, braking: 1 },
   sitter: { drafting: 3, cornering: 1, braking: 1 },
 }
-const styleNames: Style[] = ['attacker', 'engine', 'sitter']
+/** The first of each style, then the second, then the third, so a style's rivals don't all wear the same. */
+const rivals = [0, 1, 2].flatMap((turn) => Object.values(field).map((all) => all[turn]!))
 
 /** The best item for a style in a slot, up to a tier. `turn` picks between the best two, so a field isn't always the same. */
 function pick(style: Style, slot: GearSlot, tier: number, turn: number): Item {
@@ -35,10 +43,10 @@ function pick(style: Style, slot: GearSlot, tier: number, turn: number): Item {
   return turn % 2 === 1 && second && worth(second) >= worth(best[0]!) * 0.8 ? second : best[0]!
 }
 
-/** One more piece of gear at each Rank, the Bike first, then always a full set. Rank 1 is starter gear, like the rider's. */
-export function rivalRigs(rank: number, seed: number): Record<Style, Rig> {
-  const rig = (style: Style, at: number): Rig => {
-    const { dog, bike } = looks[style]
+/** What each rival rides. One more piece of gear at each Rank, the Bike first, then always a full set. Rank 1 is starter gear, like the rider's. */
+export function rivalRigs(rank: number, seed: number): Record<RivalId, Rig> {
+  const rig = ({ id, style }: RivalProfile, at: number): Rig => {
+    const { dog, bike } = looks[id]
     const worn: Rig = { dog, move: 'alley-backflip', bike, head: null, neck: null, trail: null }
     gearSlots.slice(0, rank - 1).forEach((slot, i) => {
       worn[slot] = pick(
@@ -50,21 +58,18 @@ export function rivalRigs(rank: number, seed: number): Record<Style, Rig> {
     })
     return worn
   }
-  return Object.fromEntries(styleNames.map((style, at) => [style, rig(style, at)])) as Record<
-    Style,
-    Rig
-  >
+  return Object.fromEntries(rivals.map((x, at) => [x.id, rig(x, at)])) as Record<RivalId, Rig>
 }
 
 /** What everyone's gear is worth in a Race. */
-export const fieldTraits = (rider: Rig, rivals: Record<Style, Rig>): FieldTraits => ({
+export const fieldTraits = (rider: Rig, rigs: Record<RivalId, Rig>): FieldTraits => ({
   rider: raceTraits(rigStats(rider)),
-  ...Object.fromEntries(styleNames.map((style) => [style, raceTraits(rigStats(rivals[style]))])),
+  ...Object.fromEntries(rivals.map(({ id }) => [id, raceTraits(rigStats(rigs[id]))])),
 })
 
-export const rivalLook = (style: Style, { dog, bike, head }: Rig): RivalRig => ({
+export const rivalLook = (id: RivalId, { dog, bike, head }: Rig): RivalRig => ({
   dog,
   bike,
   head,
-  tint: looks[style].tint,
+  tint: looks[id].tint,
 })
