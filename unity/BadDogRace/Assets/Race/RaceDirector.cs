@@ -12,27 +12,6 @@ public class RaceDirector : MonoBehaviour
 
     class Rival { public Rider rider; public float fade; public Pose pose; public Balance balance = new(); }
 
-    /// A bike takes a moment to tip over, and its speed arrives in steps from the app.
-    class Balance
-    {
-        float lastMeters, speed, lean, leanSpeed;
-
-        public float Speed => speed;
-
-        public float Lean(float meters, float bend, float swingSpeed, bool snap)
-        {
-            var dt = Time.deltaTime;
-            if (dt > 0f && Mathf.Abs(meters - lastMeters) / dt < 60f) speed = Mathf.Lerp(speed, (meters - lastMeters) / dt, 1f - Mathf.Exp(-4f * dt));
-            lastMeters = meters;
-            var goal = Cornering.Lean(speed, bend) + swingSpeed * SwingLean;
-            if (snap) { lean = goal; leanSpeed = 0f; }
-            else if (dt > 0f) lean = Mathf.SmoothDamp(lean, goal, ref leanSpeed, 0.2f);
-            return lean;
-        }
-    }
-
-    /// Degrees of lean for each meter per second a rider swings sideways.
-    const float SwingLean = 5f;
     /// How far each way a rider's turn is measured, in meters.
     const float BendReach = 6f;
 
@@ -423,7 +402,7 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
-        if (ghost) ghost.Follow(track, f, cam.transform.position, snap);
+        if (ghost) ghost.Follow(track, pack, f, BendReach, cam.transform.position, snap);
 
         var lively = scenery && !dogDown;
         var preview = !HasLiveFrames;

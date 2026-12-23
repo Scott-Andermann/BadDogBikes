@@ -4,13 +4,11 @@ using UnityEngine;
 /// so it shelters nobody, takes no lane and moves nobody over.
 public class GhostRider : MonoBehaviour
 {
-    /// Meters left of the Dog's line, so the two stay apart when they are level.
-    const float Aside = -0.8f;
     const float Cadence = 85f;
     static Material material;
 
     Rider rider;
-    Vector3 lastPos;
+    readonly Balance balance = new();
     bool placed;
 
     public static GhostRider Build(RaceMessages.Rig rig)
@@ -29,7 +27,8 @@ public class GhostRider : MonoBehaviour
         return ghost;
     }
 
-    public void Follow(RaceTrack track, RaceFrame f, Vector3 camera, bool snap)
+    /// Rides the ghost the way the Dog is ridden: on the Dog's own line, facing along it and leaning for its own speed.
+    public void Follow(RaceTrack track, Pack pack, RaceFrame f, float bendReach, Vector3 camera, bool snap)
     {
         if (!f.hasGhost || !RivalPlacement.InSight(f.dogMeters, f.ghostMeters))
         {
@@ -37,17 +36,20 @@ public class GhostRider : MonoBehaviour
             gameObject.SetActive(false);
             return;
         }
-        var side = track.DogLane + track.OnRoad(Aside);
-        var pose = RaceTrack.Offset(track.Main.PoseAt(f.ghostMeters), side);
-        var speed = placed && !snap && Time.deltaTime > 0f ? Vector3.Distance(pose.position, lastPos) / Time.deltaTime : 0f;
-        if (speed > 60f) speed = 0f; // a teleport: the next lap's ghost starting at the line
-        lastPos = pose.position;
+        Vector3 At(float lead) =>
+            RaceTrack.Offset(track.RoadPose(f.ghostMeters + lead), pack.Side(0, f.ghostMeters + lead)).position;
+        var pose = track.RoadPose(f.ghostMeters);
+        pose.position = At(0f);
+        var along = At(2f) - At(-2f);
+        if (along.sqrMagnitude > 0.01f) pose.rotation = Quaternion.LookRotation(along, Vector3.up);
+        var lean = balance.Lean(f.ghostMeters, Cornering.Bend(At(-bendReach), pose.position, At(bendReach)), 0f, snap || !placed);
         placed = true;
         transform.SetPositionAndRotation(pose.position, pose.rotation);
         // A rider right in front of the lens would hide the race.
         var blocking = Vector3.Distance(pose.position + Vector3.up * 1.5f, camera) < 2.6f;
         gameObject.SetActive(!blocking);
         if (blocking) return;
-        rider.Animate(speed > 0.5f ? Cadence : 0f, speed, f.reducedMotion);
+        rider.Lean(lean);
+        rider.Animate(balance.Speed > 0.5f ? Cadence : 0f, balance.Speed, f.reducedMotion);
     }
 }
