@@ -34,7 +34,7 @@ Level 4 means today's base strength. The changes below apply at every level, so 
 
 **Breakaways.** The 30 s on, 30 s off intervals go. An NPC attacks hard for 20–40 s. If that opens a gap, it holds a little above its FTP while its legs allow. Others can bridge and share the work. If no gap opens, it sits back in.
 
-**Changing it in a Race.** Added after the first build, at the rider's request. A − / + control on the race screen (`[` and `]` on desktop) changes the level and takes effect at once. It locks once the rider has about a minute left at their average pace, and stays locked. Place Rep follows the lowest level with more than 30 racing seconds at it or below, so switching back and forth can't get around it. The summary and history show that level. The last level chosen is where race setup starts next time. Moving the control to the pause menu is #118.
+**Changing it in a Race.** Added after the first build, at the rider's request. A − / + control in the race screen's top row, beside pause and quit (`[` and `]` on desktop), changes the level while racing and takes effect at once. It locks once the rider has about a minute left at their average pace, and stays locked. Place Rep follows the lowest level with more than 30 racing seconds at it or below, so switching back and forth can't get around it. The summary and history show that level. The last level chosen is where race setup starts next time. Moving the control to the pause menu is #118.
 
 ## Approaches
 
