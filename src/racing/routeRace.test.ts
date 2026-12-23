@@ -13,6 +13,7 @@ import {
   type Racer,
   type RaceState,
 } from './raceSim'
+import { tactics, type MoveKind } from './tactics'
 
 const sizzle = routes.find((r) => r.id === 'route-sizzle')!
 const rider = { ftp: 250, riderKg: 75 }
@@ -131,5 +132,71 @@ describe('a Race on a Route', () => {
     const times = order.map((x) => x.finishedAt!)
     expect(times).toEqual([...times].sort((a, b) => a - b))
     expect(placeOf(done, 'dog')).toBe(1 + times.filter((t) => t < dogOf(done).finishedAt!).length)
+  })
+})
+
+describe('an NPC coming out of a corner', () => {
+  const trap = { id: 'a', brakeMeters: 100, cornerMeters: 150, exitMeters: 160, targetKmh: 20 }
+  const flat = {
+    ...sizzle,
+    lengthMeters: 2000,
+    traps: [trap],
+    slopes: sizzle.slopes.map(() => 0),
+  }
+
+  /** One NPC, alone on the front, a meter past the exit. Returns the share of its own FTP it rides next. */
+  function out(
+    { speed = 4, kind = 'sit' as MoveKind, tired = false, again = false },
+    at = 165,
+  ): number {
+    const second = { id: 'b', brakeMeters: 170, cornerMeters: 180, exitMeters: 190, targetKmh: 10 }
+    const r = createRouteRace(again ? { ...flat, traps: [trap, second] } : flat, 1, rider, 1)
+    const [dog, npc] = r.racers as [Racer, Racer]
+    const taken = { index: 0, cleared: true, speedKmh: 20, at: 99 }
+    const s = stepRace(
+      {
+        ...r,
+        t: 100,
+        racers: [
+          { ...dog, meters: 0 },
+          {
+            ...npc,
+            meters: at,
+            speed,
+            tired,
+            legs: tired ? 0.1 : 1,
+            nextThink: 1e9,
+            move: { kind, from: 0, least: 1e9, until: 1e9, effort: 1.1 },
+            traps: {
+              ...npc.traps,
+              next: 1,
+              results: [taken],
+              brakingSince: again ? 99.5 : null,
+            },
+          },
+        ],
+      },
+      0.1,
+      0,
+    )
+    return s.racers[1]!.effort / npc.profile!.ftp
+  }
+
+  it('pushes to get back up to speed, and stops once it is there', () => {
+    expect(out({})).toBeCloseTo(tactics.cornerKick)
+    expect(out({ speed: 14 })).toBeLessThan(1)
+  })
+
+  it('sprints out of it when attacking', () => {
+    expect(out({ kind: 'attack' })).toBeCloseTo(tactics.cornerSprint)
+  })
+
+  it('does not push past the tired cap, or into the brakes for the next corner', () => {
+    expect(out({ tired: true })).toBeLessThanOrEqual(tactics.tiredCap + 1e-9)
+    expect(out({ again: true })).toBeLessThan(1)
+  })
+
+  it('waits for the exit of the corner before pushing', () => {
+    expect(out({}, 155)).toBeLessThan(1)
   })
 })

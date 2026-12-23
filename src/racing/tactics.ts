@@ -175,6 +175,13 @@ export const tactics = {
   /** A gap bigger than this is too far to see as a wheel to ride back to. */
   giveUpGap: 170,
   tiredCap: 0.88,
+  /** Out of a corner an NPC gets back up to speed at this share of its FTP, or more when it is racing hard. */
+  cornerKick: 1.2,
+  cornerSprint: 1.5,
+  /** Seconds after entering a corner that the push can last. */
+  cornerWindow: 10,
+  /** It stops at this share of the speed its current effort holds. */
+  upToSpeed: 0.97,
   noise: 0.16,
 } as const
 

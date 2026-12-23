@@ -59,9 +59,9 @@
 
 **Files:** Modify `src/racing/tactics.ts`, `src/racing/raceSim.ts` (`stepOnRoad`). Test `src/racing/routeRace.test.ts`.
 
-**Interfaces — Produces:** `tactics.cornerKick = 1.2`, `tactics.cornerSprint = 1.5` (shares of the NPC's FTP), `tactics.cornerSeconds = 10`, `tactics.upToSpeed = 0.97`.
+**Interfaces — Produces:** `tactics.cornerKick = 1.2`, `tactics.cornerSprint = 1.5` (shares of the NPC's FTP), `tactics.cornerWindow = 10`, `tactics.upToSpeed = 0.97`.
 
-Rule: past the last corner's exit, within `cornerSeconds` of entering it, not braking or in a Spill, and slower than `upToSpeed` × the steady speed of its current effort: effort is at least `cornerKick × ftp`, or `cornerSprint × ftp` when `isHard(move.kind)`. A tired NPC is capped at `tiredCap × ftp`.
+Rule: past the last corner's exit, within `cornerWindow` seconds of entering it, not braking or in a Spill, and slower than `upToSpeed` × the steady speed of its current effort: effort is at least `cornerKick × ftp`, or `cornerSprint × ftp` when `isHard(move.kind)`. A tired NPC is capped at `tiredCap × ftp`.
 
 - [ ] Failing tests on a flat Route with one trap: an NPC in `sit` just out of the corner and slow rides ≥ 1.19× its FTP; the same NPC back at speed does not; one in `attack` rides ≥ 1.49×; a tired one ≤ 0.88×; one braking for a second trap right after does not push.
 - [ ] See them fail, implement, see them pass, commit.

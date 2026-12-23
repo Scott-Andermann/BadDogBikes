@@ -7,6 +7,7 @@ import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
   brakedSpeed,
   judgeTraps,
+  lastCorner,
   startTraps,
   tumble,
   upcoming,
@@ -27,9 +28,11 @@ import {
 import {
   chooseMove,
   field,
+  isHard,
   rideMove,
   tire,
   legTuning,
+  tactics,
   type Move,
   type RivalId,
   type RivalProfile,
@@ -392,8 +395,20 @@ function stepOnRoad({
   const own = x.traits.drag
   const drag = own * (1 - saving)
 
-  // NPCs ease off for a corner like a person does, some of them late, and then hold its target speed.
   const since = x.traps.brakingSince
+  // Out of a corner NPCs push to get back up to speed, sprinting if they are racing hard.
+  const corner = !isDog && since === null ? lastCorner(me) : undefined
+  if (
+    corner &&
+    x.meters >= corner.exitMeters &&
+    t - corner.at < tactics.cornerWindow &&
+    x.speed < tactics.upToSpeed * steadySpeed(road, want, slope, drag)
+  ) {
+    const kick = isHard(move.kind) ? tactics.cornerSprint : tactics.cornerKick
+    want = Math.max(want, Math.min(kick, x.tired ? tactics.tiredCap : kick) * x.profile!.ftp)
+  }
+
+  // NPCs ease off for a corner like a person does, some of them late, and then hold its target speed.
   if (!isDog && trap && since !== null) {
     const target = trap.targetKmh / 3.6
     if (t - since < x.late) want = Math.max(want, 0.8)
