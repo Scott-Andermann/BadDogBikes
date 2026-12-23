@@ -20,6 +20,11 @@ public struct RaceTheme
             fog = Hex("#4A2F9A"), ambient = new Color(0.4f, 0.34f, 0.66f), sun = new Color(0.94f, 0.88f, 1f),
             gate = Hex("#F477DC"), fogStart = 100f, fogEnd = 380f, bloom = 1.5f,
         },
+        "drive-in" => new RaceTheme // the fog is the sky's band at the horizon, as the glow draws it, so the desert melts into it
+        {
+            fog = Hex("#FA8656"), ambient = new Color(0.62f, 0.42f, 0.4f), sun = new Color(1f, 0.88f, 0.76f),
+            gate = Hex("#FFB45C"), fogStart = 80f, fogEnd = 350f, bloom = 1.1f,
+        },
         _ => new RaceTheme
         {
             fog = Hex("#36224A"), ambient = new Color(0.35f, 0.3f, 0.5f), sun = new Color(1f, 0.78f, 0.62f),

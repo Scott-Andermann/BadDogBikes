@@ -39,7 +39,7 @@ The road's shape can reveal a home. If the start or finish may be one, say so an
 
 ## 4. Import
 
-If the theme is `race-night`, first write `{"theme": "race-night", "landmarks": []}` as the settings file (step 5): the importer reads it to build the model with buildings instead of trees. Add the landmarks after the import. Then follow `import-route`. Copy the smoothed GPX to `~/Downloads/<route-id>.gpx` without overwriting: a rebuild needs it.
+First write `{"theme": "<theme>", "landmarks": []}` as the settings file (step 5): the importer reads it to pick the model's sky, ground and what stands farther out. Add the landmarks after the import. Then follow `import-route`. Copy the smoothed GPX to `~/Downloads/<route-id>.gpx` without overwriting: a rebuild needs it.
 
 ## 5. Scenery settings
 
@@ -53,10 +53,11 @@ If the theme is `race-night`, first write `{"theme": "race-night", "landmarks": 
 | ------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `woods`      | trees, posts, paving joints; suits narrow trails  | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
 | `race-night` | barriers, shopfronts, bulb strings; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at)                                                             |
+| `drive-in`   | desert at sunset: saguaros, rocks, tumbleweeds    | `rock-arch` (at), `trestle` (at), `movie-screen` (from–to, about 40 m), `fuel-stop` (from–to, about 30 m)                                      |
 
 Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide. Keep a `tunnel` or `canopy` off fast descents: its lights are 6 m apart, and above 64 km/h more than three a second would pass.
 
-Over 4 km, only `woods` builds its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
+Over 4 km, only `woods` and `drive-in` build its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
 
 A request for a new look is a new theme: a design and coding job. Say so and ask, instead of stretching an existing one.
 

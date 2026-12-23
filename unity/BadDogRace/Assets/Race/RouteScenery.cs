@@ -71,12 +71,12 @@ public class RouteScenery : MonoBehaviour
         return settings;
     }
 
-    /// Null when the Route has no settings, or they name a theme there isn't.
-    public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing)
+    /// Null when the Route has no settings, or they name a theme there isn't. Tests can pass their own `theme` instead.
+    public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing, SceneryTheme theme = null)
     {
         if (settingsJson == null) return null;
         var settings = Read(settingsJson);
-        var theme = SceneryTheme.Named(settings?.theme);
+        theme ??= SceneryTheme.Named(settings?.theme);
         if (theme == null)
         {
             Debug.LogWarning($"Route scenery: unreadable settings or unknown theme '{settings?.theme}'.");
@@ -293,6 +293,7 @@ public class RouteScenery : MonoBehaviour
     public void Step(float meters, bool reducedMotion)
     {
         if (Long) Follow(meters);
+        if (float.IsFinite(meters)) theme.Step(this, meters, reducedMotion);
         foreach (var group in moving) group.SetActive(!reducedMotion);
         foreach (var crowd in crowds)
         {

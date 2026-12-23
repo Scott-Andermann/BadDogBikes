@@ -63,7 +63,7 @@ def previews(mesh, source):
 def build(source, runtime):
     route = json.loads((source / 'route.json').read_text(encoding='utf-8'))
     mesh = RouteWorld(route)
-    sky = make_sky()
+    sky = make_sky(route['theme'])
     layout = json.loads((runtime / 'layout.json').read_text(encoding='utf-8'))
     meta = dict(
         id=route['id'], loop=route['loop'], revision='v1', role='race environment', theme=route['theme'],

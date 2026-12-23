@@ -20,14 +20,13 @@ RUNTIME = ROOT / 'assets/runtime'
 KIT = SOURCE / 'route-kit'
 REGISTRY = RUNTIME / 'routes.json'
 SCENERY = ROOT / 'assets/scenery'
-IN_TOWN = {'race-night'}  # themes whose model has buildings where others have trees
 GENERATED = ROOT / 'src/race/routes.generated.ts'
-THEME = 'blue-hour'
 REVISION = 'v1'
 STEP_METERS = 10
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(KIT))
+from looks import DEFAULT, THEMES
 from route_geometry import MAX_KM, NARROWEST, WIDTH, RouteError, clean_line, read_gpx, slopes, trainer_problems
 from speed_traps import find_traps, place_line
 
@@ -93,12 +92,21 @@ def install(stage, items):
         raise
 
 
-def in_town(identifier):
-    """Whether the Route's scenery settings ask for a town around it. Unreadable settings don't."""
+def look_for(identifier):
+    """The look the Route's scenery settings ask for, as keys of route.json. Settings that can't be used stop the import."""
+    path = SCENERY / f'{identifier}.json'
+    named = path.relative_to(ROOT).as_posix()
     try:
-        return json.loads((SCENERY / f'{identifier}.json').read_text(encoding='utf-8'))['theme'] in IN_TOWN
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+        settings = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return {'theme': DEFAULT}
+    except (OSError, ValueError):
+        raise RouteError(f'{named} could not be read as JSON.') from None
+    theme = settings.get('theme') if isinstance(settings, dict) else None
+    if not isinstance(theme, str) or theme not in THEMES:
+        raise RouteError(f'{named} needs a "theme" that is one of: {", ".join(THEMES)}.')
+    look, changes = THEMES[theme]
+    return {'theme': look, **changes}
 
 
 def read_catalog():
@@ -120,15 +128,14 @@ def remove_route(identifier):
     print(f'Removed {identifier}. Sync Unity to remove its copy.')
 
 
-def stage_build(identifier, name, line, traps, width, stage):
+def stage_build(identifier, name, line, traps, width, look, stage):
     source = stage / 'source' / REVISION
     runtime = stage / 'runtime' / REVISION
     source.mkdir(parents=True)
     runtime.mkdir(parents=True)
     write_json(source / 'route.json', {
-        'id': identifier, 'name': name, 'theme': THEME, 'loop': line.loop, 'lengthMeters': line.length, 'widthMeters': width,
+        'id': identifier, 'name': name, **look, 'loop': line.loop, 'lengthMeters': line.length, 'widthMeters': width,
         'points': line.points, 'stations': line.stations, 'drawn': line.drawn, 'traps': traps,
-        'inTown': in_town(identifier),
     }, pretty=False)
     write_json(runtime / 'layout.json', {
         'id': identifier, 'name': name, 'loop': line.loop, 'lengthMeters': line.length, 'climbMeters': line.climb,
@@ -136,7 +143,7 @@ def stage_build(identifier, name, line, traps, width, stage):
         'traps': [{k: v for k, v in trap.items() if k != 'side'} for trap in traps],
     })
     write_json(runtime / 'racing-line.json', {
-        'closed': line.loop, 'theme': THEME, 'lengthMeters': line.length, 'widthMeters': width,
+        'closed': line.loop, 'theme': look['theme'], 'lengthMeters': line.length, 'widthMeters': width,
         'points': line.points[:-1] if line.loop else line.points,  # Unity joins a closed path's ends itself
         'shortcuts': [],
     }, pretty=False)
@@ -164,6 +171,7 @@ def import_route(args):
     identifier = route_id(name)
     if not NARROWEST <= args.width <= WIDTH:
         raise RouteError(f'--width has to be between {NARROWEST:g} and {WIDTH:g} meters.')
+    look = look_for(identifier)
     line = clean_line(read_gpx(args.file), args.from_km, args.to_km, args.width)
     if line.length > MAX_KM * 1000:
         raise RouteError(f'The cleaned route exceeds the {MAX_KM} km limit. Trim it with --from-km and --to-km.')
@@ -187,8 +195,8 @@ def import_route(args):
         if not args.replace and (registered or (SOURCE / identifier).exists() or (RUNTIME / identifier).exists()):
             raise RouteError(f'{identifier} already exists. Choose another name or pass --replace.')
         stage = Path(tmp)
-        stage_build(identifier, name, line, traps, args.width, stage)
-        entry = {'id': identifier, 'name': name, 'folder': folder, 'theme': THEME}
+        stage_build(identifier, name, line, traps, args.width, look, stage)
+        entry = {'id': identifier, 'name': name, 'folder': folder, 'theme': look['theme']}
         catalog = [entry if route['id'] == identifier else route for route in catalog]
         if not registered:
             catalog.append(entry)

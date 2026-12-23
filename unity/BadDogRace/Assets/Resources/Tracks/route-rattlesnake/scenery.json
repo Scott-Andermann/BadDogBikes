@@ -1,0 +1,11 @@
+{
+  "theme": "drive-in",
+  "landmarks": [
+    { "type": "rock-arch", "atMeters": 620 },
+    { "type": "trestle", "atMeters": 2300 },
+    { "type": "movie-screen", "fromMeters": 5150, "toMeters": 5190 },
+    { "type": "fuel-stop", "fromMeters": 6400, "toMeters": 6430 },
+    { "type": "rock-arch", "atMeters": 7700 },
+    { "type": "trestle", "atMeters": 8900 }
+  ]
+}

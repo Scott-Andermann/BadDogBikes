@@ -45,8 +45,7 @@ public class RaceNightTheme : SceneryTheme
     static bool Near(RouteScenery s, float meters, float margin) =>
         s.Landmarks.Any(mark => meters > mark.fromMeters - margin && meters < mark.toMeters + margin);
 
-    static bool BeforeTrap(RouteScenery s, float meters) =>
-        s.Traps.Any(trap => Mathf.Repeat(trap - meters, s.Track.Main.Length) < RouteScenery.TrapSight);
+    static bool BeforeTrap(RouteScenery s, float meters) => RoadsideRoom.TrapInSight(s.Traps, meters, s.Track.Main.Length);
 
     static void AddBarriers(RouteScenery s, Transform parent)
     {

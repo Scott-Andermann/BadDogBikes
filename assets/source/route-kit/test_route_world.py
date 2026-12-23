@@ -12,8 +12,9 @@ except ModuleNotFoundError:
 if bpy:
     kit = Path(__file__).resolve().parent
     sys.path[:0] = [str(kit), str(kit.parent / 'track-kit')]
+    from looks import LOOKS
     from route_geometry import Fix, Planned, clean_line
-    from route_world import ASPHALT, RouteWorld
+    from route_world import ASPHALT, RouteWorld, make_sky
 
 
 @unittest.skipUnless(bpy, 'requires Blender')
@@ -54,6 +55,25 @@ class RouteWorldTests(unittest.TestCase):
             end, start = world.surface(line.length, across), world.surface(0, across)
             self.assertLess(math.dist(end, start), .01)
             self.assertLess(math.dist(world.surface(-3, across), world.surface(line.length - 3, across)), .01)
+
+    def test_a_route_gets_the_trees_or_buildings_it_asks_for(self):
+        line = clean_line([Planned([Fix(0, .01, 100), Fix(0, .0153899, 102)])])
+
+        def colors(**extra):
+            world = RouteWorld(dict(points=line.points, stations=line.stations, drawn=line.drawn, traps=[], **extra))
+            return {color for _, _, painted, _ in world.tiles.values() for color in painted}
+
+        trunk, roof = '413452', '555477'
+        self.assertIn(trunk, colors(theme='blue-hour'))
+        town = colors(theme='blue-hour', farther='buildings')
+        self.assertIn(roof, town)
+        self.assertNotIn(trunk, town)
+
+    def test_every_look_builds_a_model_and_a_sky(self):
+        line = clean_line([Planned([Fix(0, .01, 100), Fix(0, .0153899, 102)])])
+        for name in LOOKS:
+            world = RouteWorld(dict(points=line.points, stations=line.stations, drawn=line.drawn, traps=[], theme=name))
+            self.assertTrue(world.triangles() and make_sky(name).triangles(), name)
 
 
 if __name__ == '__main__':

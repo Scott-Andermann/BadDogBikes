@@ -1,0 +1,18 @@
+{
+  "id": "route-rattlesnake",
+  "loop": false,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "drive-in",
+  "triangles": 115481,
+  "tiles": 180,
+  "skyTriangles": 1254,
+  "lengthMeters": 9158.539942753647,
+  "climbMeters": 219.21911294350818,
+  "traps": 5,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}
