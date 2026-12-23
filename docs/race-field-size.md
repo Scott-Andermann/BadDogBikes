@@ -62,10 +62,10 @@ and Speed Trap rules.
 
 | Course | Riders | Single-file wins | Two-wide wins | Single-file mean place | Two-wide mean place | Single-file mean time | Two-wide mean time |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Region, 10 km | 4 | 11/50 (22%) | 10/50 (20%) | 2.60 | 2.48 | 704 s | 708 s |
-| Region, 10 km | 10 | 1/50 (2%) | 0/50 (0%) | 8.30 | 8.10 | 691 s | 700 s |
-| Crit, 3 laps | 4 | 12/50 (24%) | 21/50 (42%) | 2.02 | 2.10 | 659 s | 684 s |
-| Crit, 3 laps | 10 | 5/50 (10%) | 6/50 (12%) | 3.44 | 3.98 | 658 s | 682 s |
+| Region, 10 km | 4 | 11/50 (22%) | 14/50 (28%) | 2.60 | 2.32 | 704 s | 708 s |
+| Region, 10 km | 10 | 1/50 (2%) | 0/50 (0%) | 8.30 | 8.10 | 691 s | 699 s |
+| Crit, 3 laps | 4 | 12/50 (24%) | 21/50 (42%) | 2.02 | 2.06 | 659 s | 684 s |
+| Crit, 3 laps | 10 | 5/50 (10%) | 7/50 (14%) | 3.44 | 3.82 | 658 s | 682 s |
 
 Every rider finished all 400 Races. No active riders overlapped at the 10 Hz
 simulation steps in the two-wide runs, and none came to a stop after the

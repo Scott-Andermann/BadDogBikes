@@ -661,3 +661,24 @@ test('a rival part way through a pass does not take itself for the leader and ea
     expect(stepRace({ ...race, seed, racers }, 0.1, 0.9).racers[1]!.move.kind).not.toBe('swap')
   }
 })
+
+test.each([
+  [4, 3],
+  [10, 3],
+  [10, 5],
+])(
+  'with %i riders, a Dog starting %i s late is back in the pack by the Speed Trap',
+  (size, late) => {
+    const crit = routeById('route-crit')!
+    const zone = crit.traps[0]!
+    for (let seed = 0; seed < 10; seed++) {
+      let race = createRouteRace(crit, 1, { ftp: 250, riderKg: 75 }, seed, false, {}, size)
+      while (race.racers[0]!.meters < zone.exitMeters) {
+        const { brakingSince, slowed } = race.racers[0]!.traps
+        const pedaling = race.t >= late && (brakingSince === null || slowed)
+        race = stepRace(race, 0.1, pedaling ? 1 : 0, pedaling ? 90 : 0)
+        if (race.racers[0]!.meters > zone.brakeMeters) expect(race.racers[0]!.aside).toBe(false)
+      }
+    }
+  },
+)

@@ -21,6 +21,8 @@ const clearance = drafting.wheel - 1e-6
 /** A rider alongside at a merge slows to this share of the other's speed to open a gap, or less if road is short. */
 const easeShare = 0.85
 const leastEaseShare = 0.5
+/** The pack lets a rider back in from the roadside at this share of its speed: below what that rider eases to. */
+const zipShare = 0.7
 /** Metres a second sideways: one file over takes about 0.6 s. */
 const crossSpeed = 3.7
 /** The most a rider brakes for traffic, in m/s². */
@@ -48,6 +50,10 @@ const inTheWay = (from: number, to: number, other: Racer) =>
 /** Whether `other` is a wheel in `rider`'s file, or crossing it. */
 export const sharesFile = (rider: Racer, other: Racer) =>
   rider.lateral === undefined || inTheWay(fileOf(rider), fileOf(rider), other)
+
+/** Whether the riders behind make room for one coming back from the roadside: only if it is up to their speed. */
+const zipsIn = (rider: Racer, behind: Racer) =>
+  rider.speed >= Math.max(rollingSpeed, behind.speed * zipShare)
 
 /** Where a rider heading for `file` is sideways after `dt`. */
 export const cross = (lateral: number, file: number, dt: number) =>
@@ -208,11 +214,7 @@ export function fileSteps(
     const outsideOpen = () =>
       width >= passingWidth &&
       outsideEnd - rider.meters > lookahead * (returnEarly + 1) &&
-      canEnter(outside) &&
-      !neighbors.some(
-        (other) =>
-          fileOf(nextOf(other)) === -outside && Math.abs(at(other) - at(rider)) < roomAhead,
-      )
+      canEnter(outside)
     /** Where a rider done pulling can get out of the way of those behind. */
     const dropTo = () => {
       if (!holdsUp(outside) && outsideOpen()) return outside
@@ -290,7 +292,24 @@ export function fileSteps(
         return wheel && !outpaces(wheel) && canEnter(-own) ? -own : current
       },
       limit(file, speed) {
-        if (aside && file === edge) return speed
+        if (aside && file === edge) {
+          if (stopped(rider)) return speed
+          // Rolling again, it lets those ahead go, and any behind who are much faster, and gets in behind.
+          const target = joining ? 0 : own
+          const road = Math.max(1, merging - rider.meters - drafting.wheel)
+          let soft = Infinity
+          for (const other of neighbors) {
+            const gap = projected(other) - at(rider)
+            const yielding = gap < 0 && zipsIn(rider, other)
+            if (yielding || gap <= -drafting.wheel || !inTheWay(target, target, nextOf(other)))
+              continue
+            const short = drafting.wheel + queueMargin - gap
+            if (short <= 0) continue
+            const share = Math.max(leastEaseShare, Math.min(easeShare, 1 - (1.5 * short) / road))
+            soft = Math.min(soft, other.speed * share)
+          }
+          return Math.min(speed, Math.max(soft, rider.speed - traffic * dt))
+        }
         // The far end of the road this file runs on. A rider still out of the centre holds short of it.
         const close = outsideFile(file) ? outsideEnd : pinch
         // One getting back in from the roadside may already be past that line.
@@ -314,19 +333,21 @@ export function fileSteps(
         for (const other of order) {
           if (other === rider) break
           const next = moved.get(other)
-          if (!next || other.finishedAt !== null || next.traps.spill || next.aside) continue
+          if (!next || other.finishedAt !== null || next.traps.spill) continue
+          if (next.aside && !zipsIn(next, rider)) continue
           const gap = projected(other) - at(rider) - drafting.wheel
           // The gap as it will be if this rider matches the other's speed.
           const spare = gap - next.speed * dt
           const behind = (room: number) =>
             next.speed + Math.min(room * 0.6, Math.sqrt(2 * easyBraking * Math.max(0, room)))
-          if (inTheWay(lateral, file, next)) {
+          if (!next.aside && inTheWay(lateral, file, next)) {
             soft = Math.min(soft, behind(spare))
             hard = Math.min(hard, Math.max(0, gap / dt))
           } else if (
-            outsideFile(next.lateral!)
+            next.aside ||
+            (outsideFile(next.lateral!)
               ? returning(next) && next.speed >= rollingSpeed
-              : joining || returning(rider)
+              : joining || returning(rider))
           ) {
             // Not in each other's way yet: ease back, so the gap is open by the time they change file.
             const road = Math.max(
