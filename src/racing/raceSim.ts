@@ -1,5 +1,6 @@
 // A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
+// After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
 import { card, cardTuning, earn, type CardId } from './cards'
 import type { RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
