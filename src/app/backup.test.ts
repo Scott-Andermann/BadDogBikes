@@ -98,6 +98,9 @@ function realRides() {
   const trap = { id: 'trap-1', brakeMeters: 100, cornerMeters: 160, exitMeters: 175, targetKmh: 22 }
   return {
     training: trainingEntry({ ...training, recording }, trained.report, at(8)),
+    trial: routeEntry({ name: 'Old Road', traps: [trap] }, {
+      result: { ...road, finishSeconds: null, timeTrial: { finished: true, bestLapSeconds: 400.5, attempts: 2 } }, traps: [],
+    }, routed.report, at(12)),
     race: raceEntry(race, raced.report, at(9)),
     route: routeEntry({ name: 'Old Road', traps: [trap] }, {
       result: road, ridingSeconds: 800,
@@ -112,10 +115,10 @@ describe('a backup of the Ride history', () => {
     const { files, kept } = fakeFiles()
     const rides = realRides()
     await saveRide(rides.training, recording, files)
-    for (const entry of [rides.race, rides.route, rides.ramp]) await saveRide(entry, undefined, files)
+    for (const entry of [rides.race, rides.route, rides.trial, rides.ramp]) await saveRide(entry, undefined, files)
     const before = await loadRides()
     const fitName = before.find((entry) => entry.kind === 'training')!.fitFile!
-    expect(before.map((entry) => entry.kind).sort()).toEqual(['race', 'ramp', 'route', 'training'])
+    expect(before.map((entry) => entry.kind).sort()).toEqual(['race', 'ramp', 'route', 'route', 'training'])
 
     const file = await made()
     await AsyncStorage.clear()

@@ -52,6 +52,7 @@ public class RaceDirector : MonoBehaviour
     readonly EffortSurge surge = new();
     ChallengeFinishLine finishLine;
     Rider dog;
+    GhostRider ghost; // only in a Time Trial
     Pack pack;
     Pack.Spot[] spots;
     readonly Balance dogBalance = new();
@@ -74,6 +75,7 @@ public class RaceDirector : MonoBehaviour
         RaceMessages.FrameReceived += f => { frames.Push(f, Time.time); lastFrameAt = Time.time; };
         OnRig(new RaceMessages.Rig
         {
+            ghost = GhostPreview,
             track = StartTrack(),
             dog = new RaceMessages.Part { id = "terrier", color = "#FF786A" },
             bike = new RaceMessages.Part { id = "coral-bmx", color = "#FF786A" },
@@ -90,6 +92,8 @@ public class RaceDirector : MonoBehaviour
     /// `-raceInLine` previews Race mode: a line of riders instead of one Rival.
     static readonly bool InLinePreview = System.Environment.GetCommandLineArgs().Contains("-raceInLine");
     static readonly string SpillPreview = Argument("-raceSpill", "");
+    /// `-raceGhost` previews a Time Trial's ghost drifting around the Dog.
+    static readonly bool GhostPreview = System.Environment.GetCommandLineArgs().Contains("-raceGhost");
 
     static readonly float PreviewSpeed = Number("-raceSpeed", 15f);
     static readonly bool PreviewReducedMotion = System.Environment.GetCommandLineArgs().Contains("-raceReducedMotion");
@@ -227,6 +231,9 @@ public class RaceDirector : MonoBehaviour
         if (dog) Destroy(dog.gameObject);
         dog = Rider.Build("Dog", rig.dog, rig.bike, rig.head, rig.neck, rig.trail, new Color(0.33f, 0.87f, 0.94f));
         dog.transform.localScale = Vector3.one * RiderScale;
+        if (ghost) Destroy(ghost.gameObject);
+        ghost = rig.ghost ? GhostRider.Build(rig) : null;
+        if (ghost) ghost.transform.localScale = Vector3.one * RiderScale;
         // With no rivals in the message, the last one stays and fades out.
         if (rig.rivals == null || rig.rivals.Length == 0) { GatherPack(); return; }
         foreach (var old in rivals) Destroy(old.rider.gameObject);
@@ -306,6 +313,12 @@ public class RaceDirector : MonoBehaviour
             f.rivals = new[] { new RivalFrame { meters = attractMeters + 3.4f, cadence = 88 }, new RivalFrame { meters = attractMeters - 3.4f, cadence = 85 }, new RivalFrame { meters = attractMeters + passing, cadence = 100, wide = true } };
         }
         else if (track.Closed) f.rivals = new[] { new RivalFrame { meters = attractMeters + 6f * Mathf.Sin(Time.time * 0.3f), cadence = 88 } };
+        if (GhostPreview)
+        {
+            f.rivals = null;
+            f.hasGhost = true;
+            f.ghostMeters = attractMeters + 4f + 3f * Mathf.Sin(Time.time * 0.3f);
+        }
         if (previewSpill)
         {
             f.shortcut = "none"; f.shortcutIndex = -1;
@@ -409,6 +422,8 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.SetPositionAndRotation(r.pose.position, r.pose.rotation);
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
+
+        if (ghost) ghost.Follow(track, f, cam.transform.position, snap);
 
         var lively = scenery && !dogDown;
         var preview = !HasLiveFrames;

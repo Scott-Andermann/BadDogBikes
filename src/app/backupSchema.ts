@@ -184,6 +184,7 @@ const routeResult: Parse<RouteResult> = object({
   finishSeconds: nullable(seconds),
   lengthMeters: meters,
   climbMeters: meters,
+  timeTrial: optional(object({ finished: boolean, bestLapSeconds: nullable(seconds), attempts: count })),
   ...trainerMetrics,
 })
 

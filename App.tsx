@@ -8,6 +8,7 @@ import { FtpScreen } from './src/app/FtpScreen'
 import { HomeScreen } from './src/app/HomeScreen'
 import { RideSetupScreen } from './src/app/RideSetupScreen'
 import { ConnectScreen } from './src/app/ConnectScreen'
+import { clearGhosts } from './src/app/ghostStore'
 import { SettingsScreen, type DemoOptions } from './src/app/SettingsScreen'
 import { createTrainerRadio, watchBluetooth } from './src/ble/radio'
 import { createSensors, type PairedTrainer } from './src/ble/sensors'
@@ -49,7 +50,7 @@ type Screen =
   | { name: 'ramp'; key: number; trainer: PairedTrainer | null }
   | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
   | { name: 'summary'; ride: RideResult; report: RideReport }
-  | { name: 'route'; routeId: string; laps: number; key: number; trainer: PairedTrainer | null }
+  | { name: 'route'; routeId: string; laps: number; timeTrial: boolean; key: number; trainer: PairedTrainer | null }
   | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
 
 export default function App() {
@@ -150,7 +151,7 @@ export default function App() {
             onDemoAction={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
               if (action === 'skipDays') update({ ...profile, dayOffset: profile.dayOffset + 2 })
-              if (action === 'reset') update(newProfile())
+              if (action === 'reset') { update(newProfile()); void clearGhosts() }
               if (action === 'addRep') update(grantRep(profile, 5_000))
             }}
           />
@@ -184,7 +185,7 @@ export default function App() {
                   startRace(start.pick, start.trainer)
                   break
                 case 'route':
-                  setScreen({ name: 'route', routeId: start.routeId, laps: start.laps, trainer: start.trainer, key: Date.now() })
+                  setScreen({ name: 'route', routeId: start.routeId, laps: start.laps, timeTrial: start.timeTrial, trainer: start.trainer, key: Date.now() })
                   break
               }
             }}
@@ -244,6 +245,7 @@ export default function App() {
             profile={profile}
             layout={layout}
             laps={screen.laps}
+            timeTrial={screen.timeTrial}
             trainer={screen.trainer}
             onTrapSounds={(change) => update({ ...profile, ...change })}
             onFinish={(end) => {

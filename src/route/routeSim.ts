@@ -27,28 +27,42 @@ export type RouteState = {
   legs: number
   finished: boolean
   traps: TrapState
+  /** A Time Trial: the meters ridden before the line. Its laps then count the run-up as one more. */
+  runUp?: number
 }
 
 export const startRoute = (
   layout: RouteLayout,
   rider: { ftp: number; riderKg: number },
   laps = 1,
-  { seed, easeOff }: { seed?: number; easeOff?: boolean } = {},
-): RouteState => ({
-  layout,
-  ftp: rider.ftp,
-  riderKg: rider.riderKg,
-  laps: Math.max(1, Math.min(maxLaps(layout), Math.round(laps) || 1)),
-  meters: 0,
-  speed: 0,
-  seconds: 0,
-  power: 0,
-  cadence: t.idleCadence,
-  legs: 1,
-  finished: false,
-  traps: startTraps(seed),
-  ...(easeOff && { easeOff }),
-})
+  { seed, easeOff, runUp }: { seed?: number; easeOff?: boolean; runUp?: number } = {},
+): RouteState => {
+  const chosen = Math.max(1, Math.min(maxLaps(layout), Math.round(laps) || 1))
+  const trial = !!layout.loop && runUp !== undefined
+  const meters = trial ? layout.lengthMeters - runUp : 0
+  const traps = startTraps(seed)
+  return {
+    layout,
+    ftp: rider.ftp,
+    riderKg: rider.riderKg,
+    laps: trial ? chosen + 1 : chosen,
+    meters,
+    speed: 0,
+    seconds: 0,
+    power: 0,
+    cadence: t.idleCadence,
+    legs: 1,
+    finished: false,
+    // Corners behind the start are never ridden.
+    traps: { ...traps, next: layout.traps.filter((x) => x.cornerMeters < meters).length },
+    ...(trial && { runUp }),
+    ...(easeOff && { easeOff }),
+  }
+}
+
+/** Where the Ride began. */
+export const startMeters = (s: Pick<RouteState, 'layout' | 'runUp'>): number =>
+  s.runUp === undefined ? 0 : s.layout.lengthMeters - s.runUp
 
 export const rideMeters = (s: Pick<RouteState, 'layout' | 'laps'>): number =>
   s.layout.lengthMeters * s.laps

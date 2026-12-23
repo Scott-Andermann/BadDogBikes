@@ -2,7 +2,7 @@
 import type { createRideRecorder } from '../core/ride-recorder'
 import type { RampView } from '../game/rampSession'
 import { dogOf, placeOf, raceOver, standings, type RaceState } from '../racing/raceSim'
-import { rideMeters, type RouteState } from '../route/routeSim'
+import { rideMeters, startMeters, type RouteState } from '../route/routeSim'
 import type { RampRide, RaceResult } from './profile'
 import type { RouteRideEnd } from './RouteRideScreen'
 import type { RaceTrackId } from '../race/protocol'
@@ -36,23 +36,30 @@ export function addLapTimes(lapTimes: number[], previous: RouteState, next: Rout
   }
 }
 
-export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainerDistanceMeters, recording }: {
+export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainerDistanceMeters, recording, record = { bestLapSeconds: null, attempts: 0 } }: {
   state: RouteState; forfeited: boolean; lapTimes: readonly number[]; onTrainer: boolean
+  /** A Time Trial's records as the Ride ends. */
+  record?: { bestLapSeconds: number | null; attempts: number }
   trainerDistanceMeters: number | undefined; recording: RouteRideEnd['recording']
 }): RouteRideEnd {
   const finished = !forfeited && s.finished
+  // A Time Trial's run-up counts as a lap of the simulation: it is neither timed nor part of the distance chosen.
+  const trial = s.runUp !== undefined
+  const laps = trial ? s.laps - 1 : s.laps
   return {
     result: {
-      lapTimes: [...lapTimes],
+      lapTimes: lapTimes.slice(trial ? 1 : 0),
       routeId: s.layout.id,
-      laps: s.laps,
+      laps,
       minutesRidden: Math.round(s.seconds / 60),
-      finishSeconds: finished ? s.seconds : null,
-      lengthMeters: rideMeters(s),
-      climbMeters: s.layout.climbMeters * s.laps,
+      // A Time Trial has no total time: its records are the best lap and the attempts.
+      finishSeconds: finished && !trial ? s.seconds : null,
+      lengthMeters: trial ? s.layout.lengthMeters * laps : rideMeters(s),
+      climbMeters: s.layout.climbMeters * laps,
       trainerActiveSeconds: onTrainer ? s.seconds : undefined,
       trainerDistanceMeters,
-      virtualDistanceMeters: s.meters,
+      virtualDistanceMeters: s.meters - startMeters(s),
+      ...(trial && { timeTrial: { finished, ...record } }),
     },
     traps: s.traps.results,
     recording,

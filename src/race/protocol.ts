@@ -29,6 +29,8 @@ export type RigMsg = {
   trail: RigPart
   /** Everyone else on the road, in the same order as each frame's rivals. */
   rivals: { dog: RigPart; bike: RigPart; head: RigPart; tint: string }[]
+  /** Builds a faded copy of the Dog's Rig, for frames with a ghost. */
+  ghost?: true
   /** Asks Unity to report its frame times, in the Race test mode. */
   measure?: true
   /** Share of the posted corner speeds the rider is allowed, for the numbers on the Speed Trap banners. */
@@ -62,6 +64,9 @@ export type FrameMsg = {
   /** Projected finish on the same absolute main-road distance scale as dogMeters. */
   finishMeters?: number
   finishShortcutIndex?: number
+  /** A Time Trial's ghost, on the same distance scale as dogMeters. Drawn faded; nothing else reacts to it. */
+  hasGhost?: true
+  ghostMeters?: number
   cadence: number
   /** Power relative to the Plan, or to FTP on a Route and in a Race; 1 = on target. */
   effort: number
@@ -134,10 +139,11 @@ export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'i
   ({ rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }], inLine: false, wide: false })
 
 /** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
-export const routeFrame = (s: RouteState, reducedMotion: boolean, paused = false): FrameMsg => ({
+export const routeFrame = (s: RouteState, reducedMotion: boolean, paused = false, ghostMeters: number | null = null): FrameMsg => ({
   v: 2, type: 'frame', phase: 'challenge',
   dogMeters: s.meters, ...besideRival(null), cadence: paused ? 0 : s.cadence, effort: paused ? 0 : s.power / s.ftp,
   shortcut: 'none', shortcutIndex: -1, traps: trapSigns(s), ...spillFrame(s.traps), reducedMotion,
+  ...(ghostMeters !== null && { hasGhost: true as const, ghostMeters }),
 })
 
 export const encode = (m: ToUnity): string => JSON.stringify(m)

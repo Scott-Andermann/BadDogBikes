@@ -20,11 +20,18 @@ export function describeRide(entry: RideEntry): { title: string; outcome: string
         title: `Race · ${entry.summary?.courseName ?? courseName(entry.course)} · ${formatLaps(entry.laps)}`,
         outcome: entry.finished ? `${ordinal(entry.place)} of ${entry.fieldSize}` : 'Left early',
       }
-    case 'route':
+    case 'route': {
+      const trial = entry.summary?.end.result.timeTrial
+      if (trial)
+        return {
+          title: `Time Trial · ${entry.summary!.layout.name} · ${formatLaps(entry.laps)}`,
+          outcome: trial.finished ? `Best lap ${formatTime(Math.min(...(entry.summary!.end.result.lapTimes ?? [])))}` : 'Forfeited',
+        }
       return {
         title: `Route Ride · ${entry.summary?.layout.name ?? courseName(entry.routeId)} · ${formatLaps(entry.laps)}`,
         outcome: entry.finishSeconds === null ? 'Forfeited' : `${formatTime(entry.finishSeconds)}${entry.isBest ? ' · best' : ''}`,
       }
+    }
     case 'ramp':
       return { title: 'Ramp Test', outcome: entry.ftp === null ? 'No FTP measured' : `FTP ${entry.ftp} W` }
   }

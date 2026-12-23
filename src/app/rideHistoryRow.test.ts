@@ -20,6 +20,22 @@ describe('describeRide', () => {
   })
 })
 
+describe('a Time Trial row', () => {
+  const trial = (finished: boolean, lapTimes: number[]): RideEntry => ({
+    ...base, kind: 'route', routeId: 'x', laps: 2, finishSeconds: null, isBest: false,
+    summary: {
+      layout: { name: 'Sizzle', traps: [] },
+      report: {} as never,
+      end: { traps: [], result: { routeId: 'x', laps: 2, lapTimes, minutesRidden: 6, finishSeconds: null, lengthMeters: 2000, climbMeters: 0, timeTrial: { finished, bestLapSeconds: 60, attempts: 1 } } },
+    },
+  })
+
+  it('shows its best lap, since it has no total time', () => {
+    expect(describeRide(trial(true, [95, 90]))).toEqual({ title: 'Time Trial · Sizzle · 2 laps', outcome: 'Best lap 1:30' })
+    expect(describeRide(trial(false, [95])).outcome).toBe('Forfeited')
+  })
+})
+
 describe('formatMinutes', () => {
   it('does not show a short Ride as 0 min', () => {
     expect(formatMinutes(0.4)).toBe('<1 min')

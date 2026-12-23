@@ -73,6 +73,7 @@ public class FrameBuffer
         var k = Mathf.Clamp01((float)((t - ta) / (tb - ta)));
         var f = b;
         f.dogMeters = Mathf.Lerp(a.dogMeters, b.dogMeters, k);
+        if (a.hasGhost && b.hasGhost) f.ghostMeters = Mathf.Lerp(a.ghostMeters, b.ghostMeters, k);
         if (a.hasLateral && b.hasLateral) f.lateral = Mathf.Lerp(a.lateral, b.lateral, k);
         if (b.rivals != null && a.rivals != null && a.rivals.Length == b.rivals.Length)
         {

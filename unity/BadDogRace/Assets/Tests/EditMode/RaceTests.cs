@@ -464,6 +464,17 @@ public class RaceTests
     }
 
     [Test]
+    public void Sample_MovesTheGhostSmoothlyAndNeverFromNowhere()
+    {
+        var buffer = new FrameBuffer(delay: 0f);
+        buffer.Push(new RaceFrame { dogMeters = 0f }, 0f);
+        buffer.Push(new RaceFrame { dogMeters = 1f, hasGhost = true, ghostMeters = 100f }, 1f);
+        buffer.Push(new RaceFrame { dogMeters = 2f, hasGhost = true, ghostMeters = 110f }, 2f);
+        Assert.That(buffer.Sample(0.5f).ghostMeters, Is.EqualTo(100f), "a ghost that just appeared doesn't slide in from 0");
+        Assert.That(buffer.Sample(1.5f).ghostMeters, Is.EqualTo(105f).Within(0.01f));
+    }
+
+    [Test]
     public void Sample_InterpolatesBetweenFrames()
     {
         var buffer = new FrameBuffer(delay: 0.1f);

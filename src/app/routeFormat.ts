@@ -20,6 +20,12 @@ export const formatKm = (meters: number): string => `${(meters / 1000).toFixed(1
 /** Difference to a best time: "−0:12" is faster, "+0:05" slower. */
 export const formatDiff = (seconds: number): string => `${seconds < 0 ? '−' : '+'}${formatTime(Math.abs(seconds))}`
 
+/** A gap to the ghost in tenths, since a whole second is a long way on a lap. */
+export const formatGap = (seconds: number): string => {
+  const tenths = Math.round(seconds * 10) / 10
+  return `${tenths < 0 ? '−' : '+'}${Math.abs(tenths).toFixed(1)} s`
+}
+
 /** How a finish compares with the best time, or null for a Forfeit. */
 export function bestLine(finishSeconds: number | null, previousBest: number | null, isBest: boolean): string | null {
   if (finishSeconds === null) return null
