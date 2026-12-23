@@ -1,6 +1,7 @@
 // A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 import { card, cardTuning, earn, type CardId } from './cards'
+import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import type { RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
@@ -12,10 +13,11 @@ import {
   type TrapRider,
   type TrapState,
 } from '../route/speedTraps'
-import { drafting, draftSaving, effortFor, speedAt } from './physics'
+import { drafting, draftSaving, effortFor, ftpSpeed, speedAt } from './physics'
 import {
   effortToGain,
   flatView,
+  lapSeconds,
   lateBrake,
   pull,
   raceRoad,
@@ -85,6 +87,8 @@ export type RaceState = {
   active: ActiveCard[]
   cardsPlayed: number
   seed: number
+  /** The level raced, from 1 to 10. */
+  difficulty: number
 }
 
 export const raceTuning = {
@@ -129,8 +133,16 @@ export const createRouteRace = (
   traits: FieldTraits = {},
   fieldSize: number = raceTuning.fieldSize,
   easeOff = false,
+  difficulty: number = difficultyTuning.initial,
 ): RaceState => ({
-  ...createRace(rideMeters({ layout, laps }), seed, traits, fieldSize),
+  ...createRace(
+    rideMeters({ layout, laps }),
+    seed,
+    traits,
+    fieldSize,
+    difficulty,
+    (laps * lapSeconds({ layout, ...rider })) / 60,
+  ),
   road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
 })
 
@@ -158,8 +170,13 @@ export function createRace(
   seed: number,
   traits: FieldTraits = {},
   fieldSize: number = raceTuning.fieldSize,
+  difficulty: number = difficultyTuning.initial,
+  /** About how long the Race takes. */
+  minutes: number = raceMeters / ftpSpeed / 60,
 ): RaceState {
   const random = draws(seed)
+  const level = clampDifficulty(difficulty)
+  const strength = npcStrength(level, minutes)
   const racer = (profile: RivalProfile | null, row: number): Racer => ({
     id: profile?.id ?? 'dog',
     name: profile?.name ?? 'You',
@@ -182,7 +199,9 @@ export function createRace(
     late: 0,
     traits: traits[profile?.id ?? 'rider'] ?? standardRider,
   })
-  const npcs = lineUp(fieldSize, random.next).map((profile, i) => racer(profile, i + 1))
+  const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
+    racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
+  )
   return {
     t: 0,
     raceMeters,
@@ -194,6 +213,7 @@ export function createRace(
     active: [],
     cardsPlayed: 0,
     seed: random.seed(),
+    difficulty: level,
   }
 }
 
