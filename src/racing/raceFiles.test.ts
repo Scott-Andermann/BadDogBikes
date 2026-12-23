@@ -480,20 +480,6 @@ test.each([
   },
 )
 
-test('a single file of ten keeps rolling through a tight corner', () => {
-  const layout = routeById('route-sizzle')!
-  let race = createRouteRace(layout, 3, { ftp: 270, riderKg: 75 }, 31676, false, {}, 10)
-  // The Dog is left far behind, so only the pack is on this stretch of road.
-  race = { ...race, racers: race.racers.map((x, i) => (i ? x : { ...x, meters: -1e5 })) }
-  let slowest = Infinity
-  for (let i = 0; i < 1500; i++) {
-    race = stepRace(race, 0.1, 0)
-    if (race.t > 20) slowest = Math.min(slowest, ...race.racers.slice(1).map((x) => x.speed))
-  }
-  // The corner there is taken at 12 km/h.
-  expect(slowest * 3.6).toBeGreaterThan(6)
-})
-
 test('a Dog that stopped rolls back into the pack when it pedals again', () => {
   const layout = routeById('route-crit')!
   let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7, false, {}, 10)

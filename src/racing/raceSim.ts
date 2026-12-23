@@ -131,8 +131,6 @@ export const raceTuning = {
   brake: 0.7,
   /** Passing needs a rider to be this much faster alone than the wheel ahead. */
   passMargin: 1.012,
-  /** The least share of the speed ahead a rider drops to when too close, so a line can't concertina to a stop. */
-  followFloor: 0.9,
   /** Below this speed (m/s), an unpowered Dog is too slow for rivals to follow. */
   stoppedSpeed: 1,
   /** Seconds after the start before a Dog that is barely moving pulls over. */
@@ -578,10 +576,7 @@ function stepOnRoad({
   let used = want
   let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
   if (!wide && !changedFiles && ahead && near.gap < drafting.wheel * 4) {
-    const onWheel = Math.max(
-      ahead.speed * raceTuning.followFloor,
-      ahead.speed + (near.gap - drafting.wheel) * 0.6,
-    )
+    const onWheel = Math.max(0, ahead.speed + (near.gap - drafting.wheel) * 0.6)
     if (onWheel < free) {
       free =
         onWheel < x.speed
