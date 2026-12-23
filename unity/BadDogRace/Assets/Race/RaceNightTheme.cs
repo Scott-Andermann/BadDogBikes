@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// A downtown criterium after dark: crowd barriers all the way round, strings of bulbs, lit shopfronts and grandstands,
+/// A downtown criterium after dark: a lantern railing all the way round, utility cables, neon shopfronts and grandstands,
 /// with a neon arch, a footbridge and floodlights to mark the lap. No names or lettering anywhere.
 public class RaceNightTheme : SceneryTheme
 {
@@ -10,8 +10,8 @@ public class RaceNightTheme : SceneryTheme
         Coral = Hex(0xFF7A6B), Teal = Hex(0x2F8F9D), Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), White = Hex(0xF5F0FA);
     static readonly Color32[] Walls = { Hex(0x4A3F6E), Hex(0x3F4A73), Hex(0x6A3F63), Hex(0x355064) };
 
-    /// Meters of one barrier, between the bulb strings, and between shopfronts.
-    const float Barrier = 2f, Strings = 24f, Shopfront = 8f;
+    /// Meters between railing posts, between utility poles, and between shopfronts.
+    const float Rail = 2.5f, Poles = 36f, Shopfront = 8f;
     const float ShopWide = 6.4f, ShopDeep = 3f;
 
     public override bool Knows(string type) => type is "grandstand" or "arch" or "footbridge" or "floodlight";
@@ -22,7 +22,7 @@ public class RaceNightTheme : SceneryTheme
         if (spacing > 0f)
         {
             AddBarriers(s, barriers);
-            AddStrings(s);
+            AddCables(s);
             AddShopfronts(s);
         }
         foreach (var mark in s.Landmarks)
@@ -46,16 +46,16 @@ public class RaceNightTheme : SceneryTheme
 
     static bool BeforeTrap(RouteScenery s, float meters) => RoadsideRoom.TrapInSight(s.Traps, meters, s.Track.Main.Length);
 
+    /// The canal-side railing from the concept art: dark posts and two rails, with a lantern on every third post.
     static void AddBarriers(RouteScenery s, Transform parent)
     {
         var track = s.Track;
         var edge = track.WidthMeters / 2f + 0.25f;
         var clear = track.WidthMeters / 2f + 0.1f;
-        var joints = RouteScenery.JointMeters(track, Barrier);
-        var panels = new[] { Coral, Board, Teal, Board };
+        var joints = RouteScenery.JointMeters(track, Rail);
         foreach (var stretch in Enumerable.Range(0, joints.Length).GroupBy(i => (int)(joints[i] / RouteScenery.ChunkMeters)))
         {
-            var mesh = new SceneryMesh();
+            SceneryMesh mesh = new(), lanterns = new();
             foreach (var i in stretch)
                 foreach (var side in new[] { -1f, 1f })
                 {
@@ -65,37 +65,68 @@ public class RaceNightTheme : SceneryTheme
                     // Inside a hairpin the edge folds back over the road.
                     if (RouteScenery.OnRoad(track, a.position, from, clear) || RouteScenery.OnRoad(track, b, to, clear)
                         || RouteScenery.OnRoad(track, (a.position + b) / 2f, (from + to) / 2f, clear)) continue;
-                    mesh.Box(a, new Vector3(0f, 0.2f, 0f), new Vector3(0.08f, 1.4f, 0.08f), Steel);
+                    var lit = i % 3 == 0;
+                    Post(mesh, a, lit ? 1.25f : 1f, 0.12f, Dark);
+                    if (lit)
+                    {
+                        lanterns.Box(a, new Vector3(0f, 1.48f, 0f), new Vector3(0.3f, 0.45f, 0.3f), Warm);
+                        mesh.Box(a, new Vector3(0f, 1.76f, 0f), new Vector3(0.42f, 0.1f, 0.42f), Dark);
+                    }
                     var p = a.position;
                     Vector3 up = Vector3.up;
-                    Both(mesh, p + up * 0.82f, p + up * 0.9f, b + up * 0.9f, b + up * 0.82f, Steel);
-                    Both(mesh, p + up * 0.3f, p + up * 0.72f, b + up * 0.72f, b + up * 0.3f, panels[i % panels.Length]);
+                    Both(mesh, p + up * 0.88f, p + up * 0.96f, b + up * 0.96f, b + up * 0.88f, Stone);
+                    Both(mesh, p + up * 0.46f, p + up * 0.52f, b + up * 0.52f, b + up * 0.46f, Stone);
                 }
             s.Add(mesh, "barriers", parent, s.Solid);
+            s.Add(lanterns, "lantern lights", parent, s.Glow);
         }
     }
 
-    /// Bulbs on a sagging wire across the road, none where they could sit in front of a Speed Trap sign.
-    static void AddStrings(RouteScenery s)
+    /// A square post standing on `at`, without the faces nobody sees.
+    static void Post(SceneryMesh mesh, Pose at, float height, float thick, Color32 color)
+    {
+        Vector3 P(float x, float y, float z) => at.position + at.rotation * new Vector3(x * thick / 2f, y, z * thick / 2f);
+        foreach (var (x, z, nextX, nextZ) in new[] { (-1f, -1f, -1f, 1f), (-1f, 1f, 1f, 1f), (1f, 1f, 1f, -1f), (1f, -1f, -1f, -1f) })
+            mesh.Facing(P(x, -0.1f, z), P(x, height, z), P(nextX, height, nextZ), P(nextX, -0.1f, nextZ),
+                at.rotation * new Vector3(x + nextX, 0f, z + nextZ), color);
+    }
+
+    /// Utility poles taking turns beside the road, with two sagging cables to the next, none where they could sit in
+    /// front of a Speed Trap sign.
+    static void AddCables(RouteScenery s)
     {
         var track = s.Track;
-        var post = track.WidthMeters / 2f + 0.6f;
-        const float high = 7.1f, sag = 0.7f;
-        var group = s.Group("strings").transform;
-        SceneryMesh poles = new(), bulbs = new();
-        foreach (var meters in RouteScenery.JointMeters(track, Strings))
+        var off = track.WidthMeters / 2f + 0.6f;
+        const float high = 8f, sag = 0.9f;
+        var group = s.Group("cables").transform;
+        SceneryMesh poles = new(), wires = new();
+        var here = new Pose(Vector3.zero, Quaternion.identity);
+        var joints = RouteScenery.JointMeters(track, Poles);
+        Pose? last = null;
+        for (var i = 0; i < joints.Length; i++)
         {
-            if (meters < 10f || meters > track.Main.Length - 10f || BeforeTrap(s, meters) || Near(s, meters, 8f)) continue;
-            var pose = RouteScenery.Upright(track, meters);
-            if (new[] { -post, post }.Any(x => RouteScenery.OnRoad(track, RaceTrack.Offset(pose, x).position, meters, post - 0.2f))) continue;
-            foreach (var x in new[] { -post, post })
-                poles.Box(pose, new Vector3(x, (high - RouteScenery.Deep) / 2f, 0f), new Vector3(0.14f, high + RouteScenery.Deep, 0.14f), Dark);
-            Vector3 Wire(float t) => new Vector3(Mathf.Lerp(-post, post, t), high - sag * (1f - (2f * t - 1f) * (2f * t - 1f)), 0f);
-            for (var i = 0; i < 4; i++) poles.Bar(pose, Wire(i / 4f), Wire((i + 1) / 4f), 0.04f, Dark);
-            for (var i = 1; i < 8; i++) bulbs.Box(pose, Wire(i / 8f) + Vector3.down * 0.1f, new Vector3(0.16f, 0.2f, 0.16f), i % 3 == 0 ? White : Warm);
+            var meters = joints[i];
+            var pose = RaceTrack.Offset(RouteScenery.Upright(track, meters), (i % 2 == 0 ? -1f : 1f) * off);
+            if (meters < 10f || meters > track.Main.Length - 10f || BeforeTrap(s, meters) || Near(s, meters, 8f)
+                || RouteScenery.OnRoad(track, pose.position, meters, off - 0.2f))
+            {
+                last = null;
+                continue;
+            }
+            poles.Box(pose, new Vector3(0f, (high - RouteScenery.Deep) / 2f, 0f), new Vector3(0.22f, high + RouteScenery.Deep, 0.22f), Dark);
+            poles.Box(pose, new Vector3(0f, high - 0.2f, 0f), new Vector3(1.3f, 0.12f, 0.12f), Dark);
+            if (last is { } before && !BeforeTrap(s, meters - Poles / 2f) && !Near(s, meters - Poles / 2f, Poles / 2f))
+                foreach (var arm in new[] { -0.55f, 0.55f })
+                {
+                    Vector3 from = before.position + before.rotation * new Vector3(arm, high - 0.1f, 0f);
+                    Vector3 to = pose.position + pose.rotation * new Vector3(arm, high - 0.1f, 0f);
+                    Vector3 Wire(float t) => Vector3.Lerp(from, to, t) + Vector3.down * sag * (1f - (2f * t - 1f) * (2f * t - 1f));
+                    for (var k = 0; k < 4; k++) wires.Bar(here, Wire(k / 4f), Wire((k + 1) / 4f), 0.06f, Dark);
+                }
+            last = pose;
         }
-        s.Add(poles, "string poles", group, s.Solid);
-        s.Add(bulbs, "bulbs", group, s.Glow);
+        s.Add(poles, "poles", group, s.Solid);
+        s.Add(wires, "wires", group, s.Solid);
     }
 
     /// Lit shop blocks close behind the barriers, in every other stretch of the lap.
