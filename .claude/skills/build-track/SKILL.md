@@ -39,7 +39,7 @@ The road's shape can reveal a home. If the start or finish may be one, say so an
 
 ## 4. Import
 
-First write `{"theme": "<theme>", "landmarks": []}` as the settings file (step 5): the importer reads it to pick the model's sky, ground and what stands farther out. Add the landmarks after the import. Then follow `import-route`. Copy the smoothed GPX to `~/Downloads/<route-id>.gpx` without overwriting: a rebuild needs it.
+First write `{"theme": "<theme>", "landmarks": []}` as the settings file, plus `"sea"` for `low-tide` (step 5): the importer reads it to pick the model's sky, ground and what stands farther out. Add the landmarks after the import. Then follow `import-route`. Copy the smoothed GPX to `~/Downloads/<route-id>.gpx` without overwriting: a rebuild needs it.
 
 ## 5. Scenery settings
 
@@ -57,11 +57,11 @@ First write `{"theme": "<theme>", "landmarks": []}` as the settings file (step 5
 | `low-tide`   | morning seaside: railings, huts, boats, gulls      | `lighthouse` (at), `pier-wheel` (at), `cliff-tunnel` (from–to, about 60 m), `crowd` (from–to, about 40 m)                                      |
 | `hothouse`   | volcano jungle at midnight: ferns, mushrooms, lava | `lava-falls` (at), `rope-bridge` (at), `vine-tunnel` (from–to, about 60 m), `dog-gate` (at)                                                    |
 
-Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide. Keep a `tunnel` or `canopy` off fast descents: its lights are 6 m apart, and above 64 km/h more than three a second would pass.
+Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide. Keep a `tunnel`, `canopy` or `vine-tunnel` off fast descents: its lights are 6 m apart, and above 64 km/h more than three a second would pass.
 
 `low-tide` also needs `"sea": "left"` or `"right"`, the side of the road the water is on, seen riding; no other theme may have it. Put a `pier-wheel` where the road runs low, near the water.
 
-Over 4 km, only `woods`, `drive-in`, `low-tide` and `hothouse` build its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
+Over 4 km, only `woods`, `drive-in`, `low-tide` and `hothouse` build their roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
 
 A request for a new look is a new theme: a design and coding job. Say so and ask, instead of stretching an existing one.
 

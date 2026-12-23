@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -225,6 +226,21 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertIn(f"../../assets/runtime/{entry['folder']}/racing-line.json", self.generated.read_text())
         self.assertEqual(self.run_import().returncode, 1)
         self.assertEqual(self.calls.read_text(), 'build\n')
+
+
+class BuiltRoutes(unittest.TestCase):
+    def test_every_model_was_built_with_the_look_its_settings_ask_for(self):
+        """Changing a Route's theme or sea without importing it again would put railings and boats on dry land."""
+        spec = importlib.util.spec_from_file_location('import_route', ROOT / 'scripts/import-route.py')
+        importer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(importer)
+        for entry in importer.read_catalog():
+            with self.subTest(entry['id']):
+                built = json.loads((ROOT / 'assets/source' / entry['folder'] / 'route.json').read_text(encoding='utf-8'))
+                look = {key: built[key] for key in ('theme', 'sea', 'farther') if key in built}
+                if built.get('inTown'):  # how older builds say it
+                    look['farther'] = 'buildings'
+                self.assertEqual(look, importer.look_for(entry['id']))
 
 
 if __name__ == '__main__':

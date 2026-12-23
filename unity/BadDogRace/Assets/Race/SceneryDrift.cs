@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// A fixed pool of small things drifting along beside the road near the rider: tumbleweeds, dust. They belong to the
+/// A fixed pool of small things drifting along beside the road near the rider: tumbleweeds, dust, fireflies, embers. They belong to the
 /// rider's surroundings, not to places on the Route, so however far the ride goes there are never more of them.
 /// Nothing shows over the road, in the camera's path or among the landmarks. Near any of those, and far up the road,
 /// they are scaled down to nothing, so none pops in or out of sight.

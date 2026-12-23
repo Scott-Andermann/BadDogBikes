@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// Light and haze for each look. A track names its look in racing-line.json (`theme`); routes use "blue-hour".
+/// Light and haze for each look. A track names its look in racing-line.json (`theme`); a Route's comes from its scenery settings, and is "blue-hour" unless they pick an environment.
 public struct RaceTheme
 {
     public Color fog, ambient, sun, gate;

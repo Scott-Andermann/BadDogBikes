@@ -73,7 +73,7 @@ public class RouteScenery : MonoBehaviour
         return settings;
     }
 
-    /// Null when the Route has no settings, or they name a theme there isn't. Tests can pass their own `theme` instead.
+    /// Null when the Route has no settings, they name a theme there isn't, or their `sea` doesn't suit it. Tests can pass their own `theme` instead.
     public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing, SceneryTheme theme = null)
     {
         if (settingsJson == null) return null;
