@@ -272,16 +272,19 @@ function grantBonus(profile: Profile, earnings: Earnings, bonus: 'depth' | 'ftpT
 export const routeBestKey = (routeId: string, laps: number): string => (laps > 1 ? `${routeId}@${laps}` : routeId)
 
 /** A Route Ride's distance and climb add up all its laps. A null finish time means a Forfeit. */
-export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number }
+export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number; timeTrial?: TimeTrialResult }
+
+/** Only a Time Trial has one. The records are as they stood when it ended. */
+export type TimeTrialResult = { finished: boolean; bestLapSeconds: number | null; attempts: number }
 
 export type RouteReport = Earnings & { previousBest: number | null; isBest: boolean }
 
 export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: string): { profile: Profile; report: RouteReport } {
   const bestKey = routeBestKey(ride.routeId, ride.laps)
-  const previousBest = profile.routeBests[bestKey] ?? null
+  const previousBest = ride.timeTrial ? null : (profile.routeBests[bestKey] ?? null)
   const finish = ride.finishSeconds
   const isBest = finish !== null && (previousBest === null || finish < previousBest)
-  const route = finish !== null
+  const route = ride.timeTrial?.finished || finish !== null
     ? { km: ride.lengthMeters / 1000, climbMeters: ride.climbMeters, beatBest: isBest && previousBest !== null }
     : undefined
   const { profile: next, earnings } = earn(profile, {

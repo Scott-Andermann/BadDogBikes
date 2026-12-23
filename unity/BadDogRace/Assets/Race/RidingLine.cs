@@ -82,6 +82,27 @@ public class RidingLine
     }
 }
 
+/// A bike takes a moment to tip over, and its speed arrives in steps from the app.
+public class Balance
+{
+    /// Degrees of lean for each meter per second a rider swings sideways.
+    const float SwingLean = 5f;
+    float lastMeters, speed, lean, leanSpeed;
+
+    public float Speed => speed;
+
+    public float Lean(float meters, float bend, float swingSpeed, bool snap)
+    {
+        var dt = Time.deltaTime;
+        if (dt > 0f && Mathf.Abs(meters - lastMeters) / dt < 60f) speed = Mathf.Lerp(speed, (meters - lastMeters) / dt, 1f - Mathf.Exp(-4f * dt));
+        lastMeters = meters;
+        var goal = Cornering.Lean(speed, bend) + swingSpeed * SwingLean;
+        if (snap) { lean = goal; leanSpeed = 0f; }
+        else if (dt > 0f) lean = Mathf.SmoothDamp(lean, goal, ref leanSpeed, 0.2f);
+        return lean;
+    }
+}
+
 public static class Cornering
 {
     const float Gravity = 9.81f, MostLean = 42f;

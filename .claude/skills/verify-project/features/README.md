@@ -8,6 +8,7 @@ Verify iOS only. Android entries are outside the current scope. Track iOS as **p
 | ----------------------------------------------------------- | -------- | ---------------- | -------------- | ----------------------------------------------- |
 | [Launch — placeholder home](launch.md)                      | #2       | passed (b79b94f) | unverified     | None                                            |
 | **Simulated distance — history, FIT, Race and Route**       | #80      | blocked          | unverified     | iOS device access and development build         |
+| [Time Trial — ghost, records, restart](time-trial.md)       | #72      | planned          | unverified     | None                                            |
 | [Speed Trap cues — card, sounds, mute](speed-trap-cues.md)  | #76      | planned          | unverified     | None                                            |
 | [Race field size — 4 to 10 riders](race-field-size.md)      | #78      | planned          | unverified     | None                                            |
 | [Two-wide drafting](race-files.md)                          | #105     | blocked          | unverified     | iOS device access and development build         |

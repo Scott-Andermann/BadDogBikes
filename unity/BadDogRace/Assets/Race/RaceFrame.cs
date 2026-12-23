@@ -41,6 +41,9 @@ public struct RaceFrame
     public bool hasFinish;
     public float finishMeters;
     public int finishShortcutIndex;
+    /// A Time Trial's ghost, on the same distance scale as dogMeters. Only drawn: nothing on the road reacts to it.
+    public bool hasGhost;
+    public float ghostMeters;
     public float cadence;
     public float effort;
     public string shortcut;

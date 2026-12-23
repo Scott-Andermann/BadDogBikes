@@ -16,7 +16,8 @@ type Props = { layout: Pick<RouteLayout, 'name' | 'traps'>; end: RouteRideEnd; r
 
 export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Props) {
   const { result, traps, ridingSeconds } = end
-  const finished = result.finishSeconds !== null
+  const trial = result.timeTrial
+  const finished = trial ? trial.finished : result.finishSeconds !== null
   const rankBefore = rankForRep(report.repBefore)
   const rank = rankForRep(report.repAfter)
   const floor = repForRank(rank)
@@ -33,8 +34,8 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
-      <H size="title">{finished ? (report.isBest ? 'New best!' : 'Route finished') : 'Ride forfeited'}</H>
-      <P dim>{layout.name}{result.laps > 1 ? ` · ${formatLaps(result.laps)}` : ''} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{finished ? '' : ' · no finish time, Rep for the riding kept'}</P>
+      <H size="title">{finished ? (trial ? 'Time Trial finished' : report.isBest ? 'New best!' : 'Route finished') : 'Ride forfeited'}</H>
+      <P dim>{layout.name}{result.laps > 1 ? ` · ${formatLaps(result.laps)}` : ''} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{finished ? '' : trial ? ' · Rep for the riding kept' : ' · no finish time, Rep for the riding kept'}</P>
 
       {rank > rankBefore && (
         <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
@@ -44,12 +45,20 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
         </Panel>
       )}
 
+      {trial && (
+        <Panel>
+          <P dim>Best lap</P>
+          <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{trial.bestLapSeconds === null ? 'None yet' : lapClock(trial.bestLapSeconds)}</Text>
+          <P dim>{trial.attempts} attempt{trial.attempts === 1 ? '' : 's'} on this Route</P>
+        </Panel>
+      )}
+
       {finished && (
         <Panel>
-          <P dim>Finish time</P>
-          <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{formatTime(result.finishSeconds ?? 0)}</Text>
+          {!trial && <P dim>Finish time</P>}
+          {!trial && <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{formatTime(result.finishSeconds ?? 0)}</Text>}
           {best && <P style={{ color: report.isBest ? color.warning : color.secondary, fontWeight: '700' }}>{best}</P>}
-          <View style={{ height: 1, backgroundColor: color.raised }} />
+          {!trial && <View style={{ height: 1, backgroundColor: color.raised }} />}
           {ridingSeconds !== undefined && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <P dim>Riding time</P><P style={{ fontWeight: '700' }}>{formatTime(ridingSeconds)}</P>

@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { color, radius, space } from '../design/theme'
 import { maxLaps, type RouteLayout } from '../race/routes'
+import { loadGhost } from './ghostStore'
 import { routeBestKey } from './profile'
 import { formatKm, formatLaps, formatTime } from './routeFormat'
-import { P, Panel, Step } from './ui'
+import { P, Panel, Step, Toggle } from './ui'
 
 type Props = {
   routes: RouteLayout[]
@@ -14,9 +16,12 @@ type Props = {
   /** Laps of the selected Route. */
   laps: number
   onLaps: (laps: number) => void
+  /** Only a loop offers it. */
+  timeTrial: boolean
+  onTimeTrial: (on: boolean) => void
 }
 
-export function RoutesPanel({ routes, bests, selectedId, onSelect, laps, onLaps }: Props) {
+export function RoutesPanel({ routes, bests, selectedId, onSelect, laps, onLaps, timeTrial, onTimeTrial }: Props) {
   const selected = routes.find((route) => route.id === selectedId)
   const most = selected ? maxLaps(selected) : 1
   return (
@@ -38,6 +43,12 @@ export function RoutesPanel({ routes, bests, selectedId, onSelect, laps, onLaps 
           )
         })}
       </View>
+      {selected?.loop && (
+        <>
+          <Toggle label="Time Trial" note="Race your best lap. Starts 200 m before the line." on={timeTrial} onPress={() => onTimeTrial(!timeTrial)} />
+          {timeTrial && <TimeTrialRecords route={selected} />}
+        </>
+      )}
       {selected && most > 1 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
           <P style={{ fontWeight: '700' }}>Laps</P>
@@ -50,4 +61,21 @@ export function RoutesPanel({ routes, bests, selectedId, onSelect, laps, onLaps 
       )}
     </Panel>
   )
+}
+
+/** The best lap and attempts, apart for a trainer and the on-screen pads. */
+function TimeTrialRecords({ route }: { route: RouteLayout }) {
+  const [lines, setLines] = useState<string[] | null>(null)
+  useEffect(() => {
+    let current = true
+    setLines(null)
+    void Promise.all((['trainer', 'pads'] as const).map(async (source) => {
+      const { best, attempts } = await loadGhost(route, source)
+      if (!best && attempts === 0) return null
+      return `${source === 'trainer' ? 'Trainer' : 'Pads'}: ${best ? `best lap ${formatTime(best.seconds)}` : 'no full lap yet'} · ${attempts} attempt${attempts === 1 ? '' : 's'}`
+    })).then((found) => { if (current) setLines(found.filter((line) => line !== null)) })
+    return () => { current = false }
+  }, [route])
+  if (lines === null) return null
+  return <>{(lines.length > 0 ? lines : ['No ghost yet. Your first full lap makes one.']).map((line) => <P key={line} dim>{line}</P>)}</>
 }

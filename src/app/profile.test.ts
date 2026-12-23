@@ -343,6 +343,28 @@ describe('Speed Trap sound settings', () => {
   })
 })
 
+describe('a Time Trial', () => {
+  const ride = {
+    routeId: 'route-sizzle', laps: 2, minutesRidden: 12, finishSeconds: null, lengthMeters: 2951, climbMeters: 49,
+    timeTrial: { finished: true, bestLapSeconds: 150, attempts: 3 },
+  }
+
+  it('sets no total time and pays no new-best bonus, but earns Route Rep once finished', () => {
+    const before = { ...newProfile(), routeBests: { 'route-sizzle@2': 400 } }
+    const { profile, report } = applyRouteRide(before, ride, '2026-12-23')
+    expect(profile.routeBests).toEqual({ 'route-sizzle@2': 400 })
+    expect(report).toMatchObject({ previousBest: null, isBest: false })
+    const ordinary = applyRouteRide(newProfile(), { ...ride, timeTrial: undefined, finishSeconds: 390 }, '2026-12-23')
+    expect(report.rep.routeRep).toBeGreaterThan(0)
+    expect(report.rep.routeRep).toBe(ordinary.report.rep.routeRep)
+  })
+
+  it('pays no Route Rep when forfeited', () => {
+    const { report } = applyRouteRide(newProfile(), { ...ride, timeTrial: { ...ride.timeTrial, finished: false } }, '2026-12-23')
+    expect(report.rep.routeRep).toBe(0)
+  })
+})
+
 describe('the saved difficulty level', () => {
   it('is 4 until set, and stays a level whatever was stored', () => {
     const restored = (raceDifficulty: unknown) =>

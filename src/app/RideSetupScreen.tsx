@@ -20,7 +20,7 @@ export type RideStart =
   | { mode: 'ftp' }
   | { mode: 'training'; type: RideType; minutes: number; trainer: PairedTrainer | null }
   | { mode: 'race'; pick: RacePick; trainer: PairedTrainer | null }
-  | { mode: 'route'; routeId: string; laps: number; trainer: PairedTrainer | null }
+  | { mode: 'route'; routeId: string; laps: number; timeTrial: boolean; trainer: PairedTrainer | null }
 
 type Props = {
   profile: Profile
@@ -46,6 +46,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart, onDifficult
   const [race, setRace] = useState<RacePick>({ track: 'furnace', laps: 3, warmupSeconds: raceStart.defaultWarmupSeconds, cardsEnabled: true, fieldSize: raceTuning.fieldSize })
   const [routeId, setRouteId] = useState<string | null>(routes[0]?.id ?? null)
   const [laps, setLaps] = useState(1)
+  const [timeTrial, setTimeTrial] = useState(false)
 
   const route = routeId === null ? undefined : routeById(routeId)
   const startLabel = mode === 'race' ? 'Start Race' : 'Start Ride'
@@ -53,7 +54,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart, onDifficult
   function start(trainer: PairedTrainer | null) {
     if (mode === 'training') onStart({ mode, type, minutes: rideDurations[type][length]!, trainer })
     else if (mode === 'race') onStart({ mode, pick: { ...race, laps: Math.min(race.laps, raceCourse(race.track).maxLaps) }, trainer })
-    else if (route) onStart({ mode, routeId: route.id, laps, trainer })
+    else if (route) onStart({ mode, routeId: route.id, laps, timeTrial: timeTrial && !!route.loop, trainer })
   }
   function ready() {
     const trainer = sensors.trainer()
@@ -97,7 +98,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart, onDifficult
     <View style={{ flex: 1, backgroundColor: color.background }}>
       <ScreenHeader title={mode === 'route' ? 'Choose a route' : 'Choose a track'} onBack={() => setStep('mode')} />
       <ScrollView contentContainerStyle={s.page}>
-        {mode === 'route' && <RoutesPanel routes={routes} bests={profile.routeBests} selectedId={routeId} onSelect={(id) => { setRouteId(id); if (id !== routeId) setLaps(1) }} laps={laps} onLaps={setLaps} />}
+        {mode === 'route' && <RoutesPanel routes={routes} bests={profile.routeBests} selectedId={routeId} onSelect={(id) => { setRouteId(id); if (id !== routeId) setLaps(1) }} laps={laps} onLaps={setLaps} timeTrial={timeTrial} onTimeTrial={setTimeTrial} />}
         {mode === 'training' && (
           <>
             <View accessibilityRole="radiogroup" accessibilityLabel="Track" style={{ gap: space.sm }}>

@@ -69,6 +69,12 @@ describe('race protocol', () => {
     const s = { ...startRoute(routes.find((r) => r.id === 'route-sizzle')!, { ftp: 200, riderKg: 75 }), meters: 300, power: 260, cadence: 95 }
     expect(routeFrame(s, false, true)).toMatchObject({ dogMeters: 300, cadence: 0, effort: 0 })
   })
+
+  it('places a Time Trial ghost beside the road rather than among the rivals', () => {
+    const s = startRoute(routes.find((r) => r.id === 'route-sizzle')!, { ftp: 200, riderKg: 75 }, 1, { runUp: 200 })
+    expect(routeFrame(s, false, false, 0)).toMatchObject({ hasGhost: true, ghostMeters: 0, rivals: [] })
+    expect(routeFrame(s, false, false, null)).not.toHaveProperty('hasGhost')
+  })
 })
 
 it('hears frame times from Unity', () => {

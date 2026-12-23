@@ -13,15 +13,17 @@ import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
-import { currentLap, rideMeters, routeSlope, startRoute, type RouteState } from '../route/routeSim'
+import { createLapChase, type GhostView } from '../route/lapChase'
+import { currentLap, rideMeters, routeSlope, startMeters, startRoute, type RouteState } from '../route/routeSim'
 import { createRouteTrainer } from '../route/routeTrainer'
 import { nearTrap, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
+import { openGhost } from './ghostStore'
 import { routeBestKey, type Profile, type RouteResult, type TrapSoundSettings } from './profile'
 import { Banner, Chip, DataRow, Pad, Sheet, glass, type Cell, webKey } from './RideHud'
 import { driveRideClock } from './rideClock'
 import { demoStep, demoTick } from './routeDemo'
-import { formatKm, formatTime, routeProfile } from './routeFormat'
+import { formatGap, formatKm, formatTime, routeProfile } from './routeFormat'
 import { addLapTimes, routeRideEnd } from './rideResults'
 import { trapCard } from './trapCard'
 import { TrapCardView, useCardCoversCorners } from './TrapCardView'
@@ -30,6 +32,10 @@ import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H } from './ui'
 
 /** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
+/** How far before the line a Time Trial starts, so every timed lap is a rolling one. */
+const runUpMeters = 200
+const ghostTint = '#B9E9FF'
+
 export type RouteRideEnd = {
   result: RouteResult
   traps: TrapResult[]
@@ -38,10 +44,12 @@ export type RouteRideEnd = {
   ridingSeconds?: number
 }
 
-export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; trainer: PairedTrainer | null; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onFinish: (end: RouteRideEnd) => void }) {
+export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trainer, onTrapSounds, onFinish }: { profile: Profile; layout: RouteLayout; laps: number; timeTrial?: boolean; trainer: PairedTrainer | null; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onFinish: (end: RouteRideEnd) => void }) {
   useKeepAwake()
   const host = useRaceHost()
-  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps, { seed: Date.now(), easeOff: profile.brakeOnEase }))
+  const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps, { seed: Date.now(), easeOff: profile.brakeOnEase, runUp: timeTrial ? runUpMeters : undefined }))
+  const [ghost] = useState(() => openGhost(layout, trainer ? 'trainer' : 'pads'))
+  const [chase] = useState(() => createLapChase(ghost, timeTrial))
   const [, render] = useState(0)
   const lapTimes = useRef<number[]>([])
   const held = useRef({ pedal: false, push: false })
@@ -86,12 +94,13 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
     recorder.current?.stop()
     report.current(routeRideEnd({
       state: s, forfeited, lapTimes: lapTimes.current, onTrainer: trainer !== null,
+      record: { bestLapSeconds: ghost.best()?.seconds ?? null, attempts: ghost.record().attempts },
       trainerDistanceMeters: distance.meters(), recording: recorder.current?.recording(),
     }))
   }
 
   useEffect(() => {
-    host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true })
+    host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true, ...(timeTrial && { ghost: true }) })
     const clock = createSimulatedClock()
     if (trainer) {
       recorder.current = createRideRecorder(Date.now)
@@ -106,14 +115,15 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
         ? routeTrainer.step(sim.current, demoTick)
         : demoStep(sim.current, { pedaling: held.current.pedal || held.current.push, push: held.current.push }, fastRef.current)
       addLapTimes(lapTimes.current, previous, next)
+      chase.step(previous, next)
       sim.current = next
       hearTraps(next)
-      recorder.current?.setDistance(next.meters)
+      recorder.current?.setDistance(next.meters - startMeters(next))
     }
     const stopStep = clock.every(demoTick * 1000, step)
     const stopClock = driveRideClock(clock, 1, (at) => {
       if (done.current) return
-      host.send({ ...routeFrame(sim.current, reducedMotion.current, paused.current), at })
+      host.send({ ...routeFrame(sim.current, reducedMotion.current, paused.current, chase.view(sim.current)?.meters), at })
       if (sim.current.finished) { finish(false); return }
       if (routeTrainer) setSilent(routeTrainer.silent())
       render((n) => n + 1)
@@ -167,7 +177,13 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
   const kmh = s.speed * 3.6
   const slope = Math.round(routeSlope(layout, s.meters) * 100)
   const card = trapCard(s, profile.brakePrompts)
-  const best = profile.routeBests[routeBestKey(layout.id, s.laps)]
+  const best = timeTrial ? ghost.best()?.seconds : profile.routeBests[routeBestKey(layout.id, s.laps)]
+  const chasing = chase.view(s)
+  const runUp = s.meters < layout.lengthMeters && timeTrial
+  const lapLabel = !timeTrial
+    ? s.laps > 1 ? ` · Lap ${currentLap(s)}/${s.laps}` : ''
+    : runUp ? ' · Run-up' : ` · Lap ${currentLap(s) - 1}/${s.laps - 1}`
+  const metersLeft = runUp ? layout.lengthMeters - s.meters : rideMeters(s) - s.meters
   const slowed = fast && nearTrap(s)
   const cells: Cell[] = [
     { label: 'km/h', value: `${Math.round(kmh)}`, tint: color.text },
@@ -181,21 +197,26 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
       <RaceView style={{ flex: 1 }} fallback={
         <>
           <Image source={art.blueHour} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.24 }} resizeMode="cover" />
-          <RouteProgress layout={layout} meters={s.finished ? layout.lengthMeters : s.meters % layout.lengthMeters} />
+          <RouteProgress layout={layout} meters={s.finished ? layout.lengthMeters : s.meters % layout.lengthMeters}
+            ghostMeters={chasing?.meters == null ? null : chasing.meters % layout.lengthMeters} />
         </>
       } />
 
       <DataRow cells={cells} onQuit={() => finish(true)} onPause={trainer && !paused.current ? pause : undefined}>
-        <Bar value={s.meters} max={rideMeters(s)} height={4} />
+        <Bar value={s.meters - startMeters(s)} max={rideMeters(s) - startMeters(s)} height={4} />
       </DataRow>
 
-      <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
-        <Chip>{layout.name}{s.laps > 1 ? ` · Lap ${currentLap(s)}/${s.laps}` : ''} · {formatKm(Math.max(0, rideMeters(s) - s.meters))} left</Chip>
-        <Chip>{best === undefined ? 'No best yet' : `Best ${formatTime(best)}`}</Chip>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm }}>
+        <Chip>{layout.name}{lapLabel} · {runUp ? `${Math.ceil(metersLeft)} m to the line` : `${formatKm(Math.max(0, metersLeft))} left`}</Chip>
+        <View style={{ alignItems: 'flex-end', gap: space.xs }}>
+          <Chip>{best === undefined ? (timeTrial ? 'No ghost yet' : 'No best yet') : `${timeTrial ? 'Best lap' : 'Best'} ${formatTime(best)}`}</Chip>
+          {chasing && <GapChip chasing={chasing} />}
+        </View>
       </View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm, display: card && !paused.current && cardCovers ? 'none' : 'flex' }}>
-        <CourseMinimap courseId={trackId} meters={s.meters} />
+        <CourseMinimap courseId={trackId} meters={s.meters}
+          rivals={chasing?.meters == null ? [] : [{ id: 'ghost', meters: chasing.meters, tint: ghostTint }]} />
       </View>
 
       <TrapCardView card={paused.current ? null : card} reducedMotion={reduceMotion} />
@@ -223,13 +244,27 @@ export function RouteRideScreen({ profile, layout, laps, trainer, onTrapSounds, 
   )
 }
 
+/** The time between the rider and the ghost at the rider's spot: plus is behind. The word says it without color. */
+function GapChip({ chasing: { gap } }: { chasing: GhostView }) {
+  const behind = gap > 0
+  return (
+    <Chip>
+      <Text style={{ color: behind ? color.warning : color.connected }}>{formatGap(gap)} {behind ? 'behind' : 'ahead'}</Text>
+    </Chip>
+  )
+}
+
 /** The fallback when Unity is unavailable: the road's ups and downs, the Speed Traps on it, and the Dog's place. */
-function RouteProgress({ layout, meters }: { layout: RouteLayout; meters: number }) {
+function RouteProgress({ layout, meters, ghostMeters }: { layout: RouteLayout; meters: number; ghostMeters: number | null }) {
   const [width, setWidth] = useState(300)
   const height = 120
   const columns = Math.max(20, Math.min(160, Math.floor(width / 4)))
   const { heights, traps } = useMemo(() => routeProfile(layout, columns), [layout, columns])
   const at = Math.min(1, meters / layout.lengthMeters)
+  const riderAt = (share: number) => ({
+    position: 'absolute' as const, left: `${share * 100}%` as const, bottom: 10 + (heights[Math.round(share * (columns - 1))] ?? 0) * (height - 10) + 2,
+    width: 34, height: 34, marginLeft: -17,
+  })
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: space.md, right: space.md, top: 344 }}>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: height + 34, justifyContent: 'flex-end' }}>
@@ -241,7 +276,8 @@ function RouteProgress({ layout, meters }: { layout: RouteLayout; meters: number
         {traps.map((x, i) => (
           <Text key={i} style={{ position: 'absolute', left: `${x * 100}%`, bottom: 10 + (heights[Math.round(x * (columns - 1))] ?? 0) * (height - 10) + 2, marginLeft: -6, color: color.warning, fontSize: 14, fontWeight: '800' }}>◆</Text>
         ))}
-        <Image source={art.rider} style={{ position: 'absolute', left: `${at * 100}%`, bottom: 10 + (heights[Math.round(at * (columns - 1))] ?? 0) * (height - 10) + 2, width: 34, height: 34, marginLeft: -17 }} />
+        {ghostMeters !== null && <Image accessibilityLabel="Your best lap" source={art.rider} style={[riderAt(ghostMeters / layout.lengthMeters), { tintColor: ghostTint, opacity: 0.5 }]} />}
+        <Image source={art.rider} style={riderAt(at)} />
       </View>
       <Text style={{ color: color.secondary, fontSize: 13, fontWeight: '600' }}>◆ Speed Trap · {formatKm(layout.lengthMeters)} · {Math.round(layout.climbMeters)} m climb</Text>
     </View>

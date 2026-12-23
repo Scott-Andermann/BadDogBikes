@@ -67,6 +67,12 @@ Once around a Route that is a loop, from the finish line banner back to it. Each
 **Route Ride**:
 A timed Ride on a Route. The rider sets the effort and the clock runs until the finish line.
 
+**Time Trial**:
+A solo Route Ride on a loop, against the Ghost. It starts 200 m before the line, so every Lap is a rolling one. It keeps the best Lap and the number of attempts, not a total time.
+
+**Ghost**:
+The replay of the rider's best rolling Lap on a Route, saved by any solo Route Ride, apart for a trainer and the on-screen pads. It never changes the Ride.
+
 **Scenery**:
 The themed roadside and landmarks on a Route: woods, race night, Drive-In Dusk, Low Tide or Hothouse. The last three have their own sky and ground, and Low Tide has the sea on one side of the road. It decorates only; speed and Speed Traps don't depend on it.
 
