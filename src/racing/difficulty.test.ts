@@ -128,3 +128,30 @@ describe('changing the level during a Race', () => {
     expect(setDifficulty(done, 9)).toBe(done)
   })
 })
+
+describe('the last-minute lock on a Route', () => {
+  const caldera = routes.find((r) => r.id === 'route-caldera')!
+  const steps = caldera.slopes.length
+
+  /** Seconds still to ride when the level locked, for a rider holding steady watts. */
+  function lockedWith(slopes: number[]): number {
+    const layout = { ...caldera, traps: [], slopes }
+    let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 3)
+    race = { ...race, racers: [dogOf(race)] }
+    let lockedAt: number | undefined
+    while (dogOf(race).finishedAt === null && race.t < 7200) {
+      race = stepRace(race, 0.1, 0.95)
+      if (race.levelLocked) lockedAt ??= race.t
+    }
+    return dogOf(race).finishedAt! - lockedAt!
+  }
+
+  it('comes about a minute out, whether the road ends uphill or down', () => {
+    const halves = (first: number, last: number) =>
+      Array.from({ length: steps }, (_, i) => (i < steps / 2 ? first : last))
+    for (const slopes of [halves(0, 0.09), halves(0.09, -0.02), halves(0, 0)]) {
+      expect(lockedWith(slopes)).toBeGreaterThan(50)
+      expect(lockedWith(slopes)).toBeLessThan(75)
+    }
+  })
+})

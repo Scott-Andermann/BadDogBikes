@@ -326,11 +326,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
         <Chip>{clock(race.t)}{race.road ? ` · ${Math.round(kmh)} km/h` : ''}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
       </View>}
 
-      {!paused.current && !over && !covered && <View pointerEvents="box-none" style={{ position: 'absolute', top: 106, right: space.sm }}>
-        <DifficultyControl value={race.difficulty} locked={race.levelLocked} onStep={changeDifficulty} />
-      </View>}
-
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 170, right: space.sm, display: covered ? 'none' : 'flex' }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm, display: covered ? 'none' : 'flex' }}>
         <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" showProfileMarker={false}
           rivals={warmingUp ? [] : race.racers.slice(1).map((rival) => ({ id: rival.id, meters: rival.meters, tint: npcTint(rival.profile!.id) }))} />
       </View>
@@ -364,6 +360,10 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
               {card(a.id).name}{a.target ? ` on ${race.racers.find((x) => x.id === a.target)?.name}` : ''} · {Math.ceil(a.until - race.t)} s
             </Banner>
           ))}
+          {/* In the column, so it never sits over the minimap, the speaker button or the leaderboard. */}
+          {!over && <View style={{ alignSelf: 'flex-start' }}>
+            <DifficultyControl value={race.difficulty} locked={race.levelLocked} onStep={changeDifficulty} />
+          </View>}
           {race.hand.length > 0 && (
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               {race.hand.map((id, i) => (

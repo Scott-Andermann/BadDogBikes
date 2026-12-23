@@ -20,6 +20,7 @@ import {
   flatView,
   lapSeconds,
   lateBrake,
+  paceSeconds,
   pull,
   raceRoad,
   steadySpeed,
@@ -242,11 +243,15 @@ export function setDifficulty(r: RaceState, level: number): RaceState {
   }
 }
 
-/** Whether the rider, at the average pace so far, has little enough left to lock the level. */
-const nearFinish = (r: RaceState, dog: Racer, t: number): boolean =>
-  dog.meters > 0 &&
-  t > 0 &&
-  (r.raceMeters - dog.meters) / (dog.meters / t) <= difficultyTuning.lockSeconds
+/**
+ * Whether the rider has little enough left to lock the level. Judged by how long the road behind took them against
+ * race pace, so a climb or a descent still to come counts for what it is.
+ */
+function nearFinish(r: RaceState, dog: Racer, t: number): boolean {
+  const worth = (meters: number) => (r.road ? paceSeconds(r.road, meters) : meters)
+  const done = worth(dog.meters)
+  return done > 0 && t * (worth(r.raceMeters) / done - 1) <= difficultyTuning.lockSeconds
+}
 
 export const dogOf = (r: RaceState): Racer => r.racers[0]!
 export const activeCard = (r: RaceState, id: CardId): ActiveCard | undefined =>
