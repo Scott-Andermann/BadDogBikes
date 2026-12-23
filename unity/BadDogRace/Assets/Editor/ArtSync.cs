@@ -41,6 +41,9 @@ public class ArtSync : AssetPostprocessor
             foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json" })
                 File.Copy(Path.Combine(Repo, "assets/runtime", folder, file), $"Assets/Resources/Tracks/{name}/{file}", true);
         }
+        Directory.CreateDirectory("Assets/Resources/Shops");
+        File.Copy(Path.Combine(Repo, "assets/runtime/neon-shops/v1/shops.png"), "Assets/Resources/Shops/shops.png", true);
+        File.Copy(Path.Combine(Repo, "assets/runtime/neon-shops/v1/shops.json"), "Assets/Resources/Shops/shops-list.json", true);
         var routes = Routes();
         foreach (var route in routes)
         {
@@ -57,6 +60,23 @@ public class ArtSync : AssetPostprocessor
         foreach (var dir in Directory.GetDirectories("Assets/Resources/Tracks", "route-*"))
             if (!routes.Any(r => r.id == Path.GetFileName(dir))) AssetDatabase.DeleteAsset(dir.Replace('\\', '/'));
         AssetDatabase.Refresh();
+    }
+
+    /// The shop sheet is the scene's one texture: ASTC on the phone, cut out, its edges kept when seen from far off.
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.Contains("/Resources/Shops/")) return;
+        var importer = (TextureImporter)assetImporter;
+        importer.wrapMode = TextureWrapMode.Clamp;
+        importer.mipMapsPreserveCoverage = true;
+        importer.alphaTestReferenceValue = 0.5f;
+        importer.alphaIsTransparency = true;
+        importer.maxTextureSize = 2048;
+        var phone = importer.GetPlatformTextureSettings("iPhone");
+        phone.overridden = true;
+        phone.maxTextureSize = 2048;
+        phone.format = TextureImporterFormat.ASTC_6x6;
+        importer.SetPlatformTextureSettings(phone);
     }
 
     void OnPreprocessModel()

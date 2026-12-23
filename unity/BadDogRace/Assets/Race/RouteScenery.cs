@@ -195,6 +195,21 @@ public class RouteScenery : MonoBehaviour
         building?.Add(made);
     }
 
+    /// Takes on an object a theme made itself, so its mesh is freed with the scenery. Null is ignored.
+    public void Keep(GameObject made)
+    {
+        if (!made) return;
+        meshes.Add(made.GetComponent<MeshFilter>().sharedMesh);
+        building?.Add(made);
+    }
+
+    /// Takes on a material a theme made itself, freed with the scenery.
+    public Material Keep(Material paint)
+    {
+        materials.Add(paint);
+        return paint;
+    }
+
     /// A vertex-colored material of its own, freed with the scenery.
     public Material Paint(float emission)
     {

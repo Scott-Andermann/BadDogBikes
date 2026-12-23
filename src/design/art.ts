@@ -9,6 +9,7 @@ export const art = {
   driveIn: require('../../assets/runtime/regions/drive-in.jpg'),
   lowTide: require('../../assets/runtime/regions/low-tide.jpg'),
   hothouse: require('../../assets/runtime/regions/hothouse.jpg'),
+  raceNight: require('../../assets/runtime/regions/race-night.jpg'),
 } as const
 
 /** Small icons with transparent backgrounds. */
