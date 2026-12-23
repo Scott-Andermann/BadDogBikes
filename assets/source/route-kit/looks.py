@@ -33,6 +33,26 @@ LOOKS = {
         'pillar': '6A3552', 'start': '62E6F2', 'finish': 'F477DC',
         'beside': 'boulders', 'farther': 'desert',
     },
+    'low-tide': {
+        'sky': {
+            # Unity draws these brighter. The band at the horizon is the haze the sea and land fade into (RaceTheme),
+            # and the blue overhead is deep enough to set off white text.
+            'bands': ((-34, 'D7BFB0'), (1.2, 'DFBE9F'), (3.6, 'DBCEB3'), (6, 'C1D2CF'), (8.5, '9BC4D0'), (11.5, '75AECD'),
+                      (15.5, '5493C0'), (22, '3F7DB0'), (33, '30659A'), (52, '254F82'), (90, '1E436E')),
+            'disc': (340, 5.5, 2.4, 'FFF0C4'),  # a small low sun, ahead over the water
+            'halo': 'E2C9A6',
+            'headlands': (('A6B9BC', 9, .9, 2.4), ('83A39C', 6, .5, 1.5)),  # far to near
+            'clouds': ('DEDCDA', 'BDC0CC'),
+        },
+        'ground': ('4E9A58', '56A25C', '489254', '5CA85E'),
+        'sea': {
+            'water': ('2A8798', '2C8D9C', '278092'), 'ripple': '7CC4C4', 'foam': 'E2F0EA',
+            'sand': ('E2C28E', 'DAB883'), 'rock': ('9A7E7A', 'B39684', '83686E', 'A68A7E'), 'slope': '6E8C52',
+        },
+        'edge': 'F4EEDC', 'bank': '54485A', 'lane': 'E8D69C', 'joint': '463F68',
+        'pillar': 'E6E2D8', 'start': '35B8C8', 'finish': 'F0708E',
+        'beside': 'tufts', 'farther': 'coast',
+    },
 }
 
 # A scenery settings file's `theme`: the look it takes, and what stands `farther` out, the one thing a theme can change in it.
@@ -40,5 +60,9 @@ THEMES = {
     'woods': ('blue-hour', {}),
     'race-night': ('blue-hour', {'farther': 'buildings'}),
     'drive-in': ('drive-in', {}),
+    'low-tide': ('low-tide', {}),
 }
+# Themes whose settings have to say which side of the road the `sea` is on, and the sides there are. No others may.
+SEA_THEMES = ('low-tide',)
+SEA_SIDES = ('left', 'right')
 DEFAULT = 'blue-hour'  # the look of a Route with no settings file

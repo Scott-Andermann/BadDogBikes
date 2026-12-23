@@ -17,6 +17,20 @@ public class SceneryMesh
         triangles.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
     }
 
+    /// A quad seen from the side that `way` points to, whichever order its corners come in.
+    public void Facing(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 way, Color32 color)
+    {
+        if (Vector3.Dot(Vector3.Cross(c - a, d - b), way) >= 0f) Quad(a, b, c, d, color);
+        else Quad(d, c, b, a, color);
+    }
+
+    /// A triangle seen from the side that `way` points to, whichever order its corners come in.
+    public void Facing(Vector3 a, Vector3 b, Vector3 c, Vector3 way, Color32 color)
+    {
+        if (Vector3.Dot(Vector3.Cross(b - a, c - a), way) >= 0f) Triangle(a, b, c, color);
+        else Triangle(c, b, a, color);
+    }
+
     public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color32 color)
     {
         var n = vertices.Count;

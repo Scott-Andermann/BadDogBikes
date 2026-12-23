@@ -7,9 +7,11 @@ from mathutils import Vector, kdtree
 
 from kit import Mesh, ROAD, Sky, right, v3
 from looks import DEFAULT, LOOKS
+from sea_world import Ground, SeaTerrain
 
 GRID = 14.0
 GROUND_REACH = 82.0
+RUN_OFF = 14.0
 GROUND_MARGIN = 0.35
 BUDGET = 260_000
 UP = (0, 0, 1)
@@ -26,11 +28,13 @@ def make_sky(look=DEFAULT):
     colors = LOOKS[look]['sky']
     sky = Sky(colors['bands'])
     sky.disc(*colors['disc'], depth=.94, sides=32)
+    azimuth, elevation, radius = colors['disc'][:3]
+    if 'halo' in colors:
+        sky.disc(azimuth, elevation, radius * 1.9, colors['halo'], depth=.945, sides=32)
     stars = random.Random(914)
-    for _ in range(132):
+    for _ in range(132 if 'stars' in colors else 0):
         sky.disc(stars.uniform(0, 360), stars.uniform(colors.get('starsFrom', 12), 79), stars.uniform(.03, .13),
                  stars.choice(colors['stars']), sides=4)
-    azimuth, elevation, radius = colors['disc'][:3]
     for low, high, color in colors.get('stripes', ()):  # bands of haze across a low sun
         half = radius * math.sqrt(max(0, 1 - ((low + high / 2 - elevation) / radius) ** 2)) * 1.04
         sky.inward([(azimuth - half, low), (azimuth + half, low), (azimuth + half, low + high),
@@ -40,7 +44,34 @@ def make_sky(look=DEFAULT):
         for k in range(count):
             mesa(sky, (k + rng.uniform(.1, .9)) * 360 / count, rng.uniform(7, 24), rng.uniform(lowest, highest),
                  color, .92 - .01 * layer, rng)
+    for layer, (color, count, lowest, highest) in enumerate(colors.get('headlands', ())):
+        for k in range(count):
+            headland(sky, (k + rng.uniform(.1, .9)) * 360 / count, rng.uniform(9, 22), rng.uniform(lowest, highest),
+                     color, .92 - .01 * layer)
+    if 'clouds' in colors:
+        top, shade = colors['clouds']
+        for k in range(13):
+            cloud(sky, k * 360 / 13 + rng.uniform(-9, 9), rng.uniform(9.5, 24), rng.uniform(2.4, 5), top, shade, rng)
     return sky
+
+
+def headland(sky, azimuth, wide, top, color, depth):
+    """A rounded hill standing on the horizon."""
+    steps = 8
+    edge = [(azimuth - wide / 2 + wide * k / steps, top * math.sin(math.pi * k / steps) ** .7) for k in range(steps + 1)]
+    for (a, low), (b, high) in zip(edge, edge[1:]):
+        sky.inward([(a, -1.6), (b, -1.6), (b, high), (a, low)], color, depth)
+
+
+def cloud(sky, azimuth, elevation, size, top, shade, rng):
+    """A few overlapping puffs with a shaded flat underside."""
+    def puff(centre, height, wide, tall, color, depth):
+        sky.inward([(centre + wide * math.cos(a) / math.cos(math.radians(elevation)), height + tall * max(-.15, math.sin(a)))
+                    for a in (2 * math.pi * k / 16 for k in range(16))], color, depth)
+    for k, (along, scale) in enumerate(((-.9, .55), (0, 1), (.85, .7), (1.6, .38))):
+        centre = azimuth + along * size + rng.uniform(-.2, .2) * size
+        puff(centre, elevation, size * scale, size * scale * .46, top, .9 - .002 * k)
+    puff(azimuth + .2 * size, elevation - size * .1, size * 1.5, size * .09, shade, .888)
 
 
 def mesa(sky, azimuth, wide, top, color, depth, rng):
@@ -54,11 +85,11 @@ def mesa(sky, azimuth, wide, top, color, depth, rng):
         block(azimuth + rng.uniform(-.25, .25) * wide, wide * rng.uniform(.14, .28), top, top + rng.uniform(.5, 1.3), .15)
 
 
-class Terrain:
+class Terrain(Ground):
     def __init__(self, world):
         # Ground under a wide road hides a coarse grid; beside a narrow one it would leave the track on a tall ledge.
         # Long routes keep larger squares to stay inside the triangle budget.
-        self.grid = min(GRID, max(2 * world.half + 2, math.sqrt(world.stations[-1] * 4 * GROUND_REACH / 120_000)))
+        self.grid = self.grid_for(world)
         reach, beside = GROUND_REACH / self.grid, 2 * world.half
         cells = set()
         for point in world.positions[::5] + world.positions[-1:]:
@@ -95,6 +126,10 @@ class Terrain:
         if 'cliffs' in world.look:
             self.add_cliffs(world, cells)
 
+    @staticmethod
+    def grid_for(world):
+        return min(GRID, max(2 * world.half + 2, math.sqrt(world.stations[-1] * 4 * GROUND_REACH / 120_000)))
+
     def add_cliffs(self, world, cells):
         """Faces round the edge of the ground, reaching down below all of it. Without them, high ground seen from a
         lower stretch of road hangs in the air and shows its underside."""
@@ -109,17 +144,6 @@ class Terrain:
                 low_a, low_b = (a[0], a[1], a[2] - 1.6), (b[0], b[1], b[2] - 1.6)
                 world.facing([a, b, low_b, low_a], out, lip)
                 world.facing([low_a, low_b, (b[0], b[1], floor), (a[0], a[1], floor)], out, faces[(x + y) % len(faces)])
-
-    def cell(self, point):
-        return math.floor(point.x / self.grid), math.floor(point.y / self.grid)
-
-    def at(self, point):
-        x, y = self.cell(point)
-        u, v = point.x / self.grid - x, point.y / self.grid - y
-        a, c = self.heights[x, y], self.heights[x + 1, y + 1]
-        if u >= v:
-            return a * (1 - u) + self.heights[x + 1, y] * (u - v) + c * v
-        return a * (1 - v) + self.heights[x, y + 1] * (v - u) + c * u
 
 
 class RouteWorld(Mesh):
@@ -137,8 +161,10 @@ class RouteWorld(Mesh):
             self.road.insert(v3(point, 0), index)
         self.road.balance()
         self.headings = [self.heading(index) for index in range(len(self.positions))]
-        self.terrain = Terrain(self)
+        self.sea = route.get('sea')
+        self.terrain = SeaTerrain(self, Terrain.grid_for(self), GROUND_REACH, GROUND_MARGIN + .3) if self.sea else Terrain(self)
         self.add_road()
+        self.add_run_offs()
         self.add_scenery()
         self.add_gates()
         self.add_traps()
@@ -172,10 +198,12 @@ class RouteWorld(Mesh):
         return v3(p + right(d) * across, z + lift)
 
     def check_ground(self):
-        for meters in (*range(0, int(self.stations[-1]), 4), self.stations[-1]):
-            for across in (self.half * k / 3 for k in (-3, -2, 0, 2, 3)):
-                x, y, z = self.surface(meters, across)
-                assert self.terrain.at(Vector((x, y))) <= z - .29, 'Terrain crossed the road surface.'
+        across = [self.half * k / 3 for k in (-3, -2, 0, 2, 3)]
+        spots = [self.surface(meters, a) for meters in (*range(0, int(self.stations[-1]), 4), self.stations[-1]) for a in across]
+        spots += [v3(start.lerp(end, t / 7) + right(heading) * a, z)
+                  for start, end, heading, z in self.run_offs() for t in range(8) for a in across]
+        for x, y, z in spots:
+            assert self.terrain.at(Vector((x, y))) <= z - .29, 'Terrain crossed the road surface.'
 
     def add_road(self):
         half = self.half
@@ -213,6 +241,25 @@ class RouteWorld(Mesh):
                            self.surface(m + .14, half - .4, .038),
                            self.surface(m + .14, -half + .4, .038),
                            self.surface(m - .14, -half + .4, .038)], self.look['joint'])
+
+    def run_offs(self):
+        """Where asphalt runs on past both ends of a one-way road by the sea, where the Dog would otherwise stand on
+        the edge of the beach: from, to, heading and height."""
+        if not self.sea or self.loop:
+            return []
+        return [(self.positions[end], self.positions[end] + self.headings[end] * way * RUN_OFF, self.headings[end],
+                 self.heights[end]) for end, way in ((0, -1), (-1, 1))]
+
+    def add_run_offs(self):
+        for a, b, d, z in self.run_offs():
+            half, floor = self.half, self.terrain.sea_level - 1
+            self.ribbon(a, d, b, d, -half, half, z, z, ASPHALT)
+            for side in (-1, 1):
+                lo, hi = sorted((side * (half - .20), side * (half - .39)))
+                self.ribbon(a, d, b, d, lo, hi, z + .027, z + .027, self.look['edge'])
+                edge_a, edge_b = a + right(d) * side * half, b + right(d) * side * half
+                self.facing([v3(edge_a, z), v3(edge_b, z), v3(edge_b, floor), v3(edge_a, floor)],
+                            right(d) * side, self.look['bank'])
 
     def deck_base(self, edge, height):
         ground = self.terrain.at(edge)
@@ -301,13 +348,13 @@ class RouteWorld(Mesh):
             self.box((point + arm) / 2, across, .9, .34, low, low + .34, '245C58')
             self.tower(arm, .22, low, low + height * rng.uniform(.22, .36), '2C6E66', sides=6, top=.17)
 
-    def boulder(self, point, size, rng):
-        ground = self.terrain.at(point)
+    def boulder(self, point, size, rng, colors=('733047', '8A3A48', 'A04C45'), ground=None):
+        ground = self.terrain.at(point) if ground is None else ground
         for k in range(rng.randrange(2, 4)):
             spot = point + Vector((rng.uniform(-size, size), rng.uniform(-size, size))) * .45
             radius = size * (.75 - .16 * k)
             self.tower(spot, radius, ground - 1, ground + radius * rng.uniform(.6, 1.1),
-                       rng.choice(('733047', '8A3A48', 'A04C45')), sides=6, top=radius * .55)
+                       rng.choice(colors), sides=6, top=radius * .55)
 
     def butte(self, point, rng):
         """A flat-topped hill of red rock, farther from the road than `point`."""
@@ -321,6 +368,107 @@ class RouteWorld(Mesh):
         self.tower(q, radius * 1.3, base, base + 3, '7A3248', sides=7, top=radius)
         self.tower(q, radius, base + 3, base + height, '8E384C', sides=7, top=radius * .88)
         self.tower(q, radius * .93, base + height, base + height + .9, 'BC5A4E', sides=7, top=radius * .84)
+
+    def coast(self, offset):
+        return 2.6, self.coast_thing
+
+    def coast_thing(self, point, d, rng):
+        """Sea stacks and rocks in the water on one side; bushes, trees, cottages and hills on the other."""
+        at_sea = self.sea and self.terrain.is_sea(point)
+        ground = self.terrain.at(point)
+        choice = rng.random()
+        if at_sea:
+            if ground > self.terrain.sea_level + 1:
+                if choice < .5:
+                    self.shrub(point, rng)
+            elif choice < .3:
+                self.boulder(point, rng.uniform(1.2, 2.6), rng, ('8C7276', 'A18479', '735A68'), ground=self.terrain.sea_level)
+            if rng.random() < .16:
+                self.stack(point, rng)
+            return
+        if choice < .34:
+            self.shrub(point, rng)
+        elif choice < .56:
+            self.wind_tree(point, rng)
+        elif choice < .68:
+            self.boulder(point, rng.uniform(.7, 1.6), rng, ('8C7276', 'A18479', 'B7A092'))
+        elif choice < .80:
+            self.cottage(point, d, rng)
+        if rng.random() < .12:
+            self.hill(point, rng)
+
+    def shrub(self, point, rng):
+        ground = self.terrain.at(point)
+        for _ in range(3):
+            spot = point + Vector((rng.uniform(-1.1, 1.1), rng.uniform(-1.1, 1.1)))
+            radius = rng.uniform(.5, 1)
+            self.tower(spot, radius, ground - .6, ground + radius * .55, '2F6E4A', sides=5)
+            self.tower(spot, radius, ground + radius * .55, ground + radius * 1.05,
+                       rng.choice(('3F8552', '4E9456', '4E9456', 'D9B94E')), sides=5, top=radius * .35)
+
+    def wind_tree(self, point, rng):
+        ground, height = self.terrain.at(point), rng.uniform(2.6, 4.2)
+        lean = Vector((.7, .35))  # all bent the same way by the wind off the sea
+        self.tower(point, .18, ground - .6, ground + height, '6A4C48', sides=5)
+        for k, (out, radius) in enumerate(((0, 1.5), (.7, 1.15), (1.35, .75))):
+            base = ground + height - .5 + k * .22
+            self.tower(point + lean * out, radius, base, base + .7, ('2E6A52', '3B7C57', '468A5B')[k], sides=6, top=radius * .55)
+
+    def cottage(self, point, d, rng):
+        low = min(self.terrain.at(point + Vector((x, y)) * 2.2) for x in (-1, 1) for y in (-1, 1))
+        eaves = self.terrain.at(point) + rng.uniform(2.4, 3)
+        along, across = rng.uniform(3.4, 4.6), rng.uniform(2.8, 3.4)
+        r = right(d)
+        self.box(point, d, along, across, low - .5, eaves, rng.choice(('EDE6D6', 'E4D8C8', 'C9DCD6', 'EBCFB8')))
+        roof = rng.choice(('B84A48', '9C4652', '56617E'))
+        ridge = [v3(point + d * end * along / 2, eaves + 1.5) for end in (-1, 1)]
+        for side in (-1, 1):
+            eave = [v3(point + d * end * (along / 2 + .2) + r * side * (across / 2 + .3), eaves - .05) for end in (1, -1)]
+            self.facing([*ridge, *eave], v3(r * side, 1), roof)
+        for end, top in zip((-1, 1), ridge):
+            self.facing([v3(point + d * end * along / 2 - r * across / 2, eaves),
+                         v3(point + d * end * along / 2 + r * across / 2, eaves), top], d * end, 'D8CEC0')
+        self.box(point + d * along * .25, d, .45, .45, eaves + .4, eaves + 1.9, '8A5A55')
+
+    def away(self, point, low, high, rng):
+        """A place farther from the road than `point`."""
+        nearest = self.positions[self.road.find(v3(point, 0))[1]]
+        return point + (point - nearest).normalized() * rng.uniform(low, high)
+
+    def hill(self, point, rng):
+        q = self.away(point, 30, 48, rng)
+        radius = rng.uniform(9, 15)
+        if not self.clear(q, radius + 8) or not self.terrain.has(q) or (self.sea and self.terrain.is_sea(q)):
+            return
+        base, height = self.terrain.at(q) - 2.5, rng.uniform(5, 10)
+        self.tower(q, radius, base, base + height * .55, rng.choice(('46875A', '4F9060')), sides=9, top=radius * .7)
+        self.tower(q, radius * .7, base + height * .55, base + height * .85, '5A9C62', sides=9, top=radius * .4)
+        self.tower(q, radius * .4, base + height * .85, base + height, '68A866', sides=9, top=radius * .12)
+
+    def stack(self, point, rng):
+        """A headland or a stack of rock out in the water, green on top."""
+        q = self.away(point, 45, 150, rng)
+        radius = rng.uniform(5, 13)
+        if not self.sea or not self.clear(q, radius * 1.3 + 30) or not self.terrain.is_sea(q):
+            return
+        level, height = self.terrain.sea_level, rng.uniform(5, 6 + radius)
+        self.tower(q, radius * 1.25, level - 1, level + 1.6, '735A68', sides=7, top=radius)
+        self.tower(q, radius, level + 1.6, level + height, rng.choice(('8C7276', 'A18479')), sides=7, top=radius * .72)
+        self.tower(q, radius * .76, level + height, level + height + 1.2, '4F9060', sides=7, top=radius * .66)
+        self.tower(q, radius * .66, level + height + 1.2, level + height + 2.4, '5A9C62', sides=7, top=radius * .3)
+
+    def tufts(self, p, d):
+        rng = random.Random(round(p.x * 5 + p.y * 11))
+        point = p + right(d) * (self.half + 3.4)
+        if self.sea and self.terrain.is_sea(point):
+            point = p - right(d) * (self.half + 3.4)
+        if not self.clear(point, 1.2) or (self.sea and self.terrain.is_sea(point)):
+            return
+        ground = self.terrain.at(point)
+        for _ in range(9):
+            spot = point + Vector((rng.uniform(-.9, .9), rng.uniform(-.9, .9)))
+            self.tower(spot, .09, ground - .3, ground + rng.uniform(.3, .7), rng.choice(('7FAE5C', 'A9BC68', '5E9A55')),
+                       sides=3, top=.005)
 
     # What stands beside the road, every third place along it.
     def boulders(self, p, d):

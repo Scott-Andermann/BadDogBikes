@@ -26,7 +26,7 @@ STEP_METERS = 10
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(KIT))
-from looks import DEFAULT, THEMES
+from looks import DEFAULT, SEA_SIDES, SEA_THEMES, THEMES
 from route_geometry import MAX_KM, NARROWEST, WIDTH, RouteError, clean_line, read_gpx, slopes, trainer_problems
 from speed_traps import find_traps, place_line
 
@@ -106,6 +106,12 @@ def look_for(identifier):
     if not isinstance(theme, str) or theme not in THEMES:
         raise RouteError(f'{named} needs a "theme" that is one of: {", ".join(THEMES)}.')
     look, changes = THEMES[theme]
+    if theme in SEA_THEMES:
+        if settings.get('sea') not in SEA_SIDES:
+            raise RouteError(f'{named} needs "sea": "left" or "right", the side of the road the water is on.')
+        changes = {**changes, 'sea': settings['sea']}
+    elif 'sea' in settings:
+        raise RouteError(f'{named} has a "sea", which only these themes take: {", ".join(SEA_THEMES)}.')
     return {'theme': look, **changes}
 
 

@@ -54,10 +54,13 @@ First write `{"theme": "<theme>", "landmarks": []}` as the settings file (step 5
 | `woods`      | trees, posts, paving joints; suits narrow trails  | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
 | `race-night` | barriers, shopfronts, bulb strings; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at)                                                             |
 | `drive-in`   | desert at sunset: saguaros, rocks, tumbleweeds    | `rock-arch` (at), `trestle` (at), `movie-screen` (from–to, about 40 m), `fuel-stop` (from–to, about 30 m)                                      |
+| `low-tide`   | morning seaside: railings, huts, boats, gulls     | `lighthouse` (at), `pier-wheel` (at), `cliff-tunnel` (from–to, about 60 m), `crowd` (from–to, about 40 m)                                      |
 
 Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slopes` (one value every `stepMeters`) shows where climbs top out, and no landmark may touch a Braking Zone (`brakeMeters`–`cornerMeters`). The `woods` landmarks widen with the road, but look best under 5 m wide. Keep a `tunnel` or `canopy` off fast descents: its lights are 6 m apart, and above 64 km/h more than three a second would pass.
 
-Over 4 km, only `woods` and `drive-in` build its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
+`low-tide` also needs `"sea": "left"` or `"right"`, the side of the road the water is on, seen riding; no other theme may have it. Put a `pier-wheel` where the road runs low, near the water.
+
+Over 4 km, only `woods`, `drive-in` and `low-tide` build its roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
 
 A request for a new look is a new theme: a design and coding job. Say so and ask, instead of stretching an existing one.
 

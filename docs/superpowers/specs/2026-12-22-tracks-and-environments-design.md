@@ -89,7 +89,7 @@ In meters. All are inside the lap and clear of Braking Zones. Screenshots decide
 | Barricade | tunnel 800–835, canopy 1380–1450, arch 2130, arch 3520, crowd 4490–4508 |
 | Tailspin | movie-screen 900–940, trestle 1500, rock-arch 1850, fuel-stop 3080–3110 |
 | Rattlesnake | rock-arch 620, trestle 2300, movie-screen 5150–5190, fuel-stop 6400–6430, rock-arch 7700, trestle 8900 |
-| Dog Bone | pier-wheel 60, crowd 1400–1440, lighthouse 1600, crowd 3090–3130 |
+| Dog Bone | pier-wheel 150, crowd 1440–1480, lighthouse 1610, crowd 3170–3210 |
 | Lighthouse Road | cliff-tunnel 2600–2660, pier-wheel 3400, cliff-tunnel 7800–7860, pier-wheel 10800, cliff-tunnel 14200–14260, pier-wheel 15900, crowd 19900–19940, lighthouse 19960 |
 | Caldera | dog-gate 160, vine-tunnel 900–960, rope-bridge 2000, lava-falls 3050, vine-tunnel 3700–3760, rope-bridge 4700, lava-falls 5400, dog-gate 5900 |
 

@@ -14,7 +14,6 @@ public class DriveInTheme : SceneryTheme
         Cream = Hex(0xD9B78C), Coral = Hex(0xC9584E), Teal = Hex(0x2E8288), Glass = Hex(0x1A2447), Tyre = Hex(0x1C1024),
         Gravel = Hex(0x5A3A48), GravelDark = Hex(0x43293C), Lamp = Hex(0xF2C68A),
         Cyan = Hex(0x55D0E0), Pink = Hex(0xE060C4), Red = Hex(0xE04A50);
-    static Color32 Hex(int rgb) => RouteScenery.Hex(rgb);
 
     /// Where the desert floor lies beside the road, about, below the road itself.
     const float Ground = -0.65f;
@@ -33,18 +32,7 @@ public class DriveInTheme : SceneryTheme
         posts = s.Group("posts", hiddenByReducedMotion: true).transform;
         cacti = s.Group("cacti", hiddenByReducedMotion: true).transform;
         rocks = s.Group("rocks", hiddenByReducedMotion: true).transform;
-        if (spacing > 0f)
-        {
-            var joints = RouteScenery.JointMeters(s.Track, spacing);
-            // In stretches, so the camera skips the ones it can't see.
-            var first = 0;
-            for (var i = 1; i <= joints.Length; i++)
-                if (i == joints.Length || (int)(joints[i] / RouteScenery.ChunkMeters) != (int)(joints[first] / RouteScenery.ChunkMeters))
-                {
-                    AddRoadside(s, joints, first, i, (int)(joints[first] / RouteScenery.ChunkMeters));
-                    first = i;
-                }
-        }
+        InStretches(s, spacing, AddRoadside);
         foreach (var mark in s.Landmarks)
             switch (mark.type)
             {
@@ -96,8 +84,6 @@ public class DriveInTheme : SceneryTheme
         s.Add(plants, "cacti", cacti, s.Solid);
         s.Add(stones, "rocks", rocks, s.Solid);
     }
-
-    static float Between(System.Random random, float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
 
     static void AddSaguaro(SceneryMesh mesh, Pose at, float radius, System.Random random)
     {

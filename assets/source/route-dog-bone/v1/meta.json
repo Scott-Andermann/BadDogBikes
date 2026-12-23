@@ -1,0 +1,18 @@
+{
+  "id": "route-dog-bone",
+  "loop": true,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "low-tide",
+  "triangles": 44516,
+  "tiles": 147,
+  "skyTriangles": 1690,
+  "lengthMeters": 3242.430257246705,
+  "climbMeters": 13.644107016127162,
+  "traps": 7,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

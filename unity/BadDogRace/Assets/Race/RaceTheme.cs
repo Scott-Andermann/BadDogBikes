@@ -25,6 +25,11 @@ public struct RaceTheme
             fog = Hex("#FA8656"), ambient = new Color(0.62f, 0.42f, 0.4f), sun = new Color(1f, 0.88f, 0.76f),
             gate = Hex("#FFB45C"), fogStart = 80f, fogEnd = 350f, bloom = 1.1f,
         },
+        "low-tide" => new RaceTheme // the first bright one: the fog is the pale haze at the horizon, so the sea runs out into it
+        {
+            fog = Hex("#EDD3C2"), ambient = new Color(0.7f, 0.72f, 0.82f), sun = new Color(1f, 0.95f, 0.86f),
+            gate = Hex("#FF9E6A"), fogStart = 130f, fogEnd = 315f, bloom = 0.7f,
+        },
         _ => new RaceTheme
         {
             fog = Hex("#36224A"), ambient = new Color(0.35f, 0.3f, 0.5f), sun = new Color(1f, 0.78f, 0.62f),

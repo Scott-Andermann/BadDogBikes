@@ -60,10 +60,10 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
                  'BLENDER_EXIT': str(blender_exit)},
         )
 
-    def scenery(self, theme):
+    def scenery(self, theme, **more):
         path = self.root / 'assets/scenery/route-hill-east.json'
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({'theme': theme, 'landmarks': []}))
+        path.write_text(json.dumps({'theme': theme, 'landmarks': [], **more}))
         return path
 
     def built_route(self):
@@ -105,6 +105,29 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertEqual(self.calls.read_text(), 'build\n')
         self.assertEqual(built, (self.registry.read_bytes(), (self.source / 'route-hill-east/v1/route.json').read_bytes()))
         self.assertEqual(list(self.root.glob('.route-import-*')), [])
+
+    def test_the_side_the_sea_is_on_reaches_the_model(self):
+        self.write_route()
+        for side in ('left', 'right'):
+            self.scenery('low-tide', sea=side)
+            result = self.run_import('--replace')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assert_look('low-tide')
+            self.assertEqual(self.built_route()['sea'], side)
+
+    def test_a_missing_misspelled_or_misplaced_sea_stops_the_import_and_the_check(self):
+        self.write_route()
+        for theme, more in (('low-tide', {}), ('low-tide', {'sea': 'lft'}), ('low-tide', {'sea': None}),
+                            ('low-tide', {'sea': ['left']}), ('woods', {'sea': 'left'}), ('drive-in', {'sea': None})):
+            self.scenery(theme, **more)
+            for option in ((), ('--check',)):
+                result = self.run_import(*option)
+                self.assertEqual(result.returncode, 1, f'{theme} took {more}')
+                self.assertIn('assets/scenery/route-hill-east.json', result.stderr)
+                self.assertIn('sea', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+        self.assertFalse(self.calls.exists())
+        self.assertFalse(self.registry.exists())
 
     def test_replace_keeps_scenery_settings_and_remove_deletes_them(self):
         self.write_route()
