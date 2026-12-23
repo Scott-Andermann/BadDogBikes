@@ -17,7 +17,7 @@ export function raceResult({ race, track, laps, lapMeters, lapTimes, warmupSecon
   const seconds = dogOf(race).finishedAt ?? race.t
   return {
     track, laps, lapMeters, finished: raceOver(race), place: placeOf(race, 'dog'), seconds, warmupSeconds,
-    cardsEnabled: race.cardsEnabled, cardsPlayed: race.cardsPlayed, lapTimes: [...lapTimes],
+    cardsEnabled: race.cardsEnabled, cardsPlayed: race.cardsPlayed, difficulty: race.difficulty, lapTimes: [...lapTimes],
     standings: standings(race).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
     trainerActiveSeconds: onTrainer ? warmupSeconds + seconds : undefined,
     trainerDistanceMeters: recorder?.distanceMeters(),

@@ -58,8 +58,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     rivals.current = rivalRigs(rankForRep(profile.rep), seed)
     const traits = fieldTraits(profile.rig, rivals.current)
     const race = course.route
-      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase)
-      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize)
+      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase, profile.raceDifficulty)
+      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize, profile.raceDifficulty)
     raceRef.current = { ...race, cardsEnabled: choice.cardsEnabled }
   }
   const startRef = useRef(startOf(choice.warmupSeconds))

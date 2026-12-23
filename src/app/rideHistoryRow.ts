@@ -15,11 +15,14 @@ export function describeRide(entry: RideEntry): { title: string; outcome: string
         outcome: entry.forfeited ? 'Forfeited'
           : `${entry.bossWon ? 'Boss beaten · ' : ''}${entry.passes}/${entry.challenges} Passes`,
       }
-    case 'race':
+    case 'race': {
+      const level = entry.summary?.race.difficulty
+      const place = entry.finished ? `${ordinal(entry.place)} of ${entry.fieldSize}` : 'Left early'
       return {
         title: `Race · ${entry.summary?.courseName ?? courseName(entry.course)} · ${formatLaps(entry.laps)}`,
-        outcome: entry.finished ? `${ordinal(entry.place)} of ${entry.fieldSize}` : 'Left early',
+        outcome: level === undefined ? place : `${place} · Difficulty ${level}`,
       }
+    }
     case 'route':
       return {
         title: `Route Ride · ${entry.summary?.layout.name ?? courseName(entry.routeId)} · ${formatLaps(entry.laps)}`,

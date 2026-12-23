@@ -169,6 +169,7 @@ export default function App() {
             profile={profile}
             sensors={sensors}
             onBack={home}
+            onDifficulty={(raceDifficulty) => update({ ...profile, raceDifficulty })}
             onStart={(start) => {
               switch (start.mode) {
                 case 'ftp':
