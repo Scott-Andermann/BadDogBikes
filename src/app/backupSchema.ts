@@ -2,6 +2,7 @@
 import { ftpLimits } from '../game/rampTest'
 import { item, type Slot } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
+import { difficultyTuning } from '../racing/difficulty'
 import { array, boolean, check, day, integer, Invalid, literal, nullable, number, object, oneOf, optional, orElse, pattern, record, text, type Parse } from './backupParse'
 import type { Grade } from '../design/theme'
 import type { ChallengeResult } from '../game/ledger'
@@ -32,6 +33,7 @@ const anyItem: Parse<string> = (value, path) => {
 
 const regions: RideType[] = ['Threshold', 'Endurance', 'VO2 Max']
 const count = integer(0, 1_000_000_000)
+const level = integer(difficultyTuning.least, difficultyTuning.most)
 
 const offer: Parse<Offer> = object({
   // Legend Ranks go on for ever.
@@ -71,6 +73,8 @@ const profileFields: Parse<Profile> = object({
   ftpSource: nullable(oneOf('entered', 'estimated', 'tested')),
   ftpTested: boolean,
   riderKg: number(riderKgRange.min, riderKgRange.max),
+  // Backups from before difficulty levels lack it.
+  raceDifficulty: orElse(level, difficultyTuning.initial),
   voiceCards: boolean,
   trapSounds: boolean,
   trapVolume: check(number(0, 1), (volume) => volume > 0, 'above 0 and up to 1'),
@@ -166,6 +170,7 @@ const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
   warmupSeconds: orElse(seconds, 0),
   cardsEnabled: optional(boolean),
   cardsPlayed: integer(0, 1_000_000),
+  difficulty: optional(level),
   // The Race summary shows the winner and the rider, so a Race without both would crash it.
   standings: check(
     // Rivals line up behind the start line, so a Race left there has distances below 0.

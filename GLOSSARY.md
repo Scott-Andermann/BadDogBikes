@@ -113,6 +113,14 @@ _Avoid_: Sprint (only for the finish), boost
 A longer rise in pace from the front that makes the others work to stay on.
 _Avoid_: Attack
 
+**Breakaway**:
+NPCs that stay clear of the others after an Attack and share the work.
+_Avoid_: Break (in prose), escape
+
+**Difficulty**:
+The level from 1 to 10 the rider picks for how strong a Race's NPCs are.
+_Avoid_: Level (that is a Trait's), mode
+
 **Legs**:
 How much riding above threshold an NPC has left before it has to ease off.
 _Avoid_: Stamina, energy, battery

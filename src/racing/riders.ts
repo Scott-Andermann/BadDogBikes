@@ -37,9 +37,11 @@ export function rideRace(
   seed: number,
   script: Script,
   watch?: (r: RaceState) => void,
+  /** The length the NPCs' strength is set for: 45 minutes adds nothing for a short Race. */
+  minutes = 45,
 ): RaceLog {
   const dt = 0.1
-  let race = createRace(meters, seed),
+  let race = createRace(meters, seed, {}, undefined, undefined, undefined, { minutes }),
     legs = freshRider(),
     work = 0
   while (!raceOver(race) && race.t < 7200) {

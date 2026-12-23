@@ -5,7 +5,6 @@ import type { MoveKind } from './tactics'
 const shout: Partial<Record<MoveKind, string>> = {
   attack: 'attacks!',
   surge: 'surges!',
-  intervals: 'starts hard intervals!',
   sprint: 'sprints!',
 }
 

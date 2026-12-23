@@ -33,6 +33,7 @@ const looks: Record<TrackId, { name: string; accent: string; art: number }> = {
 /** By the look in a Route's `racing-line.json`, which is also what Unity draws. */
 const routeArt: Record<string, number | undefined> = {
   'blue-hour': art.regionEndurance, 'drive-in': art.driveIn, 'low-tide': art.lowTide, hothouse: art.hothouse,
+  'race-night': art.raceNight,
 }
 const lines: Record<string, { theme: string } | undefined> = routeLines
 

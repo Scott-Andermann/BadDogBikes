@@ -83,11 +83,11 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.write_route()
         self.assertEqual(self.run_import().returncode, 0)
         self.assert_look('blue-hour')
-        for theme, farther in (('race-night', 'buildings'), ('woods', None)):
+        for theme, look in (('race-night', 'race-night'), ('woods', 'blue-hour')):
             self.scenery(theme)
             result = self.run_import('--replace')
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assert_look('blue-hour', farther)
+            self.assert_look(look)
 
     def test_settings_that_cannot_be_used_stop_the_import_and_the_check(self):
         self.write_route()

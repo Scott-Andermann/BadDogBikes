@@ -10,7 +10,7 @@ public struct RaceTheme
 
     public static RaceTheme For(string track) => track switch
     {
-        "blue-hour" => new RaceTheme // matches the skyline's lowest band, so the far shore melts into it
+        "blue-hour" or "race-night" => new RaceTheme // matches the skyline's lowest band, so the far shore melts into it
         {
             fog = Hex("#2E45B4"), ambient = new Color(0.36f, 0.4f, 0.68f), sun = new Color(0.78f, 0.82f, 1f),
             gate = Hex("#54DDF0"), fogStart = 70f, fogEnd = 360f, bloom = 1.7f,

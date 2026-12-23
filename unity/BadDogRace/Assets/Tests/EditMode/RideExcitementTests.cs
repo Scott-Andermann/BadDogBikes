@@ -283,17 +283,78 @@ public class RideExcitementTests
     }
 
     [Test]
+    public void CritIsLitForItsOwnSky()
+    {
+        Assert.That(Crit().Theme, Is.EqualTo("race-night"));
+        Assert.That(RaceTheme.For("race-night").fog, Is.EqualTo(RaceTheme.For("blue-hour").fog));
+    }
+
+    [Test]
     public void ShopfrontsKeepSpeedTrapSignsInView() => OnCrit((track, scenery) =>
     {
-        var shopfronts = Vertices(scenery, "shopfronts");
-        Assert.That(shopfronts, Is.Not.Empty);
+        var shops = ShopGround(scenery);
+        Assert.That(shops, Is.Not.Empty);
         foreach (var corner in TrapBanner.CornerMeters(Text("Tracks/route-crit/layout")))
             for (var back = 4f; back < 28f; back += 4f)
                 foreach (var side in new[] { -1f, 1f })
                 {
                     var beside = Flat(RaceTrack.Offset(track.Main.PoseAt(corner - back), side * (track.WidthMeters / 2f + 2f)).position);
-                    Assert.That(shopfronts.Min(v => Vector2.Distance(beside, Flat(v))), Is.GreaterThan(1.5f), $"{back} m before {corner} m");
+                    Assert.That(shops.Min(shop => Off(beside, shop.left, shop.right)), Is.GreaterThan(1.5f), $"{back} m before {corner} m");
                 }
+    });
+
+    [Test]
+    public void UtilityPolesStandClearOfAwningsAndSigns() => OnCrit((track, scenery) =>
+    {
+        var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i).position).ToArray();
+        float Above(Vector3 v)
+        {
+            var (near, y) = (float.MaxValue, 0f);
+            foreach (var p in road)
+            {
+                var away = (p.x - v.x) * (p.x - v.x) + (p.z - v.z) * (p.z - v.z);
+                if (away < near) (near, y) = (away, p.y);
+            }
+            return v.y - y;
+        }
+        // A pole's foot is well under the road.
+        var feet = Vertices(scenery, "poles").Where(v => Above(v) < -1f).Select(Flat).Distinct().ToArray();
+        var shops = ShopGround(scenery);
+        Assert.That(feet, Is.Not.Empty);
+        var through = feet.Count(foot => shops.Any(shop => Off(foot, shop.left, shop.right) < 0.2f));
+        Assert.That(through, Is.Zero, $"{through} of {feet.Length} pole corners go through a shop front");
+    });
+
+    /// The line each shop picture stands on, seen from above: a picture is four corners, the first and last on the ground.
+    static (Vector2 left, Vector2 right)[] ShopGround(Component scenery) => scenery.GetComponentsInChildren<MeshFilter>(true)
+        .Where(m => m.name == "shopfronts")
+        .SelectMany(m =>
+        {
+            var v = m.sharedMesh.vertices.Select(p => Flat(m.transform.TransformPoint(p))).ToArray();
+            return Enumerable.Range(0, v.Length / 4).Select(i => (v[i * 4], v[i * 4 + 3]));
+        }).ToArray();
+
+    static float Off(Vector2 at, Vector2 a, Vector2 b) =>
+        Vector2.Distance(at, a + (b - a) * Mathf.Clamp01(Vector2.Dot(at - a, b - a) / (b - a).sqrMagnitude));
+
+    [Test]
+    public void ShopPicturesFaceTheRiderComingUpTheRoad() => OnCrit((track, scenery) =>
+    {
+        var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i)).ToArray();
+        var pictures = scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.name == "shopfronts").SelectMany(m =>
+        {
+            var v = m.sharedMesh.vertices.Select(p => m.transform.TransformPoint(p)).ToArray();
+            var t = m.sharedMesh.triangles;
+            return Enumerable.Range(0, t.Length / 3).Select(i => (a: v[t[i * 3]], b: v[t[i * 3 + 1]], c: v[t[i * 3 + 2]]));
+        }).ToArray();
+        Assert.That(pictures, Is.Not.Empty);
+        var away = pictures.Count(p =>
+        {
+            var centre = Flat((p.a + p.b + p.c) / 3f);
+            var forward = road.OrderBy(pose => Vector2.Distance(centre, Flat(pose.position))).First().rotation * Vector3.forward;
+            return Vector3.Dot(Vector3.Cross(p.b - p.a, p.c - p.a).normalized, forward) > 0f;
+        });
+        Assert.That(away, Is.Zero, $"{away} of {pictures.Length} picture triangles are seen from behind");
     });
 
     [Test]

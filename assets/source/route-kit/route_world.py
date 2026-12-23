@@ -30,6 +30,8 @@ def make_sky(look=DEFAULT):
     if 'disc' in colors:
         sky.disc(*colors['disc'], depth=.94, sides=32)
         azimuth, elevation, radius = colors['disc'][:3]
+    if 'crescent' in colors:
+        sky.disc(azimuth - radius * .5, elevation + radius * .3, radius * .9, colors['crescent'], depth=.939, sides=32)
     if 'halo' in colors:
         sky.disc(azimuth, elevation, radius * 1.9, colors['halo'], depth=.945, sides=32)
     if 'glow' in colors:
@@ -57,7 +59,32 @@ def make_sky(look=DEFAULT):
         top, shade = colors['clouds']
         for k in range(13):
             cloud(sky, k * 360 / 13 + rng.uniform(-9, 9), rng.uniform(9.5, 24), rng.uniform(2.4, 5), top, shade, rng)
+    for layer, (color, count, lowest, highest, ringed, window) in enumerate(colors.get('towers', ())):
+        for k in range(count):
+            tower(sky, rng, (k + rng.uniform(.1, .9)) * 360 / count, rng.uniform(lowest, highest), color,
+                  .885 - .01 * layer, rng.random() < ringed, window)
     return sky
+
+
+def tower(sky, rng, azimuth, top, color, depth, ringed, window):
+    """A far city tower on the horizon: a shaft with a narrower crown, sometimes a spire or a ring platform."""
+    def block(centre, half, low, high):
+        sky.inward([(centre - half, low), (centre + half, low), (centre + half, high), (centre - half, high)],
+                   color, depth)
+    half = rng.uniform(1.4, 3.6)
+    shoulder = top * rng.uniform(.7, .88)
+    block(azimuth, half, -1.6, shoulder)
+    block(azimuth + rng.uniform(-.3, .3) * half, half * .55, shoulder, top)
+    if rng.random() < .4:
+        block(azimuth, .16, top, top * 1.25)
+    if ringed:
+        for wide, tall, height in ((half * 2.1, .32, top * .86), (half * 1.3, .2, top * .86 + .55)):
+            sky.inward([(azimuth + wide * math.cos(a), height + tall * math.sin(a))
+                        for a in (2 * math.pi * k / 14 for k in range(14))], color, depth - .001)
+    if window:
+        for _ in range(int(shoulder)):
+            x, y = azimuth + rng.uniform(-.75, .75) * half, rng.uniform(1, max(1.2, shoulder - .6))
+            sky.inward([(x - .16, y), (x + .16, y), (x + .16, y + .3), (x - .16, y + .3)], window, depth - .002)
 
 
 def glow(sky, bands, azimuth, elevation, wide, tall, color, strength):
@@ -354,6 +381,13 @@ class RouteWorld(Mesh):
                     proud_a, proud_b = edge_a + right(da) * side * .04, edge_b + right(db) * side * .04
                     self.facing([v3(proud_a, za), v3(proud_a, za - .3), v3(proud_b, zb - .3), v3(proud_b, zb)],
                                 right(da) * side, self.look['edge'], True)
+        for i, (a, b) in enumerate(zip(self.positions, self.positions[1:])) if 'grid' in self.look else ():
+            if not (self.route['drawn'][i] and self.route['drawn'][i + 1]) or (b - a).length < .01:
+                continue
+            da, db = self.headings[i:i + 2]
+            za, zb = self.heights[i:i + 2]
+            for across in (-half / 3, half / 3):
+                self.ribbon(a, da, b, db, across - .04, across + .04, za + .025, zb + .025, self.look['grid'])
         lanes = half >= 3  # a narrow track is one lane, so it has no centre line
         for m in range(12, int(self.stations[-1]) - 5, 18) if lanes else ():
             i = bisect.bisect_right(self.stations, m) - 1
@@ -669,6 +703,9 @@ class RouteWorld(Mesh):
             z = self.terrain.at(point)
             self.box(point, Vector((1, 0)), .23, .23, z - .25, z + 5, '504868')
             self.box(point, d, .42, .75, z + 4.9, z + 5.15, 'DBAAF0', True)
+
+    def nothing(self, p, d):
+        pass
 
     def lava_rocks(self, p, d):
         """Black rock beside the road, split by a glowing crack."""

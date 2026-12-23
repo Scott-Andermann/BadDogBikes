@@ -9,7 +9,7 @@ const road = {
 } as const
 
 /** Track speed at FTP, alone, in meters per second. Matches `track.metersPerSecond`. */
-const ftpSpeed = 14
+export const ftpSpeed = 14
 
 export const drafting = {
   /** Distance between two riders, middle to middle, when one sits on the other's wheel. */

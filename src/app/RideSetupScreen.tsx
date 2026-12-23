@@ -27,6 +27,7 @@ type Props = {
   sensors: Sensors
   onBack: () => void
   onStart: (start: RideStart) => void
+  onDifficulty: (level: number) => void
 }
 
 const modes = [
@@ -37,7 +38,7 @@ const modes = [
 
 const regionArt = { Threshold: art.regionThreshold, Endurance: art.regionEndurance, 'VO2 Max': art.regionVO2 }
 
-export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
+export function RideSetupScreen({ profile, sensors, onBack, onStart, onDifficulty }: Props) {
   const [step, setStep] = useState<'mode' | 'track' | 'connect'>('mode')
   const [mode, setMode] = useState<typeof modes[number]['id']>('training')
   const [type, setType] = useState<RideType>('Threshold')
@@ -90,7 +91,7 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart }: Props) {
     )
   }
   if (mode === 'race') {
-    return <RaceSetup rider={profile} pick={race} onPick={setRace} onBack={() => setStep('mode')} onStart={ready} />
+    return <RaceSetup rider={profile} difficulty={profile.raceDifficulty} onDifficulty={onDifficulty} pick={race} onPick={setRace} onBack={() => setStep('mode')} onStart={ready} />
   }
 
   return (

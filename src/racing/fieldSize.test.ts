@@ -48,7 +48,7 @@ describe('field size', () => {
     }
   })
 
-  it('races four riders exactly as it did before larger fields', () => {
+  it('pins the line-up and finish times of a four-rider Race', () => {
     expect(createRace(5000, 1).racers.map((x) => x.name)).toEqual([
       'You',
       'Biscuit',
@@ -62,10 +62,10 @@ describe('field size', () => {
       'Moxie',
     ])
     expect(standings(finish(createRace(5000, 7))).map((x) => x.finishedAt!.toFixed(2))).toEqual([
-      '348.09',
-      '348.30',
-      '348.53',
-      '354.94',
+      '335.08',
+      '335.29',
+      '351.58',
+      '358.62',
     ])
   })
 

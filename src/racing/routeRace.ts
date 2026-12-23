@@ -12,6 +12,8 @@ export type RaceRoad = {
   riderKg: number
   /** Meters on the flat tracks that take as long as one meter here. Tactics are tuned in those. */
   stretch: number
+  /** Seconds at race pace from the start of a lap to the end of each of its steps. */
+  marks: number[]
   /** The rider is on a trainer, which brakes for Speed Traps for real. */
   trainer?: boolean
   /** The trainer's brake waits until the rider eases off. */
@@ -56,16 +58,34 @@ export function effortToGain(
   return Math.max(0, watts / road.ftp)
 }
 
-/** Seconds for a lap at race pace, with the time corners cost. */
-export function lapSeconds(road: Omit<RaceRoad, 'stretch' | 'laps'>): number {
-  const { slopes, lengthMeters } = road.layout
+type Lap = Pick<RaceRoad, 'layout' | 'ftp' | 'riderKg'>
+
+/** A lap at race pace, step by step, with each corner's cost where it falls. */
+function lapMarks(road: Lap): number[] {
+  const { slopes, lengthMeters, traps } = road.layout
   const step = lengthMeters / slopes.length
-  const seconds = slopes.reduce(
-    (sum, slope) =>
-      sum + step / steadySpeed({ ...road, laps: 1, stretch: 1 }, tactics.racePace, slope),
-    0,
-  )
-  return seconds + road.layout.traps.length * cornerSeconds
+  const flat = { ...road, laps: 1, stretch: 1, marks: [] }
+  const seconds = slopes.map((slope) => step / steadySpeed(flat, tactics.racePace, slope))
+  for (const trap of traps) {
+    const at = Math.floor((trap.cornerMeters % lengthMeters) / step)
+    seconds[Math.min(at, seconds.length - 1)]! += cornerSeconds
+  }
+  let total = 0
+  return seconds.map((s) => (total += s))
+}
+
+/** Seconds for a lap at race pace, with the time corners cost. */
+export const lapSeconds = (road: Lap): number => lapMarks(road).at(-1)!
+
+/** Seconds at race pace to cover `meters` from the start, over the hills and corners on the way. */
+export function paceSeconds({ layout, marks }: RaceRoad, meters: number): number {
+  if (meters <= 0) return 0
+  const laps = Math.floor(meters / layout.lengthMeters)
+  const at = ((meters - laps * layout.lengthMeters) / layout.lengthMeters) * marks.length
+  const i = Math.floor(at)
+  const before = i > 0 ? marks[i - 1]! : 0
+  const within = i < marks.length ? (marks[i]! - before) * (at - i) : 0
+  return laps * marks.at(-1)! + before + within
 }
 /** What slowing for a Speed Trap and getting going again costs, about. */
 const cornerSeconds = 6
@@ -75,8 +95,9 @@ export function raceRoad(
   laps: number,
   rider: { ftp: number; riderKg: number },
 ): RaceRoad {
-  const pace = layout.lengthMeters / lapSeconds({ layout, ...rider })
-  return { layout, laps, ...rider, stretch: speedAt(tactics.racePace) / pace }
+  const marks = lapMarks({ layout, ...rider })
+  const pace = layout.lengthMeters / marks.at(-1)!
+  return { layout, laps, ...rider, stretch: speedAt(tactics.racePace) / pace, marks }
 }
 
 /** What an NPC sees, as if it were on a flat track, so the same tactics fit short and hilly roads. */

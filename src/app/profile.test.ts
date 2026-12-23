@@ -233,6 +233,13 @@ describe('applying a Race', () => {
     expect(report.rep.ridingRep).toBe(20)
   })
 
+  it('pays 10% more for the place for each level above 4, and never less below it', () => {
+    const rep = (difficulty?: number) => applyRace(newProfile(), { ...race, difficulty }, '2026-12-14').report.rep
+    expect([undefined, 1, 4, 6, 10].map((level) => rep(level).raceRep)).toEqual([286, 286, 286, 343, 458])
+    expect([1, 10].map((level) => rep(level).ridingRep)).toEqual([50, 50])
+    expect(rep(NaN).raceRep).toBe(286)
+  })
+
   it('pays only for riding after quitting, even from the front', () => {
     const { report } = applyRace(newProfile(), { ...race, finished: false, place: 1, seconds: 10 * 60 }, '2026-12-14')
     expect(report.rep).toMatchObject({ raceRep: 0, ridingRep: 20, chainRep: 0 })
@@ -355,5 +362,14 @@ describe('a Time Trial', () => {
   it('pays no Route Rep when forfeited', () => {
     const { report } = applyRouteRide(newProfile(), { ...ride, timeTrial: { ...ride.timeTrial, finished: false } }, '2026-12-23')
     expect(report.rep.routeRep).toBe(0)
+  })
+})
+
+describe('the saved difficulty level', () => {
+  it('is 4 until set, and stays a level whatever was stored', () => {
+    const restored = (raceDifficulty: unknown) =>
+      restoreProfile({ raceDifficulty: raceDifficulty as number }).raceDifficulty
+    expect(restoreProfile({}).raceDifficulty).toBe(4)
+    expect([7, 99, 0, 4.5, '7', null].map(restored)).toEqual([7, 10, 1, 5, 4, 4])
   })
 })
