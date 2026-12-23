@@ -551,3 +551,78 @@ test.each([150, 100])(
     expect(standings(race)[0]!.id).toBe('dog')
   },
 )
+
+/** Riders mid-race at 13.7 m/s, each in the given place and move. The first is the Dog. */
+function rolling(
+  width: number,
+  riders: { meters: number; lateral: number; kind: 'sit' | 'pull' | 'swap'; effort: number }[],
+): ReturnType<typeof createRace> {
+  const race = createRace(8000, 7, {}, 4, width)
+  return {
+    ...race,
+    t: 20,
+    racers: race.racers.map((x, i) => {
+      const { meters, lateral, kind, effort } = riders[i]!
+      const move = { kind, effort, from: 20, least: 60, until: 60 }
+      return { ...x, meters, lateral, speed: 13.7, effort: 0.85, move, nextThink: 200 }
+    }),
+  }
+}
+
+test.each([12, 6])(
+  'a rider pulls out from behind a wheel that is easing off, %s m road',
+  (width) => {
+    let race = rolling(width, [
+      { meters: 1000, lateral: 1.1, kind: 'pull', effort: 0.9 },
+      { meters: 1003.4, lateral: 1.1, kind: 'pull', effort: 0.6 },
+      { meters: 940, lateral: 1.1, kind: 'pull', effort: 0.9 },
+      { meters: 900, lateral: -1.1, kind: 'pull', effort: 0.9 },
+    ])
+    for (let i = 0; i < 30; i++) race = stepRace(race, 0.1, 0.75)
+    for (let i = 0; i < 100; i++) race = stepRace(race, 0.1, 1.3)
+    const [dog, leader] = race.racers
+    expect(dog!.meters - leader!.meters).toBeGreaterThan(3.4)
+  },
+)
+
+test.each([
+  ['the passing line', 12, 1000],
+  ['the empty second file', 6, 900],
+])('a rival done pulling drops off into %s and lets its followers by', (_, width, otherFile) => {
+  let race = rolling(width, [
+    { meters: 850, lateral: 1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.4, lateral: 1.1, kind: 'swap', effort: 0.6 },
+    { meters: 1000, lateral: 1.1, kind: 'sit', effort: 0.92 },
+    { meters: otherFile, lateral: -1.1, kind: 'pull', effort: 0.9 },
+  ])
+  const behind = () => race.racers[2]!.meters - race.racers[1]!.meters
+  for (let i = 0; i < 250 && behind() < 3.39; i++) race = stepRace(race, 0.1, 0.9)
+  expect(behind()).toBeGreaterThanOrEqual(3.39)
+})
+
+test('a rival with nowhere to drop off keeps the pace up for the riders behind', () => {
+  let race = rolling(6, [
+    { meters: 850, lateral: 1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.4, lateral: 1.1, kind: 'swap', effort: 0.6 },
+    { meters: 1000, lateral: 1.1, kind: 'sit', effort: 0.92 },
+    { meters: 1003.4, lateral: -1.1, kind: 'pull', effort: 0.9 },
+  ])
+  for (let i = 0; i < 100; i++) race = stepRace(race, 0.1, 0.9)
+  const [, swapper, , beside] = race.racers
+  expect(Math.abs(swapper!.meters - beside!.meters)).toBeLessThan(3.4)
+})
+
+test('someone passing does not pull in behind a rival dropping back', () => {
+  let race = rolling(12, [
+    { meters: 1000, lateral: 1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.5, lateral: 3.3, kind: 'swap', effort: 0.6 },
+    { meters: 1003.4, lateral: 1.1, kind: 'pull', effort: 0.85 },
+    { meters: 1003.4, lateral: -1.1, kind: 'pull', effort: 0.85 },
+  ])
+  for (let i = 0; i < 60; i++) {
+    race = stepRace(race, 0.1, 1.1)
+    const [dog, swapper] = race.racers
+    if (swapper!.meters > dog!.meters) expect(Math.abs(dog!.lateral!)).toBeLessThan(2)
+  }
+  expect(race.racers[0]!.speed).toBeGreaterThan(13)
+})

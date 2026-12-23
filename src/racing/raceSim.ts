@@ -40,6 +40,7 @@ import {
   chooseMove,
   field,
   rideMove,
+  tactics,
   tire,
   legTuning,
   type Move,
@@ -324,6 +325,8 @@ function around(racers: Racer[], self: Racer, lap?: number): Around {
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
       if ((x.wide || self.wide) && gap < drafting.wheel * 0.6) continue
       if (x.move.kind === 'swap' && x.wide) continue
+      // A lapped rider is only a wheel to use or get by, not someone to race for the front.
+      if (x.meters < self.meters && gap > drafting.reach) continue
       if (gap < gapAhead) {
         ahead = x
         gapAhead = gap
@@ -462,7 +465,11 @@ function stepOnRoad({
   }
   const faster = close && outpaces(ahead)
   const swapping = move.kind === 'swap' && ahead === null && !isDog
-  const line = file?.choose(r.t > 0 && !follow && faster, (wheel) => !follow && outpaces(wheel))
+  const line = file?.choose(
+    r.t > 0 && !follow && faster,
+    (wheel) => !follow && outpaces(wheel),
+    swapping,
+  )
   const changedFiles = line !== (x.file ?? x.lateral)
   const wide =
     line !== undefined
@@ -557,6 +564,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     let { move, nextThink, lastAttackEnd } = x
     let want = effort,
       follow = false
+    const dropping = () => !!file && !isDog && move.kind === 'swap' && near.ahead === null
     if (x.profile) {
       const seen: View = {
         t: r.t,
@@ -599,6 +607,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       const ridden = rideMove(x.profile, view, move, drag)
       want = ridden.effort
       follow = ridden.follow && !stoppedDog(near.ahead)
+      // Nobody eases off in front of a rider who can't get by.
+      if (dropping() && !file!.canDrop()) want = Math.max(want, tactics.racePace * x.profile.ftp)
     }
 
     if (road) {
@@ -651,6 +661,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     const line = file?.choose(
       r.t > 0 && !follow && close && faster,
       (wheel) => !follow && outpaces(wheel),
+      dropping(),
     )
     const changedFiles = line !== (x.file ?? x.lateral)
     const wide =

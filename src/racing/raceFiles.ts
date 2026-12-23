@@ -93,7 +93,9 @@ function roadside(layout: RouteLayout | undefined, meters: number, width: number
 
 export type FileStep = {
   /** The file to head for. `outpaces` is whether this rider means to ride past a wheel. */
-  choose: (passing: boolean, outpaces: (wheel: Racer) => boolean) => number
+  choose: (passing: boolean, outpaces: (wheel: Racer) => boolean, dropping?: boolean) => number
+  /** Whether a rider done pulling can ease off without holding up someone on its wheel. */
+  canDrop: () => boolean
   limit: (file: number, speed: number) => number
   /** Whether a rider heading for `file` is pulled over. Nobody follows or waits for them. */
   aside: (file: number) => boolean
@@ -177,12 +179,14 @@ export function fileSteps(
       neighbors.every((other) => {
         const next = nextOf(other)
         if (!inTheWay(lateral, target, next)) return true
+        // Moving away from a wheel in the file being left needs no more room than staying: `limit`
+        // keeps them apart on the way out.
+        if (!aside && inTheWay(lateral, current, next) && !inTheWay(target, target, next))
+          return true
         const gap = at(other) - at(rider)
         const projectedGap = projected(other) - (at(rider) + rider.speed * dt)
-        // The extra room a move asks for is in the file it goes to, not behind the wheel it leaves.
-        const room = inTheWay(target, target, next) ? ahead : clearance
         return gap > 0
-          ? gap >= room + braking(rider.speed - next.speed) && projectedGap >= clearance
+          ? gap >= ahead + braking(rider.speed - next.speed) && projectedGap >= clearance
           : gap <= -clearance - braking(next.speed - rider.speed) && projectedGap <= -clearance
       })
     /** The nearest rider close enough ahead in `file` to draft. */
@@ -193,8 +197,42 @@ export function fileSteps(
           return gap >= clearance && gap < drafting.reach && inTheWay(file, file, nextOf(other))
         })
         .at(-1)
+    /** Whether anyone in `file` is behind this rider, or level, and close enough to hold up. */
+    const holdsUp = (file: number) =>
+      neighbors.some((other) => {
+        const gap = at(other) - at(rider)
+        return gap > -drafting.reach && gap < clearance && inTheWay(file, file, nextOf(other))
+      })
+    const outside = side * outsideOffset
+    /** Whether the passing line is free, with road enough to use it and get back. */
+    const outsideOpen = () =>
+      width >= passingWidth &&
+      outsideEnd - rider.meters > lookahead * (returnEarly + 1) &&
+      canEnter(outside) &&
+      !neighbors.some(
+        (other) =>
+          fileOf(nextOf(other)) === -outside && Math.abs(at(other) - at(rider)) < roomAhead,
+      )
+    /** Where a rider done pulling can get out of the way of those behind. */
+    const dropTo = () => {
+      if (outsideOpen()) return outside
+      return !holdsUp(-own) && canEnter(-own) ? -own : null
+    }
+    /** Whether the wheel ahead in the passing line is dropping back rather than going by. */
+    const droppingAhead = () =>
+      neighbors.some((other) => {
+        const next = nextOf(other)
+        const gap = at(other) - at(rider)
+        return (
+          gap > 0 && gap < drafting.reach && fileOf(next) === outside && next.move.kind === 'swap'
+        )
+      })
 
     return {
+      canDrop: () =>
+        aside ||
+        !holdsUp(current) ||
+        (!outsideFile(current) && !joining && current !== 0 && dropTo() !== null),
       aside: (file) => aside && file === edge,
       canRejoin(speed) {
         const meters = at(rider) + speed * dt
@@ -205,7 +243,7 @@ export function fileSteps(
           return gap >= clearance || gap <= -clearance - braking(next.speed - speed)
         })
       },
-      choose(passing, outpaces) {
+      choose(passing, outpaces, dropping = false) {
         if (aside) {
           const file = joining ? 0 : own
           // Too close to the line to get across first: stay out until past it.
@@ -234,23 +272,13 @@ export function fileSteps(
               outpaces(other)
             )
           })
-          return (returning(rider) || !overtaking) && canEnter(own) ? own : current
+          const staying = overtaking || (dropping && holdsUp(own))
+          return (returning(rider) || !staying) && canEnter(own) ? own : current
         }
+        if (dropping && holdsUp(own)) return dropTo() ?? current
         if (passing) {
           if (canEnter(-own, roomAhead)) return -own
-          const outside = side * outsideOffset
-          const otherOutside = neighbors.some(
-            (other) =>
-              fileOf(nextOf(other)) === -outside && Math.abs(at(other) - at(rider)) < roomAhead,
-          )
-          if (
-            width >= passingWidth &&
-            outsideEnd - rider.meters > lookahead * (returnEarly + 1) &&
-            !otherOutside &&
-            canEnter(outside)
-          )
-            return outside
-          return current
+          return !droppingAhead() && outsideOpen() ? outside : current
         }
         // Nothing to draft here: take a free wheel in the other file, unless about to ride past it.
         const wheel = !wheelIn(current) && wheelIn(-own)

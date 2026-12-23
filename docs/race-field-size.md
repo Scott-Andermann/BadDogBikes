@@ -60,15 +60,14 @@ three laps with a 250 W FTP and a 75 kg rider. The script eases off at each
 braking point until the rider is slow enough. Both modes use the current sim
 and Speed Trap rules.
 
-| Course | Riders | Single-file wins | Two-wide wins | Single-file mean place | Two-wide mean place |
-| --- | --- | --- | --- | --- | --- |
-| Region, 10 km | 4 | 11/50 (22%) | 7/50 (14%) | 2.60 | 2.84 |
-| Region, 10 km | 10 | 1/50 (2%) | 0/50 (0%) | 8.30 | 8.42 |
-| Crit, 3 laps | 4 | 12/50 (24%) | 26/50 (52%) | 2.02 | 1.92 |
-| Crit, 3 laps | 10 | 5/50 (10%) | 11/50 (22%) | 3.44 | 4.42 |
+| Course | Riders | Single-file wins | Two-wide wins | Single-file mean place | Two-wide mean place | Single-file mean time | Two-wide mean time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Region, 10 km | 4 | 11/50 (22%) | 7/50 (14%) | 2.60 | 2.72 | 704 s | 710 s |
+| Region, 10 km | 10 | 1/50 (2%) | 1/50 (2%) | 8.30 | 7.56 | 691 s | 701 s |
+| Crit, 3 laps | 4 | 12/50 (24%) | 23/50 (46%) | 2.02 | 2.18 | 659 s | 685 s |
+| Crit, 3 laps | 10 | 5/50 (10%) | 12/50 (24%) | 3.44 | 4.28 | 658 s | 681 s |
 
 Every rider finished all 400 Races. No active riders overlapped at the 10 Hz
 simulation steps in the two-wide runs, and none came to a stop after the
-start. A rider with no wheel ahead takes a free one in the other file, rivals
-included, which is why the scripted rider's Region results are lower than
-single file. The Crit win rates are for this scripted rider and course.
+start. Times are the scripted rider's; the rivals slow by about as much.
+The Crit win rates are for this scripted rider and course.
