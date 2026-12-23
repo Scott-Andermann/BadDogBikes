@@ -1,6 +1,6 @@
 # Racer strength and difficulty
 
-Status: awaiting approval, 2026-12-22. Changes parts of [the Race mode design](2026-12-18-race-mode-design.md). Bound by ADR 0007 (Speed Traps) and 0008 (Races).
+Status: approved 2026-12-22, with place Rep raised at higher levels. Changes parts of [the Race mode design](2026-12-18-race-mode-design.md). Bound by ADR 0007 (Speed Traps) and 0008 (Races).
 
 ## Intent
 
@@ -24,7 +24,7 @@ Drafting changes (#117 tests it first), two-wide racing (#105), Challenge and Ro
 
 ## Design
 
-**Difficulty.** A slider in race setup with 10 steps, remembered between Races, starting at 4. Each step changes every NPC's FTP by 2.5%: level 1 is 92.5% of today's, level 4 is today's, level 10 is 115%. All their efforts are shares of that FTP, so pulls, attacks and sprints scale together. The Race summary and ride history show the level raced. Rep does not change with difficulty.
+**Difficulty.** A slider in race setup with 10 steps, remembered between Races, starting at 4. Each step changes every NPC's FTP by 2.5%: level 1 is 92.5% of today's, level 4 is today's, level 10 is 115%. All their efforts are shares of that FTP, so pulls, attacks and sprints scale together. The Race summary and ride history show the level raced. Place Rep goes up 10% for each level above 4; levels 1 to 4 and riding Rep are unchanged.
 
 Level 4 means today's base strength. The changes below apply at every level, so level 4 will be harder than today's game, most on Sizzle and on short Races.
 
@@ -42,7 +42,11 @@ Level 4 means today's base strength. The changes below apply at every level, so 
 
 ## Left to the builder
 
-- Exact corner and breakaway numbers, tuned in simulation. The aim is for NPCs on Sizzle to average near 90% of the rider's FTP at level 4.
+- Exact corner and breakaway numbers, tuned in simulation.
 - The slider's look, within the design system, without a new native dependency.
 - Tests for the level and length math, breakaways and the corner effort. Today's balance and finish-time tests will need new values.
 - A sentence in ADR 0008 and glossary entries for Difficulty and Breakaway.
+
+## Found while building
+
+Sizzle is set by its corners more than by NPC watts: in 7 of its 9, the next braking zone starts at the exit. The first aim, NPCs averaging near 90% of the rider's FTP there, is out of reach without changing how they brake. With NPCs racing alone at 270 W, the winning time on Sizzle moves from 45:47 at level 4 to 43:56 at level 10.

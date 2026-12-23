@@ -102,11 +102,10 @@ function trapAt(s: TrapRider, index: number): SpeedTrap | undefined {
 
 export const upcoming = (s: TrapRider): SpeedTrap | undefined => trapAt(s, s.traps.next)
 
-/** The corner just taken: when the rider entered it and where it ends. */
-export function lastCorner(s: TrapRider): { at: number; exitMeters: number } | undefined {
+/** Where the corner just taken ends. */
+export function lastCornerExit(s: TrapRider): number | undefined {
   const last = s.traps.results.at(-1)
-  const trap = last && trapAt(s, last.index)
-  return trap && { at: last.at, exitMeters: trap.exitMeters }
+  return last && trapAt(s, last.index)?.exitMeters
 }
 
 /**

@@ -146,13 +146,13 @@ describe('an NPC coming out of a corner', () => {
 
   /** One NPC, alone on the front, a meter past the exit. Returns the share of its own FTP it rides next. */
   function out(
-    { speed = 4, kind = 'sit' as MoveKind, tired = false, again = false },
+    { speed = 4, kind = 'sit' as MoveKind, tired = false, again = false, entered = 99 },
     at = 165,
   ): number {
     const second = { id: 'b', brakeMeters: 170, cornerMeters: 180, exitMeters: 190, targetKmh: 10 }
     const r = createRouteRace(again ? { ...flat, traps: [trap, second] } : flat, 1, rider, 1)
     const [dog, npc] = r.racers as [Racer, Racer]
-    const taken = { index: 0, cleared: true, speedKmh: 20, at: 99 }
+    const taken = { index: 0, cleared: true, speedKmh: 20, at: entered }
     const s = stepRace(
       {
         ...r,
@@ -196,7 +196,12 @@ describe('an NPC coming out of a corner', () => {
     expect(out({ again: true })).toBeLessThan(1)
   })
 
-  it('waits for the exit of the corner before pushing', () => {
+  it('pushes only on the road just past the exit', () => {
     expect(out({}, 155)).toBeLessThan(1)
+    expect(out({}, 160 + tactics.cornerRun + 1)).toBeLessThan(1)
+  })
+
+  it('still pushes out of a long corner that took a while to get through', () => {
+    expect(out({ entered: 40 })).toBeCloseTo(tactics.cornerKick)
   })
 })

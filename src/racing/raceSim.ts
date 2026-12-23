@@ -7,7 +7,7 @@ import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
   brakedSpeed,
   judgeTraps,
-  lastCorner,
+  lastCornerExit,
   startTraps,
   tumble,
   upcoming,
@@ -416,11 +416,11 @@ function stepOnRoad({
 
   const since = x.traps.brakingSince
   // Out of a corner NPCs push to get back up to speed, sprinting if they are racing hard.
-  const corner = !isDog && since === null ? lastCorner(me) : undefined
+  const exit = !isDog && since === null ? lastCornerExit(me) : undefined
+  const past = exit === undefined ? -1 : x.meters - exit
   if (
-    corner &&
-    x.meters >= corner.exitMeters &&
-    t - corner.at < tactics.cornerWindow &&
+    past >= 0 &&
+    past <= tactics.cornerRun &&
     x.speed < tactics.upToSpeed * steadySpeed(road, want, slope, drag)
   ) {
     const kick = isHard(move.kind) ? tactics.cornerSprint : tactics.cornerKick
