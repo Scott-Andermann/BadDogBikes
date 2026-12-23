@@ -58,7 +58,7 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
           {!trial && <P dim>Finish time</P>}
           {!trial && <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{formatTime(result.finishSeconds ?? 0)}</Text>}
           {best && <P style={{ color: report.isBest ? color.warning : color.secondary, fontWeight: '700' }}>{best}</P>}
-          <View style={{ height: 1, backgroundColor: color.raised }} />
+          {!trial && <View style={{ height: 1, backgroundColor: color.raised }} />}
           {ridingSeconds !== undefined && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <P dim>Riding time</P><P style={{ fontWeight: '700' }}>{formatTime(ridingSeconds)}</P>

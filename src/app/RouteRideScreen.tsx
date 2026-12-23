@@ -206,7 +206,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
         <Bar value={s.meters - startMeters(s)} max={rideMeters(s) - startMeters(s)} height={4} />
       </DataRow>
 
-      <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.sm }}>
         <Chip>{layout.name}{lapLabel} · {runUp ? `${Math.ceil(metersLeft)} m to the line` : `${formatKm(Math.max(0, metersLeft))} left`}</Chip>
         <View style={{ alignItems: 'flex-end', gap: space.xs }}>
           <Chip>{best === undefined ? (timeTrial ? 'No ghost yet' : 'No best yet') : `${timeTrial ? 'Best lap' : 'Best'} ${formatTime(best)}`}</Chip>
