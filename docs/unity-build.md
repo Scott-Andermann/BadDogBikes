@@ -13,7 +13,7 @@ cd unity/BadDogRace
 | Web demo (Expo web) | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildWebGL` | `public/unity/` (git-ignored) |
 | Mac preview player | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildMac` | `unity/builds/mac/` |
 | Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` or `-raceTrack violet-heights` for the other tracks, and `-raceInLine` for a Race's line of riders |
-| 10 seconds of riding, 30 frames a second | the same with `-raceClip <meters>` to say where it starts | `<dir>/clip-000..299.png` |
+| 10 seconds of riding, 30 frames a second | the same with `-raceClip <meters>` to say where it starts; add `-raceClipSize 1290x798` for a wide view | `<dir>/clip-000..299.png` |
 | Pictures of the menu stage | `<the same Mac player> -batchmode -stageShots <dir> <file>` | One PNG per line of the file; each line is `<seconds>\|<stage message JSON>` |
 | Unity tests | `"$U" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults <file>` | NUnit XML |
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |
@@ -46,11 +46,17 @@ Check the Expo HUD and compare frame rate separately in matched device builds.
 
 ## Route scenery
 
-`assets/scenery/<route-id>.json` gives a Route a theme (`woods` or `race-night`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
+`assets/scenery/<route-id>.json` gives a Route a theme (`woods`, `race-night`, `drive-in`, `low-tide` or `hothouse`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
 
-On a `woods` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
+The theme also picks the model's sky and ground (`assets/source/route-kit/looks.py`) and the fog and light (`RaceTheme.cs`), so a change of theme needs a re-import. `drive-in` also has tumbleweeds and dust, kept in a small pool that moves with the rider (`SceneryDrift.cs`).
 
-Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`.
+`low-tide` settings also say which side of the road the sea is on, `"sea": "left"` or `"right"`; no other theme takes it. The importer builds the sea and the shore into the model (`assets/source/route-kit/sea_world.py`), so changing the side needs a re-import. Unity adds the railings, beach huts, boats and gulls (`LowTideTheme.cs`). Its lighthouse beam, Ferris wheel and boats stop under Reduce Motion.
+
+`hothouse` (`HothouseTheme.cs`) adds ferns, glowing mushrooms, fireflies and rising embers, and lava that flows down its falls until Reduce Motion holds it still. Its ground slopes from one part of the road to another, so the laps of a spiral sit on one mountainside, and its edge lines glow down the sides of the deck too (`blend` and `lit_edge` in `looks.py`).
+
+On a `woods`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
+
+Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12, Rattlesnake, Dog Bone and Lighthouse Road with 10, and Caldera with 9.
 
 Sizzle's roadside posts and paving joints are 4 m apart, with trees in place of about half the posts on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),

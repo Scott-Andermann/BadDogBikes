@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -60,24 +61,74 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
                  'BLENDER_EXIT': str(blender_exit)},
         )
 
-    def scenery(self, theme):
+    def scenery(self, theme, **more):
         path = self.root / 'assets/scenery/route-hill-east.json'
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({'theme': theme, 'landmarks': []}))
+        path.write_text(json.dumps({'theme': theme, 'landmarks': [], **more}))
         return path
 
     def built_route(self):
         return json.loads((self.source / 'route-hill-east/v1/route.json').read_text())
 
-    def test_only_an_in_town_theme_asks_the_model_for_buildings(self):
+    def assert_look(self, look, farther=None):
+        route = self.source / 'route-hill-east/v1/route.json'
+        line = self.runtime / 'route-hill-east/v1/racing-line.json'
+        for path in (route, line):
+            self.assertEqual(json.loads(path.read_text())['theme'], look)
+        entry, = json.loads(self.registry.read_text())
+        self.assertEqual(entry['theme'], look)
+        self.assertEqual(self.built_route().get('farther'), farther)
+
+    def test_the_settings_theme_picks_the_look_the_model_takes(self):
         self.write_route()
         self.assertEqual(self.run_import().returncode, 0)
-        self.assertFalse(self.built_route()['inTown'])
-        for theme, expected in (('woods', False), ('race-night', True)):
+        self.assert_look('blue-hour')
+        for theme, farther in (('race-night', 'buildings'), ('woods', None)):
             self.scenery(theme)
             result = self.run_import('--replace')
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIs(self.built_route()['inTown'], expected, theme)
+            self.assert_look('blue-hour', farther)
+
+    def test_settings_that_cannot_be_used_stop_the_import_and_the_check(self):
+        self.write_route()
+        self.assertEqual(self.run_import().returncode, 0)
+        built = (self.registry.read_bytes(), (self.source / 'route-hill-east/v1/route.json').read_bytes())
+        settings = self.scenery('woods')
+        broken = ('{"theme": "wods"}', '{"theme": "blue-hour"}', '{"theme": ["woods"]}', '{"theme": "woods",}',
+                  '{"landmarks": []}', '["woods"]', '')
+        for text in broken:
+            settings.write_text(text)
+            for option in ('--check', '--replace'):
+                result = self.run_import(option)
+                self.assertEqual(result.returncode, 1, f'{option} took {text!r}')
+                self.assertIn('assets/scenery/route-hill-east.json', result.stderr, text)
+                self.assertNotIn('Traceback', result.stderr)
+        self.assertEqual(self.calls.read_text(), 'build\n')
+        self.assertEqual(built, (self.registry.read_bytes(), (self.source / 'route-hill-east/v1/route.json').read_bytes()))
+        self.assertEqual(list(self.root.glob('.route-import-*')), [])
+
+    def test_the_side_the_sea_is_on_reaches_the_model(self):
+        self.write_route()
+        for side in ('left', 'right'):
+            self.scenery('low-tide', sea=side)
+            result = self.run_import('--replace')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assert_look('low-tide')
+            self.assertEqual(self.built_route()['sea'], side)
+
+    def test_a_missing_misspelled_or_misplaced_sea_stops_the_import_and_the_check(self):
+        self.write_route()
+        for theme, more in (('low-tide', {}), ('low-tide', {'sea': 'lft'}), ('low-tide', {'sea': None}),
+                            ('low-tide', {'sea': ['left']}), ('woods', {'sea': 'left'}), ('drive-in', {'sea': None})):
+            self.scenery(theme, **more)
+            for option in ((), ('--check',)):
+                result = self.run_import(*option)
+                self.assertEqual(result.returncode, 1, f'{theme} took {more}')
+                self.assertIn('assets/scenery/route-hill-east.json', result.stderr)
+                self.assertIn('sea', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+        self.assertFalse(self.calls.exists())
+        self.assertFalse(self.registry.exists())
 
     def test_replace_keeps_scenery_settings_and_remove_deletes_them(self):
         self.write_route()
@@ -175,6 +226,21 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertIn(f"../../assets/runtime/{entry['folder']}/racing-line.json", self.generated.read_text())
         self.assertEqual(self.run_import().returncode, 1)
         self.assertEqual(self.calls.read_text(), 'build\n')
+
+
+class BuiltRoutes(unittest.TestCase):
+    def test_every_model_was_built_with_the_look_its_settings_ask_for(self):
+        """Changing a Route's theme or sea without importing it again would put railings and boats on dry land."""
+        spec = importlib.util.spec_from_file_location('import_route', ROOT / 'scripts/import-route.py')
+        importer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(importer)
+        for entry in importer.read_catalog():
+            with self.subTest(entry['id']):
+                built = json.loads((ROOT / 'assets/source' / entry['folder'] / 'route.json').read_text(encoding='utf-8'))
+                look = {key: built[key] for key in ('theme', 'sea', 'farther') if key in built}
+                if built.get('inTown'):  # how older builds say it
+                    look['farther'] = 'buildings'
+                self.assertEqual(look, importer.look_for(entry['id']))
 
 
 if __name__ == '__main__':

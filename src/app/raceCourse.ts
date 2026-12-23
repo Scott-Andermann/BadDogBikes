@@ -4,6 +4,7 @@ import { color, regions } from '../design/theme'
 import { layouts, type TrackId } from '../race/layouts'
 import type { RaceTrackId } from '../race/protocol'
 import { routeById, routes, type RouteLayout } from '../race/routes'
+import { routeLines } from '../race/routes.generated'
 import { track } from '../race/trackProgress'
 import { lapSeconds } from '../racing/routeRace'
 
@@ -29,12 +30,17 @@ const looks: Record<TrackId, { name: string; accent: string; art: number }> = {
   'violet-heights': { ...regions['VO2 Max'], art: art.regionVO2 },
 }
 
+/** By the look in a Route's `racing-line.json`, which is also what Unity draws. */
+const routeArt: Record<string, number | undefined> = {
+  'blue-hour': art.regionEndurance, 'drive-in': art.driveIn, 'low-tide': art.lowTide, hothouse: art.hothouse,
+}
+const lines: Record<string, { theme: string } | undefined> = routeLines
+
 const routeCourse = (route: RouteLayout): RaceCourse => ({
   id: route.id as RaceTrackId,
   name: route.name,
   accent: color.text,
-  // Every imported Route is built in the Blue Hour theme.
-  art: art.regionEndurance,
+  art: routeArt[lines[route.id]?.theme ?? ''] ?? art.regionEndurance,
   lapMeters: route.lengthMeters,
   widthMeters: route.widthMeters ?? 0,
   climbMeters: route.climbMeters,

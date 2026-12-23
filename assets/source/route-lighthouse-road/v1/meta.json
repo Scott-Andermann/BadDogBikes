@@ -1,0 +1,18 @@
+{
+  "id": "route-lighthouse-road",
+  "loop": false,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "low-tide",
+  "triangles": 243454,
+  "tiles": 1265,
+  "skyTriangles": 1690,
+  "lengthMeters": 19988.55808135207,
+  "climbMeters": 400.31927579451826,
+  "traps": 0,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

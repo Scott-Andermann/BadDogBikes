@@ -60,7 +60,7 @@ public class LongRouteSceneryTests
     /// Every place along the road that the rider can see has its own post. The next one along is too far away to pass for it.
     static void AssertNoBareRoad(RaceTrack track, RouteScenery scenery, float meters)
     {
-        const float close = 3f;
+        var close = track.WidthMeters / 2f + 0.75f; // past a post at the edge, short of the next one along
         (int, int) Cell(Vector2 p) => (Mathf.FloorToInt(p.x / close), Mathf.FloorToInt(p.y / close));
         var posts = Vertices(scenery, "posts").Select(Flat).Distinct().ToLookup(Cell);
         var rider = Flat(track.Main.PoseAt(meters).position);
@@ -79,9 +79,13 @@ public class LongRouteSceneryTests
 
     [TestCase("loop")]
     [TestCase("route-barricade")]
+    [TestCase("route-rattlesnake")]
+    [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void EveryRoadInViewHasPosts(string route) => On(route, (track, scenery) =>
     {
-        for (var m = 0f; m < 2f * track.Main.Length; m += 50f)
+        // Twice round a loop; a one-way Route is ridden once, to the finish.
+        for (var m = 0f; m < (track.Closed ? 2f : 1f) * track.Main.Length; m += 50f)
         {
             Ride(scenery, m, m + 49.5f);
             AssertNoBareRoad(track, scenery, m + 49.5f);
@@ -90,6 +94,9 @@ public class LongRouteSceneryTests
 
     [TestCase("loop")]
     [TestCase("route-barricade")]
+    [TestCase("route-rattlesnake")]
+    [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void AJumpLeavesNoBareRoad(string route) => On(route, (track, scenery) =>
     {
         scenery.Step(100f, false);
@@ -113,6 +120,9 @@ public class LongRouteSceneryTests
 
     [TestCase("loop")]
     [TestCase("route-barricade")]
+    [TestCase("route-rattlesnake")]
+    [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void ALongRideStaysInBudgetAndFreesWhatItLeaves(string route) => On(route, (track, scenery) =>
     {
         int Meshes() => Resources.FindObjectsOfTypeAll<Mesh>().Length;
@@ -122,7 +132,8 @@ public class LongRouteSceneryTests
         {
             for (var m = 0f; m < lap; m += 100f)
             {
-                Ride(scenery, n * lap + m, Mathf.Min(n * lap + m + 99.5f, (n + 1) * lap));
+                var done = track.Closed ? n * lap : 0f; // a one-way Route is ridden again from its start
+                Ride(scenery, done + m, Mathf.Min(done + m + 99.5f, done + lap));
                 var triangles = scenery.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh).Sum(f => (int)f.sharedMesh.GetIndexCount(0) / 3);
                 Assert.That(triangles, Is.LessThan(100_000), $"at {m} m");
                 var rider = Flat(track.Main.PoseAt(m + 99.5f).position);
@@ -158,6 +169,9 @@ public class LongRouteSceneryTests
 
     [TestCase("loop")]
     [TestCase("route-barricade")]
+    [TestCase("route-rattlesnake")]
+    [TestCase("route-lighthouse-road")]
+    [TestCase("route-caldera")]
     public void TheRoadsideLeavesRoomForRidersAndTheCamera(string route) => On(route, (track, scenery) =>
     {
         foreach (var meters in new[] { 0f, 1100f, 2200f, 3300f })
@@ -170,6 +184,7 @@ public class LongRouteSceneryTests
     [TestCase("route-sizzle")]
     [TestCase("route-crit")]
     [TestCase("route-summit-speedway")]
+    [TestCase("route-tailspin")]
     public void ShortRoutesStillBuildEverythingAtOnce(string route)
     {
         var parent = new GameObject("World");

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// Light and haze for each look. A track names its look in racing-line.json (`theme`); routes use "blue-hour".
+/// Light and haze for each look. A track names its look in racing-line.json (`theme`); a Route's comes from its scenery settings, and is "blue-hour" unless they pick an environment.
 public struct RaceTheme
 {
     public Color fog, ambient, sun, gate;
@@ -19,6 +19,21 @@ public struct RaceTheme
         {
             fog = Hex("#4A2F9A"), ambient = new Color(0.4f, 0.34f, 0.66f), sun = new Color(0.94f, 0.88f, 1f),
             gate = Hex("#F477DC"), fogStart = 100f, fogEnd = 380f, bloom = 1.5f,
+        },
+        "drive-in" => new RaceTheme // the fog is the sky's band at the horizon, as the glow draws it, so the desert melts into it
+        {
+            fog = Hex("#FA8656"), ambient = new Color(0.62f, 0.42f, 0.4f), sun = new Color(1f, 0.88f, 0.76f),
+            gate = Hex("#FFB45C"), fogStart = 80f, fogEnd = 350f, bloom = 1.1f,
+        },
+        "low-tide" => new RaceTheme // the first bright one: the fog is the pale haze at the horizon, so the sea runs out into it
+        {
+            fog = Hex("#EDD3C2"), ambient = new Color(0.7f, 0.72f, 0.82f), sun = new Color(1f, 0.95f, 0.86f),
+            gate = Hex("#FF9E6A"), fogStart = 130f, fogEnd = 315f, bloom = 0.7f,
+        },
+        "hothouse" => new RaceTheme // midnight: the fog is the sky's dark green at the horizon, and a greenish moon lights the jungle
+        {
+            fog = Hex("#13352F"), ambient = new Color(0.3f, 0.46f, 0.46f), sun = new Color(0.86f, 1f, 0.96f),
+            gate = Hex("#4FF0B4"), fogStart = 90f, fogEnd = 360f, bloom = 1.6f,
         },
         _ => new RaceTheme
         {

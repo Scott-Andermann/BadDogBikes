@@ -170,6 +170,8 @@ public class RideExcitementTests
             var settings = RouteScenery.Read(Text($"Tracks/{name}/scenery"));
             var theme = SceneryTheme.Named(settings.theme);
             Assert.That(theme, Is.Not.Null, $"{name}: theme {settings.theme}");
+            if (theme.NeedsSea) Assert.That(settings.sea, Is.EqualTo("left").Or.EqualTo("right"), name);
+            else Assert.That(settings.sea, Is.Null.Or.Empty, name);
             var lap = new RaceTrack(Text($"Tracks/{name}/racing-line"), name).Main.Length;
             var zones = JsonUtility.FromJson<Zones>(Text($"Tracks/{name}/layout")).traps;
             foreach (var mark in settings.landmarks)
@@ -191,6 +193,8 @@ public class RideExcitementTests
     [TestCase(null)]
     [TestCase("{\"theme\":\"nope\"}")]
     [TestCase("not json")]
+    [TestCase("{\"theme\":\"low-tide\"}")]
+    [TestCase("{\"theme\":\"low-tide\",\"sea\":\"Left\"}")]
     public void ARouteWithoutUsableSettingsHasNoScenery(string settings)
     {
         var parent = new GameObject("World");
@@ -231,7 +235,7 @@ public class RideExcitementTests
     });
 
     /// Fails if any part of the scenery, sampled along every edge and across every face, is where riders or the camera go.
-    internal static void AssertClear(RaceTrack track, Component scenery)
+    internal static void AssertClear(RaceTrack track, Component scenery, float ceiling = 5.1f)
     {
         var half = track.WidthMeters / 2f;
         (int, int) Cell(Vector3 p) => (Mathf.FloorToInt(p.x / half), Mathf.FloorToInt(p.z / half));
@@ -253,7 +257,7 @@ public class RideExcitementTests
                             for (var dz = -1; dz <= 1; dz++)
                                 foreach (var p in road[(x + dx, z + dz)])
                                     // The camera rides up to 5 m over the road when others follow the Dog.
-                                    if (at.y - p.y > 0.5f && at.y - p.y < 5.1f && Vector2.Distance(Flat(at), Flat(p)) < half)
+                                    if (at.y - p.y > 0.5f && at.y - p.y < ceiling && Vector2.Distance(Flat(at), Flat(p)) < half)
                                         Assert.Fail($"{mesh.name} blocks the road at {at}, {at.y - p.y:F2} m up");
                     }
             }
@@ -261,7 +265,7 @@ public class RideExcitementTests
     }
 
     [Test]
-    public void RaceNightLeavesRoomForRidersAndTheCamera() => OnCrit(AssertClear);
+    public void RaceNightLeavesRoomForRidersAndTheCamera() => OnCrit((track, scenery) => AssertClear(track, scenery));
 
     [Test]
     public void WoodsLandmarksClearAWideRoadToo()

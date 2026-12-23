@@ -1,0 +1,18 @@
+{
+  "id": "route-tailspin",
+  "loop": true,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "drive-in",
+  "triangles": 48795,
+  "tiles": 73,
+  "skyTriangles": 1254,
+  "lengthMeters": 3774.6161506917224,
+  "climbMeters": 58.56213961072591,
+  "traps": 4,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

@@ -28,5 +28,35 @@
     "name": "Barricade",
     "folder": "route-barricade/v1",
     "theme": "blue-hour"
+  },
+  {
+    "id": "route-tailspin",
+    "name": "Tailspin",
+    "folder": "route-tailspin/v1",
+    "theme": "drive-in"
+  },
+  {
+    "id": "route-rattlesnake",
+    "name": "Rattlesnake",
+    "folder": "route-rattlesnake/v1",
+    "theme": "drive-in"
+  },
+  {
+    "id": "route-dog-bone",
+    "name": "Dog Bone",
+    "folder": "route-dog-bone/v1",
+    "theme": "low-tide"
+  },
+  {
+    "id": "route-lighthouse-road",
+    "name": "Lighthouse Road",
+    "folder": "route-lighthouse-road/v1",
+    "theme": "low-tide"
+  },
+  {
+    "id": "route-caldera",
+    "name": "Caldera",
+    "folder": "route-caldera/v1",
+    "theme": "hothouse"
   }
 ]

@@ -26,7 +26,7 @@ public class RouteScenery : MonoBehaviour
     public static Color32 Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
     [Serializable] public class Landmark { public string type; public float atMeters, fromMeters, toMeters; }
-    [Serializable] public class Settings { public string theme; public Landmark[] landmarks; }
+    [Serializable] public class Settings { public string theme, sea; public Landmark[] landmarks; }
 
     class Fan { public Transform body; public Vector3 rest; public float phase; }
     class Crowd { public GameObject group; public float centre, reach; public readonly List<Fan> fans = new(); }
@@ -35,6 +35,8 @@ public class RouteScenery : MonoBehaviour
     public Landmark[] Landmarks { get; private set; }
     /// Where each Speed Trap's corner is, in meters along the lap.
     public float[] Traps { get; private set; }
+    /// Which side of the road the sea is on: -1 left, 1 right, 0 where there is none.
+    public int Sea { get; private set; }
     public Material Solid { get; private set; }
     public Material Glow { get; private set; }
     public Transform LandmarkGroup { get; private set; }
@@ -71,20 +73,22 @@ public class RouteScenery : MonoBehaviour
         return settings;
     }
 
-    /// Null when the Route has no settings, or they name a theme there isn't.
-    public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing)
+    /// Null when the Route has no settings, they name a theme there isn't, or their `sea` doesn't suit it. Tests can pass their own `theme` instead.
+    public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing, SceneryTheme theme = null)
     {
         if (settingsJson == null) return null;
         var settings = Read(settingsJson);
-        var theme = SceneryTheme.Named(settings?.theme);
-        if (theme == null)
+        theme ??= SceneryTheme.Named(settings?.theme);
+        var sea = settings?.sea switch { "left" => -1, "right" => 1, _ => 0 };
+        if (theme == null || (theme.NeedsSea && sea == 0))
         {
-            Debug.LogWarning($"Route scenery: unreadable settings or unknown theme '{settings?.theme}'.");
+            Debug.LogWarning($"Route scenery: unreadable settings, unknown theme '{settings?.theme}' or unknown sea side '{settings?.sea}'.");
             return null;
         }
         var scenery = new GameObject("Route scenery").AddComponent<RouteScenery>();
         scenery.transform.SetParent(parent, false);
         scenery.Track = track;
+        scenery.Sea = sea;
         scenery.Traps = layoutJson != null ? TrapBanner.CornerMeters(layoutJson) : new float[0];
         scenery.Landmarks = settings.landmarks.Where(mark =>
         {
@@ -191,7 +195,8 @@ public class RouteScenery : MonoBehaviour
         building?.Add(made);
     }
 
-    Material Paint(float emission)
+    /// A vertex-colored material of its own, freed with the scenery.
+    public Material Paint(float emission)
     {
         var paint = RaceLook.Make(emission, outline: 0f);
         paint.SetColor("_RimColor", Color.black);
@@ -293,6 +298,7 @@ public class RouteScenery : MonoBehaviour
     public void Step(float meters, bool reducedMotion)
     {
         if (Long) Follow(meters);
+        if (float.IsFinite(meters)) theme.Step(this, meters, reducedMotion);
         foreach (var group in moving) group.SetActive(!reducedMotion);
         foreach (var crowd in crowds)
         {

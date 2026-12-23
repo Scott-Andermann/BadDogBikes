@@ -35,13 +35,13 @@ Figures come from `import-route.py --check`.
 | Track | Environment | Length | Climb | Steepest | Speed Traps | Width |
 | --- | --- | --- | --- | --- | --- | --- |
 | Barricade | Woods (exists) | 4.51 km loop | 104 m | 14% | 0 | 4.5 m |
-| Tailspin | Drive-In Dusk | 3.78 km loop | 59 m | 13% | 2 | 12 m |
+| Tailspin | Drive-In Dusk | 3.77 km loop | 59 m | 8% | 4 | 12 m |
 | Rattlesnake | Drive-In Dusk | 9.16 km one way | 219 m | 8% | 5 | 10 m |
-| Dog Bone | Low Tide | 3.15 km loop | 9 m | 2% | 6 | 10 m |
+| Dog Bone | Low Tide | 3.24 km loop | 14 m | 3% | 7 | 10 m |
 | Lighthouse Road | Low Tide | 19.99 km one way | 400 m | 13% | 0 | 10 m |
 | Caldera | Hothouse | 6.53 km one way | 298 m | 14% | 4 | 9 m |
 
-- **Grades** stay within what a trainer can hold: at most 15%, on short hills of about 150 m, and 8% on steady climbs. No stretch over 8% is longer than 150 m, and no 300 m of road averages more than 8% uphill. `test_concept_routes.py` checks all six tracks. Barricade, Lighthouse Road and Caldera were redrawn for this after the first version. Hairpin Hill's first climb was eased to the same limits; its hairpins and descents are unchanged.
+- **Grades** stay within what a trainer can hold: at most 15%, on short hills of about 150 m, and 8% on steady climbs. No stretch over 8% is longer than 150 m, and no 300 m of road averages more than 8% uphill. `test_concept_routes.py` checks all six tracks. Barricade, Lighthouse Road and Caldera were redrawn for this after the first version. Hairpin Hill's first climb was eased to the same limits; its hairpins and descents are unchanged. Tailspin's crest was moved about 230 m earlier so that riders reach its Speed Traps on a descent. Dog Bone's knobs are 20 m fuller and its straights rise a little, because on the first version braking for its Speed Traps lost more time than it saved.
 - **Rattlesnake** drops 221 m, then climbs back to finish 2 m below its start. All its Speed Traps are on the descent.
 - **Caldera** is an uneven spiral that ends down inside the crater.
 - **Barricade** is narrower than first drawn (6 m), because the woods landmarks look best under 5 m. Sizzle already fits a Race on 3.2 m.
@@ -89,9 +89,9 @@ In meters. All are inside the lap and clear of Braking Zones. Screenshots decide
 | Barricade | tunnel 800–835, canopy 1380–1450, arch 2130, arch 3520, crowd 4490–4508 |
 | Tailspin | movie-screen 900–940, trestle 1500, rock-arch 1850, fuel-stop 3080–3110 |
 | Rattlesnake | rock-arch 620, trestle 2300, movie-screen 5150–5190, fuel-stop 6400–6430, rock-arch 7700, trestle 8900 |
-| Dog Bone | pier-wheel 60, crowd 1400–1440, lighthouse 1600, crowd 3090–3130 |
+| Dog Bone | pier-wheel 150, crowd 1440–1480, lighthouse 1610, crowd 3170–3210 |
 | Lighthouse Road | cliff-tunnel 2600–2660, pier-wheel 3400, cliff-tunnel 7800–7860, pier-wheel 10800, cliff-tunnel 14200–14260, pier-wheel 15900, crowd 19900–19940, lighthouse 19960 |
-| Caldera | dog-gate 160, vine-tunnel 900–960, rope-bridge 2000, lava-falls 3050, vine-tunnel 3700–3760, rope-bridge 4700, lava-falls 5400, dog-gate 5900 |
+| Caldera | dog-gate 160, vine-tunnel 900–960, rope-bridge 2000, lava-falls 3250, vine-tunnel 3700–3760, rope-bridge 4700, lava-falls 5300, dog-gate 5900 |
 
 ## Approaches
 
