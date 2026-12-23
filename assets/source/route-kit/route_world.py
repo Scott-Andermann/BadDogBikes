@@ -7,7 +7,7 @@ from mathutils import Vector, kdtree
 
 from kit import Mesh, ROAD, Sky, right, v3
 from looks import DEFAULT, LOOKS
-from sea_world import Ground, SeaTerrain
+from sea_world import Ground, SeaTerrain, noise
 
 GRID = 14.0
 GROUND_REACH = 82.0
@@ -27,10 +27,15 @@ SEGMENTS = dict(zip('abcdefg', (
 def make_sky(look=DEFAULT):
     colors = LOOKS[look]['sky']
     sky = Sky(colors['bands'])
-    sky.disc(*colors['disc'], depth=.94, sides=32)
-    azimuth, elevation, radius = colors['disc'][:3]
+    if 'disc' in colors:
+        sky.disc(*colors['disc'], depth=.94, sides=32)
+        azimuth, elevation, radius = colors['disc'][:3]
     if 'halo' in colors:
         sky.disc(azimuth, elevation, radius * 1.9, colors['halo'], depth=.945, sides=32)
+    if 'glow' in colors:
+        glow(sky, colors['bands'], *colors['glow'])
+    if 'volcano' in colors:
+        volcano(sky, random.Random(1902), **colors['volcano'])
     stars = random.Random(914)
     for _ in range(132 if 'stars' in colors else 0):
         sky.disc(stars.uniform(0, 360), stars.uniform(colors.get('starsFrom', 12), 79), stars.uniform(.03, .13),
@@ -53,6 +58,58 @@ def make_sky(look=DEFAULT):
         for k in range(13):
             cloud(sky, k * 360 / 13 + rng.uniform(-9, 9), rng.uniform(9.5, 24), rng.uniform(2.4, 5), top, shade, rng)
     return sky
+
+
+def glow(sky, bands, azimuth, elevation, wide, tall, color, strength):
+    """A soft glow on the sky, made of small squares that fade into the bands behind them."""
+    def mix(a, b, t):
+        return ''.join(f'{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02X}' for i in (0, 2, 4))
+    across, up = 3.0, 1.5
+    for i in range(int(2 * wide / across)):
+        for j in range(int((tall + elevation + 3) / up)):
+            a, e = azimuth - wide + i * across, -3 + j * up
+            off = math.hypot((a + across / 2 - azimuth) / wide, (e + up / 2 - elevation) / tall)
+            if off >= 1:
+                continue
+            behind = next(c for (_, c), (top, _) in zip(bands, bands[1:]) if e + up / 2 <= top)
+            sky.inward([(a, e), (a + across, e), (a + across, e + up), (a, e + up)],
+                       mix(behind, color, strength * (1 - off) ** 1.6), depth=.97)
+
+
+def volcano(sky, rng, azimuth, peak, rock, lava, smoke):
+    """A cone standing on the horizon with a lit crater and lava running down it, in front of its own smoke."""
+    def oval(az, el, wide, tall, color, depth):
+        sky.inward([(azimuth + az + wide * math.cos(a), el + tall * math.sin(a))
+                    for a in (2 * math.pi * k / 18 for k in range(18))], color, depth)
+    # The plume: small puffs that grow, drift and fade into the sky as they rise.
+    for k in range(34):
+        share = k / 33
+        color = smoke[0] if share < .3 else smoke[1] if share < .65 else smoke[2]
+        size = (1.3 + 2.4 * share) * rng.uniform(.6, 1.1)
+        oval(rng.uniform(-2.5, 2.5) * (1 + share) + 9 * share ** 1.5, peak + 1 + 11 * share + rng.uniform(-1, 1),
+             size, size * rng.uniform(.55, .75), color, .945 - .0002 * (33 - k))
+    # Hollow flanks, steepening to the rim: height as a share of the peak, and how far out each side reaches there.
+    profile = ((-.09, 40, 38), (.09, 29, 28), (.27, 20.5, 19), (.47, 13.5, 13), (.68, 8.8, 9), (.86, 6.2, 6), (1, 4.8, 4.6))
+    for (low, left, right_side), (high, inner_left, inner_right) in zip(profile, profile[1:]):
+        ridge = (rng.uniform(-1.5, 1.5), rng.uniform(-1.5, 1.5))
+        for reach, next_reach, color in ((-left, -inner_left, rock[0]), (right_side, inner_right, rock[1])):
+            sky.inward([(azimuth + reach, low * peak), (azimuth + ridge[0], low * peak),
+                        (azimuth + ridge[1], high * peak), (azimuth + next_reach, high * peak)], color, depth=.93)
+    oval(0, peak, 4.7, 1.0, lava[0], .928)
+    oval(-.3, peak + .1, 3.0, .55, lava[1], .926)
+    # Jagged rim in front of the crater's glow.
+    for az, el in ((-3.6, .5), (-1.2, .15), (2.4, .7)):
+        sky.inward([(azimuth + az - 1.3, peak - 1.2), (azimuth + az + 1.3, peak - 1.2), (azimuth + az, peak + el)],
+                   rock[0] if az < 0 else rock[1], depth=.924)
+    # Streams: (azimuth off the middle, height as a share of the peak, half width).
+    streams = (((-1.6, .99, .9), (-2.8, .8, .7), (-1.4, .64, .9), (-4.6, .45, 1.2), (-3.6, .28, 1.5), (-7, .1, 2), (-8, -.09, 2.5)),
+               ((2.4, .98, .7), (4.4, .76, .45), (3.6, .58, .55), (8.6, .34, .8), (10.5, .12, 1.0), (11.2, -.09, 1.2)),
+               ((.5, .97, .6), (1.8, .8, .45), (1.0, .66, .35), (2.2, .54, .05)))
+    for stream in streams:
+        for color, share, depth in ((lava[0], 1, .92), (lava[1], .42, .918)):
+            for (a, low, w), (b, high, v) in zip(stream, stream[1:]):
+                sky.inward([(azimuth + a - w * share, low * peak), (azimuth + a + w * share, low * peak),
+                            (azimuth + b + v * share, high * peak), (azimuth + b - v * share, high * peak)], color, depth)
 
 
 def headland(sky, azimuth, wide, top, color, depth):
@@ -85,6 +142,20 @@ def mesa(sky, azimuth, wide, top, color, depth, rng):
         block(azimuth + rng.uniform(-.25, .25) * wide, wide * rng.uniform(.14, .28), top, top + rng.uniform(.5, 1.3), .15)
 
 
+def enclosed(cells):
+    """The squares that `cells` surround."""
+    xs, ys = zip(*cells)
+    west, east, bottom, top = min(xs) - 1, max(xs) + 1, min(ys) - 1, max(ys) + 1
+    outside, edge = {(west, bottom)}, [(west, bottom)]
+    while edge:
+        x, y = edge.pop()
+        for near in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if west <= near[0] <= east and bottom <= near[1] <= top and near not in outside and near not in cells:
+                outside.add(near)
+                edge.append(near)
+    return {(x, y) for x in range(west, east + 1) for y in range(bottom, top + 1)} - outside - cells
+
+
 class Terrain(Ground):
     def __init__(self, world):
         # Ground under a wide road hides a coarse grid; beside a narrow one it would leave the track on a tall ledge.
@@ -98,6 +169,29 @@ class Terrain(Ground):
                 for j in range(-math.ceil(reach), math.ceil(reach) + 1):
                     if i * i + j * j <= reach * reach:
                         cells.add((x + i, y + j))
+        if 'blend' in world.look:
+            cells |= enclosed(cells)  # ground that slopes from lap to lap has no holes between them
+            self.heights = self.sloped(world, cells)
+        else:
+            self.heights = self.nearest(world, cells, beside)
+        rng = random.Random(631)
+        low, high = min(world.heights), max(world.heights)
+        for x, y in sorted(cells):
+            a, b, c, d = ((i * self.grid, j * self.grid, self.heights[i, j])
+                          for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)))
+            colors = world.look['ground']
+            if 'summit' in world.look:
+                share = ((a[2] + c[2]) / 2 - low) / max(high - low, 1) + (noise(x, y) - .5) * .12
+                for above, higher in world.look['summit']:
+                    colors = higher if share > above else colors
+            color = rng.choice(colors)
+            world.poly([a, b, c], color)
+            world.poly([a, c, d], color)
+        if 'cliffs' in world.look:
+            self.add_cliffs(world, cells)
+
+    def nearest(self, world, cells, beside):
+        """Each corner at the height of the road nearest to it, with hills and hollows farther out."""
         caps = {}
         for a, b, za, zb in zip(world.positions, world.positions[1:], world.heights, world.heights[1:]):
             low = self.cell(Vector((min(a.x, b.x) - beside, min(a.y, b.y) - beside)))
@@ -106,25 +200,53 @@ class Terrain(Ground):
             for x in range(low[0], high[0] + 2):
                 for y in range(low[1], high[1] + 2):
                     caps[x, y] = min(caps.get((x, y), cap), cap)
-        self.heights = {}
+        heights = {}
         for x, y in sorted(cells):
             for key in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)):
-                if key in self.heights:
+                if key in heights:
                     continue
                 px, py = key[0] * self.grid, key[1] * self.grid
                 _, index, distance = world.road.find((px, py, 0))
                 relief = math.sin(px / 42) * math.cos(py / 56) * min(12, distance / 6)
                 height = world.heights[index] - .65 + relief
-                self.heights[key] = min(height, caps.get(key, height))
-        rng = random.Random(631)
-        for x, y in sorted(cells):
-            a, b, c, d = ((i * self.grid, j * self.grid, self.heights[i, j])
-                          for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)))
-            color = rng.choice(world.look['ground'])
-            world.poly([a, b, c], color)
-            world.poly([a, c, d], color)
-        if 'cliffs' in world.look:
-            self.add_cliffs(world, cells)
+                heights[key] = min(height, caps.get(key, height))
+        return heights
+
+    def sloped(self, world, cells):
+        """Level with the road beside it, and between one part of the road and another an even slope from the one's
+        height to the other's: the nearest road's height would leave a sheer step halfway."""
+        keys = sorted({(x + i, y + j) for x, y in cells for i in (0, 1) for j in (0, 1)})
+        heights, free, away = {}, [], {}
+        for key in keys:
+            _, index, away[key] = world.road.find((key[0] * self.grid, key[1] * self.grid, 0))
+            heights[key] = world.heights[index] - .65
+            if away[key] > world.half + self.grid:
+                free.append(key)
+        around = {key: [n for n in ((key[0] - 1, key[1]), (key[0] + 1, key[1]), (key[0], key[1] - 1), (key[0], key[1] + 1))
+                        if n in heights] for key in free}
+        for _ in range(3000):
+            most = 0
+            for key in free:
+                change = sum(heights[n] for n in around[key]) / len(around[key]) - heights[key]
+                heights[key] += 1.85 * change
+                most = max(most, abs(change))
+            if most < .01:
+                break
+        for key in free:  # lumps, away from the road
+            px, py = key[0] * self.grid, key[1] * self.grid
+            heights[key] += math.sin(px / 23) * math.cos(py / 31) * min(3.5, (away[key] - world.half - self.grid) / 9)
+        # Pull down whatever still comes up through the road.
+        self.heights = heights
+        for meters in range(int(world.stations[-1]) + 1):
+            for k in (-1, -.5, 0, .5, 1):
+                x, y, z = world.surface(meters, world.half * k)
+                over = self.at(Vector((x, y))) - (z - .4)
+                if over > 0:
+                    cx, cy = self.cell(Vector((x, y)))
+                    u, v = x / self.grid - cx, y / self.grid - cy
+                    for key in ((cx, cy), (cx + 1, cy + 1), (cx + 1, cy) if u >= v else (cx, cy + 1)):
+                        heights[key] -= over
+        return heights
 
     @staticmethod
     def grid_for(world):
@@ -221,12 +343,17 @@ class RouteWorld(Mesh):
             self.ribbon(a, da, b, db, -half, half, za, zb, ASPHALT)
             for side in (-1, 1):
                 lo, hi = sorted((side * (half - .20), side * (half - .39)))
-                self.ribbon(a, da, b, db, lo, hi, za + .027, zb + .027, self.look['edge'])
+                self.ribbon(a, da, b, db, lo, hi, za + .027, zb + .027, self.look['edge'], self.look.get('lit_edge', False))
                 edge_a, edge_b = a + right(da) * side * half, b + right(db) * side * half
                 bottom_a = self.deck_base(edge_a, za)
                 bottom_b = self.deck_base(edge_b, zb)
                 self.facing([v3(edge_a, za), v3(edge_a, bottom_a), v3(edge_b, bottom_b), v3(edge_b, zb)],
                             right(da) * side, self.look['bank'])
+                if self.look.get('lit_edge'):
+                    # Along the side of the deck too, so that a lap above or below shows as a glowing line.
+                    proud_a, proud_b = edge_a + right(da) * side * .04, edge_b + right(db) * side * .04
+                    self.facing([v3(proud_a, za), v3(proud_a, za - .3), v3(proud_b, zb - .3), v3(proud_b, zb)],
+                                right(da) * side, self.look['edge'], True)
         lanes = half >= 3  # a narrow track is one lane, so it has no centre line
         for m in range(12, int(self.stations[-1]) - 5, 18) if lanes else ():
             i = bisect.bisect_right(self.stations, m) - 1
@@ -347,6 +474,66 @@ class RouteWorld(Mesh):
             arm, low = point + across * side * .85, ground + height * rng.uniform(.35, .55)
             self.box((point + arm) / 2, across, .9, .34, low, low + .34, '245C58')
             self.tower(arm, .22, low, low + height * rng.uniform(.22, .36), '2C6E66', sides=6, top=.17)
+
+    def jungle(self, offset):
+        return 2.6, self.jungle_thing
+
+    def jungle_thing(self, point, d, rng):
+        """Tree ferns, clumps of great leaves, black rock and now and then a giant mushroom, glowing. Up by the
+        crater, only rock."""
+        ground = self.terrain.at(point)
+        share = (ground - min(self.heights)) / max(max(self.heights) - min(self.heights), 1)
+        choice = rng.random()
+        if share > .8:
+            if choice < .6:
+                self.boulder(point, rng.uniform(.9, 2.4), rng, ('3A2C38', '483440', '2E2430'))
+            elif choice < .85:
+                self.lava_pool(point, rng)
+        elif choice < .38:
+            self.tree_fern(point, rng)
+        elif choice < .62:
+            self.leaves(point, ground, rng.uniform(1.6, 2.8), rng)
+        elif choice < .74:
+            self.boulder(point, rng.uniform(.8, 1.8), rng, ('2C4038', '354A40', '26342F'))
+        elif choice < .88:
+            self.giant_mushroom(point, rng)
+
+    def lava_pool(self, point, rng):
+        """A patch of lava lying in the rocks, following the slope."""
+        turn, radius = rng.uniform(0, math.tau), rng.uniform(1.4, 2.6)
+        if not self.clear(point, radius):
+            return
+        for share, lift, color in ((1, .3, 'E8481E'), (.5, .34, 'FF9A30')):
+            edge = [point + Vector((math.cos(turn + k * math.tau / 7), math.sin(turn + k * math.tau / 7))) * radius * share
+                    * (1 + .35 * math.sin(k * 2.3 + turn)) for k in range(7)]
+            for a, b in zip(edge, edge[1:] + edge[:1]):
+                self.facing([v3(p, self.terrain.at(p) + lift) for p in (point, a, b)], UP, color, True)
+
+    def leaves(self, point, z, size, rng):
+        """Great blades arching out from one place, seen from both sides."""
+        turn = rng.uniform(0, math.tau)
+        for k in range(7):
+            angle = turn + k * math.tau / 7
+            way = Vector((math.cos(angle), math.sin(angle)))
+            side = right(way) * size * .22
+            middle = point + way * size * .6
+            tip = v3(point + way * size * rng.uniform(1, 1.35), z + size * rng.uniform(.1, .5))
+            a, b = v3(middle - side, z + size * .75), v3(middle + side, z + size * .75)
+            color = rng.choice(('1D6B47', '2A8456', '17573C'))
+            for blade in ([v3(point, z - .4), a, tip, b], [v3(point, z - .4), b, tip, a]):
+                self.poly(blade, color)
+
+    def tree_fern(self, point, rng):
+        ground, height = self.terrain.at(point), rng.uniform(2.8, 5.5)
+        self.tower(point, .24, ground - 1.2, ground + height, '3A2A2C', sides=5, top=.16)
+        self.leaves(point, ground + height - .3, rng.uniform(1.6, 2.4), rng)
+
+    def giant_mushroom(self, point, rng):
+        ground, height = self.terrain.at(point), rng.uniform(1.8, 3.6)
+        cap = rng.choice(('F060D0', '48E0F0', '48E0F0', 'FFB848'))
+        self.tower(point, height * .11, ground - 1, ground + height, 'C9E4D6', sides=6, top=height * .08)
+        self.tower(point, height * .48, ground + height * .92, ground + height * 1.16, cap, True, sides=8, top=height * .32)
+        self.tower(point, height * .32, ground + height * 1.16, ground + height * 1.32, cap, True, sides=8, top=height * .08)
 
     def boulder(self, point, size, rng, colors=('733047', '8A3A48', 'A04C45'), ground=None):
         ground = self.terrain.at(point) if ground is None else ground
@@ -482,6 +669,19 @@ class RouteWorld(Mesh):
             z = self.terrain.at(point)
             self.box(point, Vector((1, 0)), .23, .23, z - .25, z + 5, '504868')
             self.box(point, d, .42, .75, z + 4.9, z + 5.15, 'DBAAF0', True)
+
+    def lava_rocks(self, p, d):
+        """Black rock beside the road, split by a glowing crack."""
+        point = p + right(d) * (self.half + 4.6)
+        if not self.clear(point, 1.5):
+            return
+        rng, ground = random.Random(round(point.x * 7 + point.y * 13)), self.terrain.at(point)
+        self.boulder(point, 1.2, rng, ('33283A', '40303E', '2A2232'))
+        for k in range(3):
+            a = point + d * (k - 1.5) * .55 - right(d) * (1.25 + .15 * (k % 2))
+            b = a + d * .6 + right(d) * (.22 if k % 2 else -.22)
+            self.facing([v3(a, ground + .12), v3(b, ground + .32), v3(b, ground + .46), v3(a, ground + .24)],
+                        -right(d), 'FF7A32', True)
 
     def add_gates(self):
         finish = 0 if self.loop else self.stations[-1]

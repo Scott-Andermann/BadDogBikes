@@ -32,7 +32,7 @@ const routeCourse = (route: RouteLayout): RaceCourse => ({
   id: route.id as RaceTrackId,
   name: route.name,
   accent: color.text,
-  // Every imported Route is built in the Blue Hour theme.
+  // Routes have no picture of their own yet, so all of them show Blue Hour's, whatever their look.
   art: art.regionEndurance,
   lapMeters: route.lengthMeters,
   climbMeters: route.climbMeters,

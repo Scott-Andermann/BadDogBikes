@@ -11,6 +11,7 @@ public abstract class SceneryTheme
         "race-night" => new RaceNightTheme(),
         "drive-in" => new DriveInTheme(),
         "low-tide" => new LowTideTheme(),
+        "hothouse" => new HothouseTheme(),
         _ => null,
     };
 
@@ -20,6 +21,16 @@ public abstract class SceneryTheme
     protected static Color32 Hex(int rgb) => RouteScenery.Hex(rgb);
 
     protected static float Between(System.Random random, float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
+
+    /// A picture of a bone, facing `at`'s forward.
+    protected static void AddBone(SceneryMesh mesh, Pose at, Vector3 centre, float length, Color32 color)
+    {
+        var knob = length * 0.15f;
+        mesh.Box(at, centre, new Vector3(length * 0.66f, knob * 1.15f, 0.04f), color);
+        foreach (var x in new[] { -1f, 1f })
+            foreach (var y in new[] { -1f, 1f })
+                mesh.Disc(at, centre + new Vector3(x * length * 0.36f, y * knob * 0.75f, 0.03f + 0.002f * y), knob, 10, color);
+    }
 
     /// Builds a whole roadside, unless `spacing` is 0, a stretch of joints at a time, so the camera skips the ones it
     /// can't see. `build` is given the joints, the first and end of the stretch's and the stretch's number.

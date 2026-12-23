@@ -14,7 +14,8 @@ public class EnvironmentTests
     static Vector2 Flat(Vector3 p) => new Vector2(p.x, p.z);
 
     static readonly string[] Desert = { "posts", "reflectors", "cacti", "rocks" }, Blown = { "tumbleweed", "dust" },
-        Coast = { "posts", "rails", "huts", "grass" }, Aloft = { "gull" };
+        Coast = { "posts", "rails", "huts", "grass" }, Aloft = { "gull" },
+        Jungle = { "posts", "buds", "ferns", "stems", "mushrooms" }, Glowing = { "firefly", "ember" };
 
     /// Each Route with the names of its theme's roadside and moving meshes.
     static readonly object[] Routes =
@@ -23,10 +24,11 @@ public class EnvironmentTests
         new object[] { "route-rattlesnake", Desert, Blown },
         new object[] { "route-dog-bone", Coast, Aloft },
         new object[] { "route-lighthouse-road", Coast, Aloft },
+        new object[] { "route-caldera", Jungle, Glowing },
     };
 
     /// The Routes whose moving things drift beside the road, in a SceneryDrift.
-    static readonly object[] Drifters = { Routes[0], Routes[1] };
+    static readonly object[] Drifters = { Routes[0], Routes[1], Routes[4] };
     static readonly string[] Seaside = { "route-dog-bone", "route-lighthouse-road" };
 
     static void On(string route, Action<RaceTrack, RouteScenery> check, string settings = null, float spacing = Spacing, SceneryTheme theme = null)
@@ -53,6 +55,7 @@ public class EnvironmentTests
     [TestCase("route-rattlesnake", 10f, 4)]
     [TestCase("route-dog-bone", 10f, 3)]
     [TestCase("route-lighthouse-road", 10f, 4)]
+    [TestCase("route-caldera", 9f, 4)]
     public void EveryLandmarkClearsTheRoadTheCameraAndOverhead(string route, float width, int kinds)
     {
         var all = RouteScenery.Read(Text($"Tracks/{route}/scenery"));
@@ -118,7 +121,7 @@ public class EnvironmentTests
         foreach (var corner in scenery.Traps)
         {
             scenery.Step(corner - 20f, false);
-            var tall = Vertices(Meshes(scenery, new[] { "cacti", "rocks", "huts" })).Select(Flat).ToArray();
+            var tall = Vertices(Meshes(scenery, new[] { "cacti", "rocks", "huts", "ferns", "mushrooms" })).Select(Flat).ToArray();
             Assert.That(tall, Is.Not.Empty);
             for (var back = 3f; back < RouteScenery.TrapSight - 4f; back += 2f)
                 foreach (var side in new[] { -1f, 1f })
@@ -135,14 +138,18 @@ public class EnvironmentTests
     [TestCaseSource(nameof(Routes))]
     public void TheWholeRideStaysWithinTheTriangleBudget(string route, string[] roadside, string[] drifting) => On(route, (track, scenery) =>
     {
-        var most = 0;
-        for (var meters = 0f; meters <= track.Main.Length; meters += 20f)
+        int most = 0, step = 0;
+        var worst = 0f;
+        // Ridden a few meters at a time: a long Route builds one stretch a step, so longer strides would never build them all.
+        for (var meters = 0f; meters <= track.Main.Length; meters += 2f, step++)
         {
             scenery.Step(meters, false);
-            most = Mathf.Max(most, scenery.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh).Sum(f => (int)f.sharedMesh.GetIndexCount(0) / 3));
+            if (step % 5 != 0) continue;
+            var now = scenery.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh).Sum(f => (int)f.sharedMesh.GetIndexCount(0) / 3);
+            if (now > most) (most, worst) = (now, meters);
             if (!scenery.Long) break;
         }
-        TestContext.WriteLine($"{route}: {most} triangles at most");
+        TestContext.WriteLine($"{route}: {most} triangles at most, at {worst} m");
         Assert.That(most, Is.LessThan(100_000));
     });
 
@@ -291,6 +298,77 @@ public class EnvironmentTests
         scenery.Step(60f, false);
         for (var i = 0; i < names.Length; i++) Assert.That(Poses(names[i]), Is.Not.EqualTo(held[i]), $"the {names[i]} goes on");
     }, theme: new LowTideTheme { Delta = () => 0.4f });
+
+    [Test]
+    public void LavaFallsStandBesideTheRoadOnTheUphillSide() => On("route-caldera", (track, scenery) =>
+    {
+        var falls = scenery.Landmarks.Where(m => m.type == "lava-falls").ToArray();
+        Assert.That(falls.Length, Is.EqualTo(2));
+        foreach (var mark in falls)
+        {
+            scenery.Step(mark.fromMeters - 30f, false);
+            var road = track.Main.PoseAt(mark.fromMeters);
+            // The spiral climbs anticlockwise, so the higher ground is always on the rider's left.
+            var near = Meshes(scenery, new[] { "lava" }).Select(m => m.transform.TransformPoint(m.sharedMesh.bounds.center))
+                .Where(p => Vector3.Distance(p, road.position) < 40f).ToArray();
+            Assert.That(near, Is.Not.Empty, $"{mark.fromMeters} m");
+            foreach (var at in near) Assert.That(Vector3.Dot(at - road.position, road.rotation * Vector3.right), Is.LessThan(0f));
+        }
+    }, spacing: 0f);
+
+    [Test]
+    public void LavaFlowsDownAndHoldsStillDuringReduceMotion() => On("route-caldera", (track, scenery) =>
+    {
+        Transform[] Flow() => Meshes(scenery, new[] { "lava flow" }).Select(m => m.transform.parent).ToArray();
+        scenery.Step(3220f, false);
+        var flow = Flow();
+        Assert.That(flow, Is.Not.Empty);
+        var before = flow.Select(f => (f.position.y, f.localScale.x)).ToArray();
+        scenery.Step(3220f, false);
+        var down = 0;
+        for (var i = 0; i < flow.Length; i++)
+            // Falling, or starting again at the top, which it may only do from next to nothing.
+            if (flow[i].position.y < before[i].y - 0.01f) down++;
+            else Assert.That(before[i].x, Is.LessThan(0.3f), "climbed back up in plain sight");
+        Assert.That(down, Is.GreaterThan(flow.Length / 2), "falls");
+        var held = flow.Select(f => f.localToWorldMatrix).ToArray();
+        for (var frame = 0; frame < 3; frame++)
+        {
+            scenery.Step(3220f, true);
+            Assert.That(flow.Select(f => f.localToWorldMatrix), Is.EqualTo(held), "holds still");
+            Assert.That(flow.All(f => f.gameObject.activeInHierarchy), Is.True, "stays in sight");
+        }
+        scenery.Step(3220f, false);
+        Assert.That(flow.Select(f => f.localToWorldMatrix), Is.Not.EqualTo(held), "goes on");
+    }, spacing: 0f, theme: new HothouseTheme { Delta = () => 0.1f });
+
+    [Test]
+    public void EmbersRiseAndFadeRatherThanJumpBackDown()
+    {
+        var time = 0f;
+        On("route-caldera", (track, scenery) =>
+        {
+            scenery.Step(500f, false);
+            var embers = Motes(scenery, new[] { "ember" });
+            float Size(Transform mote) => mote.gameObject.activeInHierarchy ? mote.localScale.x : 0f;
+            var rose = 0;
+            for (var frame = 0; frame < 100; frame++)
+            {
+                var before = embers.Select(m => (size: Size(m), y: m.position.y)).ToArray();
+                time += 0.05f;
+                scenery.Step(500f, false);
+                for (var i = 0; i < embers.Length; i++)
+                {
+                    var (size, y) = (Size(embers[i]), embers[i].position.y);
+                    if (size <= 0f || before[i].size <= 0f) continue;
+                    if (y > before[i].y + 0.01f) rose++;
+                    Assert.That(Mathf.Abs(size - before[i].size), Is.LessThan(0.25f), "blinked");
+                    if (y < before[i].y - 0.5f) Assert.That(Mathf.Max(size, before[i].size), Is.LessThan(0.25f), "jumped down in sight");
+                }
+            }
+            Assert.That(rose, Is.GreaterThan(embers.Length * 40), "rising");
+        }, theme: new HothouseTheme { Clock = () => time });
+    }
 
     [TestCaseSource(nameof(Seaside))]
     public void GullsStayNearTheRiderAndNeverComeLowOverTheRoad(string route)

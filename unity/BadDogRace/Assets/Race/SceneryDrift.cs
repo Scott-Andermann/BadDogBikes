@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// A fixed pool of small things drifting along beside the road near the rider: tumbleweeds, dust. They belong to the
+/// A fixed pool of small things drifting along beside the road near the rider: tumbleweeds, dust, fireflies, embers. They belong to the
 /// rider's surroundings, not to places on the Route, so however far the ride goes there are never more of them.
 /// Nothing shows over the road, in the camera's path or among the landmarks. Near any of those, and far up the road,
 /// they are scaled down to nothing, so none pops in or out of sight.
@@ -19,6 +19,10 @@ public class SceneryDrift
         public float radius;
         /// Meters a second along the road; negative comes toward the rider. `hop` is how high it bounces, `spin` degrees a second.
         public float speed, hop, spin;
+        /// Meters a second upward, through `climb` meters, before starting again from the bottom. 0 for things that don't rise.
+        public float rise, climb;
+        /// The time in seconds that moves them; `Time.time` when not given.
+        public Func<float> clock;
     }
 
     /// How far behind and ahead of the rider one lasts before it starts again up the road.
@@ -95,7 +99,7 @@ public class SceneryDrift
         var track = scenery.Track;
         var length = track.Main.Length;
         var rider = OnRoad(meters);
-        var now = Time.time;
+        var now = kind.clock?.Invoke() ?? Time.time;
         foreach (var mote in motes)
         {
             var at = mote.home + kind.speed * (now - mote.born);
@@ -112,12 +116,19 @@ public class SceneryDrift
                 mote.free.Clear();
             }
             var size = Size(mote, at, lead);
+            var up = 0f;
+            if (kind.rise > 0f)
+            {
+                // Grows from nothing at the bottom and dies away at the top, so starting again isn't seen.
+                up = Mathf.Repeat(kind.rise * now + mote.phase, kind.climb);
+                size *= Mathf.Clamp01(Mathf.Min(up, kind.climb - up) / (kind.climb * 0.3f));
+            }
             mote.body.gameObject.SetActive(size > 0f);
             if (size <= 0f) continue;
             mote.body.localScale = Vector3.one * size;
             var place = Place(mote, at, out var road);
             var bounce = kind.hop * Mathf.Abs(Mathf.Sin(now * 3f + mote.phase));
-            mote.body.SetPositionAndRotation(place + Vector3.up * (mote.height + bounce),
+            mote.body.SetPositionAndRotation(place + Vector3.up * (mote.height + bounce + up),
                 road.rotation * Quaternion.Euler(kind.spin * Mathf.Sign(kind.speed) * now + mote.phase * 36f, 0f, 0f));
         }
         placed = true;

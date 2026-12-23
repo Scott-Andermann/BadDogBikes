@@ -1,0 +1,13 @@
+{
+  "theme": "hothouse",
+  "landmarks": [
+    { "type": "dog-gate", "atMeters": 160 },
+    { "type": "vine-tunnel", "fromMeters": 900, "toMeters": 960 },
+    { "type": "rope-bridge", "atMeters": 2000 },
+    { "type": "lava-falls", "atMeters": 3250 },
+    { "type": "vine-tunnel", "fromMeters": 3700, "toMeters": 3760 },
+    { "type": "rope-bridge", "atMeters": 4700 },
+    { "type": "lava-falls", "atMeters": 5300 },
+    { "type": "dog-gate", "atMeters": 5900 }
+  ]
+}
