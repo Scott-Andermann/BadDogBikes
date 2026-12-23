@@ -59,8 +59,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     rivals.current = rivalRigs(rankForRep(profile.rep), seed)
     const traits = fieldTraits(profile.rig, rivals.current)
     const race = course.route
-      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase, profile.raceDifficulty)
-      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize, profile.raceDifficulty)
+      ? createRouteRace(course.route, choice.laps, profile, seed, trainer !== null, traits, choice.fieldSize, profile.brakeOnEase, course.route.widthMeters, profile.raceDifficulty)
+      : createRace(course.lapMeters * choice.laps, seed, traits, choice.fieldSize, course.widthMeters, course.lapMeters, { difficulty: profile.raceDifficulty })
     raceRef.current = { ...race, cardsEnabled: choice.cardsEnabled }
   }
   const startRef = useRef(startOf(choice.warmupSeconds))
@@ -165,7 +165,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     const onRoad = alone ? null : trapRider(r, me)
     return {
       v: 2, type: 'frame', phase: 'race', dogMeters: me.meters, inLine: true, wide: me.wide,
-      rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: waiting ? 0 : 70 + 25 * Math.min(1.4, x.effort), wide: x.wide, ...spillFrame(x.traps) })),
+      ...(me.lateral !== undefined && { hasLateral: true, lateral: me.lateral }),
+      rivals: r.racers.slice(1).map((x) => ({ meters: x.meters, cadence: waiting ? 0 : 70 + 25 * Math.min(1.4, x.effort), wide: x.wide, lateral: x.lateral, ...spillFrame(x.traps) })),
       cadence: paused.current || waiting ? 0 : legs.current ? legs.current.cadence() : held.current.push ? 100 : held.current.pedal ? 90 : 0,
       effort: paused.current || waiting ? 0 : riderRef.current.effort,
       shortcut: 'none', shortcutIndex: -1, ...(onRoad && { traps: trapSigns(onRoad) }), ...spillFrame(me.traps), reducedMotion: reducedMotion.current,
@@ -311,7 +312,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
 
   return (
     <View style={{ flex: 1 }}>
-      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
+      <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, lateral: dog.lateral, lapMeters: !course.route || course.route.loop ? course.lapMeters : undefined, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, lateral: x.lateral, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
 
       {/* In the top row, which has the room: anything added lower down pushes something else over on a short screen. */}
       <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} pauseKey="Esc"

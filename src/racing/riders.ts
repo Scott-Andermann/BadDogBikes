@@ -41,7 +41,7 @@ export function rideRace(
   minutes = 45,
 ): RaceLog {
   const dt = 0.1
-  let race = createRace(meters, seed, {}, undefined, undefined, minutes),
+  let race = createRace(meters, seed, {}, undefined, undefined, undefined, { minutes }),
     legs = freshRider(),
     work = 0
   while (!raceOver(race) && race.t < 7200) {

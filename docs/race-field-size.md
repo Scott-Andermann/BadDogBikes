@@ -51,3 +51,23 @@ Measured on 2026-12-22 on a Mac with Node, over 50 seeds per row. The scripted r
 - **The sim is not the bottleneck.** A step takes 0.002 to 0.006 ms with four riders and 0.005 to 0.010 ms with ten, and there are ten steps a second.
 - Every rider finished with a valid place in all 500 Races.
 - A single file of ten is about 31 m long. Riding two abreast is [#105](https://github.com/Scott-Andermann/BadDogBikes/issues/105).
+
+## Two-wide drafting comparison (#105)
+
+Each row uses the same 50 seeds (0–49) in both modes, with the same tactical rider
+and standard Race traits. The Region simulation runs for 10 km. Crit runs for
+three laps with a 250 W FTP and a 75 kg rider. The script eases off at each
+braking point until the rider is slow enough. Both modes use the current sim
+and Speed Trap rules.
+
+| Course | Riders | Single-file wins | Two-wide wins | Single-file mean place | Two-wide mean place | Single-file mean time | Two-wide mean time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Region, 10 km | 4 | 11/50 (22%) | 14/50 (28%) | 2.60 | 2.32 | 704 s | 708 s |
+| Region, 10 km | 10 | 1/50 (2%) | 0/50 (0%) | 8.30 | 8.10 | 691 s | 699 s |
+| Crit, 3 laps | 4 | 12/50 (24%) | 21/50 (42%) | 2.02 | 2.06 | 659 s | 684 s |
+| Crit, 3 laps | 10 | 5/50 (10%) | 7/50 (14%) | 3.44 | 3.82 | 658 s | 682 s |
+
+Every rider finished all 400 Races. No active riders overlapped at the 10 Hz
+simulation steps in the two-wide runs, and none came to a stop after the
+start. Times are the scripted rider's; the rivals slow by about as much.
+The Crit win rates are for this scripted rider and course.

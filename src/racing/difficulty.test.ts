@@ -41,11 +41,15 @@ describe('how strong the NPCs are', () => {
   })
 
   it('scales every NPC in a Race, and records the level it used', () => {
-    const race = createRace(1e5, 3, {}, 4, 10, 45)
+    const race = createRace(1e5, 3, {}, 4, 0, undefined, { difficulty: 10, minutes: 45 })
     for (const strength of strengths(race)) expect(strength).toBeCloseTo(1.15)
     expect(race.difficulty).toBe(10)
-    expect(createRace(1e5, 3, {}, 4, 99, 45).difficulty).toBe(10)
-    for (const strength of strengths(createRace(1e5, 3, {}, 4, NaN, 45)))
+    expect(
+      createRace(1e5, 3, {}, 4, 0, undefined, { difficulty: 99, minutes: 45 }).difficulty,
+    ).toBe(10)
+    for (const strength of strengths(
+      createRace(1e5, 3, {}, 4, 0, undefined, { difficulty: NaN, minutes: 45 }),
+    ))
       expect(strength).toBeCloseTo(1)
   })
 
@@ -79,7 +83,7 @@ describe('changing the level during a Race', () => {
   const ftps = (race: RaceState) => race.racers.slice(1).map((x) => x.profile!.ftp)
 
   it('makes the NPCs stronger or weaker at once, and undoes exactly', () => {
-    const start = createRace(1e5, 3, {}, 4, 4, 45)
+    const start = createRace(1e5, 3, {}, 4, 0, undefined, { difficulty: 4, minutes: 45 })
     const harder = setDifficulty(start, 10)
     ftps(harder).forEach((ftp, i) => expect(ftp / ftps(start)[i]!).toBeCloseTo(1.15))
     expect(harder.difficulty).toBe(10)

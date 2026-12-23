@@ -40,7 +40,7 @@ export type SpillFrame = { spill?: SpillKind; spillAge?: number; spillRepair?: n
 // Trap number starts at 1 and counts across laps. Unity reads 0 if an older app omits it.
 export const spillFrame = ({ spill }: TrapState): SpillFrame => (spill ? { spill: spill.kind, spillAge: spill.age, spillRepair: spill.repair, spillTrap: spill.trapIndex + 1 } : {})
 
-export type RivalFrame = { meters: number; cadence: number; wide: boolean } & SpillFrame
+export type RivalFrame = { meters: number; cadence: number; wide: boolean; lateral?: number } & SpillFrame
 
 export type FrameMsg = {
   v: 2
@@ -50,6 +50,9 @@ export type FrameMsg = {
   at?: number
   /** Main-road distance since the Ride began; Unity works out where that falls on a Shortcut being ridden. */
   dogMeters: number
+  hasLateral?: boolean
+  /** Meters right of the road center, set by the Race sim when using two files. */
+  lateral?: number
   rivals: RivalFrame[]
   /** Race mode: everyone shares the Dog's line at their true distance. Otherwise the one Rival rides beside it. */
   inLine: boolean

@@ -1,4 +1,4 @@
-import { routeLayouts } from './routes.generated'
+import { routeLayouts, routeLines } from './routes.generated'
 
 /** Meters along the Route. On a loop, a zone may begin before the line (negative) and a corner may end past it. */
 export type SpeedTrap = { id: string; brakeMeters: number; cornerMeters: number; exitMeters: number; targetKmh: number }
@@ -11,13 +11,19 @@ export type RouteLayout = {
   loop?: boolean
   /** One lap of a loop. */
   lengthMeters: number
+  widthMeters?: number
+  widthSections?: { fromMeters: number; toMeters: number; widthMeters: number }[]
   climbMeters: number
   stepMeters: number
   slopes: number[]
   traps: SpeedTrap[]
 }
 
-export const routes: RouteLayout[] = routeLayouts
+const lines: Record<string, { widthMeters?: number } | undefined> = routeLines
+export const routes: RouteLayout[] = routeLayouts.map((layout) => ({
+  ...layout,
+  widthMeters: lines[layout.id]?.widthMeters,
+}))
 
 export const routeById = (id: string): RouteLayout | undefined => routes.find((r) => r.id === id)
 
