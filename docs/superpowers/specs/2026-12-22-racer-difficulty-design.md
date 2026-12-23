@@ -26,7 +26,7 @@ Drafting changes (#117 tests it first), two-wide racing (#105), Challenge and Ro
 
 **Difficulty.** A slider in race setup with 10 steps, remembered between Races, starting at 4. Each step changes every NPC's FTP by 2.5%: level 1 is 92.5% of today's, level 4 is today's, level 10 is 115%. All their efforts are shares of that FTP, so pulls, attacks and sprints scale together. The Race summary and ride history show the level raced. Place Rep goes up 10% for each level above 4; levels 1 to 4 and riding Rep are unchanged.
 
-Level 4 means today's base strength. The changes below apply at every level, so level 4 will be harder than today's game, most on Sizzle and on short Races.
+Level 4 means today's base strength. The changes below apply at every level, so level 4 will be harder than today's game, most on short Races.
 
 **Race length.** NPC FTP also rises for short Races, by the estimated duration: +10% up to 8 minutes, +5% at 20 minutes, nothing from 45 minutes, and in proportion between.
 

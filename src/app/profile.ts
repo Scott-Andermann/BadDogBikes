@@ -8,6 +8,7 @@ import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
 import type { RaceTrackId } from '../race/protocol'
+import { clampDifficulty, difficultyTuning } from '../racing/difficulty'
 import type { LapTimeDisplay } from './lapTimeBanner'
 import type { RideType } from './ridePlan'
 
@@ -36,6 +37,8 @@ export type Profile = {
   /** Has finished a Ramp Test, whatever FTP they ride with now. */
   ftpTested: boolean
   riderKg: number
+  /** How strong the NPCs in a Race are, from 1 to 10. */
+  raceDifficulty: number
   /** Play cards in a Race by voice. */
   voiceCards: boolean
   trapSounds: boolean
@@ -67,6 +70,7 @@ export const newProfile = (): Profile => ({
   ftpSource: null,
   ftpTested: false,
   riderKg: 75,
+  raceDifficulty: difficultyTuning.initial,
   voiceCards: false,
   trapSounds: true,
   trapVolume: 0.7,
@@ -127,6 +131,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
     owned: [...new Set([...fresh.owned, ...owned, ...(before ? owned.filter((id) => moveOfDog[id]).map(asMove) : [])])],
     pendingOffers: (rest.pendingOffers ?? []).map((o) => ({ ...o, itemIds: o.itemIds.map(asMove) })),
     riderKg,
+    raceDifficulty: clampDifficulty(rest.raceDifficulty),
     chain: rest.chain ? restoreChain(rest.chain) : fresh.chain,
     chainGoal: validChainGoal(rest.chainGoal) ? rest.chainGoal : fresh.chainGoal,
     ftpTested: rest.ftpTested === true || rest.ftpSource === 'tested',
@@ -305,6 +310,8 @@ export type RaceResult = TrainerRideMetrics & {
   warmupSeconds: number
   cardsEnabled?: boolean
   cardsPlayed: number
+  /** The level raced. Races saved before levels have none. */
+  difficulty?: number
   /** In finishing order. `seconds` is null for riders still on the road. */
   standings: { name: string; you: boolean; seconds: number | null; meters: number; /** Only on Races saved before Spills, and part of `seconds`. */ penaltySeconds?: number }[]
   /** Only a Race on a trainer has one. For the FIT file only; never saved with the Profile. */
@@ -317,9 +324,11 @@ export function applyRace(profile: Profile, race: RaceResult, rideDay: string): 
   const minutesRidden = race.warmupSeconds / 60 + raceMinutes
   const finishRep = raceMinutes * (tuning.challengeRepPerMinute + tuning.bossRepPerDepth / tuning.raceRepBenchmarkMinutes)
   const placeMultiplier = tuning.racePlaceMultiplier[Math.min(race.place, tuning.racePlaceMultiplier.length) - 1] ?? 0
+  const levelsUp = Math.max(0, clampDifficulty(race.difficulty) - difficultyTuning.initial)
+  const levelMultiplier = 1 + levelsUp * tuning.raceRepPerDifficultyStep
   const { profile: next, earnings } = earn(profile, {
     records: [], minutesRidden, bossDepth: null, qualifying: minutesRidden >= tuning.chainQualifyingMinutes,
-    raceRep: race.finished ? Math.round(finishRep * placeMultiplier) : 0,
+    raceRep: race.finished ? Math.round(finishRep * placeMultiplier * levelMultiplier) : 0,
   }, rideDay)
   return { profile: next, report: earnings }
 }

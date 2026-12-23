@@ -32,6 +32,8 @@ export const tuning = {
   raceRepBenchmarkMinutes: 45,
   /** Race Rep relative to second place, in finishing order. Every later place pays the same as the last one here. */
   racePlaceMultiplier: [1.5, 1, 0.625, 0.25],
+  /** Extra share of place Rep for each difficulty level above the starting one. */
+  raceRepPerDifficultyStep: 0.1,
   chainRepPerDay: 25,
   chainRepCap: 250,
   routeRepPerKm: 5,
