@@ -64,8 +64,8 @@ and Speed Trap rules.
 | --- | --- | --- | --- | --- | --- |
 | Region, 10 km | 4 | 11/50 (22%) | 7/50 (14%) | 2.60 | 2.84 |
 | Region, 10 km | 10 | 1/50 (2%) | 0/50 (0%) | 8.30 | 8.42 |
-| Crit, 3 laps | 4 | 12/50 (24%) | 26/50 (52%) | 2.02 | 1.96 |
-| Crit, 3 laps | 10 | 5/50 (10%) | 11/50 (22%) | 3.44 | 4.44 |
+| Crit, 3 laps | 4 | 12/50 (24%) | 26/50 (52%) | 2.02 | 1.92 |
+| Crit, 3 laps | 10 | 5/50 (10%) | 11/50 (22%) | 3.44 | 4.42 |
 
 Every rider finished all 400 Races. No active riders overlapped at the 10 Hz
 simulation steps in the two-wide runs, and none came to a stop after the

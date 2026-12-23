@@ -56,11 +56,12 @@ export const cross = (lateral: number, file: number, dt: number) =>
 /** Road needed to lose the speed a rider is closing at, without braking hard. */
 const braking = (closing: number) => Math.max(0, closing) ** 2 / (2 * easyBraking)
 
-/** Distance at which a file must close, including restrictions that span the lap line. */
+/** Distance at which a file must close, including restrictions that span the lap line. None count past `finish`. */
 export function fileEnd(
   layout: RouteLayout | undefined,
   meters: number,
   widthNeeded: number,
+  finish = Infinity,
 ): number {
   if (!layout) return Infinity
   const restricted = [
@@ -73,7 +74,8 @@ export function fileEnd(
   for (const { from, to } of restricted) {
     const lap = layout.loop ? Math.floor((meters - to) / layout.lengthMeters) + 1 : 0
     const offset = lap * layout.lengthMeters
-    if (meters < to + offset) end = Math.min(end, Math.max(meters, from + offset))
+    if (meters < to + offset && from + offset < finish)
+      end = Math.min(end, Math.max(meters, from + offset))
   }
   return end
 }
@@ -128,6 +130,7 @@ export function fileSteps(
   racers: Racer[],
   layout: RouteLayout | undefined,
   width: number,
+  finish: number,
   dt: number,
   brakingAt: (rider: Racer) => number,
   lap?: number,
@@ -152,15 +155,15 @@ export function fileSteps(
     /** Seconds this rider needs to get to the middle of the road. */
     const crossing = Math.abs(lateral) / crossSpeed
     const edge = side * roadside(layout, rider.meters, width)
-    const pinch = fileEnd(layout, rider.meters, twoFileWidth)
+    const pinch = fileEnd(layout, rider.meters, twoFileWidth, finish)
     const merging = Math.min(pinch, brakingAt(rider))
-    const outsideEnd = fileEnd(layout, rider.meters, passingWidth)
+    const outsideEnd = fileEnd(layout, rider.meters, passingWidth, finish)
     const lookahead = Math.max(mergeLookahead, rider.speed * mergeSeconds)
     const joining = merging - rider.meters <= lookahead
     const nextOf = (other: Racer) => moved.get(other) ?? other
     const returning = (x: Racer) =>
       outsideFile(fileOf(x)) &&
-      fileEnd(layout, x.meters, passingWidth) - x.meters <= lookahead * returnEarly
+      fileEnd(layout, x.meters, passingWidth, finish) - x.meters <= lookahead * returnEarly
     const neighbors = order.filter((other) => {
       const next = nextOf(other)
       return other !== rider && other.finishedAt === null && !next.traps.spill && !next.aside

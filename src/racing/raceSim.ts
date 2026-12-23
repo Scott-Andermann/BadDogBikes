@@ -704,6 +704,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           r.racers,
           route,
           r.widthMeters,
+          r.raceMeters,
           dt,
           (x) => {
             const rider = trapRider(r, x)

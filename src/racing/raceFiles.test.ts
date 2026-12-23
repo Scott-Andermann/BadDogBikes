@@ -526,3 +526,28 @@ test('a rider in the passing line takes an open place in its own file beside the
   for (let i = 0; i < 15; i++) race = stepRace(race, 0.1, 0.8)
   expect(Math.abs(race.racers[0]!.lateral!)).toBe(1.1)
 })
+
+test.each([150, 100])(
+  'a sprint can go around both files with %i m left on the last lap',
+  (left) => {
+    // Crit's first Speed Trap is 63 m into a lap that nobody will ride.
+    const layout = routeById('route-crit')!
+    let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+    race = {
+      ...race,
+      t: 200,
+      racers: race.racers.map((x, i) => ({
+        ...x,
+        meters: race.raceMeters - left + [0, 4, 4, -30][i]!,
+        lateral: [1.1, 1.1, -1.1, -1.1][i]!,
+        speed: 11,
+        effort: 0.75,
+        move: { kind: 'pull' as const, from: 200, least: 300, until: 300, effort: 0.75 },
+        nextThink: 300,
+        traps: { ...x.traps, next: layout.traps.length },
+      })),
+    }
+    while (!raceOver(race)) race = stepRace(race, 0.1, 1.8)
+    expect(standings(race)[0]!.id).toBe('dog')
+  },
+)
