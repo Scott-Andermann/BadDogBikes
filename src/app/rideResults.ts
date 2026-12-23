@@ -1,5 +1,6 @@
 // What each Ride screen reports when the Ride ends, apart from the screens so tests can build it from the same code.
 import type { createRideRecorder } from '../core/ride-recorder'
+import { payLevel } from '../racing/difficulty'
 import type { RampView } from '../game/rampSession'
 import { dogOf, placeOf, raceOver, standings, type RaceState } from '../racing/raceSim'
 import { rideMeters, type RouteState } from '../route/routeSim'
@@ -17,7 +18,7 @@ export function raceResult({ race, track, laps, lapMeters, lapTimes, warmupSecon
   const seconds = dogOf(race).finishedAt ?? race.t
   return {
     track, laps, lapMeters, finished: raceOver(race), place: placeOf(race, 'dog'), seconds, warmupSeconds,
-    cardsEnabled: race.cardsEnabled, cardsPlayed: race.cardsPlayed, lapTimes: [...lapTimes],
+    cardsEnabled: race.cardsEnabled, cardsPlayed: race.cardsPlayed, difficulty: payLevel(race.levelSeconds, race.difficulty), lapTimes: [...lapTimes],
     standings: standings(race).map((x) => ({ name: x.name, you: x.style === null, seconds: x.finishedAt, meters: x.meters })),
     trainerActiveSeconds: onTrainer ? warmupSeconds + seconds : undefined,
     trainerDistanceMeters: recorder?.distanceMeters(),

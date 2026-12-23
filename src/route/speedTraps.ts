@@ -102,6 +102,12 @@ function trapAt(s: TrapRider, index: number): SpeedTrap | undefined {
 
 export const upcoming = (s: TrapRider): SpeedTrap | undefined => trapAt(s, s.traps.next)
 
+/** Where the corner just taken ends. */
+export function lastCornerExit(s: TrapRider): number | undefined {
+  const last = s.traps.results.at(-1)
+  return last && trapAt(s, last.index)?.exitMeters
+}
+
 /**
  * Where a rider at this speed has to start slowing to reach the target at the corner. Two close corners can put it before
  * the painted zone, even in the corner before, which a trainer needs: it brakes far more gently than a bike.

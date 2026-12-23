@@ -6,6 +6,7 @@ import { raceTuning } from '../racing/raceSim'
 import { raceStart, warmupDuration } from '../racing/raceStart'
 import { raceCourse, raceCourses, raceLaps, raceMinutes } from './raceCourse'
 import { formatKm } from './routeFormat'
+import { DifficultySlider } from './DifficultySlider'
 import { TrackRibbon } from './TrackRibbon'
 import { ScreenHeader, Step, Toggle } from './ui'
 import { Wheel } from './Wheel'
@@ -16,8 +17,11 @@ export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number
 export type RaceChoice = RacePick & { voice: boolean; clock: 1 | 3; onTrainer: boolean }
 
 /** Picks a course, a number of laps and a warm-up. A Race is never set by time. */
-export function RaceSetup({ rider, pick, onPick, onBack, onStart }: {
+export function RaceSetup({ rider, difficulty, onDifficulty, pick, onPick, onBack, onStart }: {
   rider: { ftp: number; riderKg: number }
+  /** Kept with the Profile, unlike the rest of the pick. */
+  difficulty: number
+  onDifficulty: (level: number) => void
   pick: RacePick
   onPick: (pick: RacePick) => void
   onBack: () => void
@@ -64,6 +68,10 @@ export function RaceSetup({ rider, pick, onPick, onBack, onStart }: {
                 const value = warmupDuration(text)
                 if (value !== null) setWarmup(value)
               }} onStep={(by) => setWarmup(Math.max(0, Math.min(raceStart.mostWarmupSeconds, pick.warmupSeconds + by * raceStart.warmupStepSeconds)))} />
+          </View>
+          <View style={row}>
+            <Label>Difficulty</Label>
+            <DifficultySlider value={difficulty} onChange={onDifficulty} />
           </View>
           <Toggle label="Race cards" note="Earn power-ups by riding above FTP." on={pick.cardsEnabled} onPress={() => onPick({ ...pick, cardsEnabled: !pick.cardsEnabled })} />
           {raceLab && (

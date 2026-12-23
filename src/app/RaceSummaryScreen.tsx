@@ -20,7 +20,7 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain, cou
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>
       <H size="title">{!race.finished ? 'Race left early' : race.place === 1 ? 'You won!' : `You finished ${ordinal(race.place)}`}</H>
-      <P dim>{courseName} · {race.laps} lap{race.laps === 1 ? '' : 's'} · {clock(race.seconds)}{race.warmupSeconds > 0 ? ` · ${clock(race.warmupSeconds)} warm-up` : ''}{race.cardsEnabled !== false ? ` · ${race.cardsPlayed} card${race.cardsPlayed === 1 ? '' : 's'} played` : ''}{race.finished ? '' : ' · riding Rep kept'}</P>
+      <P dim>{courseName} · {race.laps} lap{race.laps === 1 ? '' : 's'} · {race.difficulty !== undefined && `Difficulty ${race.difficulty} · `}{clock(race.seconds)}{race.warmupSeconds > 0 ? ` · ${clock(race.warmupSeconds)} warm-up` : ''}{race.cardsEnabled !== false ? ` · ${race.cardsPlayed} card${race.cardsPlayed === 1 ? '' : 's'} played` : ''}{race.finished ? '' : ' · riding Rep kept'}</P>
       <RankUp report={report} onKennel={onKennel} />
       {race.finished && (
         <Panel>

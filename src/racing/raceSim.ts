@@ -2,12 +2,14 @@
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
 import { card, cardTuning, earn, type CardId } from './cards'
+import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import type { RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
   brakePoint,
   brakedSpeed,
   judgeTraps,
+  lastCornerExit,
   speedBeforeBraking,
   startTraps,
   tumble,
@@ -15,7 +17,7 @@ import {
   type TrapRider,
   type TrapState,
 } from '../route/speedTraps'
-import { drafting, draftSaving, effortFor, speedAt } from './physics'
+import { drafting, draftSaving, effortFor, ftpSpeed, speedAt } from './physics'
 import {
   fileEnd,
   fileOffset,
@@ -31,7 +33,9 @@ import {
 import {
   effortToGain,
   flatView,
+  lapSeconds,
   lateBrake,
+  paceSeconds,
   pull,
   raceRoad,
   steadySpeed,
@@ -41,9 +45,10 @@ import {
   chooseMove,
   field,
   rideMove,
-  tactics,
+  sprintsOut,
   tire,
   legTuning,
+  tactics,
   type Move,
   type RivalId,
   type RivalProfile,
@@ -108,6 +113,12 @@ export type RaceState = {
   active: ActiveCard[]
   cardsPlayed: number
   seed: number
+  /** The level being raced, from 1 to 10. */
+  difficulty: number
+  /** Racing seconds at each level so far, indexed by level. */
+  levelSeconds: number[]
+  /** Too near the finish for the level to change. */
+  levelLocked: boolean
 }
 
 export const raceTuning = {
@@ -155,8 +166,17 @@ export const createRouteRace = (
   fieldSize: number = raceTuning.fieldSize,
   easeOff = false,
   widthMeters = layout.widthMeters ?? 0,
+  difficulty: number = difficultyTuning.initial,
 ): RaceState => {
-  const race = createRace(rideMeters({ layout, laps }), seed, traits, fieldSize, widthMeters)
+  const race = createRace(
+    rideMeters({ layout, laps }),
+    seed,
+    traits,
+    fieldSize,
+    widthMeters,
+    undefined,
+    { difficulty, minutes: (laps * lapSeconds({ layout, ...rider })) / 60 },
+  )
   const back = race.racers.at(-1)!.meters
   const restrictedGrid =
     race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= mergeRoom
@@ -195,8 +215,15 @@ export function createRace(
   fieldSize: number = raceTuning.fieldSize,
   widthMeters = 0,
   lapMeters?: number,
+  /** The level to start at, and about how long the Race takes. */
+  {
+    difficulty = difficultyTuning.initial,
+    minutes = raceMeters / ftpSpeed / 60,
+  }: { difficulty?: number; minutes?: number } = {},
 ): RaceState {
   const random = draws(seed)
+  const level = clampDifficulty(difficulty)
+  const strength = npcStrength(level, minutes)
   const twoWide = widthMeters >= twoFileWidth
   const racer = (profile: RivalProfile | null, row: number): Racer => ({
     id: profile?.id ?? 'dog',
@@ -221,7 +248,9 @@ export function createRace(
     late: 0,
     traits: traits[profile?.id ?? 'rider'] ?? standardRider,
   })
-  const npcs = lineUp(fieldSize, random.next).map((profile, i) => racer(profile, i + 1))
+  const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
+    racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
+  )
   return {
     t: 0,
     raceMeters,
@@ -234,7 +263,36 @@ export function createRace(
     active: [],
     cardsPlayed: 0,
     seed: random.seed(),
+    difficulty: level,
+    levelSeconds: Array<number>(difficultyTuning.most + 1).fill(0),
+    levelLocked: false,
   }
+}
+
+/** Changes how strong the NPCs are, from now on. Refused near the finish and after it. */
+export function setDifficulty(r: RaceState, level: number): RaceState {
+  if (!Number.isFinite(level) || r.levelLocked || raceOver(r)) return r
+  const next = clampDifficulty(level)
+  if (next === r.difficulty) return r
+  // The Race's length is the same either way, so only the level's share changes.
+  const change = npcStrength(next, 0) / npcStrength(r.difficulty, 0)
+  return {
+    ...r,
+    difficulty: next,
+    racers: r.racers.map((x) =>
+      x.profile ? { ...x, profile: { ...x.profile, ftp: x.profile.ftp * change } } : x,
+    ),
+  }
+}
+
+/**
+ * Whether the rider has little enough left to lock the level. Judged by how long the road behind took them against
+ * race pace, so a climb or a descent still to come counts for what it is.
+ */
+function nearFinish(r: RaceState, dog: Racer, t: number): boolean {
+  const worth = (meters: number) => (r.road ? paceSeconds(r.road, meters) : meters)
+  const done = worth(dog.meters)
+  return done > 0 && t * (worth(r.raceMeters) / done - 1) <= difficultyTuning.lockSeconds
 }
 
 export const dogOf = (r: RaceState): Racer => r.racers[0]!
@@ -348,6 +406,29 @@ function around(racers: Racer[], self: Racer, lap?: number, anyFile = false): Ar
   return { ahead, gap: gapAhead, behind, gapBehind, wheels: ahead ? (secondWheel ? 2 : 1) : 0 }
 }
 
+/** Where a rider's group stands: whether it leads the Race with someone left behind, and who in it is breaking away. */
+function groupOf(
+  racers: Racer[],
+  self: Racer,
+): { clear: boolean; company: boolean; dropped: number } {
+  const road = racers
+    .filter((x) => x.finishedAt === null && !x.traps.spill && !x.aside)
+    .sort((a, b) => b.meters - a.meters)
+  let start = 0
+  for (let i = 1; i <= road.length; i++) {
+    if (i < road.length && road[i - 1]!.meters - road[i]!.meters <= drafting.reach) continue
+    const group = road.slice(start, i)
+    if (group.includes(self))
+      return {
+        clear: start === 0 && i < road.length,
+        company: group.some((x) => x !== self && x.move.inBreak),
+        dropped: road.length - i,
+      }
+    start = i
+  }
+  return { clear: false, company: false, dropped: 0 }
+}
+
 function stoppedDog(ahead: Racer | null): boolean {
   return ahead?.style === null && ahead.effort <= 0 && ahead.speed < raceTuning.stoppedSpeed
 }
@@ -431,8 +512,20 @@ function stepOnRoad({
   const own = x.traits.drag
   const drag = own * (1 - saving)
 
-  // NPCs ease off for a corner like a person does, some of them late, and then hold its target speed.
   const since = x.traps.brakingSince
+  // Out of a corner NPCs push to get back up to speed, sprinting if they are racing hard.
+  const exit = !isDog && since === null ? lastCornerExit(me) : undefined
+  const past = exit === undefined ? -1 : x.meters - exit
+  if (
+    past >= 0 &&
+    past <= tactics.cornerRun &&
+    x.speed < tactics.upToSpeed * steadySpeed(road, want, slope, drag)
+  ) {
+    const kick = sprintsOut(move.kind) ? tactics.cornerSprint : tactics.cornerKick
+    want = Math.max(want, Math.min(kick, x.tired ? tactics.tiredCap : kick) * x.profile!.ftp)
+  }
+
+  // NPCs ease off for a corner like a person does, some of them late, and then hold its target speed.
   if (!isDog && trap && since !== null) {
     const target = trap.targetKmh / 3.6
     if (t - since < x.late) want = Math.max(want, 0.8)
@@ -583,6 +676,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         frontSeconds: frontSince === null ? 0 : r.t - frontSince,
         speed: x.speed,
         lastAttackEnd,
+        ...groupOf(r.racers, x),
       }
       const view = road ? flatView(road, flat) : flat
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
@@ -599,7 +693,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         const next = chooseMove(x.profile, view, move, random.next)
         if (
           next.kind !== move.kind &&
-          (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'intervals')
+          (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'break')
         )
           lastAttackEnd = r.t
         move = next
@@ -737,10 +831,15 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     !r.cardsEnabled || autopilot || raceOver(r)
       ? { hand: r.hand, meter: r.meter }
       : earn(r, effort, dt, random.next, dogOf(r).traits.cardSeconds)
+  const racing = !raceOver(r)
   return {
     ...r,
     t,
     racers,
+    levelSeconds: racing
+      ? r.levelSeconds.map((s, level) => (level === r.difficulty ? s + dt : s))
+      : r.levelSeconds,
+    levelLocked: r.levelLocked || nearFinish(r, racers[0]!, t),
     ...earned,
     active: r.active.filter((a) => t < a.until),
     seed: random.seed(),

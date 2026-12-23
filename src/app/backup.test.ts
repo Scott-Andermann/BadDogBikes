@@ -161,6 +161,31 @@ const edited = (text: string, change: (backup: Loose) => void) => {
   return JSON.stringify(backup)
 }
 
+describe('the difficulty level in a backup', () => {
+  it('comes back on the profile and on a Race, and may be missing from an older file', async () => {
+    await saveProfile({ ...playedProfile(), raceDifficulty: 7 })
+    const rides = realRides()
+    const race = rides.race as Extract<RideEntry, { kind: 'race' }>
+    await saveRide(
+      { ...race, summary: { ...race.summary!, race: { ...race.summary!.race, difficulty: 6 } } },
+      undefined,
+      null,
+    )
+    const { text } = await made()
+    const backup = checked(text)
+    expect(backup.profile.raceDifficulty).toBe(7)
+    expect(JSON.stringify(backup.rides)).toContain('"difficulty":6')
+
+    const older = edited(text, (b) => { delete b.profile.raceDifficulty })
+    expect(checked(older).profile.raceDifficulty).toBe(4)
+  })
+
+  it.each([['7'], [0], [11], [4.5]])('is refused when it is %p', async (level) => {
+    const text = edited((await made()).text, (b) => { b.profile.raceDifficulty = level })
+    expect(checkBackup(text).ok).toBe(false)
+  })
+})
+
 describe('a file that is not a good backup', () => {
   it('says a backup from a newer version is newer, and changes nothing', async () => {
     const file = edited(await goodBackup(), (backup) => { backup.version = 2 })

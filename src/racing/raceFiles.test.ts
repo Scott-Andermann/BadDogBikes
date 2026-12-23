@@ -124,12 +124,12 @@ test('an entirely narrow Route races as it did before two files', () => {
   }
   let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
   for (let i = 0; i < 200; i++) race = stepRace(race, 0.1, 1)
-  // Recorded from the single-file sim before #105.
+  // Recorded from the single-file sim, before this branch met #105, so two files leave a narrow road as it was.
   expect(race.racers.map((x) => [x.id, +x.meters.toFixed(3), +x.speed.toFixed(3)])).toEqual([
     ['dog', 125.544, 8.621],
-    ['rocket', 121.182, 8.547],
-    ['biscuit', 119.704, 9.729],
-    ['moxie', 109.818, 9.069],
+    ['rocket', 122.144, 8.609],
+    ['biscuit', 126.718, 10.153],
+    ['moxie', 116.131, 9.159],
   ])
 })
 

@@ -20,6 +20,17 @@ describe('describeRide', () => {
   })
 })
 
+describe('the difficulty a Race was ridden at', () => {
+  const race = { ...base, kind: 'race', course: 'furnace', laps: 1, finished: true, place: 2, fieldSize: 4, seconds: 30 } as const
+
+  it('is on the row when the Race recorded it, and left off when it did not', () => {
+    const summary = (difficulty?: number) => ({ courseName: 'Furnace', race: { difficulty }, report: {} }) as never
+    expect(describeRide({ ...race, summary: summary(6) }).outcome).toBe('2nd of 4 · Difficulty 6')
+    expect(describeRide({ ...race, summary: summary() }).outcome).toBe('2nd of 4')
+    expect(describeRide(race).outcome).toBe('2nd of 4')
+  })
+})
+
 describe('formatMinutes', () => {
   it('does not show a short Ride as 0 min', () => {
     expect(formatMinutes(0.4)).toBe('<1 min')
