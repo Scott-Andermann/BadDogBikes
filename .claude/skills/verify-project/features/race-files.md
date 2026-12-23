@@ -14,5 +14,8 @@ by serving an export without the Unity manifest.
    entrants once.
 3. Start on Sizzle with four riders. Check the single-file grid and ordinary
    Draft and passing behavior through a Speed Trap.
-4. Restore any settings changed during the journey. Save evidence naming the
+4. On Crit with ten riders, stop pedaling inside a Speed Trap zone until the Dog
+   halts. Check that it pulls to the roadside and the pack rides past, then pedal
+   again and check that it rejoins.
+5. Restore any settings changed during the journey. Save evidence naming the
    course, field size, seed and renderer for each run.

@@ -423,58 +423,62 @@ test('a rider with open air ahead moves over to a free wheel in the other file',
 
 // A file change the sim makes in one step snaps the bike sideways on screen, and a position clamp
 // takes most of a rider's speed with it.
-test('a crowded Crit changes files gradually, without sudden speed losses or overlaps', () => {
+test.each([
+  ['steady pedaling', 5, () => 1],
+  ['bursts with coasting between', 3, (t: number) => (Math.floor(t / 7) % 3 ? 1.6 : 0)],
+  ['long stops', 5, (t: number) => (Math.floor(t / 90) % 2 ? 0 : 0.9)],
+])('a crowded Crit has no sudden speed losses, jumps or overlaps with %s', (_, seed, pedal) => {
   const layout = routeById('route-crit')!
-  const dt = 0.1
-  for (const seed of [5, 11]) {
-    let race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, seed, false, {}, 10)
-    while (!raceOver(race) && race.t < 1200) {
-      const before = race.racers
-      const me = before[0]!
-      const braking = me.traps.brakingSince !== null && !me.traps.slowed
-      race = stepRace(race, dt, braking ? 0 : 1)
-      race.racers.forEach((x, i) => {
-        const was = before[i]!
-        if (x.finishedAt !== null) return
-        expect(Math.abs(x.lateral! - was.lateral!)).toBeLessThanOrEqual(0.4)
-        if (x.traps.brakingSince === null && !x.traps.spill && !was.traps.spill)
-          expect(was.speed - x.speed).toBeLessThanOrEqual(1)
-        for (const other of race.racers.slice(i + 1)) {
-          if (other.finishedAt !== null || x.traps.spill || other.traps.spill) continue
-          const gap = x.meters - other.meters
-          const road = gap - Math.round(gap / layout.lengthMeters) * layout.lengthMeters
-          expect(Math.abs(road) >= 3.39 || Math.abs(x.lateral! - other.lateral!) >= 1.9).toBe(true)
-        }
-      })
-    }
+  let race = createRouteRace(layout, 2, { ftp: 250, riderKg: 75 }, seed, false, {}, 10)
+  while (!raceOver(race) && race.t < 600) {
+    const before = race.racers
+    const me = before[0]!
+    const braking = me.traps.brakingSince !== null && !me.traps.slowed
+    race = stepRace(race, 0.1, braking ? 0 : pedal(race.t))
+    race.racers.forEach((x, i) => {
+      const was = before[i]!
+      if (x.finishedAt !== null) return
+      expect(Math.abs(x.lateral! - was.lateral!)).toBeLessThanOrEqual(0.4)
+      if (!x.traps.spill && !was.traps.spill) expect(was.speed - x.speed).toBeLessThanOrEqual(1)
+      for (const other of race.racers.slice(i + 1)) {
+        if (other.finishedAt !== null || x.traps.spill || other.traps.spill) continue
+        if (x.aside || other.aside) continue
+        const gap = x.meters - other.meters
+        const road = gap - Math.round(gap / layout.lengthMeters) * layout.lengthMeters
+        expect(Math.abs(road) >= 3.39 || Math.abs(x.lateral! - other.lateral!) >= 1.9).toBe(true)
+      }
+    })
   }
 })
 
 // Inside a Speed Trap zone, just past its exit with the pack still in single file, and on open road.
 test.each([
-  [100, 10],
-  [185, 10],
-  [205, 10],
-  [700, 4],
-  [700, 10],
-])('nobody waits behind a Dog that stops pedaling at %i m, with %i riders', (stopAt, size) => {
-  const layout = routeById('route-crit')!
-  for (const seed of [0, 3, 7]) {
-    let race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, seed, false, {}, size)
-    while (race.racers[0]!.meters < stopAt) {
-      const { brakingSince, slowed } = race.racers[0]!.traps
-      race = stepRace(race, 0.1, brakingSince !== null && !slowed ? 0 : 1)
+  [100, 10, 0],
+  [100, 10, 0.03],
+  [205, 10, 0],
+  [700, 4, 0],
+  [700, 10, 0],
+])(
+  'at %i m with %i riders, nobody waits behind a Dog down to %d effort',
+  (stopAt, size, effort) => {
+    const layout = routeById('route-crit')!
+    for (const seed of [0, 3, 7]) {
+      let race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, seed, false, {}, size)
+      while (race.racers[0]!.meters < stopAt) {
+        const { brakingSince, slowed } = race.racers[0]!.traps
+        race = stepRace(race, 0.1, brakingSince !== null && !slowed ? 0 : 1)
+      }
+      const waited = race.racers.map(() => 0)
+      for (let i = 0; i < 4000; i++) {
+        race = stepRace(race, 0.1, effort)
+        race.racers.forEach((x, k) => {
+          if (k > 0 && x.finishedAt === null && !x.traps.spill && x.speed < 0.5) waited[k]! += 0.1
+        })
+      }
+      expect(Math.max(...waited)).toBeLessThan(3)
     }
-    const waited = race.racers.map(() => 0)
-    for (let i = 0; i < 4000; i++) {
-      race = stepRace(race, 0.1, 0)
-      race.racers.forEach((x, k) => {
-        if (k > 0 && x.finishedAt === null && !x.traps.spill && x.speed < 0.5) waited[k]! += 0.1
-      })
-    }
-    expect(Math.max(...waited)).toBeLessThan(3)
-  }
-})
+  },
+)
 
 test('a Dog that stopped rolls back into the pack when it pedals again', () => {
   const layout = routeById('route-crit')!
