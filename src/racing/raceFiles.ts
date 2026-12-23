@@ -9,6 +9,8 @@ const outsideOffset = 3.3
 const mergeLookahead = 24
 const roomAhead = 2 * drafting.wheel
 const clearance = drafting.wheel - 1e-6
+/** A rider alongside at a merge slows to this share of the other's speed to open a gap. */
+const easeShare = 0.8
 
 export const outsideFile = (lateral: number) => Math.abs(lateral) > fileOffset
 const sharesSpace = (a: number, b: number) => Math.abs(a - b) < 2
@@ -157,6 +159,7 @@ export function fileSteps(
       },
       limit(lateral, speed) {
         let end = lateral === 0 ? Infinity : (outsideFile(lateral) ? outsideEnd : pinch) - 0.01
+        let ease = Infinity
         for (const other of order) {
           if (other === rider) break
           const next = moved.get(other)
@@ -167,11 +170,13 @@ export function fileSteps(
             outsideFile(next.lateral!) &&
             next.speed === 0 &&
             at(other) - at(rider) < clearance
-          if (sharesSpace(lateral, next.lateral!) || (joining && !clearingMerge)) {
-            end = Math.min(end, rider.meters + projected(other) - at(rider) - drafting.wheel)
-          }
+          const behind = rider.meters + projected(other) - at(rider) - drafting.wheel
+          if (sharesSpace(lateral, next.lateral!)) end = Math.min(end, behind)
+          // Not in each other's way yet: ease back, so the gap is open by the time they change file.
+          else if (joining && !clearingMerge)
+            ease = Math.min(ease, Math.max((behind - rider.meters) / dt, next.speed * easeShare))
         }
-        return Math.min(speed, Math.max(0, (end - rider.meters) / dt))
+        return Math.min(speed, ease, Math.max(0, (end - rider.meters) / dt))
       },
     }
   }

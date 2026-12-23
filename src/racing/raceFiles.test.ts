@@ -369,3 +369,27 @@ test('a center-file rider makes room for an outside rider waiting at a narrowing
   }
   expect(race.racers[0]!.meters).toBeGreaterThan(130)
 })
+
+test('riders abreast ahead of a narrowing ease apart without stopping', () => {
+  const layout = {
+    ...routeById('route-crit')!,
+    loop: false,
+    traps: [],
+    slopes: [0],
+    widthSections: [{ fromMeters: 90, toMeters: 130, widthMeters: 4 }],
+  }
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  race.racers = race.racers.map((x, i) => ({
+    ...x,
+    meters: [66, 66, 20, 15][i]!,
+    lateral: i % 2 === 0 ? 1.1 : -1.1,
+    speed: 10,
+  }))
+  for (let i = 0; i < 80; i++) {
+    race = stepRace(race, 0.1, 1, 90)
+    for (const rider of race.racers.slice(0, 2)) {
+      expect(rider.speed).toBeGreaterThan(5)
+      if (rider.meters >= 90 && rider.meters < 130) expect(rider.lateral).toBe(0)
+    }
+  }
+})
