@@ -5,6 +5,7 @@ using System;
 public struct RivalFrame
 {
     public float meters;
+    public float lateral;
     public float cadence;
     public bool wide;
     public string spill;
@@ -30,6 +31,8 @@ public struct RaceFrame
     /// Ride-clock time in seconds when these positions were true; 0 when not sent.
     public double at;
     public float dogMeters;
+    public bool hasLateral;
+    public float lateral;
     public RivalFrame[] rivals;
     /// Race mode: everyone shares the Dog's line at their true distance.
     public bool inLine;

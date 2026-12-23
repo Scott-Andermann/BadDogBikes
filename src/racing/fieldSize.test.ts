@@ -38,7 +38,7 @@ describe('field size', () => {
       expect(new Set(race.racers.map((x) => x.id)).size).toBe(size)
       expect(new Set(race.racers.map((x) => x.name)).size).toBe(size)
       // Nobody shares a place on the grid.
-      expect(new Set(race.racers.map((x) => x.meters)).size).toBe(size)
+      expect(new Set(race.racers.map((x) => `${x.meters},${x.lateral ?? 0}`)).size).toBe(size)
 
       const order = standings(finish(race))
       expect(new Set(order.map((x) => x.id)).size).toBe(size)

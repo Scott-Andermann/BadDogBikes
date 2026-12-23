@@ -6,7 +6,7 @@ using UnityEngine;
 /// Rider 0 is the Dog.
 public class Pack
 {
-    public struct Spot { public float meters; public bool wide, present, down; }
+    public struct Spot { public float meters, lateral; public bool hasLateral, wide, present, down; }
 
     class Rider
     {
@@ -67,10 +67,19 @@ public class Pack
         order.Clear();
         for (var i = 0; i < riders.Length; i++)
         {
-            riders[i].spot = spots[i];
+            var rider = riders[i];
+            var before = rider.spot;
+            rider.spot = spots[i];
+            if (spots[i].hasLateral)
+            {
+                rider.swingSpeed = !snap && before.hasLateral && seconds > 0f
+                    ? (spots[i].lateral - before.lateral) / seconds : 0f;
+                continue;
+            }
             if (spots[i].present && !spots[i].down) order.Add(i);
             else Settle(i, i, false, snap ? 1f : seconds / SettleSeconds);
         }
+        if (spots[0].hasLateral) return;
         order.Sort((a, b) => riders[b].spot.meters.CompareTo(riders[a].spot.meters));
         for (var from = 0; from < order.Count;)
         {
@@ -114,6 +123,7 @@ public class Pack
     public float Side(int i, float meters)
     {
         var r = riders[i];
+        if (r.spot.hasLateral) return r.spot.lateral;
         var side = 0f;
         for (var j = 0; j < r.copies.Length; j++)
             if (r.copies[j] > 0f) side += r.copies[j] * Path(j, meters, r.company, !inLine && i > 0 ? rival : line);

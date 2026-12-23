@@ -317,12 +317,17 @@ public class RaceDirector : MonoBehaviour
     }
 
     /// Meters to the wheel the Dog is on, or infinity when nobody shelters it.
-    static float GapAhead(RaceFrame f)
+    static float GapAhead(RaceFrame f, float lap)
     {
         var gap = float.PositiveInfinity;
         if (!f.inLine || f.wide || f.rivals == null) return gap;
         foreach (var r in f.rivals)
-            if (!r.wide && !SpillMoves.Active(r.spill) && r.meters > f.dogMeters) gap = Mathf.Min(gap, r.meters - f.dogMeters);
+        {
+            var ahead = RivalPlacement.Gap(f.dogMeters, r.meters, lap);
+            if (!r.wide && !SpillMoves.Active(r.spill) && ahead > 0f &&
+                (!f.hasLateral || Mathf.Abs(f.lateral - r.lateral) < 0.6f))
+                gap = Mathf.Min(gap, ahead);
+        }
         return gap;
     }
 
@@ -331,15 +336,16 @@ public class RaceDirector : MonoBehaviour
         if (meter != null && meter.Add(Time.unscaledDeltaTime) is { } report) RaceMessages.Post(report);
         if (!dog) return;
         var f = Current();
+        var lap = f.hasLateral && track.Closed ? track.Main.Length : 0f;
         var onCut = f.shortcut == "riding" && track.LaneMeters(f.shortcutIndex, f.dogMeters) >= 0f;
         var snap = snapCamera || Mathf.Abs(f.dogMeters - lastDogMain) > 30f;
         var dogDown = SpillMoves.Active(f.spill);
-        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true, down = dogDown };
+        spots[0] = new Pack.Spot { meters = f.dogMeters, wide = f.wide, present = true, down = dogDown, hasLateral = f.hasLateral, lateral = f.lateral };
         for (var i = 0; i < rivals.Count; i++)
         {
             var present = f.rivals != null && i < f.rivals.Length;
             var meters = !present ? spots[i + 1].meters : f.inLine ? f.rivals[i].meters : RivalPlacement.Clamp(f.dogMeters, f.rivals[i].meters);
-            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present, down = present && SpillMoves.Active(f.rivals[i].spill) };
+            spots[i + 1] = new Pack.Spot { meters = meters, wide = present && f.rivals[i].wide, present = present, down = present && SpillMoves.Active(f.rivals[i].spill), hasLateral = f.hasLateral, lateral = present ? f.rivals[i].lateral : 0f };
         }
         pack.Step(spots, f.inLine, Time.deltaTime, snap);
         var pose = Ride(0, f, out var bend);
@@ -356,7 +362,7 @@ public class RaceDirector : MonoBehaviour
         dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion, spillTurn, surge.Amount);
         dog.Animate(dogDown ? 0f : f.cadence, speed, f.reducedMotion || dogDown, surge: surge.Amount);
         if (scenery) scenery.Step(f.dogMeters, f.reducedMotion);
-        air.Step(pose, dogBalance.Speed, RideAir.Wind(dogBalance.Speed, (pose.rotation * Vector3.forward).y, GapAhead(f)),
+        air.Step(pose, dogBalance.Speed, RideAir.Wind(dogBalance.Speed, (pose.rotation * Vector3.forward).y, GapAhead(f, lap)),
             RideAir.Dusty(dogBalance.Speed, lean), !scenery || f.reducedMotion || dogDown || snap);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
@@ -380,10 +386,10 @@ public class RaceDirector : MonoBehaviour
             if (racing)
             {
                 var state = f.rivals[i];
-                var gap = state.meters - f.dogMeters;
+                var gap = RivalPlacement.Gap(f.dogMeters, state.meters, lap);
                 var down = spots[i + 1].down;
                 ridersBehind |= f.inLine && !down && gap < -1f && gap > -11f;
-                r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters) ? 1f : 0f, Time.deltaTime);
+                r.fade = Mathf.MoveTowards(r.fade, !f.inLine || RivalPlacement.InSight(f.dogMeters, state.meters, lap) ? 1f : 0f, Time.deltaTime);
                 r.pose = Ride(i + 1, f, out var turn);
                 var rivalLean = r.balance.Lean(spots[i + 1].meters, turn, pack.SwingSpeed(i + 1), snap);
                 var rivalTurn = SpillTurn(state.spillTrap);

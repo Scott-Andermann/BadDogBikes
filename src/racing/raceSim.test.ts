@@ -58,14 +58,14 @@ describe('drafting in a Race', () => {
     expect(gapTo(ride(behindOne(3.4, 1), 60, 0.65))).toBeGreaterThan(15)
   })
 
-  it.each(['a Region track', 'a Route'])(
+  it.each(['a Region track', 'a narrow Route'])(
     'lets the following pack pass a stopped Dog on %s',
     (course) => {
       const layout = routes[0]!
       const race =
-        course === 'a Route'
+        course === 'a narrow Route'
           ? createRouteRace(
-              { ...layout, traps: [], slopes: layout.slopes.map(() => 0) },
+              { ...layout, widthMeters: 4.5, traps: [], slopes: layout.slopes.map(() => 0) },
               1,
               { ftp: 250, riderKg: 75 },
               1,

@@ -130,6 +130,16 @@ public class RaceTests
     }
 
     [Test]
+    public void RaceVisibilityUsesPhysicalDistanceOnTheSameStretchOfRoad()
+    {
+        const float lap = 1836f;
+        Assert.That(RivalPlacement.Gap(lap + 100f, 96.5f, lap), Is.EqualTo(-3.5f).Within(0.001f));
+        Assert.That(RivalPlacement.InSight(lap + 100f, 96.5f, lap), Is.True);
+        Assert.That(RivalPlacement.InSight(lap + 100f, 96.5f), Is.False);
+        Assert.That(RivalPlacement.InSight(lap + 100f, 400f, lap), Is.False);
+    }
+
+    [Test]
     public void Clamp_FarRival_StaysInVisibleRange()
     {
         Assert.AreEqual(140f, RivalPlacement.Clamp(100f, 400f), 1e-4f);
@@ -460,6 +470,17 @@ public class RaceTests
         buffer.Push(new RaceFrame { dogMeters = 0f }, 0f);
         buffer.Push(new RaceFrame { dogMeters = 10f }, 0.1f);
         Assert.AreEqual(5f, buffer.Sample(0.15f).dogMeters, 1e-4f);
+    }
+
+    [Test]
+    public void Sample_InterpolatesTheLateralPositionsSentByTheSim()
+    {
+        var buffer = new FrameBuffer(delay: 0f);
+        buffer.Push(new RaceFrame { hasLateral = true, lateral = 1.1f, rivals = new[] { new RivalFrame { lateral = -1.1f } } }, 0f);
+        buffer.Push(new RaceFrame { hasLateral = true, lateral = 3.3f, rivals = new[] { new RivalFrame { lateral = 0f } } }, 0.1f);
+        var frame = buffer.Sample(0.05f);
+        Assert.AreEqual(2.2f, frame.lateral, 1e-4f);
+        Assert.AreEqual(-0.55f, frame.rivals[0].lateral, 1e-4f);
     }
 
     [Test]
