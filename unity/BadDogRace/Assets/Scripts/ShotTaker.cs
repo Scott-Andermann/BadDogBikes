@@ -5,6 +5,7 @@ using UnityEngine;
 
 /// For visual checks: run a player with `-raceShots <dir>` to save screenshots during the attract loop, then quit.
 /// Add `-raceClip <meters>` to save 10 seconds of riding from there instead, as 30 frames a second.
+/// `-raceClipSize <width>x<height>` takes them at another shape than a phone's, such as for the app's course pictures.
 public class ShotTaker : MonoBehaviour
 {
     static readonly float[] Times = { 2f, 6f, 8f, 14f, 24.5f, 26f, 40f };
@@ -32,12 +33,13 @@ public class ShotTaker : MonoBehaviour
         var clip = Array.IndexOf(Environment.GetCommandLineArgs(), "-raceClip");
         if (clip >= 0)
         {
-            Camera.main.aspect = 430f / 900f;
+            var (width, height) = ClipSize();
+            Camera.main.aspect = (float)width / height;
             director.Seek(float.Parse(Environment.GetCommandLineArgs()[clip + 1], System.Globalization.CultureInfo.InvariantCulture));
             for (var n = 0; n < 600; n++)
             {
                 yield return null;
-                if (n % 2 == 0) Save(Camera.main, 430, 900, Path.Combine(dir, $"clip-{n / 2:D3}.png"));
+                if (n % 2 == 0) Save(Camera.main, width, height, Path.Combine(dir, $"clip-{n / 2:D3}.png"));
             }
             Application.Quit();
             yield break;
@@ -79,6 +81,15 @@ public class ShotTaker : MonoBehaviour
             }
         yield return new WaitForSeconds(1f);
         Application.Quit();
+    }
+
+    static (int width, int height) ClipSize()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var i = Array.IndexOf(args, "-raceClipSize");
+        if (i < 0) return (430, 900);
+        var size = Array.ConvertAll(args[i + 1].Split('x'), int.Parse);
+        return (size[0], size[1]);
     }
 
     [Serializable] class Trap { public float brakeMeters, cornerMeters; }
