@@ -6,7 +6,7 @@ using UnityEngine;
 /// with a neon arch, a footbridge and floodlights to mark the lap. No names or lettering anywhere.
 public class RaceNightTheme : SceneryTheme
 {
-    static readonly Color32 Steel = Hex(0xA7A2C8), Stone = Hex(0x5B5488), Dark = Hex(0x262347), Board = Hex(0x3B3566),
+    static readonly Color32 Steel = Hex(0xA7A2C8), Frame = Hex(0x6D4BA8), Plum = Hex(0x4A3372), Stone = Hex(0x5B5488), Dark = Hex(0x262347), Board = Hex(0x3B3566),
         Coral = Hex(0xFF7A6B), Teal = Hex(0x2F8F9D), Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), White = Hex(0xF5F0FA);
 
     /// Meters between railing posts, between utility poles, and between shopfronts.
@@ -198,7 +198,7 @@ public class RaceNightTheme : SceneryTheme
         var pose = RouteScenery.Upright(s.Track, meters);
         var post = s.Track.WidthMeters / 2f + 0.7f;
         foreach (var x in new[] { -post, post })
-            frame.Box(pose, new Vector3(x, (RouteScenery.Overhead - RouteScenery.Deep) / 2f, 0f), new Vector3(0.6f, RouteScenery.Overhead + RouteScenery.Deep, 0.6f), Stone);
+            frame.Box(pose, new Vector3(x, (RouteScenery.Overhead - RouteScenery.Deep) / 2f, 0f), new Vector3(0.6f, RouteScenery.Overhead + RouteScenery.Deep, 0.6f), Frame);
         foreach (var (lift, color) in new[] { (0f, Pink), (0.7f, Cyan) })
         {
             Vector3 P(int i) { var a = Mathf.PI * i / 12f; return new Vector3(-Mathf.Cos(a) * post, RouteScenery.Overhead + 0.3f + lift + Mathf.Sin(a) * 2.6f, 0f); }
@@ -219,10 +219,10 @@ public class RaceNightTheme : SceneryTheme
         const float under = 6f;
         foreach (var x in new[] { -post, post })
         {
-            span.Box(pose, new Vector3(x, (under + 2f - RouteScenery.Deep) / 2f, 0f), new Vector3(1.2f, under + 2f + RouteScenery.Deep, 2.2f), Stone);
+            span.Box(pose, new Vector3(x, (under + 2f - RouteScenery.Deep) / 2f, 0f), new Vector3(1.2f, under + 2f + RouteScenery.Deep, 2.2f), Frame);
             lights.Box(pose, new Vector3(x, 3.2f, -1.13f), new Vector3(0.7f, 2.4f, 0.05f), Warm);
         }
-        span.Box(pose, new Vector3(0f, under + 0.25f, 0f), new Vector3(2f * post, 0.5f, 2f), Board);
+        span.Box(pose, new Vector3(0f, under + 0.25f, 0f), new Vector3(2f * post, 0.5f, 2f), Plum);
         foreach (var z in new[] { -0.95f, 0.95f })
         {
             span.Box(pose, new Vector3(0f, under + 1.45f, z), new Vector3(2f * post, 0.1f, 0.1f), Steel);
@@ -246,7 +246,7 @@ public class RaceNightTheme : SceneryTheme
         {
             var pose = RaceTrack.Offset(RouteScenery.Upright(track, meters), side * off);
             if (RouteScenery.OnRoad(track, pose.position, meters, off - 0.3f)) continue;
-            mast.Box(pose, new Vector3(0f, (12f - RouteScenery.Deep) / 2f, 0f), new Vector3(0.3f, 12f + RouteScenery.Deep, 0.3f), Stone);
+            mast.Box(pose, new Vector3(0f, (12f - RouteScenery.Deep) / 2f, 0f), new Vector3(0.3f, 12f + RouteScenery.Deep, 0.3f), Frame);
             mast.Box(pose, new Vector3(0f, 12.3f, 0f), new Vector3(0.35f, 1.1f, 2.6f), Dark);
             foreach (var z in new[] { -0.9f, 0f, 0.9f })
                 lamps.Box(pose, new Vector3(-side * 0.2f, 12.3f, z), new Vector3(0.08f, 0.7f, 0.65f), White);

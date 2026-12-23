@@ -50,6 +50,8 @@ Check the Expo HUD and compare frame rate separately in matched device builds.
 
 The theme also picks the model's sky and ground (`assets/source/route-kit/looks.py`) and the fog and light (`RaceTheme.cs`), so a change of theme needs a re-import. `drive-in` also has tumbleweeds and dust, kept in a small pool that moves with the rider (`SceneryDrift.cs`).
 
+`race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and neon shopfronts (`NeonShopfront.cs`), built whole at load time.
+
 `low-tide` settings also say which side of the road the sea is on, `"sea": "left"` or `"right"`; no other theme takes it. The importer builds the sea and the shore into the model (`assets/source/route-kit/sea_world.py`), so changing the side needs a re-import. Unity adds the railings, beach huts, boats and gulls (`LowTideTheme.cs`). Its lighthouse beam, Ferris wheel and boats stop under Reduce Motion.
 
 `hothouse` (`HothouseTheme.cs`) adds ferns, glowing mushrooms, fireflies and rising embers, and lava that flows down its falls until Reduce Motion holds it still. Its ground slopes from one part of the road to another, so the laps of a spiral sit on one mountainside, and its edge lines glow down the sides of the deck too (`blend` and `lit_edge` in `looks.py`).
