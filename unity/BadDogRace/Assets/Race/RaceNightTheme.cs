@@ -8,11 +8,9 @@ public class RaceNightTheme : SceneryTheme
 {
     static readonly Color32 Steel = Hex(0xA7A2C8), Stone = Hex(0x5B5488), Dark = Hex(0x262347), Board = Hex(0x3B3566),
         Coral = Hex(0xFF7A6B), Teal = Hex(0x2F8F9D), Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), White = Hex(0xF5F0FA);
-    static readonly Color32[] Walls = { Hex(0x4A3F6E), Hex(0x3F4A73), Hex(0x6A3F63), Hex(0x355064) };
 
     /// Meters between railing posts, between utility poles, and between shopfronts.
-    const float Rail = 2.5f, Poles = 36f, Shopfront = 8f;
-    const float ShopWide = 6.4f, ShopDeep = 3f;
+    const float Rail = 2.5f, Poles = 36f, Shopfront = 10f;
 
     public override bool Knows(string type) => type is "grandstand" or "arch" or "footbridge" or "floodlight";
 
@@ -129,7 +127,7 @@ public class RaceNightTheme : SceneryTheme
         s.Add(wires, "wires", group, s.Solid);
     }
 
-    /// Lit shop blocks close behind the barriers, in every other stretch of the lap.
+    /// Neon shops close behind the railing all round the lap, on a strip of pavement their lights spill across.
     static void AddShopfronts(RouteScenery s)
     {
         var track = s.Track;
@@ -146,37 +144,51 @@ public class RaceNightTheme : SceneryTheme
         }
         var group = s.Group("shopfronts").transform;
         var meters = RouteScenery.JointMeters(track, Shopfront);
-        foreach (var stretch in meters.Where(m => (int)(m / 100f) % 2 == 0).GroupBy(m => (int)(m / RouteScenery.ChunkMeters)))
+        const float wide = NeonShopfront.Wide, deep = NeonShopfront.Deep, reach = NeonShopfront.Reach;
+        foreach (var stretch in meters.GroupBy(m => (int)(m / RouteScenery.ChunkMeters)))
         {
-            SceneryMesh body = new(), lights = new();
+            SceneryMesh body = new(), lights = new(), pavement = new(), reflections = new();
             foreach (var m in stretch)
                 foreach (var side in new[] { -1f, 1f })
                 {
-                    var height = Mathf.Lerp(3.5f, 8.5f, (float)random.NextDouble());
-                    var wall = Walls[random.Next(Walls.Length)];
+                    var height = Mathf.Lerp(4.6f, 8.5f, (float)random.NextDouble());
+                    var seed = random.Next();
                     if (Near(s, m, 8f) || m < 8f || m > length - 8f
-                        || new[] { -ShopWide / 2f, 0f, ShopWide / 2f }.Any(along => BeforeTrap(s, m + along))) continue;
-                    var pose = RaceTrack.Offset(RouteScenery.Upright(track, m), side * (half + 1.2f + ShopDeep / 2f));
+                        || new[] { -wide / 2f, 0f, wide / 2f }.Any(along => BeforeTrap(s, m + along))) continue;
+                    var pose = RaceTrack.Offset(RouteScenery.Upright(track, m), side * (half + 1.2f + deep / 2f));
                     var turned = Quaternion.Inverse(pose.rotation);
                     // How far a point is from the block's footprint.
                     float Away(Vector3 p)
                     {
                         var local = turned * (p - pose.position);
-                        return new Vector2(Mathf.Max(0f, Mathf.Abs(local.x) - ShopDeep / 2f), Mathf.Max(0f, Mathf.Abs(local.z) - ShopWide / 2f)).magnitude;
+                        return new Vector2(Mathf.Max(0f, Mathf.Abs(local.x) - deep / 2f), Mathf.Max(0f, Mathf.Abs(local.z) - wide / 2f)).magnitude;
                     }
-                    if (road.Any(p => Away(p) < half + 0.6f) || camera.Any(p => Away(p) < 0.7f)) continue;
-                    body.Box(pose, new Vector3(0f, (height - RouteScenery.Deep) / 2f, 0f), new Vector3(ShopDeep, height + RouteScenery.Deep, ShopWide), wall);
-                    body.Box(pose, new Vector3(0f, height + 0.1f, 0f), new Vector3(ShopDeep + 0.3f, 0.2f, ShopWide + 0.3f), Dark);
-                    var front = -side * (ShopDeep / 2f + 0.03f); // the face toward the road
-                    body.Box(pose, new Vector3(front - side * 0.3f, 2.4f, 0f), new Vector3(0.6f, 0.12f, ShopWide - 0.8f), random.Next(2) == 0 ? Coral : Teal);
-                    lights.Box(pose, new Vector3(front, 1.3f, 0f), new Vector3(0.05f, 1.5f, ShopWide - 1.6f), Warm);
-                    for (var floor = 3.4f; floor < height - 0.6f; floor += 1.6f)
-                        foreach (var z in new[] { -1.8f, 0f, 1.8f })
-                            if (random.Next(3) > 0) lights.Box(pose, new Vector3(front, floor, z), new Vector3(0.05f, 0.7f, 0.9f), random.Next(4) == 0 ? Cyan : Warm);
+                    if (road.Any(p => Away(p) < half + reach + 0.1f) || camera.Any(p => Away(p) < reach + 0.7f)) continue;
+                    var neon = NeonShopfront.Build(body, lights, pose, side, height, new System.Random(seed));
+                    AddPavement(pavement, reflections, track, m, side, neon);
                 }
             s.Add(body, "shopfronts", group, s.Solid);
             s.Add(lights, "shop lights", group, s.Glow);
+            s.Add(pavement, "pavement", group, s.Solid);
+            s.Add(reflections, "reflections", group, s.Solid);
         }
+    }
+
+    /// The pavement in front of one shop, following the road's height, with its lights smeared across it.
+    static void AddPavement(SceneryMesh pavement, SceneryMesh reflections, RaceTrack track, float meters, float side, Color32 neon)
+    {
+        var edge = track.WidthMeters / 2f;
+        Vector3 P(float along, float out_, float lift) =>
+            RaceTrack.Offset(track.Main.PoseAt(meters + along), side * (edge + out_)).position + Vector3.up * lift;
+        for (var along = -Shopfront / 2f; along < Shopfront / 2f - 0.1f; along += Shopfront / 2f)
+            pavement.Facing(P(along, 0.02f, -0.04f), P(along + Shopfront / 2f, 0.02f, -0.04f), P(along + Shopfront / 2f, 1.2f, -0.04f), P(along, 1.2f, -0.04f),
+                Vector3.up, Stone);
+        void Smear(float along, float thick, Color32 color) =>
+            reflections.Facing(P(along - thick, 0.1f, -0.03f), P(along + thick, 0.1f, -0.03f), P(along + thick, 1.15f, -0.03f), P(along - thick, 1.15f, -0.03f),
+                Vector3.up, color);
+        var dim = Color32.Lerp(neon, Stone, 0.35f);
+        foreach (var along in new[] { -2.6f, -1.9f, 0.4f }) Smear(along, 0.16f, dim);
+        Smear(-0.6f, 0.3f, Color32.Lerp(Warm, Stone, 0.4f));
     }
 
     /// A neon hoop over the road where the first climb ends.

@@ -704,6 +704,9 @@ class RouteWorld(Mesh):
             self.box(point, Vector((1, 0)), .23, .23, z - .25, z + 5, '504868')
             self.box(point, d, .42, .75, z + 4.9, z + 5.15, 'DBAAF0', True)
 
+    def nothing(self, p, d):
+        pass
+
     def lava_rocks(self, p, d):
         """Black rock beside the road, split by a glowing crack."""
         point = p + right(d) * (self.half + 4.6)

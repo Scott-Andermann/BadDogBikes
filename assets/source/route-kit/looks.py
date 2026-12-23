@@ -27,7 +27,7 @@ LOOKS = {
         'ground': ('221C36', '24223B', '25223A', '29233C', '26263F'),
         'edge': 'A072CB', 'bank': '21223D', 'lane': '706286', 'joint': '3F385E', 'grid': '35407E',
         'pillar': '585175', 'start': '62E6F2', 'finish': 'CA9FF3',
-        'beside': 'lamps', 'farther': 'buildings',
+        'beside': 'nothing', 'farther': 'buildings',  # Unity's lantern railing stands where lamps would
     },
     'drive-in': {
         'sky': {
