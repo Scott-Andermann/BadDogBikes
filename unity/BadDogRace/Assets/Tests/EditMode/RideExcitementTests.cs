@@ -283,6 +283,13 @@ public class RideExcitementTests
     }
 
     [Test]
+    public void CritIsLitForItsOwnSky()
+    {
+        Assert.That(Crit().Theme, Is.EqualTo("race-night"));
+        Assert.That(RaceTheme.For("race-night").fog, Is.EqualTo(RaceTheme.For("blue-hour").fog));
+    }
+
+    [Test]
     public void ShopfrontsKeepSpeedTrapSignsInView() => OnCrit((track, scenery) =>
     {
         var shopfronts = Vertices(scenery, "shopfronts");

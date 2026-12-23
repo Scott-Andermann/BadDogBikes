@@ -13,6 +13,22 @@ LOOKS = {
         'pillar': '585175', 'start': '62E6F2', 'finish': 'CA9FF3',  # the gates
         'beside': 'lamps', 'farther': 'pines',  # each names the RouteWorld method that builds it
     },
+    # Crit's street after dark: blue-hour's air and ground, with the concept art's moon, clouds and far city.
+    'race-night': {
+        'sky': {
+            'bands': ((-34, '24223E'), (-1, '5364BA'), (6, '434DA6'), (19, '30377B'), (38, '1E2352'), (90, '151935')),
+            'disc': (108, 15.5, 2.8, 'F5F0FA'),
+            'crescent': '434DA6',  # the sky behind the moon, which bites it into a sickle
+            'stars': ('ACB9DD', 'C5CCED', '879CC5'),
+            'clouds': ('5A55B4', '46439A'),
+            # Far to near: color, how many, lowest and highest top in degrees, share with a ring, window color.
+            'towers': (('5260BA', 40, 5, 17, .3, None), ('3B479C', 46, 2.5, 10, .15, '8F86D8')),
+        },
+        'ground': ('221C36', '24223B', '25223A', '29233C', '26263F'),
+        'edge': 'A072CB', 'bank': '21223D', 'lane': '706286', 'joint': '3F385E', 'grid': '35407E',
+        'pillar': '585175', 'start': '62E6F2', 'finish': 'CA9FF3',
+        'beside': 'lamps', 'farther': 'buildings',
+    },
     'drive-in': {
         'sky': {
             # The band at the horizon is the haze Unity fogs the ground into (RaceTheme); below it is desert floor.
@@ -81,7 +97,7 @@ LOOKS = {
 # A scenery settings file's `theme`: the look it takes, and what stands `farther` out, the one thing a theme can change in it.
 THEMES = {
     'woods': ('blue-hour', {}),
-    'race-night': ('blue-hour', {'farther': 'buildings'}),
+    'race-night': ('race-night', {}),
     'drive-in': ('drive-in', {}),
     'low-tide': ('low-tide', {}),
     'hothouse': ('hothouse', {}),
