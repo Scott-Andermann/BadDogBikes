@@ -4,7 +4,7 @@ import { drafting, effortFor, speedAt } from './physics'
 
 export type Style = 'attacker' | 'engine' | 'sitter'
 export type MoveKind =
-  'sit' | 'pull' | 'swap' | 'attack' | 'surge' | 'intervals' | 'chase' | 'recover' | 'sprint'
+  'sit' | 'pull' | 'swap' | 'attack' | 'surge' | 'break' | 'chase' | 'recover' | 'sprint'
 
 export type Move = {
   kind: MoveKind
@@ -171,7 +171,9 @@ export const tactics = {
   /** Extra legs an NPC keeps before it moves, shrinking over the last `reserveUntil` meters. */
   reserve: 0.6,
   reserveUntil: 5500,
-  intervalSeconds: 30,
+  /** A breakaway is pulled at this share of the NPC's FTP, and given up at this much left in the legs. */
+  breakEffort: 1.04,
+  breakLegs: 0.15,
   /** A gap bigger than this is too far to see as a wheel to ride back to. */
   giveUpGap: 170,
   tiredCap: 0.88,
@@ -200,9 +202,13 @@ export type View = {
   frontSeconds: number
   speed: number
   lastAttackEnd: number
+  /** Its group heads the Race, with someone left behind. */
+  clear: boolean
+  /** Someone else in the group is in a breakaway. */
+  company: boolean
 }
 
-const sustained = (kind: MoveKind) => kind === 'attack' || kind === 'surge' || kind === 'intervals'
+const sustained = (kind: MoveKind) => kind === 'attack' || kind === 'surge' || kind === 'break'
 export const isHard = (kind: MoveKind): boolean =>
   sustained(kind) || kind === 'chase' || kind === 'sprint'
 
@@ -229,6 +235,19 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   const lost = !front && v.gapAhead! > tactics.giveUpGap
   const neutral = v.meters < tactics.neutralMeters
   const progress = v.meters / v.raceMeters
+  // An attack that opened a gap becomes a breakaway, and whoever bridges to it works in it too.
+  const escaping = now.kind === 'attack' || now.kind === 'break'
+  if (!neutral && v.clear && (escaping || v.company) && v.legs > tactics.breakLegs) {
+    const turnDone =
+      now.kind === 'break' &&
+      front &&
+      v.gapBehind !== null &&
+      v.gapBehind <= 12 &&
+      v.frontSeconds > s.turn
+    return turnDone ? begin('swap', 0.6, 4, 25) : begin('break', tactics.breakEffort, 6, 12)
+  }
+  // Caught, spent or never clear: it sits back in before it tries again.
+  if (escaping) return begin('sit', 0.92, 3, 12)
   const paceAhead = front ? v.speed : v.speedAhead
   const slow = paceAhead < speedAt(tactics.racePace) * tactics.slowPace
   const rested = v.t - v.lastAttackEnd > tactics.attackCooldown
@@ -267,22 +286,14 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
           (slow ? 0.3 : 0) +
           (progress > 0.75 ? 0.15 : 0)
         : -1,
-      make: () =>
-        begin('attack', 1.4 + random() * (0.2 + aggression * 0.3), 20, 20 + random() * 25),
+      make: () => {
+        const seconds = 20 + random() * 20
+        return begin('attack', 1.4 + random() * (0.2 + aggression * 0.3), seconds, seconds)
+      },
     },
     {
       score: canAttack ? s.work * 0.45 + (v.legs - 0.45) * 0.6 + (slow ? 0.2 : 0) : -1,
       make: () => begin('surge', 1.12 + random() * 0.08, 45, 45 + random() * 30),
-    },
-    {
-      score:
-        canAttack && v.legs > 0.7 && progress > 0.2 && progress < 0.8
-          ? 0.25 + (s.work + aggression) * 0.3
-          : -1,
-      make: () => {
-        const rounds = (3 + Math.floor(random() * 3)) * 2 * tactics.intervalSeconds
-        return begin('intervals', 1.25, rounds, rounds)
-      },
     },
     {
       // Patient riders let the others close it first; nobody waits for long near the finish.
@@ -341,10 +352,8 @@ export function rideMove(
       return out(v.gapAhead === null ? 0.65 : move.effort, true)
     case 'swap':
       return out(move.effort, true)
-    case 'intervals': {
-      const hard = Math.floor((v.t - move.from) / tactics.intervalSeconds) % 2 === 0
-      return out(hard ? move.effort : 0.8, !hard)
-    }
+    case 'break':
+      return out(move.effort, v.gapAhead !== null)
     case 'chase': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp
       return out(Math.min(s.snap, Math.max(1.02, needed)), true)

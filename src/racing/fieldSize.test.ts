@@ -62,10 +62,10 @@ describe('field size', () => {
       'Moxie',
     ])
     expect(standings(finish(createRace(5000, 7))).map((x) => x.finishedAt!.toFixed(2))).toEqual([
-      '341.45',
-      '341.66',
-      '346.18',
-      '359.30',
+      '340.79',
+      '340.99',
+      '343.45',
+      '356.82',
     ])
   })
 

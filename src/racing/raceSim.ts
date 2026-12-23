@@ -332,6 +332,25 @@ function around(racers: Racer[], self: Racer): Around {
   }
 }
 
+/** Where a rider's group stands: whether it leads the Race with someone left behind, and who in it is breaking away. */
+function groupOf(racers: Racer[], self: Racer): { clear: boolean; company: boolean } {
+  const road = racers
+    .filter((x) => x.finishedAt === null && !x.traps.spill)
+    .sort((a, b) => b.meters - a.meters)
+  let start = 0
+  for (let i = 1; i <= road.length; i++) {
+    if (i < road.length && road[i - 1]!.meters - road[i]!.meters <= drafting.reach) continue
+    const group = road.slice(start, i)
+    if (group.includes(self))
+      return {
+        clear: start === 0 && i < road.length,
+        company: group.some((x) => x !== self && x.move.kind === 'break'),
+      }
+    start = i
+  }
+  return { clear: false, company: false }
+}
+
 function stoppedDog(ahead: Racer | null): boolean {
   return ahead?.style === null && ahead.effort <= 0 && ahead.speed < raceTuning.stoppedSpeed
 }
@@ -532,6 +551,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         frontSeconds: frontSince === null ? 0 : r.t - frontSince,
         speed: x.speed,
         lastAttackEnd,
+        ...groupOf(r.racers, x),
       }
       const view = road ? flatView(road, seen) : seen
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
@@ -548,7 +568,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         const next = chooseMove(x.profile, view, move, random.next)
         if (
           next.kind !== move.kind &&
-          (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'intervals')
+          (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'break')
         )
           lastAttackEnd = r.t
         move = next
