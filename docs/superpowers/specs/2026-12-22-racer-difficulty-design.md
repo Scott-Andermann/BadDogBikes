@@ -19,7 +19,7 @@ Drafting changes (#117 tests it first), two-wide racing (#105), Challenge and Ro
 
 ## Anti-goals
 
-- Rubber-banding. Difficulty is fixed at the start, and NPCs pay for every effort from their legs.
+- Rubber-banding. Only the rider changes Difficulty, and NPCs pay for every effort from their legs.
 - A sprint out of every corner. Only an attacking NPC does that.
 
 ## Design
@@ -33,6 +33,8 @@ Level 4 means today's base strength. The changes below apply at every level, so 
 **Corners.** After a corner, an NPC rides harder than its current move until it is back up to speed: about 115–125% of its FTP for a few seconds. An attacking, chasing or sprinting NPC sprints out. A tired NPC is capped as it is now.
 
 **Breakaways.** The 30 s on, 30 s off intervals go. An NPC attacks hard for 20–40 s. If that opens a gap, it holds a little above its FTP while its legs allow. Others can bridge and share the work. If no gap opens, it sits back in.
+
+**Changing it in a Race.** Added after the first build, at the rider's request. A − / + control on the race screen (`[` and `]` on desktop) changes the level and takes effect at once. It locks once the rider has about a minute left at their average pace, and stays locked. Place Rep follows the lowest level with more than 30 racing seconds at it or below, so switching back and forth can't get around it. The summary and history show that level. The last level chosen is where race setup starts next time. Moving the control to the pause menu is #118.
 
 ## Approaches
 

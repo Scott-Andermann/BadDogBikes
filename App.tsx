@@ -216,6 +216,7 @@ export default function App() {
             choice={screen.choice}
             pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
+            onDifficulty={(raceDifficulty) => update({ ...profile, raceDifficulty })}
             onTrapSounds={(change) => update({ ...profile, ...change })}
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))

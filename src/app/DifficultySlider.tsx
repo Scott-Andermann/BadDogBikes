@@ -1,8 +1,9 @@
 import { useRef } from 'react'
-import { View } from 'react-native'
+import { Text, View } from 'react-native'
 import { color, radius, space } from '../design/theme'
 import { clampDifficulty, difficultyTuning } from '../racing/difficulty'
 import { P, Step } from './ui'
+import { glass, webKey } from './RideHud'
 
 const { least, most } = difficultyTuning
 const levels = Array.from({ length: most - least + 1 }, (_, i) => least + i)
@@ -49,6 +50,20 @@ export function DifficultySlider({ value, onChange }: { value: number; onChange:
         </View>
       </View>
       <Step label="Harder" glyph="+" disabled={value >= most} onPress={() => pick(value + 1)} />
+    </View>
+  )
+}
+
+/** The level during a Race, small enough to sit over the scene. Locked near the finish. */
+export function DifficultyControl({ value, locked, onStep }: { value: number; locked: boolean; onStep: (by: 1 | -1) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, backgroundColor: glass, borderRadius: radius.control, padding: 4 }}>
+      <Step label={`Easier${webKey('[')}`} glyph="−" disabled={locked || value <= least} onPress={() => onStep(-1)} />
+      <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Difficulty ${value}${locked ? ', locked' : ''}`} style={{ alignItems: 'center', minWidth: 64 }}>
+        <Text style={{ color: color.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{value}</Text>
+        <Text style={{ color: color.secondary, fontSize: 11, fontWeight: '700' }}>{locked ? 'Locked' : 'Difficulty'}</Text>
+      </View>
+      <Step label={`Harder${webKey(']')}`} glyph="+" disabled={locked || value >= most} onPress={() => onStep(1)} />
     </View>
   )
 }

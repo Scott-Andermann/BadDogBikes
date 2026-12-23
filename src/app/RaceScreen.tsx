@@ -15,7 +15,7 @@ import { freshRider, rideDemo } from '../racing/demoRider'
 import { callout, clock, lapClock, leaderboard, ordinal } from '../racing/raceDisplay'
 import { createLapTimer } from '../racing/lapTimer'
 import { createRaceGaps } from '../racing/raceGaps'
-import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
+import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, setDifficulty, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
 import { darkness, endWarmup, startOf, stepStart, warmupFor } from '../racing/raceStart'
 import { rankForRep } from '../progression/club'
 import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
@@ -37,6 +37,7 @@ import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell, webKey } from './R
 import { raceResult } from './rideResults'
 import { trapCard } from './trapCard'
 import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
+import { DifficultyControl } from './DifficultySlider'
 import { SpeakerButton } from './TrapSoundControls'
 import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H, P } from './ui'
@@ -48,7 +49,7 @@ const finishSeconds = raceLab ? 600 : 6
 const goSeconds = 1.2
 
 /** `trainer` is null on the demo's pads. */
-export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapSounds, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; pendingRideSaves: Promise<void>; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onFinish: (r: RaceResult) => void }) {
+export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapSounds, onDifficulty, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; pendingRideSaves: Promise<void>; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onDifficulty: (level: number) => void; onFinish: (r: RaceResult) => void }) {
   useKeepAwake()
   const course = raceCourse(choice.track)
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
@@ -91,6 +92,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   // The clock keeps the first `finish`, but the profile can change on the way: the rider may mute the sounds.
   const report = useRef(onFinish)
   report.current = onFinish
+  // The key handler is set up once, and saving must build on the latest Profile.
+  const saveDifficulty = useRef(onDifficulty)
+  saveDifficulty.current = onDifficulty
   const done = useRef(false)
   const sinceFinish = useRef(0)
   const legs = useRef<TrainerRider | null>(null)
@@ -128,6 +132,15 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const play = (id: CardId) => {
     if (paused.current || startRef.current.phase !== 'race') return
     raceRef.current = playCard(raceRef.current!, id)
+    render((n) => n + 1)
+  }
+  const changeDifficulty = (by: 1 | -1) => {
+    if (paused.current) return
+    const before = raceRef.current!
+    const next = setDifficulty(before, before.difficulty + by)
+    if (next === before) return
+    raceRef.current = next
+    saveDifficulty.current(next.difficulty)
     render((n) => n + 1)
   }
   const voice = useVoiceCards(race.cardsEnabled && choice.voice && racing && !paused.current && !raceOver(race), race.hand, play)
@@ -257,6 +270,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
         if (e.code === 'Space') hold('pedal', on)
         if (e.code === 'KeyP') hold('push', on)
       }
+      if (on && e.code === 'BracketLeft') changeDifficulty(-1)
+      if (on && e.code === 'BracketRight') changeDifficulty(1)
       const held = on ? raceRef.current!.hand[['Digit1', 'Digit2'].indexOf(e.code)] : undefined
       if (held) play(held)
     }
@@ -311,7 +326,11 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
         <Chip>{clock(race.t)}{race.road ? ` · ${Math.round(kmh)} km/h` : ''}{choice.clock === 3 && !trainer ? ' · ×3' : ''}</Chip>
       </View>}
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm, display: covered ? 'none' : 'flex' }}>
+      {!paused.current && !over && !covered && <View pointerEvents="box-none" style={{ position: 'absolute', top: 106, right: space.sm }}>
+        <DifficultyControl value={race.difficulty} locked={race.levelLocked} onStep={changeDifficulty} />
+      </View>}
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 170, right: space.sm, display: covered ? 'none' : 'flex' }}>
         <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" showProfileMarker={false}
           rivals={warmingUp ? [] : race.racers.slice(1).map((rival) => ({ id: rival.id, meters: rival.meters, tint: npcTint(rival.profile!.id) }))} />
       </View>

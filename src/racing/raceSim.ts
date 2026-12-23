@@ -90,8 +90,12 @@ export type RaceState = {
   active: ActiveCard[]
   cardsPlayed: number
   seed: number
-  /** The level raced, from 1 to 10. */
+  /** The level being raced, from 1 to 10. */
   difficulty: number
+  /** Racing seconds at each level so far, indexed by level. */
+  levelSeconds: number[]
+  /** Too near the finish for the level to change. */
+  levelLocked: boolean
 }
 
 export const raceTuning = {
@@ -217,8 +221,32 @@ export function createRace(
     cardsPlayed: 0,
     seed: random.seed(),
     difficulty: level,
+    levelSeconds: Array<number>(difficultyTuning.most + 1).fill(0),
+    levelLocked: false,
   }
 }
+
+/** Changes how strong the NPCs are, from now on. Refused near the finish and after it. */
+export function setDifficulty(r: RaceState, level: number): RaceState {
+  if (!Number.isFinite(level) || r.levelLocked || raceOver(r)) return r
+  const next = clampDifficulty(level)
+  if (next === r.difficulty) return r
+  // The Race's length is the same either way, so only the level's share changes.
+  const change = npcStrength(next, 0) / npcStrength(r.difficulty, 0)
+  return {
+    ...r,
+    difficulty: next,
+    racers: r.racers.map((x) =>
+      x.profile ? { ...x, profile: { ...x.profile, ftp: x.profile.ftp * change } } : x,
+    ),
+  }
+}
+
+/** Whether the rider, at the average pace so far, has little enough left to lock the level. */
+const nearFinish = (r: RaceState, dog: Racer, t: number): boolean =>
+  dog.meters > 0 &&
+  t > 0 &&
+  (r.raceMeters - dog.meters) / (dog.meters / t) <= difficultyTuning.lockSeconds
 
 export const dogOf = (r: RaceState): Racer => r.racers[0]!
 export const activeCard = (r: RaceState, id: CardId): ActiveCard | undefined =>
@@ -674,10 +702,15 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     !r.cardsEnabled || autopilot || raceOver(r)
       ? { hand: r.hand, meter: r.meter }
       : earn(r, effort, dt, random.next, dogOf(r).traits.cardSeconds)
+  const racing = !raceOver(r)
   return {
     ...r,
     t,
     racers,
+    levelSeconds: racing
+      ? r.levelSeconds.map((s, level) => (level === r.difficulty ? s + dt : s))
+      : r.levelSeconds,
+    levelLocked: r.levelLocked || nearFinish(r, racers[0]!, t),
     ...earned,
     active: r.active.filter((a) => t < a.until),
     seed: random.seed(),
