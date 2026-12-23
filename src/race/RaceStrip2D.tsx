@@ -51,7 +51,7 @@ export function RaceStrip2D({ width, dog, lateral, lapMeters, rivals, boosted, w
           ))}
         </View>
       )}
-      {rivals.map((r, i) => lateral !== undefined && window && Math.abs(gap(r.at)) > window ? null : <Image key={i} source={art.rider} style={{ position: 'absolute', left: x(r.at), top: lane(i, r.lateral), width: size, height: size, tintColor: r.tint, opacity: 0.85 }} />)}
+      {rivals.map((r, i) => <Image key={i} source={art.rider} style={{ position: 'absolute', left: x(r.at), top: lane(i, r.lateral), width: size, height: size, tintColor: r.tint, opacity: 0.85 }} />)}
       <Image source={art.rider} style={{ position: 'absolute', left: rivals.length === 0 ? room / 2 : x(dog), top: lane(rivals.length, lateral), width: size, height: size }} />
       {boosted && <Text style={{ position: 'absolute', left: Math.max(0, x(dog) - 26), top: lane(rivals.length, lateral), color: color.primary, fontWeight: '900', fontSize: 20 }}>≫</Text>}
     </View>

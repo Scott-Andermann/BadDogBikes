@@ -62,12 +62,13 @@ and Speed Trap rules.
 
 | Course | Riders | Single-file wins | Two-wide wins | Single-file mean place | Two-wide mean place |
 | --- | --- | --- | --- | --- | --- |
-| Region, 10 km | 4 | 11/50 (22%) | 13/50 (26%) | 2.60 | 2.14 |
-| Region, 10 km | 10 | 1/50 (2%) | 1/50 (2%) | 8.30 | 5.46 |
-| Crit, 3 laps | 4 | 12/50 (24%) | 26/50 (52%) | 2.02 | 1.60 |
-| Crit, 3 laps | 10 | 5/50 (10%) | 10/50 (20%) | 3.44 | 3.22 |
+| Region, 10 km | 4 | 11/50 (22%) | 7/50 (14%) | 2.60 | 3.02 |
+| Region, 10 km | 10 | 1/50 (2%) | 1/50 (2%) | 8.30 | 7.68 |
+| Crit, 3 laps | 4 | 12/50 (24%) | 21/50 (42%) | 2.02 | 2.00 |
+| Crit, 3 laps | 10 | 5/50 (10%) | 7/50 (14%) | 3.44 | 4.26 |
 
 Every rider finished all 400 Races. No active riders overlapped at the 10 Hz
 simulation steps in the two-wide runs, and none came to a stop after the
-start. The larger difference in win rate on Crit is for this scripted rider and
-course.
+start. A rider with no wheel ahead takes a free one in the other file, rivals
+included, which is why the scripted rider's Region results are lower than
+single file. The Crit win rates are for this scripted rider and course.

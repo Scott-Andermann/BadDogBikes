@@ -20,6 +20,8 @@ import {
   fileOffset,
   fileSteps,
   outsideFile,
+  cross,
+  sharesFile,
   roadGap,
   twoFileWidth,
   type FileStep,
@@ -66,6 +68,8 @@ export type Racer = {
   /** Out of the line and into the wind, passing or dropping back. */
   wide: boolean
   lateral?: number
+  /** The file the rider is moving to; unset until the first step. */
+  file?: number
   legs: number
   tired: boolean
   move: Move
@@ -309,7 +313,7 @@ function around(racers: Racer[], self: Racer, lap?: number): Around {
   let gapBehind = Infinity
   for (const x of racers) {
     if (x === self || x.finishedAt !== null || x.traps.spill) continue
-    if (self.lateral !== undefined && x.lateral !== self.lateral) continue
+    if (!sharesFile(self, x)) continue
     const gap = roadGap(self.meters, x.meters, lap)
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
       if ((x.wide || self.wide) && gap < drafting.wheel * 0.6) continue
@@ -327,7 +331,7 @@ function around(racers: Racer[], self: Racer, lap?: number): Around {
     ahead &&
     racers.some((x) => {
       if (x === ahead || x === self || x.wide || x.traps.spill) return false
-      if (self.lateral !== undefined && x.lateral !== self.lateral) return false
+      if (!sharesFile(self, x)) return false
       const gap = roadGap(ahead.meters, x.meters, lap)
       return gap > 0 && gap < drafting.wheel * 1.6
     })
@@ -431,23 +435,21 @@ function stepOnRoad({
       Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
   )
   // Use steady speed after a corner, where moving riders are still getting back up to pace.
-  let faster = false
-  if (close) {
-    const stopped = stoppedDog(ahead)
-    if (stopped || isDog || ahead.traps.brakingSince === null) {
-      const paceAhead = stopped
-        ? ahead.speed
-        : steadySpeed(road, ahead.effort, slope, ahead.traits.drag * (1 - ahead.draft))
-      faster =
-        steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
-    }
+  const outpaces = (wheel: Racer) => {
+    const stopped = stoppedDog(wheel)
+    if (!stopped && !isDog && wheel.traps.brakingSince !== null) return false
+    const paceAhead = stopped
+      ? wheel.speed
+      : steadySpeed(road, wheel.effort, slope, wheel.traits.drag * (1 - wheel.draft))
+    return steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
   }
+  const faster = close && outpaces(ahead)
   const swapping = move.kind === 'swap' && ahead === null && !isDog
-  const lateral = file?.choose(r.t > 0 && !follow && faster)
-  const changedFiles = lateral !== x.lateral
+  const line = file?.choose(r.t > 0 && !follow && faster, (wheel) => !follow && outpaces(wheel))
+  const changedFiles = line !== (x.file ?? x.lateral)
   const wide =
-    lateral !== undefined
-      ? outsideFile(lateral)
+    line !== undefined
+      ? outsideFile(line)
       : swapping ||
         (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
         (!follow && faster) ||
@@ -472,14 +474,14 @@ function stepOnRoad({
     routeTuning.maxKmh / 3.6,
     brakedSpeed({ ...me, power: used * road.ftp }, free, slope, dt),
   )
-  const limited = lateral === undefined ? speed : file!.limit(lateral, speed)
-  const pace = lateral && trap ? speedBeforeBraking(me, trap, limited, dt) : limited
+  const limited = line === undefined ? speed : file!.limit(line, speed)
+  const pace = line && trap ? speedBeforeBraking(me, trap, limited, dt) : limited
   return {
     ...enter(pace, x.traps),
     effort: used,
     draft: wide || changedFiles ? 0 : saving,
     wide,
-    ...(lateral !== undefined && { lateral }),
+    ...(line !== undefined && { file: line, lateral: cross(x.lateral!, line, dt) }),
   }
 }
 
@@ -520,6 +522,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     let saving = x.wide || !near.ahead ? 0 : draftSaving(near.gap, near.wheels, reach, x.traits)
     if (isDog && slip)
       saving = Math.min(cardTuning.mostSaving, saving * cardTuning.slipstreamSaving)
+    if (near.ahead && x.lateral !== undefined && Math.abs(near.ahead.lateral! - x.lateral) >= 1)
+      saving = 0
     if (near.ahead) saving *= near.ahead.traits.wake
     if (near.ahead?.id === 'dog' && aero) saving *= cardTuning.aeroWake
     const own = x.traits.drag
@@ -616,18 +620,21 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
 
     // Sit on the wheel, or swing out and pass. Passing happens in the wind, so it has to be worth it alone.
     const close = near.ahead !== null && near.gap < drafting.wheel * 1.6
-    const faster =
-      near.ahead !== null && alone > near.ahead.speed * (x.wide ? 1 : raceTuning.passMargin)
+    const outpaces = (wheel: Racer) => alone > wheel.speed * (x.wide ? 1 : raceTuning.passMargin)
+    const faster = near.ahead !== null && outpaces(near.ahead)
     const beside = r.racers.some(
       (o) =>
         o !== x && o.finishedAt === null && Math.abs(o.meters - x.meters) < drafting.wheel * 0.6,
     )
     const swapping = move.kind === 'swap' && x.style !== null && frontSince !== null
-    const lateral = file?.choose(r.t > 0 && !follow && close && faster)
-    const changedFiles = lateral !== x.lateral
+    const line = file?.choose(
+      r.t > 0 && !follow && close && faster,
+      (wheel) => !follow && outpaces(wheel),
+    )
+    const changedFiles = line !== (x.file ?? x.lateral)
     const wide =
-      lateral !== undefined
-        ? outsideFile(lateral)
+      line !== undefined
+        ? outsideFile(line)
         : swapping ||
           (x.move.kind === 'swap' && move.kind === 'swap' && beside) ||
           (!follow && close && faster) ||
@@ -646,7 +653,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       }
     }
     const free = x.speed + (goal - x.speed) * Math.min(1, dt / settle)
-    const speed = lateral === undefined ? free : file!.limit(lateral, free)
+    const speed = line === undefined ? free : file!.limit(line, free)
     const meters = x.meters + speed * dt
     const finishedAt =
       meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
@@ -657,7 +664,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       effort: used,
       draft: file && (wide || changedFiles) ? 0 : saving,
       wide,
-      ...(lateral !== undefined && { lateral }),
+      ...(line !== undefined && { file: line, lateral: cross(x.lateral!, line, dt) }),
       ...rivalLegs(x, used, dt),
       move,
       nextThink,

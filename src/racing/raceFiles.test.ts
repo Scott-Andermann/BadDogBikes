@@ -61,8 +61,12 @@ test('with just two files, a faster rider waits until a file opens', () => {
     ...race,
     racers: race.racers.map((x, i) => (i === 2 ? { ...x, meters: x.meters + 25 } : x)),
   }
-  race = stepRace(race, 0.1, 2)
-  expect(race.racers[0]!.lateral).toBe(-1.1)
+  let opened = false
+  for (let i = 0; i < 40; i++) {
+    race = stepRace(race, 0.1, 2)
+    opened ||= race.racers[0]!.lateral === -1.1
+  }
+  expect(opened).toBe(true)
 })
 
 test('a pack merges before a narrowing and a Speed Trap, then reopens both files', () => {
@@ -143,9 +147,10 @@ test('a rider stopped at a narrowing can merge into an exactly wheel-sized gap',
   const race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
   race.racers[0] = { ...race.racers[0]!, meters: 498.89, lateral: 1.1 }
   race.racers[1] = { ...race.racers[1]!, meters: 495.49, lateral: 0 }
-  const next = stepRace(race, 0.1, 1)
+  let next = race
+  for (let i = 0; i < 20; i++) next = stepRace(next, 0.1, 1)
   expect(next.racers[0]!.lateral).toBe(0)
-  expect(next.racers[0]!.meters).toBeGreaterThan(498.89)
+  expect(next.racers[0]!.meters).toBeGreaterThan(500)
 })
 
 test('a rider finishing a Spill waits for a passing wheel to clear before rejoining', () => {
@@ -286,7 +291,8 @@ test('riders caught abreast at the braking point ease up to merge before braking
   for (let i = 0; i < 200; i++) {
     race = stepRace(race, 0.1, 2, 90)
     const dog = race.racers[0]!
-    if (dog.traps.brakingSince !== null) {
+    // A crossing under way at the braking point finishes within half a second.
+    if (dog.traps.brakingSince !== null && race.t - dog.traps.brakingSince >= 0.5) {
       expect(dog.lateral).toBe(0)
       return
     }
@@ -344,7 +350,7 @@ test('a faster rider can pull out from a moving wheel below 2 m/s', () => {
     racers: pack.racers.map((x, i) => ({ ...x, meters: i === 0 ? 94.6 : x.meters, speed: 1.9 })),
   }
   const dog = stepRace(race, 0.1, 1).racers[0]!
-  expect(Math.abs(dog.lateral!)).toBeGreaterThan(2)
+  expect(Math.abs(dog.file!)).toBeGreaterThan(2)
   expect(dog.draft).toBe(0)
 })
 
@@ -388,8 +394,57 @@ test('riders abreast ahead of a narrowing ease apart without stopping', () => {
   for (let i = 0; i < 80; i++) {
     race = stepRace(race, 0.1, 1, 90)
     for (const rider of race.racers.slice(0, 2)) {
-      expect(rider.speed).toBeGreaterThan(5)
+      // Level with each other this close in, the one behind slows hard but keeps rolling.
+      expect(rider.speed).toBeGreaterThan(1.5)
       if (rider.meters >= 90 && rider.meters < 130) expect(rider.lateral).toBe(0)
+    }
+  }
+})
+
+test('a rider with open air ahead moves over to a free wheel in the other file', () => {
+  let race = createRace(3000, 7, {}, 4, 6)
+  race = {
+    ...race,
+    t: 10,
+    racers: race.racers.map((x, i) => ({
+      ...x,
+      meters: [94, 100, 60, 40][i]!,
+      lateral: [-1.1, 1.1, 1.1, -1.1][i]!,
+      speed: 14,
+      move: { kind: 'pull' as const, from: 0, least: 100, until: 100, effort: 0.75 },
+      nextThink: 100,
+    })),
+  }
+  for (let i = 0; i < 20; i++) race = stepRace(race, 0.1, 0.6)
+  expect(race.racers[0]!.lateral).toBe(1.1)
+  expect(race.racers[0]!.draft).toBeGreaterThan(0.2)
+})
+
+// A file change the sim makes in one step snaps the bike sideways on screen, and a position clamp
+// takes most of a rider's speed with it.
+test('a crowded Crit changes files gradually, without sudden speed losses or overlaps', () => {
+  const layout = routeById('route-crit')!
+  const dt = 0.1
+  for (const seed of [5, 11]) {
+    let race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, seed, false, {}, 10)
+    while (!raceOver(race) && race.t < 1200) {
+      const before = race.racers
+      const me = before[0]!
+      const braking = me.traps.brakingSince !== null && !me.traps.slowed
+      race = stepRace(race, dt, braking ? 0 : 1)
+      race.racers.forEach((x, i) => {
+        const was = before[i]!
+        if (x.finishedAt !== null) return
+        expect(Math.abs(x.lateral! - was.lateral!)).toBeLessThanOrEqual(0.4)
+        if (x.traps.brakingSince === null && !x.traps.spill && !was.traps.spill)
+          expect(was.speed - x.speed).toBeLessThanOrEqual(1)
+        for (const other of race.racers.slice(i + 1)) {
+          if (other.finishedAt !== null || x.traps.spill || other.traps.spill) continue
+          const gap = x.meters - other.meters
+          const road = gap - Math.round(gap / layout.lengthMeters) * layout.lengthMeters
+          expect(Math.abs(road) >= 3.39 || Math.abs(x.lateral! - other.lateral!) >= 1.9).toBe(true)
+        }
+      })
     }
   }
 })
