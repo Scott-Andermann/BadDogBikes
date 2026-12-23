@@ -6,6 +6,8 @@ A texture is an exception, for something vertex colors and the shader can't do. 
 
 This records the decision as of 2026-12-19, before launch. We can revisit it after the app launches if we want to improve the graphics.
 
+The first exception (2026-12-23) is Crit's shop sheet: one 2048×1024 picture, painted shop fronts shared by every shop on the street, ASTC 6x6 on the phone. Built boxes did not have the character of the concept art.
+
 ## Considered options
 
 - **Textures with baked normal maps.** This is the usual way to make a simple model look detailed. We rejected it as the default because every model would bring its own maps.

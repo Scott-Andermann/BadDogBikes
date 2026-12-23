@@ -292,14 +292,14 @@ public class RideExcitementTests
     [Test]
     public void ShopfrontsKeepSpeedTrapSignsInView() => OnCrit((track, scenery) =>
     {
-        var shopfronts = Vertices(scenery, "shopfronts");
-        Assert.That(shopfronts, Is.Not.Empty);
+        var shops = ShopGround(scenery);
+        Assert.That(shops, Is.Not.Empty);
         foreach (var corner in TrapBanner.CornerMeters(Text("Tracks/route-crit/layout")))
             for (var back = 4f; back < 28f; back += 4f)
                 foreach (var side in new[] { -1f, 1f })
                 {
                     var beside = Flat(RaceTrack.Offset(track.Main.PoseAt(corner - back), side * (track.WidthMeters / 2f + 2f)).position);
-                    Assert.That(shopfronts.Min(v => Vector2.Distance(beside, Flat(v))), Is.GreaterThan(1.5f), $"{back} m before {corner} m");
+                    Assert.That(shops.Min(shop => Off(beside, shop.left, shop.right)), Is.GreaterThan(1.5f), $"{back} m before {corner} m");
                 }
     });
 
@@ -317,39 +317,45 @@ public class RideExcitementTests
             }
             return v.y - y;
         }
-        // A pole's foot is well under the road; an awning or a sign hangs between 2 and 4.5 m over it.
+        // A pole's foot is well under the road.
         var feet = Vertices(scenery, "poles").Where(v => Above(v) < -1f).Select(Flat).Distinct().ToArray();
-        var hanging = new System.Collections.Generic.List<Vector2[]>();
-        foreach (var mesh in scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.name is "shopfronts" or "shop lights"))
-        {
-            var vertices = mesh.sharedMesh.vertices.Select(v => mesh.transform.TransformPoint(v)).ToArray();
-            var high = vertices.Select(v => Above(v)).ToArray();
-            var triangles = mesh.sharedMesh.triangles;
-            for (var t = 0; t < triangles.Length; t += 3)
-            {
-                var corners = new[] { triangles[t], triangles[t + 1], triangles[t + 2] };
-                if (corners.All(i => high[i] > 2f && high[i] < 4.5f)) hanging.Add(corners.Select(i => Flat(vertices[i])).ToArray());
-            }
-        }
+        var shops = ShopGround(scenery);
         Assert.That(feet, Is.Not.Empty);
-        var through = feet.Count(foot => hanging.Any(t => Touches(foot, t)));
-        Assert.That(through, Is.Zero, $"{through} of {feet.Length} pole corners go through an awning or sign");
+        var through = feet.Count(foot => shops.Any(shop => Off(foot, shop.left, shop.right) < 0.2f));
+        Assert.That(through, Is.Zero, $"{through} of {feet.Length} pole corners go through a shop front");
     });
 
-    /// Whether `at` is inside the triangle seen from above, or within 5 cm of it.
-    static bool Touches(Vector2 at, Vector2[] t)
-    {
-        static float Turn(Vector2 a, Vector2 b, Vector2 p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        float first = Turn(t[0], t[1], at), second = Turn(t[1], t[2], at), third = Turn(t[2], t[0], at);
-        // An upright face has no area from above, so only its edges count.
-        if (Mathf.Abs(Turn(t[0], t[1], t[2])) > 0.01f && (first > 0f) == (second > 0f) && (second > 0f) == (third > 0f)) return true;
-        return Enumerable.Range(0, 3).Any(i =>
+    /// The line each shop picture stands on, seen from above: a picture is four corners, the first and last on the ground.
+    static (Vector2 left, Vector2 right)[] ShopGround(Component scenery) => scenery.GetComponentsInChildren<MeshFilter>(true)
+        .Where(m => m.name == "shopfronts")
+        .SelectMany(m =>
         {
-            Vector2 a = t[i], edge = t[(i + 1) % 3] - a;
-            var along = Mathf.Clamp01(Vector2.Dot(at - a, edge) / Mathf.Max(edge.sqrMagnitude, 1e-6f));
-            return Vector2.Distance(at, a + edge * along) < 0.05f;
+            var v = m.sharedMesh.vertices.Select(p => Flat(m.transform.TransformPoint(p))).ToArray();
+            return Enumerable.Range(0, v.Length / 4).Select(i => (v[i * 4], v[i * 4 + 3]));
+        }).ToArray();
+
+    static float Off(Vector2 at, Vector2 a, Vector2 b) =>
+        Vector2.Distance(at, a + (b - a) * Mathf.Clamp01(Vector2.Dot(at - a, b - a) / (b - a).sqrMagnitude));
+
+    [Test]
+    public void ShopPicturesFaceTheRiderComingUpTheRoad() => OnCrit((track, scenery) =>
+    {
+        var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i)).ToArray();
+        var pictures = scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.name == "shopfronts").SelectMany(m =>
+        {
+            var v = m.sharedMesh.vertices.Select(p => m.transform.TransformPoint(p)).ToArray();
+            var t = m.sharedMesh.triangles;
+            return Enumerable.Range(0, t.Length / 3).Select(i => (a: v[t[i * 3]], b: v[t[i * 3 + 1]], c: v[t[i * 3 + 2]]));
+        }).ToArray();
+        Assert.That(pictures, Is.Not.Empty);
+        var away = pictures.Count(p =>
+        {
+            var centre = Flat((p.a + p.b + p.c) / 3f);
+            var forward = road.OrderBy(pose => Vector2.Distance(centre, Flat(pose.position))).First().rotation * Vector3.forward;
+            return Vector3.Dot(Vector3.Cross(p.b - p.a, p.c - p.a).normalized, forward) > 0f;
         });
-    }
+        Assert.That(away, Is.Zero, $"{away} of {pictures.Length} picture triangles are seen from behind");
+    });
 
     [Test]
     public void RaceNightStaysWithinItsTriangleBudget() => OnCrit((track, scenery) =>

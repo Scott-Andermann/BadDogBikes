@@ -6,11 +6,11 @@ using UnityEngine;
 /// with a neon arch, a footbridge and floodlights to mark the lap. No names or lettering anywhere.
 public class RaceNightTheme : SceneryTheme
 {
-    static readonly Color32 Steel = Hex(0xA7A2C8), Frame = Hex(0x6D4BA8), Plum = Hex(0x4A3372), Stone = Hex(0x5B5488), Dark = Hex(0x262347), Board = Hex(0x3B3566),
+    static readonly Color32 Steel = Hex(0xA7A2C8), Frame = Hex(0x6D4BA8), Plum = Hex(0x4A3372), Stone = Hex(0x5B5488), Dark = Hex(0x262347), Board = Hex(0x3B3566), Back = Hex(0x2E2458),
         Coral = Hex(0xFF7A6B), Teal = Hex(0x2F8F9D), Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), White = Hex(0xF5F0FA);
 
     /// Meters between railing posts, between utility poles, and between shopfronts.
-    const float Rail = 2.5f, Poles = 40f, Shopfront = 10f;
+    const float Rail = 2.5f, Poles = 40f, Shopfront = 20f;
 
     public override bool Knows(string type) => type is "grandstand" or "arch" or "footbridge" or "floodlight";
 
@@ -99,9 +99,9 @@ public class RaceNightTheme : SceneryTheme
         var group = s.Group("cables").transform;
         SceneryMesh poles = new(), wires = new();
         var here = new Pose(Vector3.zero, Quaternion.identity);
-        // Halfway between two shops, where no awning or sign reaches.
+        // Halfway between two shops. The pictures stand farther back than the poles.
         var shops = RouteScenery.JointMeters(track, Shopfront);
-        var joints = Enumerable.Range(0, shops.Length / 4).Select(i => shops[i * 4] + track.Main.Length / shops.Length / 2f).ToArray();
+        var joints = Enumerable.Range(0, shops.Length / 2).Select(i => shops[i * 2] + track.Main.Length / shops.Length / 2f).ToArray();
         Pose? last = null;
         for (var i = 0; i < joints.Length; i++)
         {
@@ -116,7 +116,7 @@ public class RaceNightTheme : SceneryTheme
             poles.Box(pose, new Vector3(0f, (high - RouteScenery.Deep) / 2f, 0f), new Vector3(0.22f, high + RouteScenery.Deep, 0.22f), Dark);
             poles.Box(pose, new Vector3(0f, high - 0.2f, 0f), new Vector3(0.9f, 0.12f, 0.12f), Dark);
             if (last is { } before && !BeforeTrap(s, meters - Poles / 2f) && !Near(s, meters - Poles / 2f, Poles / 2f))
-                foreach (var arm in new[] { -0.35f, 0.35f }) // short of the shop walls
+                foreach (var arm in new[] { -0.35f, 0.35f }) // short of the shop fronts
                 {
                     Vector3 from = before.position + before.rotation * new Vector3(arm, high - 0.1f, 0f);
                     Vector3 to = pose.position + pose.rotation * new Vector3(arm, high - 0.1f, 0f);
@@ -135,42 +135,49 @@ public class RaceNightTheme : SceneryTheme
         var track = s.Track;
         var length = track.Main.Length;
         var half = track.WidthMeters / 2f;
-        var random = new System.Random(1839); // the same street every ride
         var road = new List<Vector3>();
         var camera = new List<Vector3>();
         for (var m = 0f; m < length; m += 1f)
         {
             var pose = track.Main.PoseAt(m);
             road.Add(pose.position);
-            foreach (var back in new[] { 6f, 9.5f }) camera.Add(pose.position - pose.rotation * Vector3.forward * back);
+            foreach (var behind in new[] { 6f, 9.5f }) camera.Add(pose.position - pose.rotation * Vector3.forward * behind);
         }
+        static float Apart(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         var group = s.Group("shopfronts").transform;
+        var paint = s.Keep(NeonShopfront.Paint());
+        var next = 0;
         var meters = RouteScenery.JointMeters(track, Shopfront);
-        const float wide = NeonShopfront.Wide, deep = NeonShopfront.Deep, reach = NeonShopfront.Reach;
         foreach (var stretch in meters.GroupBy(m => (int)(m / RouteScenery.ChunkMeters)))
         {
-            SceneryMesh body = new(), lights = new(), pavement = new(), reflections = new();
+            var pictures = new NeonShopfront();
+            SceneryMesh backs = new(), pavement = new(), reflections = new();
             foreach (var m in stretch)
                 foreach (var side in new[] { -1f, 1f })
                 {
-                    var height = Mathf.Lerp(4.6f, 8.5f, (float)random.NextDouble());
-                    var seed = random.Next();
-                    if (Near(s, m, 8f) || m < 8f || m > length - 8f
-                        || new[] { -wide / 2f, 0f, wide / 2f }.Any(along => BeforeTrap(s, m + along))) continue;
-                    var pose = RaceTrack.Offset(RouteScenery.Upright(track, m), side * (half + 1.2f + deep / 2f));
-                    var turned = Quaternion.Inverse(pose.rotation);
-                    // How far a point is from the block's footprint.
-                    float Away(Vector3 p)
-                    {
-                        var local = turned * (p - pose.position);
-                        return new Vector2(Mathf.Max(0f, Mathf.Abs(local.x) - deep / 2f), Mathf.Max(0f, Mathf.Abs(local.z) - wide / 2f)).magnitude;
-                    }
-                    if (road.Any(p => Away(p) < half + reach + 0.1f) || camera.Any(p => Away(p) < reach + 0.7f)) continue;
-                    var neon = NeonShopfront.Build(body, lights, pose, side, height, new System.Random(seed));
-                    AddPavement(pavement, reflections, track, m, side, neon);
+                    if (Near(s, m, 14f) || m < 14f || m > length - 14f
+                        || new[] { -10f, -5f, 0f, 5f, 10f }.Any(along => BeforeTrap(s, m + along))) continue;
+                    var at = RouteScenery.Upright(track, m);
+                    var (left, right, facing) = NeonShopfront.Ground(at, side, half);
+                    // Neither the picture nor the block behind it may reach the road, another part of the lap or the camera.
+                    bool InTheWay(Vector3 p) => road.Any(r => Apart(p, r) < half + 1f) || camera.Any(c => Apart(p, c) < 1.5f);
+                    if (Enumerable.Range(0, 24).Any(i => InTheWay(Vector3.Lerp(left, right, i / 23f))
+                            || InTheWay(Vector3.Lerp(left, right, i / 23f) - facing * 2.5f))) continue;
+
+                    // Each end stands on the road's height beside it, so a picture on a slope doesn't float.
+                    float Lift(Vector3 end) => track.Main.PoseAt(m + Vector3.Dot(end - at.position, at.rotation * Vector3.forward)).position.y - at.position.y;
+                    var shop = pictures.Pick(next++);
+                    pictures.Add(shop, left + Vector3.up * Lift(left), right + Vector3.up * Lift(right));
+
+                    // Something solid behind the lower half, so it isn't a sheet of paper.
+                    var tall = NeonShopfront.Wide * shop.h / shop.w * 0.55f;
+                    var back = new Pose((left + right) / 2f - facing * 1.3f, Quaternion.LookRotation(facing));
+                    backs.Box(back, new Vector3(0f, (tall - RouteScenery.Deep) / 2f, 0f),
+                        new Vector3(NeonShopfront.Wide * 0.8f, tall + RouteScenery.Deep, 2.4f), Back);
+                    AddPavement(pavement, reflections, track, m, side, RouteScenery.Hex(shop.neon));
                 }
-            s.Add(body, "shopfronts", group, s.Solid);
-            s.Add(lights, "shop lights", group, s.Glow);
+            s.Keep(pictures.Build("shopfronts", group, paint));
+            s.Add(backs, "shopfront backs", group, s.Solid);
             s.Add(pavement, "pavement", group, s.Solid);
             s.Add(reflections, "reflections", group, s.Solid);
         }
@@ -182,8 +189,8 @@ public class RaceNightTheme : SceneryTheme
         var edge = track.WidthMeters / 2f;
         Vector3 P(float along, float out_, float lift) =>
             RaceTrack.Offset(track.Main.PoseAt(meters + along), side * (edge + out_)).position + Vector3.up * lift;
-        for (var along = -Shopfront / 2f; along < Shopfront / 2f - 0.1f; along += Shopfront / 2f)
-            pavement.Facing(P(along, 0.02f, -0.04f), P(along + Shopfront / 2f, 0.02f, -0.04f), P(along + Shopfront / 2f, 1.2f, -0.04f), P(along, 1.2f, -0.04f),
+        for (var along = -Shopfront / 2f; along < Shopfront / 2f - 0.1f; along += Shopfront / 4f)
+            pavement.Facing(P(along, 0.02f, -0.04f), P(along + Shopfront / 4f, 0.02f, -0.04f), P(along + Shopfront / 4f, 1.2f, -0.04f), P(along, 1.2f, -0.04f),
                 Vector3.up, Stone);
         void Smear(float along, float thick, Color32 color) =>
             reflections.Facing(P(along - thick, 0.1f, -0.03f), P(along + thick, 0.1f, -0.03f), P(along + thick, 1.15f, -0.03f), P(along - thick, 1.15f, -0.03f),
