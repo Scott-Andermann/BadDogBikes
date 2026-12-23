@@ -10,7 +10,7 @@ public class RaceNightTheme : SceneryTheme
         Coral = Hex(0xFF7A6B), Teal = Hex(0x2F8F9D), Cyan = Hex(0x62E6F2), Pink = Hex(0xF477DC), Warm = Hex(0xFFD69D), White = Hex(0xF5F0FA);
 
     /// Meters between railing posts, between utility poles, and between shopfronts.
-    const float Rail = 2.5f, Poles = 36f, Shopfront = 10f;
+    const float Rail = 2.5f, Poles = 40f, Shopfront = 10f;
 
     public override bool Knows(string type) => type is "grandstand" or "arch" or "footbridge" or "floodlight";
 
@@ -99,7 +99,9 @@ public class RaceNightTheme : SceneryTheme
         var group = s.Group("cables").transform;
         SceneryMesh poles = new(), wires = new();
         var here = new Pose(Vector3.zero, Quaternion.identity);
-        var joints = RouteScenery.JointMeters(track, Poles);
+        // Halfway between two shops, where no awning or sign reaches.
+        var shops = RouteScenery.JointMeters(track, Shopfront);
+        var joints = Enumerable.Range(0, shops.Length / 4).Select(i => shops[i * 4] + track.Main.Length / shops.Length / 2f).ToArray();
         Pose? last = null;
         for (var i = 0; i < joints.Length; i++)
         {
@@ -112,9 +114,9 @@ public class RaceNightTheme : SceneryTheme
                 continue;
             }
             poles.Box(pose, new Vector3(0f, (high - RouteScenery.Deep) / 2f, 0f), new Vector3(0.22f, high + RouteScenery.Deep, 0.22f), Dark);
-            poles.Box(pose, new Vector3(0f, high - 0.2f, 0f), new Vector3(1.3f, 0.12f, 0.12f), Dark);
+            poles.Box(pose, new Vector3(0f, high - 0.2f, 0f), new Vector3(0.9f, 0.12f, 0.12f), Dark);
             if (last is { } before && !BeforeTrap(s, meters - Poles / 2f) && !Near(s, meters - Poles / 2f, Poles / 2f))
-                foreach (var arm in new[] { -0.55f, 0.55f })
+                foreach (var arm in new[] { -0.35f, 0.35f }) // short of the shop walls
                 {
                     Vector3 from = before.position + before.rotation * new Vector3(arm, high - 0.1f, 0f);
                     Vector3 to = pose.position + pose.rotation * new Vector3(arm, high - 0.1f, 0f);

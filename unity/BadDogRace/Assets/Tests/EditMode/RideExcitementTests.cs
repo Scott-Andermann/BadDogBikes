@@ -304,6 +304,54 @@ public class RideExcitementTests
     });
 
     [Test]
+    public void UtilityPolesStandClearOfAwningsAndSigns() => OnCrit((track, scenery) =>
+    {
+        var road = Enumerable.Range(0, (int)track.Main.Length).Select(i => track.Main.PoseAt(i).position).ToArray();
+        float Above(Vector3 v)
+        {
+            var (near, y) = (float.MaxValue, 0f);
+            foreach (var p in road)
+            {
+                var away = (p.x - v.x) * (p.x - v.x) + (p.z - v.z) * (p.z - v.z);
+                if (away < near) (near, y) = (away, p.y);
+            }
+            return v.y - y;
+        }
+        // A pole's foot is well under the road; an awning or a sign hangs between 2 and 4.5 m over it.
+        var feet = Vertices(scenery, "poles").Where(v => Above(v) < -1f).Select(Flat).Distinct().ToArray();
+        var hanging = new System.Collections.Generic.List<Vector2[]>();
+        foreach (var mesh in scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.name is "shopfronts" or "shop lights"))
+        {
+            var vertices = mesh.sharedMesh.vertices.Select(v => mesh.transform.TransformPoint(v)).ToArray();
+            var high = vertices.Select(v => Above(v)).ToArray();
+            var triangles = mesh.sharedMesh.triangles;
+            for (var t = 0; t < triangles.Length; t += 3)
+            {
+                var corners = new[] { triangles[t], triangles[t + 1], triangles[t + 2] };
+                if (corners.All(i => high[i] > 2f && high[i] < 4.5f)) hanging.Add(corners.Select(i => Flat(vertices[i])).ToArray());
+            }
+        }
+        Assert.That(feet, Is.Not.Empty);
+        var through = feet.Count(foot => hanging.Any(t => Touches(foot, t)));
+        Assert.That(through, Is.Zero, $"{through} of {feet.Length} pole corners go through an awning or sign");
+    });
+
+    /// Whether `at` is inside the triangle seen from above, or within 5 cm of it.
+    static bool Touches(Vector2 at, Vector2[] t)
+    {
+        static float Turn(Vector2 a, Vector2 b, Vector2 p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        float first = Turn(t[0], t[1], at), second = Turn(t[1], t[2], at), third = Turn(t[2], t[0], at);
+        // An upright face has no area from above, so only its edges count.
+        if (Mathf.Abs(Turn(t[0], t[1], t[2])) > 0.01f && (first > 0f) == (second > 0f) && (second > 0f) == (third > 0f)) return true;
+        return Enumerable.Range(0, 3).Any(i =>
+        {
+            Vector2 a = t[i], edge = t[(i + 1) % 3] - a;
+            var along = Mathf.Clamp01(Vector2.Dot(at - a, edge) / Mathf.Max(edge.sqrMagnitude, 1e-6f));
+            return Vector2.Distance(at, a + edge * along) < 0.05f;
+        });
+    }
+
+    [Test]
     public void RaceNightStaysWithinItsTriangleBudget() => OnCrit((track, scenery) =>
     {
         var triangles = scenery.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh)
