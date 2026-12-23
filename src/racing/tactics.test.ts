@@ -8,6 +8,7 @@ const move = (kind: MoveKind, until = 0): Move => ({
   least: until,
   until,
   effort: 1.5,
+  ...(kind === 'break' && { inBreak: true }),
 })
 /** Mid-Race on the front, with a rider on its wheel and the rest well behind. */
 const view: View = {
@@ -25,6 +26,7 @@ const view: View = {
   lastAttackEnd: -999,
   clear: true,
   company: false,
+  dropped: 2,
 }
 const next = (now: Move, seen: Partial<View> = {}, profile = nova) =>
   chooseMove(profile, { ...view, ...seen }, now, () => 0.5).kind
@@ -42,6 +44,11 @@ describe('a breakaway', () => {
     expect(['break', 'attack']).not.toContain(next(move('attack'), { clear: false }))
   })
 
+  it('does not start off riders who were already dropped before the attack', () => {
+    expect(next({ ...move('attack'), dropped: 2 })).not.toBe('break')
+    expect(next({ ...move('attack'), dropped: 1 })).toBe('break')
+  })
+
   it('takes in an NPC that has bridged to it', () => {
     expect(next(move('chase'), { gapAhead: 3.4, speedAhead: 14, company: true })).toBe('break')
     expect(next(move('chase'), { gapAhead: 3.4, speedAhead: 14 })).not.toBe('break')
@@ -55,6 +62,37 @@ describe('a breakaway', () => {
   it('shares the work: a long turn on the front ends in a swap', () => {
     expect(next(move('break'), { frontSeconds: 20 })).toBe('swap')
     expect(next(move('break'), { frontSeconds: 20, gapBehind: null })).toBe('break')
+  })
+
+  it('lets a rider finish its swap, then works again even when only the rider is with it', () => {
+    const swapping = { ...move('swap', 130), least: 90, inBreak: true }
+    expect(next(swapping)).toBe('swap')
+    expect(next({ ...swapping, kind: 'sit', until: 100 }, { gapAhead: 3.4, speedAhead: 14 })).toBe(
+      'break',
+    )
+  })
+
+  it('keeps a two-NPC break together through turns on the front', () => {
+    const race = createRace(1e5, 1)
+    const [first, second] = race.racers.slice(1)
+    const breaking = { ...move('break', 100), inBreak: true }
+    let s: RaceState = {
+      ...race,
+      t: 100,
+      racers: [
+        { ...dogOf(race), meters: 1900, speed: 10 },
+        { ...first!, meters: 2030, speed: 14, nextThink: 100, move: breaking },
+        { ...second!, meters: 2026.6, speed: 14, nextThink: 100, move: breaking },
+      ],
+    }
+    let swaps = 0
+    for (let i = 0; i < 1800; i++) {
+      const was = s.racers.map((x) => x.move.kind)
+      s = stepRace(s, 0.1, 0.5)
+      swaps += s.racers.filter((x, j) => x.move.kind === 'swap' && was[j] !== 'swap').length
+    }
+    expect(swaps).toBeGreaterThanOrEqual(2)
+    for (const x of s.racers.slice(1)) expect(x.move.inBreak).toBe(true)
   })
 
   it('stays away when nobody chases', () => {

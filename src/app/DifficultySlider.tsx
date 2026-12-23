@@ -25,6 +25,10 @@ export function DifficultySlider({ value, onChange }: { value: number; onChange:
         accessibilityRole="adjustable"
         accessibilityLabel="Difficulty"
         accessibilityValue={{ min: least, max: most, now: value }}
+        // react-native-web reads only the aria props.
+        aria-valuemin={least}
+        aria-valuemax={most}
+        aria-valuenow={value}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={({ nativeEvent }) => pick(value + (nativeEvent.actionName === 'increment' ? 1 : -1))}
         onLayout={(e) => { width.current = e.nativeEvent.layout.width }}

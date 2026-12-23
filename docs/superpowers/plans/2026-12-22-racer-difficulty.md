@@ -73,7 +73,7 @@ Rule: past the last corner's exit, no more than `cornerRun` meters past it, not 
 **Interfaces — Produces:**
 - `MoveKind` drops `'intervals'`, adds `'break'`. `tactics.intervalSeconds` goes.
 - `View` gains `clear: boolean` (its group heads the Race with someone left behind) and `company: boolean` (someone else in the group is in `break`). A group is riders whose gaps are each at most `drafting.reach`.
-- `tactics.breakEffort = 1.04`, `tactics.breakLegs = 0.15`.
+- `tactics.breakEffort = 1.08`, `tactics.breakLegs = 0.15`.
 
 Rules: an attack lasts its whole 20–40 s unless the NPC tires. Then, if `clear` and legs > `breakLegs`, it moves to `break`. An NPC with `clear && company` joins. In a break, a rider on the front with a companion on its wheel swaps off after its style's `turn` seconds. The break ends when the group is caught, the legs fall to `breakLegs`, or the sprint starts.
 

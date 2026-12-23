@@ -49,4 +49,10 @@ Level 4 means today's base strength. The changes below apply at every level, so 
 
 ## Found while building
 
-Sizzle is set by its corners more than by NPC watts: in 7 of its 9, the next braking zone starts at the exit. The first aim, NPCs averaging near 90% of the rider's FTP there, is out of reach without changing how they brake. With NPCs racing alone at 270 W, the winning time on Sizzle moves from 45:47 at level 4 to 43:56 at level 10.
+Sizzle is set by its corners more than by NPC watts: in 7 of its 9, the next braking zone starts at the exit. The first aim, NPCs averaging near 90% of the rider's FTP there, is out of reach without changing how they brake. With NPCs racing alone at 270 W, the winning times are:
+
+| Race | Before | Level 4 | Level 10 |
+| --- | --- | --- | --- |
+| Sizzle, 12 laps | 45:34 | 45:38 | 43:46 |
+| Summit Speedway, 2 laps | 12:25 | 11:49 | 11:07 |
+| Crit, 2 laps | 7:05 | 6:51 | 6:27 |

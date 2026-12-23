@@ -28,8 +28,8 @@ import {
 import {
   chooseMove,
   field,
-  isHard,
   rideMove,
+  sprintsOut,
   tire,
   legTuning,
   tactics,
@@ -333,7 +333,10 @@ function around(racers: Racer[], self: Racer): Around {
 }
 
 /** Where a rider's group stands: whether it leads the Race with someone left behind, and who in it is breaking away. */
-function groupOf(racers: Racer[], self: Racer): { clear: boolean; company: boolean } {
+function groupOf(
+  racers: Racer[],
+  self: Racer,
+): { clear: boolean; company: boolean; dropped: number } {
   const road = racers
     .filter((x) => x.finishedAt === null && !x.traps.spill)
     .sort((a, b) => b.meters - a.meters)
@@ -344,11 +347,12 @@ function groupOf(racers: Racer[], self: Racer): { clear: boolean; company: boole
     if (group.includes(self))
       return {
         clear: start === 0 && i < road.length,
-        company: group.some((x) => x !== self && x.move.kind === 'break'),
+        company: group.some((x) => x !== self && x.move.inBreak),
+        dropped: road.length - i,
       }
     start = i
   }
-  return { clear: false, company: false }
+  return { clear: false, company: false, dropped: 0 }
 }
 
 function stoppedDog(ahead: Racer | null): boolean {
@@ -423,7 +427,7 @@ function stepOnRoad({
     past <= tactics.cornerRun &&
     x.speed < tactics.upToSpeed * steadySpeed(road, want, slope, drag)
   ) {
-    const kick = isHard(move.kind) ? tactics.cornerSprint : tactics.cornerKick
+    const kick = sprintsOut(move.kind) ? tactics.cornerSprint : tactics.cornerKick
     want = Math.max(want, Math.min(kick, x.tired ? tactics.tiredCap : kick) * x.profile!.ftp)
   }
 

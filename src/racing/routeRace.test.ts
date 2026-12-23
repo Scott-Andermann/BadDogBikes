@@ -187,8 +187,11 @@ describe('an NPC coming out of a corner', () => {
     expect(out({ speed: 14 })).toBeLessThan(1)
   })
 
-  it('sprints out of it when attacking', () => {
-    expect(out({ kind: 'attack' })).toBeCloseTo(tactics.cornerSprint)
+  it('sprints out of it when attacking or chasing, and not from a surge or a breakaway', () => {
+    for (const kind of ['attack', 'chase'] as const)
+      expect(out({ kind })).toBeCloseTo(tactics.cornerSprint)
+    for (const kind of ['surge', 'break'] as const)
+      expect(out({ kind })).toBeCloseTo(tactics.cornerKick)
   })
 
   it('does not push past the tired cap, or into the brakes for the next corner', () => {

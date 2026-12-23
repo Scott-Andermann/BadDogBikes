@@ -14,6 +14,10 @@ export type Move = {
   until: number
   /** Share of the NPC's threshold, for moves ridden at a set effort. */
   effort: number
+  /** Part of a breakaway, which a turn on the front or easing back to the group doesn't end. */
+  inBreak?: boolean
+  /** On an attack: how many riders were already dropped when it began. */
+  dropped?: number
 }
 
 type StyleTraits = {
@@ -172,7 +176,7 @@ export const tactics = {
   reserve: 0.6,
   reserveUntil: 5500,
   /** A breakaway is pulled at this share of the NPC's FTP, and given up at this much left in the legs. */
-  breakEffort: 1.04,
+  breakEffort: 1.08,
   breakLegs: 0.15,
   /** A gap bigger than this is too far to see as a wheel to ride back to. */
   giveUpGap: 170,
@@ -206,11 +210,16 @@ export type View = {
   clear: boolean
   /** Someone else in the group is in a breakaway. */
   company: boolean
+  /** Riders behind the NPC's group. */
+  dropped: number
 }
 
 const sustained = (kind: MoveKind) => kind === 'attack' || kind === 'surge' || kind === 'break'
 export const isHard = (kind: MoveKind): boolean =>
   sustained(kind) || kind === 'chase' || kind === 'sprint'
+/** The moves ridden flat out from a corner's exit, not just back up to speed. */
+export const sprintsOut = (kind: MoveKind): boolean =>
+  kind === 'attack' || kind === 'chase' || kind === 'sprint'
 
 /** The best move for now. `random` returns 0–1. */
 export function chooseMove(profile: RivalProfile, v: View, now: Move, random: () => number): Move {
@@ -236,18 +245,21 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   const neutral = v.meters < tactics.neutralMeters
   const progress = v.meters / v.raceMeters
   // An attack that opened a gap becomes a breakaway, and whoever bridges to it works in it too.
-  const escaping = now.kind === 'attack' || now.kind === 'break'
+  // An attack counts only if it has dropped someone who was still there when it began.
+  const escaping = now.inBreak || (now.kind === 'attack' && v.dropped > (now.dropped ?? 0))
   if (!neutral && v.clear && (escaping || v.company) && v.legs > tactics.breakLegs) {
+    if (now.kind === 'swap' && v.t < now.until) return now
     const turnDone =
       now.kind === 'break' &&
       front &&
       v.gapBehind !== null &&
       v.gapBehind <= 12 &&
       v.frontSeconds > s.turn
-    return turnDone ? begin('swap', 0.6, 4, 25) : begin('break', tactics.breakEffort, 6, 12)
+    const next = turnDone ? begin('swap', 0.6, 4, 25) : begin('break', tactics.breakEffort, 6, 12)
+    return { ...next, inBreak: true }
   }
   // Caught, spent or never clear: it sits back in before it tries again.
-  if (escaping) return begin('sit', 0.92, 3, 12)
+  if (now.inBreak || now.kind === 'attack') return begin('sit', 0.92, 3, 12)
   const paceAhead = front ? v.speed : v.speedAhead
   const slow = paceAhead < speedAt(tactics.racePace) * tactics.slowPace
   const rested = v.t - v.lastAttackEnd > tactics.attackCooldown
@@ -288,7 +300,8 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
         : -1,
       make: () => {
         const seconds = 20 + random() * 20
-        return begin('attack', 1.4 + random() * (0.2 + aggression * 0.3), seconds, seconds)
+        const effort = 1.4 + random() * (0.2 + aggression * 0.3)
+        return { ...begin('attack', effort, seconds, seconds), dropped: v.dropped }
       },
     },
     {
