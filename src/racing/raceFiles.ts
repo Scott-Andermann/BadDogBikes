@@ -73,6 +73,8 @@ export type FileStep = {
   /** The file to head for. `outpaces` is whether this rider means to ride past a wheel. */
   choose: (passing: boolean, outpaces: (wheel: Racer) => boolean) => number
   limit: (file: number, speed: number) => number
+  /** Stopped out of the way, or still getting back in. Nobody follows or waits for this rider. */
+  aside: boolean
   canRejoin: (speed: number) => boolean
 }
 
@@ -109,6 +111,7 @@ export function fileSteps(
   dt: number,
   brakingAt: (rider: Racer) => number,
   lap?: number,
+  stopped: (rider: Racer) => boolean = () => false,
 ) {
   const positions = roadPositions(racers, lap)
   const at = (rider: Racer) => positions.get(rider)!
@@ -119,7 +122,14 @@ export function fileSteps(
   // Where each rider still waiting to merge aims to stop, if it has to.
   const holds = new Map<Racer, number>()
 
+  // Where the road is closing, a stopped rider pulls to one side and leaves the pack. It stays out
+  // until it has got back into the single file.
+  const isAside = (rider: Racer) =>
+    fileEnd(layout, rider.meters, twoFileWidth) - rider.meters <= mergeLookahead &&
+    (stopped(rider) || (!!rider.aside && rider.lateral !== 0))
+
   const stepFor = (rider: Racer): FileStep => {
+    const aside = isAside(rider)
     const lateral = rider.lateral!
     const current = fileOf(rider)
     const pinch = fileEnd(layout, rider.meters, twoFileWidth)
@@ -133,7 +143,7 @@ export function fileSteps(
       fileEnd(layout, x.meters, passingWidth) - x.meters <= lookahead * returnEarly
     const neighbors = order.filter((other) => {
       const next = nextOf(other)
-      return other !== rider && other.finishedAt === null && !next.traps.spill
+      return other !== rider && other.finishedAt === null && !next.traps.spill && !next.aside
     })
     const projected = (other: Racer) => {
       const next = moved.get(other)
@@ -162,6 +172,7 @@ export function fileSteps(
         .at(-1)
 
     return {
+      aside,
       canRejoin(speed) {
         const meters = at(rider) + speed * dt
         return neighbors.every((other) => {
@@ -174,6 +185,7 @@ export function fileSteps(
       choose(passing, outpaces) {
         const side = Math.sign(current) || (racers.indexOf(rider) % 2 === 0 ? 1 : -1)
         const own = side * fileOffset
+        if (aside && stopped(rider)) return current === 0 ? own : current
         if (joining) {
           if (canEnter(0)) return 0
           // Out in the passing line, get back to the pack first.
@@ -213,7 +225,8 @@ export function fileSteps(
         return wheel && !outpaces(wheel) && canEnter(-own) ? -own : current
       },
       limit(file, speed) {
-        const toCentre = lateral !== 0 || file !== 0
+        // A rider rejoining from the side is already past the line, so nothing holds it there.
+        const toCentre = !aside && (lateral !== 0 || file !== 0)
         // The far end of the road this file runs on. A rider still out of the centre holds short of it.
         const end = toCentre ? (outsideFile(file) ? outsideEnd : pinch) - 0.01 : Infinity
         // Riders waiting to merge queue a wheel apart, so the one in front always has room to.
@@ -227,7 +240,7 @@ export function fileSteps(
         for (const other of order) {
           if (other === rider) break
           const next = moved.get(other)
-          if (!next || other.finishedAt !== null || next.traps.spill) continue
+          if (!next || other.finishedAt !== null || next.traps.spill || next.aside) continue
           const gap = projected(other) - at(rider) - drafting.wheel
           // The gap as it will be if this rider matches the other's speed.
           const follow = next.speed + (gap - next.speed * dt) * 0.8

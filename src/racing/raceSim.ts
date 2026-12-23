@@ -70,6 +70,7 @@ export type Racer = {
   lateral?: number
   /** The file the rider is moving to; unset until the first step. */
   file?: number
+  aside?: boolean
   legs: number
   tired: boolean
   move: Move
@@ -312,7 +313,7 @@ function around(racers: Racer[], self: Racer, lap?: number): Around {
   let gapAhead = Infinity
   let gapBehind = Infinity
   for (const x of racers) {
-    if (x === self || x.finishedAt !== null || x.traps.spill) continue
+    if (x === self || x.finishedAt !== null || x.traps.spill || x.aside) continue
     if (!sharesFile(self, x)) continue
     const gap = roadGap(self.meters, x.meters, lap)
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
@@ -481,7 +482,11 @@ function stepOnRoad({
     effort: used,
     draft: wide || changedFiles ? 0 : saving,
     wide,
-    ...(line !== undefined && { file: line, lateral: cross(x.lateral!, line, dt) }),
+    ...(line !== undefined && {
+      file: line,
+      lateral: cross(x.lateral!, line, dt),
+      aside: file!.aside,
+    }),
   }
 }
 
@@ -664,7 +669,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       effort: used,
       draft: file && (wide || changedFiles) ? 0 : saving,
       wide,
-      ...(line !== undefined && { file: line, lateral: cross(x.lateral!, line, dt) }),
+      ...(line !== undefined && {
+        file: line,
+        lateral: cross(x.lateral!, line, dt),
+        aside: file!.aside,
+      }),
       ...rivalLegs(x, used, dt),
       move,
       nextThink,
@@ -688,6 +697,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
             return x.speed * 3.6 > trap.targetKmh ? brakePoint(rider, trap) : Infinity
           },
           lap,
+          // Judged on this step's pedaling, so a Dog pushing off from rest is not one.
+          (x) => effort <= 0 && stoppedDog(x),
         )(ride)
       : r.racers.map((x) => ride(x))
 

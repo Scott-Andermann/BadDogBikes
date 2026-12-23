@@ -111,7 +111,7 @@ test('a pack merges before a narrowing and a Speed Trap, then reopens both files
   expect(standings(settleRace(race)).every((x) => x.finishedAt !== null)).toBe(true)
 })
 
-test('an entirely narrow Route keeps the same race as the single-file comparison', () => {
+test('an entirely narrow Route races as it did before two files', () => {
   const layout = {
     id: 'test',
     name: 'Test',
@@ -122,14 +122,15 @@ test('an entirely narrow Route keeps the same race as the single-file comparison
     slopes: [0],
     traps: [],
   }
-  const rider = { ftp: 250, riderKg: 75 }
-  let narrow = createRouteRace(layout, 1, rider, 7)
-  let single = createRouteRace(layout, 1, rider, 7, false, {}, 4, false, 0)
-  for (let i = 0; i < 200; i++) {
-    narrow = stepRace(narrow, 0.1, 1)
-    single = stepRace(single, 0.1, 1)
-  }
-  expect(narrow).toEqual(single)
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  for (let i = 0; i < 200; i++) race = stepRace(race, 0.1, 1)
+  // Recorded from the single-file sim before #105.
+  expect(race.racers.map((x) => [x.id, +x.meters.toFixed(3), +x.speed.toFixed(3)])).toEqual([
+    ['dog', 125.544, 8.621],
+    ['rocket', 121.182, 8.547],
+    ['biscuit', 119.704, 9.729],
+    ['moxie', 109.818, 9.069],
+  ])
 })
 
 test('a rider stopped at a narrowing can merge into an exactly wheel-sized gap', () => {
@@ -447,4 +448,18 @@ test('a crowded Crit changes files gradually, without sudden speed losses or ove
       })
     }
   }
+})
+
+test('rivals get past a Dog that stops pedaling in a Speed Trap zone, and it can rejoin', () => {
+  const layout = routeById('route-crit')!
+  let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7, false, {}, 10)
+  while (race.racers[0]!.meters < 100) race = stepRace(race, 0.1, 1)
+  for (let i = 0; i < 1500; i++) race = stepRace(race, 0.1, 0)
+  const [dog, ...rivals] = race.racers
+  expect(rivals.every((x) => x.meters > dog!.meters + 100)).toBe(true)
+
+  const stoppedAt = dog!.meters
+  for (let i = 0; i < 100; i++) race = stepRace(race, 0.1, 1)
+  expect(race.racers[0]!.meters).toBeGreaterThan(stoppedAt + 20)
+  expect(race.racers[0]!.aside).toBeFalsy()
 })
