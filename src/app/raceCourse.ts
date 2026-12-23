@@ -15,6 +15,7 @@ export type RaceCourse = {
   /** What its scenery looks like. */
   art: number
   lapMeters: number
+  widthMeters: number
   /** Meters climbed in one lap. */
   climbMeters: number
   /** One on a Route that isn't a loop. */
@@ -41,13 +42,14 @@ const routeCourse = (route: RouteLayout): RaceCourse => ({
   accent: color.text,
   art: routeArt[lines[route.id]?.theme ?? ''] ?? art.regionEndurance,
   lapMeters: route.lengthMeters,
+  widthMeters: route.widthMeters ?? 0,
   climbMeters: route.climbMeters,
   maxLaps: route.loop ? Number.MAX_SAFE_INTEGER : 1,
   route,
 })
 
 const trackCourses: RaceCourse[] = (Object.keys(looks) as TrackId[]).map((id) => ({
-  id, ...looks[id], lapMeters: layouts[id].lapMeters,
+  id, ...looks[id], lapMeters: layouts[id].lapMeters, widthMeters: 12,
   climbMeters: 0, // only their Shortcuts have hills, and a Race doesn't use those
   maxLaps: Number.MAX_SAFE_INTEGER, route: null,
 }))

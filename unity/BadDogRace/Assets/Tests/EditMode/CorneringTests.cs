@@ -191,6 +191,23 @@ public class CorneringTests
     }
 
     [Test]
+    public void PackDrawsTheTwoFilesAndPassingRiderAtTheSimulatedOffsets()
+    {
+        var pack = new Pack(Track("furnace"), 3);
+        var spots = new[] {
+            new Pack.Spot { meters = 100f, present = true, hasLateral = true, lateral = 1.1f },
+            new Pack.Spot { meters = 100f, present = true, hasLateral = true, lateral = -1.1f },
+            new Pack.Spot { meters = 101f, present = true, hasLateral = true, lateral = 3.3f, wide = true },
+        };
+        pack.Step(spots, true, 0f, snap: true);
+        for (var i = 0; i < spots.Length; i++) Assert.AreEqual(spots[i].lateral, pack.Side(i, spots[i].meters), 1e-4f);
+
+        spots[1].lateral = 0f;
+        pack.Step(spots, true, 0.1f, snap: false);
+        Assert.AreEqual(0f, pack.Side(1, spots[1].meters), 1e-4f);
+    }
+
+    [Test]
     public void FrameMeter_ReportsOnceASecondAndStartsOver()
     {
         var meter = new FrameMeter();

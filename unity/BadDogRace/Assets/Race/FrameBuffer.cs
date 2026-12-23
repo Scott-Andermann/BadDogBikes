@@ -73,6 +73,7 @@ public class FrameBuffer
         var k = Mathf.Clamp01((float)((t - ta) / (tb - ta)));
         var f = b;
         f.dogMeters = Mathf.Lerp(a.dogMeters, b.dogMeters, k);
+        if (a.hasLateral && b.hasLateral) f.lateral = Mathf.Lerp(a.lateral, b.lateral, k);
         if (b.rivals != null && a.rivals != null && a.rivals.Length == b.rivals.Length)
         {
             f.rivals = (RivalFrame[])b.rivals.Clone(); // the buffered frame must stay as it was sent
@@ -81,6 +82,7 @@ public class FrameBuffer
                 var before = a.rivals[i];
                 var after = b.rivals[i];
                 f.rivals[i].meters = Mathf.Lerp(before.meters, after.meters, k);
+                if (a.hasLateral && b.hasLateral) f.rivals[i].lateral = Mathf.Lerp(before.lateral, after.lateral, k);
                 f.rivals[i].spillTrap = before.spillTrap;
                 (f.rivals[i].spill, f.rivals[i].spillAge, f.rivals[i].spillRepair) =
                     Spill(before.spill, before.spillAge, before.spillRepair, after.spill, after.spillAge, after.spillRepair,
