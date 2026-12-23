@@ -6,6 +6,9 @@ export const art = {
   regionThreshold: require('../../assets/runtime/regions/threshold.jpg'),
   regionEndurance: require('../../assets/runtime/regions/endurance.jpg'),
   regionVO2: require('../../assets/runtime/regions/vo2-max.jpg'),
+  driveIn: require('../../assets/runtime/regions/drive-in.jpg'),
+  lowTide: require('../../assets/runtime/regions/low-tide.jpg'),
+  hothouse: require('../../assets/runtime/regions/hothouse.jpg'),
 } as const
 
 /** Small icons with transparent backgrounds. */

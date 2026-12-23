@@ -13,7 +13,7 @@ cd unity/BadDogRace
 | Web demo (Expo web) | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildWebGL` | `public/unity/` (git-ignored) |
 | Mac preview player | `"$U" -batchmode -quit -projectPath . -executeMethod RaceBuild.BuildMac` | `unity/builds/mac/` |
 | Screenshots of the attract loop | `unity/builds/mac/BadDogRace.app/Contents/MacOS/BadDogRace -batchmode -raceShots <dir>` | `<dir>/shot-0..6.png`; add `-raceTrack blue-hour` or `-raceTrack violet-heights` for the other tracks, and `-raceInLine` for a Race's line of riders |
-| 10 seconds of riding, 30 frames a second | the same with `-raceClip <meters>` to say where it starts | `<dir>/clip-000..299.png` |
+| 10 seconds of riding, 30 frames a second | the same with `-raceClip <meters>` to say where it starts; add `-raceClipSize 1290x798` for a wide view | `<dir>/clip-000..299.png` |
 | Pictures of the menu stage | `<the same Mac player> -batchmode -stageShots <dir> <file>` | One PNG per line of the file; each line is `<seconds>\|<stage message JSON>` |
 | Unity tests | `"$U" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults <file>` | NUnit XML |
 | Android export | `-executeMethod RaceBuild.ExportAndroid` | `unity/builds/android` (linked by the bridge's Expo plugin) |

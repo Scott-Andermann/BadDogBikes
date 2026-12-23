@@ -63,7 +63,7 @@ Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slop
 
 Over 4 km, only `woods`, `drive-in`, `low-tide` and `hothouse` build their roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
 
-A request for a new look is a new theme: a design and coding job. Say so and ask, instead of stretching an existing one.
+A request for a new look is a new theme: a design and coding job, with its own picture for race setup (`routeArt` in `src/app/raceCourse.ts`, cropped from a `-raceClipSize 1290x798` capture). Say so and ask, instead of stretching an existing one.
 
 ## 6. Verify and show
 
