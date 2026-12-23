@@ -626,3 +626,38 @@ test('someone passing does not pull in behind a rival dropping back', () => {
   }
   expect(race.racers[0]!.speed).toBeGreaterThan(13)
 })
+
+test.each([
+  ['empty', 900],
+  ['taken', 1001.5],
+])(
+  'a rider behind a rival dropping back in the passing line is not held up, far file %s',
+  (_, far) => {
+    let race = rolling(12, [
+      { meters: 1000, lateral: 3.3, kind: 'pull', effort: 0.9 },
+      { meters: 1003.4, lateral: 3.3, kind: 'swap', effort: 0.6 },
+      { meters: 1001.5, lateral: 1.1, kind: 'pull', effort: 0.9 },
+      { meters: far, lateral: -1.1, kind: 'pull', effort: 0.7 },
+    ])
+    for (let i = 0; i < 200; i++) race = stepRace(race, 0.1, 1)
+    // About what this effort is worth alone.
+    expect(race.racers[0]!.speed).toBeGreaterThan(13.9)
+  },
+)
+
+test('a rival part way through a pass does not take itself for the leader and ease off', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const race = rolling(12, [
+      { meters: 997, lateral: 3.3, kind: 'pull', effort: 0.9 },
+      { meters: 1000.5, lateral: 3.3, kind: 'pull', effort: 1 },
+      { meters: 1003.4, lateral: 1.1, kind: 'pull', effort: 0.9 },
+      { meters: 1003.4, lateral: -1.1, kind: 'pull', effort: 0.9 },
+    ])
+    const racers = race.racers.map((x, i) =>
+      i === 1
+        ? { ...x, wide: true, frontSince: -100, nextThink: 0, move: { ...x.move, least: 0 } }
+        : x,
+    )
+    expect(stepRace({ ...race, seed, racers }, 0.1, 0.9).racers[1]!.move.kind).not.toBe('swap')
+  }
+})

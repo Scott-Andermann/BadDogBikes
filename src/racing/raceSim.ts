@@ -313,18 +313,18 @@ type Around = {
 }
 
 /** Who is around a rider. Someone in a Spill is off the line: no Draft, nothing to pass. Riders out in the wind don't count as a wheel until they are clear ahead. */
-function around(racers: Racer[], self: Racer, lap?: number): Around {
+function around(racers: Racer[], self: Racer, lap?: number, anyFile = false): Around {
   let ahead: Racer | null = null
   let behind: Racer | null = null
   let gapAhead = Infinity
   let gapBehind = Infinity
   for (const x of racers) {
     if (x === self || x.finishedAt !== null || x.traps.spill || x.aside) continue
-    if (!sharesFile(self, x)) continue
+    if (!anyFile && !sharesFile(self, x)) continue
     const gap = roadGap(self.meters, x.meters, lap)
     if (gap > 0 || (gap === 0 && racers.indexOf(x) < racers.indexOf(self))) {
       if ((x.wide || self.wide) && gap < drafting.wheel * 0.6) continue
-      if (x.move.kind === 'swap' && x.wide) continue
+      if (x.move.kind === 'swap' && x.wide && x.lateral === undefined) continue
       // A lapped rider is only a wheel to use or get by, not someone to race for the front.
       if (x.meters < self.meters && gap > drafting.reach) continue
       if (gap < gapAhead) {
@@ -464,7 +464,7 @@ function stepOnRoad({
     return steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
   }
   const faster = close && outpaces(ahead)
-  const swapping = move.kind === 'swap' && ahead === null && !isDog
+  const swapping = move.kind === 'swap' && (ahead === null || (!!file && x.wide)) && !isDog
   const line = file?.choose(
     r.t > 0 && !follow && faster,
     (wheel) => !follow && outpaces(wheel),
@@ -560,30 +560,33 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     // What this rider wants to do.
     const road = r.road
     const turning = road !== null && (x.traps.brakingSince !== null || !!x.traps.spill)
-    const frontSince = near.ahead === null ? (x.frontSince ?? r.t) : null
+    // Out in the passing line, the front is ahead of the whole pack, not just of that line.
+    const seen = file && x.wide ? around(r.racers, x, lap, true) : near
+    const frontSince = seen.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd } = x
     let want = effort,
       follow = false
-    const dropping = () => !!file && !isDog && move.kind === 'swap' && near.ahead === null
+    const dropping = () =>
+      !!file && !isDog && move.kind === 'swap' && (x.wide || near.ahead === null)
     if (x.profile) {
-      const seen: View = {
+      const flat: View = {
         t: r.t,
         meters: x.meters,
         left: r.raceMeters - x.meters,
         raceMeters: r.raceMeters,
         legs: x.legs,
         tired: x.tired,
-        gapAhead: near.ahead ? near.gap : null,
-        speedAhead: near.ahead?.speed ?? 0,
-        gapBehind: near.behind ? near.gapBehind : null,
+        gapAhead: seen.ahead ? seen.gap : null,
+        speedAhead: seen.ahead?.speed ?? 0,
+        gapBehind: seen.behind ? seen.gapBehind : null,
         frontSeconds: frontSince === null ? 0 : r.t - frontSince,
         speed: x.speed,
         lastAttackEnd,
       }
-      const view = road ? flatView(road, seen) : seen
+      const view = road ? flatView(road, flat) : flat
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
       const done =
-        (move.kind === 'chase' && near.gap < drafting.wheel + 1.5) ||
+        (move.kind === 'chase' && seen.gap < drafting.wheel + 1.5) ||
         (move.kind === 'swap' &&
           near.gapBehind > drafting.wheel * 1.2 &&
           near.ahead !== null &&

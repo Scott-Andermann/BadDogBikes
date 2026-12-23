@@ -215,7 +215,7 @@ export function fileSteps(
       )
     /** Where a rider done pulling can get out of the way of those behind. */
     const dropTo = () => {
-      if (outsideOpen()) return outside
+      if (!holdsUp(outside) && outsideOpen()) return outside
       return !holdsUp(-own) && canEnter(-own) ? -own : null
     }
     /** Whether the wheel ahead in the passing line is dropping back rather than going by. */
@@ -231,8 +231,9 @@ export function fileSteps(
     return {
       canDrop: () =>
         aside ||
+        outsideFile(current) ||
         !holdsUp(current) ||
-        (!outsideFile(current) && !joining && current !== 0 && dropTo() !== null),
+        (!joining && current !== 0 && dropTo() !== null),
       aside: (file) => aside && file === edge,
       canRejoin(speed) {
         const meters = at(rider) + speed * dt
@@ -272,8 +273,12 @@ export function fileSteps(
               outpaces(other)
             )
           })
-          const staying = overtaking || (dropping && holdsUp(own))
-          return (returning(rider) || !staying) && canEnter(own) ? own : current
+          // One dropping back lets the others by, unless it is in someone's way out here too.
+          const staying = overtaking || (dropping && holdsUp(own) && !holdsUp(current))
+          if ((returning(rider) || !staying) && canEnter(own)) return own
+          // Stuck behind someone slower: either file will do, if it has the room to ride on.
+          if (passing) for (const file of [own, -own]) if (canEnter(file, roomAhead)) return file
+          return current
         }
         if (dropping && holdsUp(own)) return dropTo() ?? current
         if (passing) {
