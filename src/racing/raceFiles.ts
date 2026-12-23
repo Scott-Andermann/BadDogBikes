@@ -6,12 +6,16 @@ export const twoFileWidth = 6
 const passingWidth = 9
 export const fileOffset = 1.1
 const outsideOffset = 3.3
+/** Where a stopped rider pulls over, past the passing line if the road is that wide. */
+const roadsideOffset = 4.8
 /** A merge starts this far out, or this many seconds out at speed, so there is road to open the gaps. */
 const mergeLookahead = 60
 const mergeSeconds = 5
 /** Spare road each waiting rider leaves, and how hard riders brake for slower ones they can see coming. */
 const queueMargin = 1
 const easyBraking = 3
+/** Road two riders side by side on the grid need to get into one file. */
+export const mergeRoom = 2 * drafting.wheel
 const roomAhead = 2 * drafting.wheel
 const clearance = drafting.wheel - 1e-6
 /** A rider alongside at a merge slows to this share of the other's speed to open a gap, or less if road is short. */
@@ -82,7 +86,7 @@ function roadside(layout: RouteLayout | undefined, meters: number, width: number
   const widths = (layout?.widthSections ?? [])
     .filter((x) => here >= x.fromMeters - narrowingAhead && here < x.toMeters)
     .map((x) => x.widthMeters)
-  return Math.min(outsideOffset, Math.min(width, ...widths) / 2 - bikeRoom)
+  return Math.min(roadsideOffset, Math.min(width, ...widths) / 2 - bikeRoom)
 }
 
 export type FileStep = {
@@ -216,13 +220,18 @@ export function fileSteps(
           return canEnter(-own) ? -own : 0
         }
         if (outsideFile(current)) {
-          const nearbyAhead = neighbors.some(
-            (other) =>
-              !outsideFile(fileOf(nextOf(other))) &&
-              at(other) >= at(rider) - drafting.wheel &&
-              at(other) < at(rider) + roomAhead,
-          )
-          return (returning(rider) || !nearbyAhead) && canEnter(own) ? own : current
+          // Only someone in this rider's own file, still being overtaken, is a reason to stay out:
+          // the file is as good a place as the passing line to ride by the other one.
+          const overtaking = neighbors.some((other) => {
+            const gap = at(other) - at(rider)
+            return (
+              gap >= -drafting.wheel &&
+              gap < roomAhead &&
+              inTheWay(own, own, nextOf(other)) &&
+              outpaces(other)
+            )
+          })
+          return (returning(rider) || !overtaking) && canEnter(own) ? own : current
         }
         if (passing) {
           if (canEnter(-own, roomAhead)) return -own

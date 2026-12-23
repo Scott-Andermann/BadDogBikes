@@ -19,6 +19,7 @@ import {
   fileEnd,
   fileOffset,
   fileSteps,
+  mergeRoom,
   outsideFile,
   cross,
   sharesFile,
@@ -155,7 +156,8 @@ export const createRouteRace = (
 ): RaceState => {
   const race = createRace(rideMeters({ layout, laps }), seed, traits, fieldSize, widthMeters)
   const back = race.racers.at(-1)!.meters
-  const restrictedGrid = race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= 0
+  const restrictedGrid =
+    race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= mergeRoom
   return {
     ...race,
     ...(restrictedGrid && {

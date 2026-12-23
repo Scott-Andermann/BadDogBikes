@@ -492,3 +492,37 @@ test('a Dog that stopped rolls back into the pack when it pedals again', () => {
   expect(race.racers[0]!.meters).toBeLessThan(210)
   expect(race.racers[0]!.lateral).toBe(0)
 })
+
+test.each([0.5, 3, 5, 8, 15])(
+  'the grid gets away when the road narrows %d m past the line',
+  (from) => {
+    const layout = {
+      ...routeById('route-crit')!,
+      loop: false,
+      traps: [],
+      widthSections: [{ fromMeters: from, toMeters: 80, widthMeters: 4 }],
+    }
+    for (const size of [4, 10]) {
+      let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7, false, {}, size)
+      for (let i = 0; i < 400; i++) race = stepRace(race, 0.1, 1)
+      expect(Math.min(...race.racers.map((x) => x.meters))).toBeGreaterThan(80)
+    }
+  },
+)
+
+test('a rider in the passing line takes an open place in its own file beside the other one', () => {
+  const pack = blockedPack(12)
+  let race: typeof pack = {
+    ...pack,
+    t: 10,
+    // Its own file is clear. The rider level with it is in the far one, at the same pace.
+    racers: pack.racers.map((x, i) => ({
+      ...x,
+      meters: [100, 102, 60, 40][i]!,
+      lateral: [3.3, -1.1, 1.1, -1.1][i]!,
+      wide: i === 0,
+    })),
+  }
+  for (let i = 0; i < 15; i++) race = stepRace(race, 0.1, 0.8)
+  expect(Math.abs(race.racers[0]!.lateral!)).toBe(1.1)
+})
