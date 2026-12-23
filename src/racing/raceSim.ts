@@ -70,6 +70,7 @@ export type Racer = {
   lateral?: number
   /** The file the rider is moving to; unset until the first step. */
   file?: number
+  /** Pulled over at the roadside after stopping, out of everyone's way. */
   aside?: boolean
   legs: number
   tired: boolean
@@ -119,6 +120,8 @@ export const raceTuning = {
   passMargin: 1.012,
   /** Below this speed (m/s), an unpowered Dog is too slow for rivals to follow. */
   stoppedSpeed: 1,
+  /** Seconds after the start before a Dog that is barely moving pulls over. */
+  startGrace: 2,
   /** Seconds between an NPC's decisions: between `thinkLeast` and `thinkMost`. */
   thinkLeast: 1,
   thinkMost: 3,
@@ -331,7 +334,7 @@ function around(racers: Racer[], self: Racer, lap?: number): Around {
   const secondWheel =
     ahead &&
     racers.some((x) => {
-      if (x === ahead || x === self || x.wide || x.traps.spill) return false
+      if (x === ahead || x === self || x.wide || x.traps.spill || x.aside) return false
       if (!sharesFile(self, x)) return false
       const gap = roadGap(ahead.meters, x.meters, lap)
       return gap > 0 && gap < drafting.wheel * 1.6
@@ -341,6 +344,17 @@ function around(racers: Racer[], self: Racer, lap?: number): Around {
 
 function stoppedDog(ahead: Racer | null): boolean {
   return ahead?.style === null && ahead.effort <= 0 && ahead.speed < raceTuning.stoppedSpeed
+}
+
+/** Whether the Dog is barely moving on its own watts, rather than held up by the pack. */
+function stalled(r: RaceState, x: Racer, effort: number): boolean {
+  if (x.style !== null || r.t < raceTuning.startGrace || x.speed >= raceTuning.stoppedSpeed)
+    return false
+  if (effort <= 0) return true
+  const pace = r.road
+    ? steadySpeed(r.road, effort, routeSlope(r.road.layout, x.meters), x.traits.drag)
+    : speedAt(effort, x.traits.drag)
+  return pace < raceTuning.stoppedSpeed
 }
 
 type RoadStep = {
@@ -485,7 +499,7 @@ function stepOnRoad({
     ...(line !== undefined && {
       file: line,
       lateral: cross(x.lateral!, line, dt),
-      aside: file!.aside,
+      aside: file!.aside(line),
     }),
   }
 }
@@ -672,7 +686,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       ...(line !== undefined && {
         file: line,
         lateral: cross(x.lateral!, line, dt),
-        aside: file!.aside,
+        aside: file!.aside(line),
       }),
       ...rivalLegs(x, used, dt),
       move,
@@ -697,8 +711,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
             return x.speed * 3.6 > trap.targetKmh ? brakePoint(rider, trap) : Infinity
           },
           lap,
-          // Judged on this step's pedaling, so a Dog pushing off from rest is not one.
-          (x) => effort <= 0 && stoppedDog(x),
+          (x) => stalled(r, x, effort),
         )(ride)
       : r.racers.map((x) => ride(x))
 

@@ -450,16 +450,41 @@ test('a crowded Crit changes files gradually, without sudden speed losses or ove
   }
 })
 
-test('rivals get past a Dog that stops pedaling in a Speed Trap zone, and it can rejoin', () => {
+// Inside a Speed Trap zone, just past its exit with the pack still in single file, and on open road.
+test.each([
+  [100, 10],
+  [185, 10],
+  [205, 10],
+  [700, 4],
+  [700, 10],
+])('nobody waits behind a Dog that stops pedaling at %i m, with %i riders', (stopAt, size) => {
+  const layout = routeById('route-crit')!
+  for (const seed of [0, 3, 7]) {
+    let race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, seed, false, {}, size)
+    while (race.racers[0]!.meters < stopAt) {
+      const { brakingSince, slowed } = race.racers[0]!.traps
+      race = stepRace(race, 0.1, brakingSince !== null && !slowed ? 0 : 1)
+    }
+    const waited = race.racers.map(() => 0)
+    for (let i = 0; i < 4000; i++) {
+      race = stepRace(race, 0.1, 0)
+      race.racers.forEach((x, k) => {
+        if (k > 0 && x.finishedAt === null && !x.traps.spill && x.speed < 0.5) waited[k]! += 0.1
+      })
+    }
+    expect(Math.max(...waited)).toBeLessThan(3)
+  }
+})
+
+test('a Dog that stopped rolls back into the pack when it pedals again', () => {
   const layout = routeById('route-crit')!
   let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7, false, {}, 10)
   while (race.racers[0]!.meters < 100) race = stepRace(race, 0.1, 1)
   for (let i = 0; i < 1500; i++) race = stepRace(race, 0.1, 0)
-  const [dog, ...rivals] = race.racers
-  expect(rivals.every((x) => x.meters > dog!.meters + 100)).toBe(true)
-
-  const stoppedAt = dog!.meters
-  for (let i = 0; i < 100; i++) race = stepRace(race, 0.1, 1)
-  expect(race.racers[0]!.meters).toBeGreaterThan(stoppedAt + 20)
-  expect(race.racers[0]!.aside).toBeFalsy()
+  const stoppedAt = race.racers[0]!.meters
+  expect(Math.abs(race.racers[0]!.lateral!)).toBeGreaterThan(2)
+  for (let i = 0; i < 20; i++) race = stepRace(race, 0.1, 1)
+  expect(race.racers[0]!.meters).toBeGreaterThan(stoppedAt + 1)
+  expect(race.racers[0]!.meters).toBeLessThan(210)
+  expect(race.racers[0]!.lateral).toBe(0)
 })
