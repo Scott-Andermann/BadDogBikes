@@ -135,7 +135,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     render((n) => n + 1)
   }
   const changeDifficulty = (by: 1 | -1) => {
-    if (paused.current) return
+    if (paused.current || startRef.current.phase !== 'race') return
     const before = raceRef.current!
     const next = setDifficulty(before, before.difficulty + by)
     if (next === before) return
@@ -313,7 +313,9 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     <View style={{ flex: 1 }}>
       <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
 
-      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} pauseKey="Esc" />
+      {/* In the top row, which has the room: anything added lower down pushes something else over on a short screen. */}
+      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} pauseKey="Esc"
+        extra={racing && !over && !paused.current && <DifficultyControl value={race.difficulty} locked={race.levelLocked} onStep={changeDifficulty} />} />
 
       {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ marginTop: covered ? belowCard - 72 : 0, backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
@@ -360,10 +362,6 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
               {card(a.id).name}{a.target ? ` on ${race.racers.find((x) => x.id === a.target)?.name}` : ''} · {Math.ceil(a.until - race.t)} s
             </Banner>
           ))}
-          {/* In the column, so it never sits over the minimap, the speaker button or the leaderboard. */}
-          {!over && <View style={{ alignSelf: 'flex-start' }}>
-            <DifficultyControl value={race.difficulty} locked={race.levelLocked} onStep={changeDifficulty} />
-          </View>}
           {race.hand.length > 0 && (
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               {race.hand.map((id, i) => (
