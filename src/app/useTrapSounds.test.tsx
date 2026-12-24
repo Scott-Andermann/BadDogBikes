@@ -13,9 +13,11 @@ const { createRoot } = require('react-dom/client') as { createRoot: (container: 
 
 const mockPlayed: number[] = []
 const mockRemoved = jest.fn()
+const mockKeptOpen: boolean[] = []
 jest.mock('expo-audio', () => ({
   setAudioModeAsync: () => Promise.resolve(),
-  createAudioPlayer: () => {
+  createAudioPlayer: (_: number, options: { keepAudioSessionActive: boolean }) => {
+    mockKeptOpen.push(options.keepAudioSessionActive)
     const player = { volume: 1, seekTo: () => Promise.resolve(), play: () => { mockPlayed.push(player.volume) }, remove: mockRemoved }
     return player
   },
@@ -92,5 +94,18 @@ describe('Speed Trap sounds on a ride screen', () => {
     mockSilentMode.mockResolvedValue(false)
     await act(async () => { jest.advanceTimersByTime(3000) })
     expect(await heardAt(1)).toEqual([0.7])
+  })
+
+  it('shares the microphone once voice commands are turned on mid-Race, and still plays', async () => {
+    await heardAt(0)
+    await show({ paused: true })
+    await show({ listening: true })
+    await show({ paused: false })
+    mockKeptOpen.length = 0
+    await heardAt(1)
+    await act(async () => { jest.advanceTimersByTime(1000) })
+    expect(await heardAt(2)).toEqual([0.7])
+    expect(mockKeptOpen.length).toBeGreaterThan(0)
+    expect(mockKeptOpen).not.toContain(false)
   })
 })

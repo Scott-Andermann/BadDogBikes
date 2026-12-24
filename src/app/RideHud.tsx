@@ -11,8 +11,8 @@ export type Cell = { label: string; value: string; tint: string; icon?: number }
 /** Names the key for a control, after its label. A phone has no keyboard, so it shows nothing there. */
 export const webKey = (key: string) => (Platform.OS === 'web' ? ` · ${key}` : '')
 
-/** The one data row on top of the race, with quit and optional pause buttons and an optional progress bar under it. */
-export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfeit)', pauseLabel = 'Pause Ride', pauseKey, extra, children }: { cells: Cell[]; onQuit: () => void; onPause?: () => void; quitLabel?: string; pauseLabel?: string; pauseKey?: string; /** A control of the screen's own, before pause and quit. */ extra?: ReactNode; children?: ReactNode }) {
+/** The one data row on top of the race, with optional quit and pause buttons and an optional progress bar under it. */
+export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfeit)', pauseLabel = 'Pause Ride', pauseKey, children }: { cells: Cell[]; onQuit?: () => void; onPause?: () => void; quitLabel?: string; pauseLabel?: string; pauseKey?: string; children?: ReactNode }) {
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: glass }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.xs }}>
@@ -25,7 +25,6 @@ export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfei
             <Text numberOfLines={1} style={{ color: cell.tint, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{cell.value}</Text>
           </View>
         ))}
-        {extra}
         {onPause && (
           <Pressable accessibilityRole="button" accessibilityLabel={pauseLabel} onPress={onPause} style={{ width: 40, height: 48, gap: 2, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ flexDirection: 'row', gap: 5 }}>
@@ -35,9 +34,11 @@ export function DataRow({ cells, onQuit, onPause, quitLabel = 'Quit Ride (Forfei
             {Platform.OS === 'web' && pauseKey && <Text style={{ color: color.secondary, fontSize: 11, fontWeight: '600' }}>{pauseKey}</Text>}
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel={quitLabel} onPress={onQuit} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
-        </Pressable>
+        {onQuit && (
+          <Pressable accessibilityRole="button" accessibilityLabel={quitLabel} onPress={onQuit} style={{ width: 40, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: color.secondary, fontSize: 18, fontWeight: '800' }}>✕</Text>
+          </Pressable>
+        )}
       </View>
       {children}
     </View>

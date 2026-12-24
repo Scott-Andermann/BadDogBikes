@@ -1,5 +1,5 @@
 import type { RouteLayout } from '../race/routes'
-import { createRouteRace, dogOf, trapRider } from '../racing/raceSim'
+import { createRouteRace, dogOf, trapRider, setBrakeOnEase } from '../racing/raceSim'
 import { startRoute, stepRoute, type RouteState } from './routeSim'
 import { holdChance } from './spill'
 import { trapSigns, wallUp } from './speedTraps'
@@ -130,6 +130,14 @@ describe('a trainer brake that waits for the rider to ease off', () => {
     expect(trapRider(race, dogOf(race))!.easeOff).toBe(true)
     const resting = { ...race, active: [{ id: 'autopilot' as const, until: 9 }] }
     expect(trapRider(resting, dogOf(resting))!.easeOff).toBe(false)
+  })
+
+  it('takes up the brake setting as it is changed during a Race', () => {
+    const race = createRouteRace(layout, 1, rider, 5, true, {}, undefined, false)
+    const waiting = setBrakeOnEase(race, true)
+    expect(trapRider(waiting, dogOf(waiting))!.easeOff).toBe(true)
+    const byItself = setBrakeOnEase(waiting, false)
+    expect(trapRider(byItself, dogOf(byItself))!.easeOff).toBe(false)
   })
 })
 

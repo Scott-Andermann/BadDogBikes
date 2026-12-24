@@ -22,11 +22,16 @@ export function useTrapSounds({ trapSounds, trapVolume }: TrapSoundSettings, pau
   const [active, setActive] = useState(AppState.currentState !== 'background')
   const open = trapSounds && !paused && active
 
+  // The player is made for the microphone or without it, so turning voice commands on or off makes a new one.
   useEffect(() => {
     const made = createTrapSoundPlayer(listening)
     player.current = made
+    return () => { made.stop(); player.current = null }
+  }, [listening])
+
+  useEffect(() => {
     const appState = AppState.addEventListener('change', (state) => setActive(state === 'active'))
-    return () => { appState.remove(); speaker.open(false); made.stop(); player.current = null }
+    return () => { appState.remove(); speaker.open(false) }
   }, [])
 
   useEffect(() => {

@@ -53,6 +53,8 @@ export function createTrainerRider(link: TrainerLink, ftp: number, nowMs: () => 
       sent = next
       link.setControl(next)
     },
+    /** A trainer that was disconnected on purpose has forgotten its target, and `steer` only sends changes. */
+    resend: () => link.setControl(sent),
     stop: unsubscribe,
   }
 }

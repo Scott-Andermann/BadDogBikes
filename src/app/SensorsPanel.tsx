@@ -1,28 +1,18 @@
-import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { BluetoothIssue } from '../ble/bluetooth-support'
 import type { Sensors } from '../ble/sensors'
-import type { TrainerTelemetry } from '../core/trainer-link'
 import { color, space } from '../design/theme'
 import { Button, H, P, Panel } from './ui'
-import { useSensors } from './useSensors'
+import { useLiveReadings, useSensors } from './useSensors'
 
-/** Finds, connects and shows the trainer and heart rate strap. */
-export function SensorsPanel({ sensors }: { sensors: Sensors }) {
+/**
+ * Finds, connects and shows the trainer and heart rate strap. A Race has no use for "Disconnect trainer": it could only
+ * stop until another is connected, which "Change" does.
+ */
+export function SensorsPanel({ sensors, inRace }: { sensors: Sensors; inRace?: boolean }) {
   const { connection, trainer, strap, devices, kind, busy, error, issue } = useSensors(sensors)
   const { link } = sensors
-  const [sample, setSample] = useState<TrainerTelemetry>()
-  const [hr, setHr] = useState<number>()
-
-  useEffect(() => {
-    if (!link) return
-    const unsubscribe = link.subscribeTelemetry(setSample)
-    const expiry = setInterval(() => {
-      setHr(link.getHeartRate())
-      setSample((latest) => (latest && Date.now() - latest.timestampMs <= 3000 ? latest : undefined))
-    }, 1000)
-    return () => { unsubscribe(); clearInterval(expiry) }
-  }, [link])
+  const { sample, heartRate } = useLiveReadings(link)
 
   const problem = issue && (
     <View accessibilityRole="alert" style={{ gap: space.xs }}>
@@ -54,10 +44,10 @@ export function SensorsPanel({ sensors }: { sensors: Sensors }) {
       <DeviceRow name={trainer?.name ?? 'Trainer'} note={trainerNote} on={connected}>
         <Button kind="secondary" style={action} disabled={busy} label={trainer ? 'Change' : 'Scan'} accessibilityLabel={trainer ? 'Change trainer' : 'Scan for trainers'} onPress={() => { void sensors.scan('trainer') }} />
       </DeviceRow>
-      {connected && <Button kind="secondary" label="Disconnect trainer" disabled={busy} onPress={() => { void sensors.disconnectTrainer() }} />}
+      {connected && !inRace && <Button kind="secondary" label="Disconnect trainer" disabled={busy} onPress={() => { void sensors.disconnectTrainer() }} />}
       {sensors.picker && <Button kind="secondary" label="My trainer isn't listed" disabled={busy} onPress={() => { void sensors.scan('trainer', { all: true }) }} />}
       {kind === 'trainer' && <>{scanning}{found}</>}
-      <DeviceRow name={strap?.name ?? 'Heart rate strap'} note={strap ? `${hr ?? '—'} bpm` : 'Not connected'} on={strap !== null}>
+      <DeviceRow name={strap?.name ?? 'Heart rate strap'} note={strap ? `${heartRate ?? '—'} bpm` : 'Not connected'} on={strap !== null}>
         {strap
           ? <Button kind="secondary" style={action} label="Disconnect" accessibilityLabel="Disconnect heart rate strap" disabled={busy} onPress={() => { void sensors.disconnectStrap() }} />
           : <Button kind="secondary" style={action} label="Scan" accessibilityLabel="Scan for heart rate straps" disabled={busy} onPress={() => { void sensors.scan('heartRate') }} />}

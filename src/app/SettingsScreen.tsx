@@ -1,16 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import type { Sensors } from '../ble/sensors'
 import { color, space, touch } from '../design/theme'
 import { tuning } from '../progression/tuning'
-import { enableVoice } from '../voice/useVoiceCards'
-import type { LapTimeDisplay } from './lapTimeBanner'
 import { BackupPanel } from './BackupPanel'
-import { ftpNote, riderKgRange, type BrakeSettings, type Profile, type TrapSoundSettings } from './profile'
+import { ftpNote, riderKgRange, type Profile } from './profile'
 import type { Rider } from './RideScreen'
 import { SensorsPanel } from './SensorsPanel'
-import { VolumeSlider } from './TrapSoundControls'
-import { createTrapSoundPlayer } from './trapSoundPlayer'
+import { RaceSettings, type RaceSettingsValues } from './RaceSettings'
 import { Button, H, P, Panel, ScreenHeader, s, Step, Toggle } from './ui'
 
 /** How a ride without a trainer behaves. Kept until the app closes. */
@@ -19,22 +16,13 @@ export type DemoAction = 'nextDay' | 'skipDays' | 'addRep' | 'reset'
 
 const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
 
-const lapTimeOptions = [
-  { value: 'all', label: 'Every lap' },
-  { value: 'personalBest', label: 'Personal bests only' },
-  { value: 'off', label: 'Off' },
-] as const
-
 type Props = {
   profile: Profile
   sensors: Sensors
   demo: DemoOptions
   onBack: () => void
   onWeight: (kg: number) => void
-  onTrapSounds: (change: Partial<TrapSoundSettings>) => void
-  onBraking: (change: Partial<BrakeSettings>) => void
-  onVoice: (on: boolean) => void
-  onLapTimeDisplay: (mode: LapTimeDisplay) => void
+  onRaceSettings: (change: Partial<RaceSettingsValues>) => void
   onEditFtp: () => void
   onChainGoal: (goal: number) => void
   onDemo: (change: Partial<DemoOptions>) => void
@@ -45,21 +33,10 @@ type Props = {
   onRestored: (profile: Profile) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTrapSounds, onBraking, onVoice, onLapTimeDisplay, onEditFtp, onChainGoal, onDemo, onDemoAction, settled, onRestored }: Props) {
-  const [voiceNote, setVoiceNote] = useState<string | null>(null)
+export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onRaceSettings, onEditFtp, onChainGoal, onDemo, onDemoAction, settled, onRestored }: Props) {
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
   const goal = profile.chainGoal
-  const [player] = useState(createTrapSoundPlayer)
-  useEffect(() => player.stop, [])
-
-  const toggleVoice = async () => {
-    if (profile.voiceCards) { onVoice(false); return }
-    const works = await enableVoice()
-    if (works) onVoice(true)
-    setVoiceNote(works ? null : 'Voice isn’t available here. Tap your cards instead.')
-  }
-
   return (
     <View style={{ flex: 1, backgroundColor: color.background }}>
       <ScreenHeader title="Settings" onBack={onBack} />
@@ -97,39 +74,7 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onTra
           <P dim>Meet it Monday to Sunday to keep your Chain. The week a Chain starts is free, and a higher goal counts from next week.</P>
         </Panel>
 
-        <Panel>
-          <Toggle label="Speed Trap sounds" on={profile.trapSounds} onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })}
-            note="Hear a Speed Trap coming, and whether you cleared it. They mix with your music and stay quiet in Silent Mode." />
-          {profile.trapSounds && <VolumeSlider value={profile.trapVolume} onDone={(trapVolume) => { onTrapSounds({ trapVolume }); void player.play('upcoming', trapVolume) }} />}
-        </Panel>
-
-        <Panel>
-          <Toggle label="Braking prompts" on={profile.brakePrompts} onPress={() => onBraking({ brakePrompts: !profile.brakePrompts })}
-            note="Show a countdown and “stop pedaling” before a Speed Trap. The road turns red from the same point." />
-          <Toggle label="Brake only when I ease off" on={profile.brakeOnEase} onPress={() => onBraking({ brakeOnEase: !profile.brakeOnEase })}
-            note="On a trainer: the brake waits until you drop below half your FTP. When off, it comes on by itself where the road turns red." />
-        </Panel>
-
-        <Panel>
-          <Toggle label="Voice commands" on={profile.voiceCards} onPress={() => { void toggleVoice() }}
-            note={voiceNote ?? `In a Race, say “play” and the card’s name. ${Platform.OS === 'web' ? 'Your browser may send audio to its maker.' : 'Audio stays on your phone.'}`} />
-        </Panel>
-
-        <Panel>
-          <H size="sub">Race lap-time banner</H>
-          <View style={wrap} accessibilityRole="radiogroup" accessibilityLabel="Race lap-time banner">
-            {lapTimeOptions.map(({ value, label }) => {
-              const checked = profile.lapTimeDisplay === value
-              return (
-                <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked }}
-                  onPress={() => onLapTimeDisplay(value)}
-                  style={[s.button, { paddingHorizontal: space.sm, borderWidth: 1.5, borderColor: checked ? color.primary : color.outline, backgroundColor: color.raised }]}>
-                  <P>{checked ? '✓ ' : ''}{label}</P>
-                </Pressable>
-              )
-            })}
-          </View>
-        </Panel>
+        <RaceSettings profile={profile} onChange={onRaceSettings} />
 
         {Platform.OS === 'web' && <BackupPanel profile={profile} settled={settled} onRestored={onRestored} />}
 

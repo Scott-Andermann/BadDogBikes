@@ -105,4 +105,15 @@ describe('racing on a trainer', () => {
     rider.steer(false, 0.13, 0.1)
     expect(controls.at(-1)).toEqual({ kind: 'slope', slope: 0.13 })
   })
+
+  it('sends the slope again on request, as a changed trainer has never heard it', () => {
+    const { rider, controls } = setup()
+    rider.steer(false, 0.04)
+    rider.steer(false, 0.04)
+    rider.resend()
+    expect(controls.slice(1)).toEqual([
+      { kind: 'slope', slope: 0.04 },
+      { kind: 'slope', slope: 0.04 },
+    ])
+  })
 })
