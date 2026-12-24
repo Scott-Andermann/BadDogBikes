@@ -14,7 +14,7 @@ import type { RaceTrackId } from '../race/protocol'
 import { raceLab } from '../race/raceMeter'
 
 export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number; cardsEnabled: boolean; fieldSize: number; /** Fixed in the test mode, to ride the same Race again. */ seed?: number }
-export type RaceChoice = RacePick & { voice: boolean; clock: 1 | 3; onTrainer: boolean }
+export type RaceChoice = RacePick & { clock: 1 | 3; onTrainer: boolean }
 
 /** Picks a course, a number of laps and a warm-up. A Race is never set by time. */
 export function RaceSetup({ rider, difficulty, onDifficulty, pick, onPick, onBack, onStart }: {

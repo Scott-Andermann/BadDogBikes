@@ -12,6 +12,7 @@ Verify iOS only. Android entries are outside the current scope. Track iOS as **p
 | [Speed Trap cues — card, sounds, mute](speed-trap-cues.md)  | #76      | planned          | unverified     | None                                            |
 | [Race field size — 4 to 10 riders](race-field-size.md)      | #78      | planned          | unverified     | None                                            |
 | [Two-wide drafting](race-files.md)                          | #105     | blocked          | unverified     | iOS device access and development build         |
+| [Race pause menu](race-pause-menu.md)                       | #119     | planned          | unverified     | None                                            |
 | **Onboarding — FTP entry and estimated FTP**                | #14      | planned          | planned        | #5, #12                                         |
 | **Trainer connection — scan, pair, reconnect**              | #8       | separate         | separate       | Physical FTMS trainer and phone, #4, #7, #16    |
 | **Ride setup — Level Type, duration, Depth**                | #7       | planned          | planned        | #3, #4, #5, #6                                  |

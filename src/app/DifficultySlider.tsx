@@ -1,9 +1,8 @@
 import { useRef } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { View } from 'react-native'
 import { color, radius, space } from '../design/theme'
 import { clampDifficulty, difficultyTuning } from '../racing/difficulty'
 import { P, Step } from './ui'
-import { webKey } from './RideHud'
 
 const { least, most } = difficultyTuning
 const levels = Array.from({ length: most - least + 1 }, (_, i) => least + i)
@@ -50,26 +49,6 @@ export function DifficultySlider({ value, onChange }: { value: number; onChange:
         </View>
       </View>
       <Step label="Harder" glyph="+" disabled={value >= most} onPress={() => pick(value + 1)} />
-    </View>
-  )
-}
-
-/** The level during a Race, small enough for the top row of the Race screen. Locked near the finish. */
-export function DifficultyControl({ value, locked, onStep }: { value: number; locked: boolean; onStep: (by: 1 | -1) => void }) {
-  const button = (by: 1 | -1, label: string, glyph: string, disabled: boolean) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={() => onStep(by)}
-      style={({ pressed }) => ({ width: 36, height: 48, borderRadius: radius.control, backgroundColor: pressed ? color.raised : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.3 : 1 })}>
-      <Text style={{ color: color.text, fontSize: 24, fontWeight: '700' }}>{glyph}</Text>
-    </Pressable>
-  )
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: space.xs }}>
-      {button(-1, `Easier${webKey('[')}`, '−', locked || value <= least)}
-      <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Difficulty ${value}${locked ? ', locked' : ''}`} style={{ alignItems: 'center', minWidth: 52 }}>
-        <Text style={{ color: color.secondary, fontSize: 11, fontWeight: '600' }}>{locked ? 'Locked' : 'Difficulty'}</Text>
-        <Text style={{ color: color.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</Text>
-      </View>
-      {button(1, `Harder${webKey(']')}`, '+', locked || value >= most)}
     </View>
   )
 }

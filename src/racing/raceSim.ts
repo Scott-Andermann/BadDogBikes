@@ -269,6 +269,11 @@ export function createRace(
   }
 }
 
+/** Changes whether the brake for a Speed Trap waits for the rider to ease off, from now on. */
+export function setBrakeOnEase(r: RaceState, easeOff: boolean): RaceState {
+  return r.road && r.road.easeOff !== easeOff ? { ...r, road: { ...r.road, easeOff } } : r
+}
+
 /** Changes how strong the NPCs are, from now on. Refused near the finish and after it. */
 export function setDifficulty(r: RaceState, level: number): RaceState {
   if (!Number.isFinite(level) || r.levelLocked || raceOver(r)) return r

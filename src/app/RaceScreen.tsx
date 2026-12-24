@@ -15,7 +15,7 @@ import { freshRider, rideDemo } from '../racing/demoRider'
 import { callout, clock, lapClock, leaderboard, ordinal } from '../racing/raceDisplay'
 import { createLapTimer } from '../racing/lapTimer'
 import { createRaceGaps } from '../racing/raceGaps'
-import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, setDifficulty, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
+import { activeCard, createRace, createRouteRace, dogOf, placeOf, playCard, raceOver, setBrakeOnEase, setDifficulty, settleRace, standings, stepRace, trapRider, type RaceState } from '../racing/raceSim'
 import { darkness, endWarmup, startOf, stepStart, warmupFor } from '../racing/raceStart'
 import { rankForRep } from '../progression/club'
 import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
@@ -23,24 +23,25 @@ import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeSlope } from '../route/slope'
 import { trapSigns, wallUp } from '../route/speedTraps'
-import type { PairedTrainer } from '../ble/sensors'
+import type { PairedTrainer, Sensors } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
 import { visibleLapTime } from './lapTimeBanner'
 import { recordsFromRides } from './recordsHall'
 import { loadRides } from './rideHistory'
-import type { Profile, RaceResult, TrapSoundSettings } from './profile'
+import { PauseMenu } from './PauseMenu'
+import type { Profile, RaceResult } from './profile'
+import type { RaceSettingsValues } from './RaceSettings'
 import type { RaceChoice } from './RaceSetup'
 import { raceCourse } from './raceCourse'
 import { Countdown } from './Countdown'
 import { driveRideClock } from './rideClock'
-import { Banner, Chip, DataRow, glass, Pad, Sheet, type Cell, webKey } from './RideHud'
+import { Banner, Chip, DataRow, glass, Pad, type Cell, webKey } from './RideHud'
 import { raceResult } from './rideResults'
 import { trapCard } from './trapCard'
 import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
-import { DifficultyControl } from './DifficultySlider'
 import { SpeakerButton } from './TrapSoundControls'
 import { useTrapSounds } from './useTrapSounds'
-import { Bar, Button, H, P } from './ui'
+import { Bar, Button } from './ui'
 
 const tick = 0.1
 /** How long the finish stays on screen before the summary. */
@@ -49,7 +50,7 @@ const finishSeconds = raceLab ? 600 : 6
 const goSeconds = 1.2
 
 /** `trainer` is null on the demo's pads. */
-export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapSounds, onDifficulty, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; pendingRideSaves: Promise<void>; onTrapSounds: (change: Partial<TrapSoundSettings>) => void; onDifficulty: (level: number) => void; onFinish: (r: RaceResult) => void }) {
+export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves, onSettings, onFinish }: { profile: Profile; choice: RaceChoice; trainer: PairedTrainer | null; sensors: Sensors; pendingRideSaves: Promise<void>; onSettings: (change: Partial<RaceSettingsValues & Pick<Profile, 'raceDifficulty'>>) => void; onFinish: (r: RaceResult) => void }) {
   useKeepAwake()
   const course = raceCourse(choice.track)
   const raceRef = useRef<ReturnType<typeof createRace> | null>(null)
@@ -93,8 +94,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const report = useRef(onFinish)
   report.current = onFinish
   // The key handler is set up once, and saving must build on the latest Profile.
-  const saveDifficulty = useRef(onDifficulty)
-  saveDifficulty.current = onDifficulty
+  const save = useRef(onSettings)
+  save.current = onSettings
   const done = useRef(false)
   const sinceFinish = useRef(0)
   const legs = useRef<TrainerRider | null>(null)
@@ -102,8 +103,10 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
   const virtualDistance = useRef(0)
   const paused = useRef(false)
+  /** The pause menu is asking whether to quit. */
+  const confirmingQuit = useRef(false)
   const [meter] = useState(() => (raceLab ? createRaceMeter() : null))
-  const hearTraps = useTrapSounds(profile, paused.current, choice.voice && choice.cardsEnabled)
+  const hearTraps = useTrapSounds(profile, paused.current, profile.voiceCards && choice.cardsEnabled)
   const [, render] = useState(0)
   const host = useRaceHost()
   // A real trainer only ever rides in real time.
@@ -126,6 +129,8 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
   const resume = () => {
     if (trainer && trainer.link.getConnectionState() !== 'connected') return
     paused.current = false
+    confirmingQuit.current = false
+    legs.current?.resend()
     recorder.current?.resume()
     render((n) => n + 1)
   }
@@ -134,16 +139,23 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     raceRef.current = playCard(raceRef.current!, id)
     render((n) => n + 1)
   }
-  const changeDifficulty = (by: 1 | -1) => {
-    if (paused.current || startRef.current.phase !== 'race') return
-    const before = raceRef.current!
-    const next = setDifficulty(before, before.difficulty + by)
-    if (next === before) return
-    raceRef.current = next
-    saveDifficulty.current(next.difficulty)
+  const confirmQuit = (confirming: boolean) => {
+    confirmingQuit.current = confirming
     render((n) => n + 1)
   }
-  const voice = useVoiceCards(race.cardsEnabled && choice.voice && racing && !paused.current && !raceOver(race), race.hand, play)
+  // Only from the pause menu, so it works before the start too: nothing has been raced yet.
+  const changeDifficulty = (level: number) => {
+    const before = raceRef.current!
+    const next = setDifficulty(before, level)
+    if (next === before) return
+    raceRef.current = next
+    save.current({ raceDifficulty: next.difficulty })
+    render((n) => n + 1)
+  }
+  useEffect(() => {
+    raceRef.current = setBrakeOnEase(raceRef.current!, profile.brakeOnEase)
+  }, [profile.brakeOnEase])
+  const voice = useVoiceCards(race.cardsEnabled && profile.voiceCards && racing && !paused.current && !raceOver(race), race.hand, play)
 
   const finish = () => {
     if (done.current) return
@@ -266,13 +278,17 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
     const key = (on: boolean) => (e: KeyboardEvent) => {
       if (e.code === 'Space') e.preventDefault()
       if (e.repeat) return
-      if (on && e.code === 'Escape') { if (paused.current) resume(); else pause() }
+      if (on && e.code === 'Escape') {
+        if (confirmingQuit.current) confirmQuit(false)
+        else if (paused.current) resume()
+        else pause()
+      }
       if (!trainer && !(on && paused.current)) {
         if (e.code === 'Space') hold('pedal', on)
         if (e.code === 'KeyP') hold('push', on)
       }
-      if (on && e.code === 'BracketLeft') changeDifficulty(-1)
-      if (on && e.code === 'BracketRight') changeDifficulty(1)
+      const step = on && paused.current && !confirmingQuit.current ? [-1, 1][['BracketLeft', 'BracketRight'].indexOf(e.code)] : undefined
+      if (step) changeDifficulty(raceRef.current!.difficulty + step)
       const held = on ? raceRef.current!.hand[['Digit1', 'Digit2'].indexOf(e.code)] : undefined
       if (held) play(held)
     }
@@ -315,8 +331,7 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
       <RaceView style={{ flex: 1 }} strip={warmingUp ? { dog: solo.meters, rivals: [], boosted: false, window: 30 } : { dog: dog.meters, lateral: dog.lateral, lapMeters: !course.route || course.route.loop ? course.lapMeters : undefined, rivals: race.racers.slice(1).map((x) => ({ at: x.meters, lateral: x.lateral, tint: npcTint(x.profile!.id) })), boosted: race.active.length > 0, window: 30 }} />
 
       {/* In the top row, which has the room: anything added lower down pushes something else over on a short screen. */}
-      <DataRow cells={cells} quitLabel="Quit Race" pauseLabel="Pause Race" onQuit={finish} onPause={paused.current || over ? undefined : pause} pauseKey="Esc"
-        extra={racing && !over && !paused.current && <DifficultyControl value={race.difficulty} locked={race.levelLocked} onStep={changeDifficulty} />} />
+      <DataRow cells={cells} pauseLabel="Pause Race" onPause={paused.current || over ? undefined : pause} pauseKey="Esc" />
 
       {racing && <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ marginTop: covered ? belowCard - 72 : 0, backgroundColor: glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 2 }}>
@@ -340,18 +355,17 @@ export function RaceScreen({ profile, choice, trainer, pendingRideSaves, onTrapS
       {start.phase === 'countdown' && <Countdown key={Math.ceil(start.left - 1e-6)} value={Math.ceil(start.left - 1e-6)} still={reduceMotion} />}
       {racing && race.t < goSeconds * clockRate && <Countdown key="GO!" value="GO!" still={reduceMotion} />}
 
-      {course.route && <SpeakerButton on={profile.trapSounds} onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })} />}
+      {course.route && <SpeakerButton on={profile.trapSounds} onPress={() => onSettings({ trapSounds: !profile.trapSounds })} />}
 
       {paused.current ? (
-        <Sheet>
-          <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>
-          <P dim>{connected ? 'The Race waits for you.' : trainer?.link.getError() || 'Your Race is safe. Resume when the trainer is back.'}</P>
-          <Button label={`Resume${webKey('Esc')}`} disabled={!connected} onPress={resume} />
-          <Button kind="secondary" label="Quit Race" onPress={finish} />
-        </Sheet>
+        <PauseMenu settings={profile} onSettings={onSettings} sensors={sensors} onTrainer={trainer !== null} connected={connected} trainerError={trainer?.link.getError()}
+          cards={race.cardsEnabled} difficulty={race.difficulty} locked={race.levelLocked} onDifficulty={changeDifficulty}
+          confirmingQuit={confirmingQuit.current} onConfirmQuit={confirmQuit} onResume={resume} onQuit={finish} />
       ) : (
         <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
           {legs.current?.silent() && !over && <Banner tint={color.warning}>No data from your trainer. Your Dog has stopped.</Banner>}
+          {/* The measuring mode holds the finish screen for minutes. */}
+          {over && raceLab && <Button label="Continue to summary" onPress={finish} />}
           {start.phase === 'warmup' && <Button kind="secondary" label="Skip to the start" onPress={skipWarmup} style={{ backgroundColor: glass }} />}
           <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
             {lastLap !== undefined && <Banner tint={color.connected}>Lap {lapTimer.times.length} · {lapClock(lastLap)}</Banner>}

@@ -78,7 +78,7 @@ export default function App() {
   /** Without a trainer, a Race rides on the demo's pads. */
   const startRace = (pick: RacePick, trainer: PairedTrainer | null) => {
     const clock = !trainer && demo.fastRace && !raceCourse(pick.track).route ? 3 : 1 // Braking points need real time.
-    setScreen({ name: 'race', choice: { ...pick, voice: profile.voiceCards, clock, onTrainer: trainer !== null }, trainer, key: Date.now() })
+    setScreen({ name: 'race', choice: { ...pick, clock, onTrainer: trainer !== null }, trainer, key: Date.now() })
   }
   const raceAgain = (choice: RaceChoice) => {
     const trainer = sensors.trainer()
@@ -139,10 +139,7 @@ export default function App() {
             demo={demo}
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
-            onTrapSounds={(change) => update({ ...profile, ...change })}
-            onBraking={(change) => update({ ...profile, ...change })}
-            onVoice={(voiceCards) => update({ ...profile, voiceCards })}
-            onLapTimeDisplay={(lapTimeDisplay) => update({ ...profile, lapTimeDisplay })}
+            onRaceSettings={(change) => update({ ...profile, ...change })}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
             settled={() => pendingRideSaves.current}
@@ -217,8 +214,8 @@ export default function App() {
             choice={screen.choice}
             pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
-            onDifficulty={(raceDifficulty) => update({ ...profile, raceDifficulty })}
-            onTrapSounds={(change) => update({ ...profile, ...change })}
+            sensors={sensors}
+            onSettings={(change) => update({ ...profile, ...change })}
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
