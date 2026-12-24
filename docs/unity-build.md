@@ -130,6 +130,24 @@ Voice Cards use `expo-speech-recognition`, a native module, so they also need a 
 2. Run `eas build --platform ios --profile development`. For the first build, sign in to Apple Developer when prompted and choose the registered iPhone for the ad hoc provisioning profile. Register a new iPhone with `eas device:create` before building for it.
 3. Open the EAS install link on the registered iPhone. Enable Developer Mode if iOS prompts for it, then run `npx expo start --dev-client` and open the project in the installed app.
 
+### TestFlight preview build for iPhone
+
+The `preview` profile makes a standalone build: the app code and the race scene are inside it, so it needs no dev server. It has the same bundle ID as the development build, so installing one replaces the other. TestFlight builds expire after 90 days.
+
+Set up once:
+
+1. In App Store Connect, create the app for `com.baddogbikes.app` and an internal TestFlight group that includes you.
+2. Create a Team API key with the Admin role. Keep the `.p8` file outside the repo.
+3. Add the app's Apple ID number as `submit.preview.ios.ascAppId` in `eas.json`.
+4. Run `eas credentials --platform ios`, choose the `preview` profile and set up the App Store Connect API key for EAS Submit. EAS stores this key and uses it for uploads.
+
+For each build:
+
+1. Run `npm ci` and `npm run unity:ios`. EAS uploads `unity/builds/ios` from this checkout, so an old framework gives an old race scene.
+2. Set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`) in the shell.
+3. Run `eas build --platform ios --profile preview --auto-submit`. EAS keeps the build number and raises it each time.
+4. When Apple finishes processing the build, install it from the TestFlight app.
+
 ## Imported Routes
 
 From the repo root, check and import a GPX with elevation.
