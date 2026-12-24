@@ -32,3 +32,8 @@ Check 390 × 844 and 844 × 390: Resume and Quit Race show without scrolling, an
 1. Turn the trainer off: the menu says it is disconnected and Resume is disabled. Turn it on again and Resume works, with resistance.
 2. On a climb, pause, choose Change, pick the trainer again, resume. The climb's resistance returns.
 3. Power, cadence and heart rate stay visible in the menu. There is no "Disconnect trainer".
+4. On Sizzle with "Brake only when I ease off" off, pause before a Speed Trap, turn it on and resume, then keep pedaling into the red road: no brake comes until you ease off. Pause, turn it off and resume: the next trap brakes by itself. Restart the app: Settings shows the value you left.
+
+## Test mode
+
+In a build with the Race measuring mode on (`raceLab`), a finished Race shows "Continue to summary", and it opens the summary.
