@@ -66,11 +66,15 @@ export function RaceSetup({ rider, pick, onPick, onBack, onStart }: {
               }} onStep={(by) => setWarmup(Math.max(0, Math.min(raceStart.mostWarmupSeconds, pick.warmupSeconds + by * raceStart.warmupStepSeconds)))} />
           </View>
           <Toggle label="Race cards" note="Earn power-ups by riding above FTP." on={pick.cardsEnabled} onPress={() => onPick({ ...pick, cardsEnabled: !pick.cardsEnabled })} />
+          <View style={row}>
+            <Label>Riders</Label>
+            <Stepper value={String(pick.fieldSize)} label="Riders" inputMode="numeric" editable={false} onEdit={() => {}}
+              less="Fewer riders" more="More riders" least={pick.fieldSize <= raceTuning.leastField} most={pick.fieldSize >= raceTuning.mostField}
+              onStep={(by) => onPick({ ...pick, fieldSize: pick.fieldSize + by })} />
+          </View>
           {raceLab && (
             <View style={row}>
-              <Stepper value={String(pick.fieldSize)} label="Riders" inputMode="numeric" editable={false} onEdit={() => {}}
-                less="Fewer riders" more="More riders" least={pick.fieldSize <= raceTuning.leastField} most={pick.fieldSize >= raceTuning.mostField}
-                onStep={(by) => onPick({ ...pick, fieldSize: pick.fieldSize + by })} />
+              <Label>Seed</Label>
               <Stepper value={pick.seed === undefined ? 'Any' : `#${pick.seed}`} label="Seed" inputMode="numeric" editable={false} onEdit={() => {}}
                 less="Lower seed" more="Higher seed" least={pick.seed === undefined} most={false}
                 onStep={(by) => onPick({ ...pick, seed: ((pick.seed ?? 0) + by) || undefined })} />

@@ -20,7 +20,7 @@ Use the same phone, build, course and seed for both field sizes. Don't use a sim
    ```
 
    The test build uses the rider's own save. Races ridden in it earn Rep and appear in Ride history.
-2. In Race setup, pick the course, the number of riders and a seed. Those two extra controls only exist in test mode. Set the warm-up to 0:00 and turn off Low Power Mode.
+2. In Race setup, pick the course, the number of riders (4 to 10, for every build) and a seed. The seed control only exists in test mode. Set the warm-up to 0:00 and turn off Low Power Mode.
 3. Ride the whole Race. Try to stay in the pack, because riders out of sight cost less to draw.
 4. Write down the readout. It stays on screen after the finish until you quit the Race.
 5. Repeat at four and ten riders on Furnace District (a Region track) and on Crit (a Route with Speed Traps and scenery). Let the phone cool between runs.
