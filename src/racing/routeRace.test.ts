@@ -208,3 +208,42 @@ describe('an NPC coming out of a corner', () => {
     expect(out({ entered: 40 })).toBeCloseTo(tactics.cornerKick)
   })
 })
+
+describe('a line of riders braking for a slow corner', () => {
+  // Sizzle's first corner is 12 km/h. Ten riders in one file used to concertina almost to a stop behind it (#122).
+  it('keeps every NPC rolling', () => {
+    for (const seed of [31676, 31677]) {
+      let r = createRouteRace(sizzle, 3, { ftp: 270, riderKg: 75 }, seed, false, {}, 10)
+      // The Dog is taken out of the way.
+      r = { ...r, racers: r.racers.map((x, i) => (i ? x : { ...x, meters: -1e5 })) }
+      const crawling = r.racers.map(() => 0)
+      for (let i = 0; i < 1500; i++) {
+        r = stepRace(r, 0.1, 0)
+        r.racers.forEach((x, n) => {
+          if (!n) return
+          crawling[n] = x.speed < 1.5 ? crawling[n]! + 0.1 : 0
+          expect(crawling[n]).toBeLessThan(5)
+        })
+      }
+    }
+  }, 60_000)
+
+  it('still lets a rider who is too close drop back off the wheel', () => {
+    const r = createRouteRace(sizzle, 1, rider, 1, false, {}, 10)
+    const meters = sizzle.traps[0]!.cornerMeters - 20
+    const speed = sizzle.traps[0]!.targetKmh / 3.6
+    const [dog, rival, ...rest] = r.racers as [Racer, Racer, ...Racer[]]
+    // Both are braking, so the rider behind has no call to swing out and pass.
+    const braking = { ...dog.traps, brakingSince: 0 }
+    let s: RaceState = {
+      ...r,
+      racers: [
+        { ...dog, meters: meters + 1, speed, traps: braking },
+        { ...rival, meters, speed, traps: braking },
+        ...rest.map((x) => ({ ...x, meters: -1e5 })),
+      ],
+    }
+    for (let i = 0; i < 20; i++) s = stepRace(s, 0.1, 0.1)
+    expect(s.racers[0]!.meters - s.racers[1]!.meters).toBeGreaterThan(2)
+  })
+})

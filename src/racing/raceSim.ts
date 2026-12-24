@@ -130,6 +130,19 @@ export const raceTuning = {
   accelerate: 2.5,
   coast: 6,
   brake: 0.7,
+  /**
+   * On the brakes for a corner, a rider behind a wheel eases for it early, but the wheel alone never takes them under
+   * `floor` of the corner's speed. Without that, each rider in a long line brakes harder than the one ahead (#122).
+   */
+  cornerWheel: {
+    /** Meters before the brake point where this starts. */
+    from: 100,
+    floor: 0.55,
+    /** Speed shed for each meter inside a wheel, per second. `drafting` riding uses 0.6. */
+    gain: 1.2,
+    /** Seconds of closing speed that count against the gap. */
+    anticipate: 0.15,
+  },
   /** Passing needs a rider to be this much faster alone than the wheel ahead. */
   passMargin: 1.012,
   /** Below this speed (m/s), an unpowered Dog is too slow for rivals to follow. */
@@ -582,7 +595,14 @@ function stepOnRoad({
   let used = want
   let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
   if (!wide && !changedFiles && ahead && near.gap < drafting.wheel * 4) {
-    const onWheel = Math.max(0, ahead.speed + (near.gap - drafting.wheel) * 0.6)
+    // Only bigger fields make a line long enough to concertina, so four ride as they always have.
+    const corner =
+      r.racers.length > raceTuning.leastField &&
+      trap &&
+      trap.brakeMeters - x.meters < raceTuning.cornerWheel.from
+        ? trap.targetKmh / 3.6
+        : undefined
+    const onWheel = wheelSpeed(x.speed, ahead.speed, near.gap, corner)
     if (onWheel < free) {
       free =
         onWheel < x.speed
@@ -610,6 +630,14 @@ function stepOnRoad({
       aside: file!.aside(line),
     }),
   }
+}
+
+/** The speed that holds or regains the wheel ahead. `corner` is the target of the corner being braked for. */
+function wheelSpeed(own: number, ahead: number, gap: number, corner?: number) {
+  const { floor, gain, anticipate } = raceTuning.cornerWheel
+  if (corner === undefined) return Math.max(0, ahead + (gap - drafting.wheel) * 0.6)
+  const early = gap - Math.max(0, own - ahead) * anticipate
+  return Math.max(Math.min(ahead, corner * floor), ahead + (early - drafting.wheel) * gain)
 }
 
 /** Debit the power the rival actually used, including any savings from sitting in the draft. */
