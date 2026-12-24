@@ -138,6 +138,8 @@ export const raceTuning = {
   cornerWheel: {
     /** Meters before the brake point where this starts. */
     from: 100,
+    /** Never sooner than this many meters past the start, so the grid can spread out first. */
+    clear: 50,
     floor: 0.55,
     /** Speed shed for each meter inside a wheel, per second. `drafting` riding uses 0.6. */
     gain: 1.2,
@@ -605,6 +607,7 @@ function stepOnRoad({
     // Only bigger fields make a line long enough to concertina, so four ride as they always have.
     const corner =
       r.racers.length > raceTuning.leastField &&
+      x.meters > raceTuning.cornerWheel.clear &&
       trap &&
       trap.brakeMeters - x.meters < raceTuning.cornerWheel.from
         ? trap.targetKmh / 3.6

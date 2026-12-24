@@ -268,3 +268,17 @@ describe('a line of riders behind a Dog that slows to a crawl', () => {
     60_000,
   )
 })
+
+describe('a field leaving the grid', () => {
+  // Sizzle's first brake point is behind the line, so the corner is being braked for from the grid on.
+  it('does not ride into each other on the way to the first corner', () => {
+    let r = createRouteRace(sizzle, 1, { ftp: 270, riderKg: 75 }, 31686, false, {}, 10)
+    for (let i = 0; i < 200; i++) {
+      r = stepRace(r, 0.1, 0)
+      const line = r.racers.slice(1).filter((x) => !x.wide && !x.aside && !x.traps.spill)
+      for (const [n, x] of line.entries())
+        for (const o of line.slice(n + 1))
+          expect(Math.abs(x.meters - o.meters)).toBeGreaterThan(1.7)
+    }
+  }, 60_000)
+})
