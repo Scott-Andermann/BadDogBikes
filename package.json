@@ -4,12 +4,12 @@
   "version": "0.1.0",
   "main": "index.ts",
   "scripts": {
-    "start": "expo start",
+    "start": "APP_VARIANT=development expo start",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "race:sweep": "node tooling/race-sweep.js",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "APP_VARIANT=development expo run:android",
+    "ios": "APP_VARIANT=development expo run:ios",
     "unity:ios": "bash scripts/build-unity-ios.sh",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "format:check": "prettier --check ."

@@ -34,7 +34,7 @@ All journeys require the following before starting. See the journey matrix in [f
 | 3   | Development build installed on target device | Verify the build and install evidence below before opening the app. |
 | 4   | T3 `device_list` returns the target device   | `device_list` lists the simulator or emulator row                   |
 
-Read the selected platform’s app ID from the checkout’s `app.json`: `expo.ios.bundleIdentifier` for iOS or `expo.android.package` for Android. Record it and use that value in every device command that takes an app ID. A missing ID blocks the affected platform.
+Read the selected platform’s app ID from `APP_VARIANT=development npx expo config --json` in the checkout: `ios.bundleIdentifier` for iOS or `android.package` for Android. The development build’s ID differs from the one in `app.json`. Record it and use that value in every device command that takes an app ID. A missing ID blocks the affected platform.
 
 Use a clean checkout of the exact candidate revision. Before building and again after launch before recording a pass, capture `git rev-parse HEAD` and `git status --porcelain --untracked-files=all`. Require the expected SHA and empty status both times. Generate native projects from this revision when they are ignored by Git. If source changes or generated inputs from another revision could affect the result, record the blocker and repeat from clean sources. Preserve any existing edits. Keep matrix updates in the verification guide checkout or defer them until after checking the candidate.
 
