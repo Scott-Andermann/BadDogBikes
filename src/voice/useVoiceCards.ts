@@ -43,6 +43,11 @@ export function useVoiceCards(
   latest.current = { hand, onPlay }
   const wanted = on && hand.length > 0
 
+  // Turned off, or paused: the rider may fix what was wrong before it is wanted again.
+  useEffect(() => {
+    if (!on) setStatus('waiting')
+  }, [on])
+
   useEffect(() => {
     if (!wanted || status === 'unavailable') return
     const module = recognizer()

@@ -67,6 +67,14 @@ export default function App() {
   useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage() }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
+  /** For a change that may arrive late, such as after the microphone prompt: it keeps whatever was saved meanwhile. */
+  const changeProfile = (change: Partial<Profile>) => {
+    setProfile((current) => {
+      const next = { ...current!, ...change }
+      void saveProfile(next)
+      return next
+    })
+  }
   const trackRideSave = (save: Promise<void>) => {
     pendingRideSaves.current = Promise.allSettled([pendingRideSaves.current, save]).then(() => {})
   }
@@ -139,7 +147,7 @@ export default function App() {
             demo={demo}
             onBack={home}
             onWeight={(kg) => update(setRiderKg(profile, kg))}
-            onRaceSettings={(change) => update({ ...profile, ...change })}
+            onRaceSettings={changeProfile}
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
             settled={() => pendingRideSaves.current}
@@ -215,7 +223,7 @@ export default function App() {
             pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
             sensors={sensors}
-            onSettings={(change) => update({ ...profile, ...change })}
+            onSettings={changeProfile}
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
