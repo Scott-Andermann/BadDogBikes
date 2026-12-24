@@ -126,13 +126,15 @@ Voice Cards use `expo-speech-recognition`, a native module, so they also need a 
 
 ### EAS development build for iPhone
 
+The `development` profile sets `APP_VARIANT=development`. `app.config.js` then names the app "Bad Dog Dev" and gives it the ID `com.baddogbikes.app.dev`, so it installs beside the TestFlight build. The two apps keep separate saved data. Set the same variable for local prebuilds (`APP_VARIANT=development npx expo prebuild`); `npm start`, `npm run ios` and `npm run android` set it already.
+
 1. Run `npm run unity:ios` to include the current race scene in the build. EAS uploads the generated framework and uses it during iOS prebuild.
 2. Run `eas build --platform ios --profile development`. For the first build, sign in to Apple Developer when prompted and choose the registered iPhone for the ad hoc provisioning profile. Register a new iPhone with `eas device:create` before building for it.
-3. Open the EAS install link on the registered iPhone. Enable Developer Mode if iOS prompts for it, then run `npx expo start --dev-client` and open the project in the installed app.
+3. Open the EAS install link on the registered iPhone. Enable Developer Mode if iOS prompts for it, then run `npm start -- --dev-client` and open the project in the installed app.
 
 ### TestFlight preview build for iPhone
 
-The `preview` profile makes a standalone build: the app code and the race scene are inside it, so it needs no dev server. It has the same bundle ID as the development build, so installing one replaces the other. TestFlight builds expire after 90 days.
+The `preview` profile makes a standalone build: the app code and the race scene are inside it, so it needs no dev server. It installs beside the development build, which has its own app ID. TestFlight builds expire after 90 days.
 
 Set up once:
 
