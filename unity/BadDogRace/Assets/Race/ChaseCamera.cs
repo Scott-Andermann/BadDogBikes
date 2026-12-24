@@ -3,8 +3,8 @@ using UnityEngine;
 /// Follows behind and above the Dog, looking ahead along the road. The view widens with speed.
 public class ChaseCamera : MonoBehaviour
 {
-    public float back = 6f, up = 2.6f, landscapeFov = 62f, portraitFov = 78f, speedFov = 10f, fullSpeed = 18f;
-    const float crowdBack = 3.5f, crowdUp = 2.4f;
+    public float back = 7.75f, up = 3.8f, landscapeFov = 62f, portraitFov = 78f, speedFov = 10f, fullSpeed = 18f;
+    const float crowdBack = 1.75f, crowdUp = 1.2f;
     /// How much of the Dog's lean the view takes on.
     const float LeanShare = 0.08f;
     /// How far it moves with a Dog that slides to the roadside: all the way would take it through a sign's post.
