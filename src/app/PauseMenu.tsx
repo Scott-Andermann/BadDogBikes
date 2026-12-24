@@ -1,10 +1,10 @@
 // The menu over a paused Race. Resume and Quit Race stay put; the rest scrolls under them.
 import { ScrollView, View } from 'react-native'
 import type { Sensors } from '../ble/sensors'
-import { space } from '../design/theme'
+import { color, space } from '../design/theme'
 import { DifficultySlider } from './DifficultySlider'
 import { RaceSettings, type RaceSettingsValues } from './RaceSettings'
-import { glass, webKey } from './RideHud'
+import { webKey } from './RideHud'
 import { SensorsPanel } from './SensorsPanel'
 import { Button, H, P, Panel } from './ui'
 
@@ -26,7 +26,7 @@ export function PauseMenu({ settings, onSettings, sensors, onTrainer, connected,
   onQuit: () => void
 }) {
   return (
-    <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '85%', borderRadius: 18, backgroundColor: glass, overflow: 'hidden' }}>
+    <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, maxHeight: '85%', borderRadius: 18, backgroundColor: color.background, overflow: 'hidden' }}>
       <View style={{ padding: space.md, gap: space.sm }}>
         <H>{confirmingQuit ? 'Quit the Race?' : connected ? 'Paused' : 'Trainer disconnected'}</H>
         <P dim>{confirmingQuit ? 'You keep your riding Rep, but the Race is not finished.' : connected ? 'The Race waits for you.' : trainerError || 'Your Race is safe. Resume when the trainer is back.'}</P>
