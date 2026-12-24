@@ -248,3 +248,23 @@ describe('a line of riders braking for a slow corner', () => {
     expect(s.racers[0]!.meters - s.racers[1]!.meters).toBeGreaterThan(speed > 2 ? 2 : 1.5)
   })
 })
+
+describe('a line of riders behind a Dog that slows to a crawl', () => {
+  it.each([0.03, 0.04])(
+    'does not park a rider inside a Dog riding at %f of FTP',
+    (creep) => {
+      let r = createRouteRace(sizzle, 3, { ftp: 270, riderKg: 75 }, 31678, false, {}, 10)
+      for (let i = 0; i < 2500; i++) {
+        const { brakingSince, slowed } = dogOf(r).traps
+        const effort = brakingSince !== null && !slowed ? 0 : r.t < 40 ? 1 : creep
+        r = stepRace(r, 0.1, effort)
+      }
+      const dog = dogOf(r)
+      const inside = r.racers.filter(
+        (x) => x !== dog && !x.wide && Math.abs(x.meters - dog.meters) < 1.7,
+      )
+      expect(inside).toHaveLength(0)
+    },
+    60_000,
+  )
+})

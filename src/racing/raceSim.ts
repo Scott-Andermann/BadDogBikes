@@ -147,6 +147,8 @@ export const raceTuning = {
     room: 2.4,
     /** Speed dropped under the floor for each meter inside `room`, per second. */
     open: 0.6,
+    /** The floor only follows a wheel going at least this fast (m/s). */
+    rolling: 1.2,
   },
   /** Passing needs a rider to be this much faster alone than the wheel ahead. */
   passMargin: 1.012,
@@ -639,10 +641,12 @@ function stepOnRoad({
 
 /** The speed that holds or regains the wheel ahead. `corner` is the target of the corner being braked for. */
 function wheelSpeed(own: number, ahead: number, gap: number, corner?: number) {
-  const { floor, gain, anticipate, room, open } = raceTuning.cornerWheel
+  const { floor, gain, anticipate, room, open, rolling } = raceTuning.cornerWheel
   if (corner === undefined) return Math.max(0, ahead + (gap - drafting.wheel) * 0.6)
   const early = gap - Math.max(0, own - ahead) * anticipate
-  const least = Math.min(ahead, corner * floor) - Math.max(0, room - gap) * open
+  // A wheel that has all but stopped gets no floor: matching it would leave no room, and riders end up inside it.
+  const least =
+    ahead < rolling ? 0 : Math.min(ahead, corner * floor) - Math.max(0, room - gap) * open
   return Math.max(0, least, ahead + (early - drafting.wheel) * gain)
 }
 
