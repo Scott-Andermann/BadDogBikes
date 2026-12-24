@@ -31,7 +31,7 @@ import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { Countdown } from './Countdown'
 import type { Profile } from './profile'
 import { driveRideClock } from './rideClock'
-import { Chip, DataRow, Pad, Sheet, webKey } from './RideHud'
+import { Banner, Chip, DataRow, Pad, Sheet, webKey } from './RideHud'
 import { Button, H, P } from './ui'
 
 const tick = 0.1
@@ -43,6 +43,9 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
   useKeepAwake()
   const host = useRaceHost()
   const reduceMotion = useReducedMotion()
+  // The frames are built by the clock set up on the first render, when the setting isn't known yet.
+  const reducedMotion = useRef(reduceMotion)
+  reducedMotion.current = reduceMotion
   const test = useRef(createDraftTest(run, profile.ftp))
   /** Time to get up to watts before the run starts. */
   const countdown = useRef<number>(raceStart.countdownSeconds)
@@ -128,8 +131,8 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
       host.send({
         v: 2, type: 'frame', phase: 'race', at, dogMeters: dog.meters, inLine: true, wide: dog.wide,
         rivals: race.racers.slice(1).map((x) => ({ meters: x.meters, cadence: still ? 0 : 90, wide: false })),
-        cadence: still ? 0 : legs.current ? legs.current.cadence() : 90, effort: still ? 0 : rider.current.effort,
-        shortcut: 'none', shortcutIndex: -1, reducedMotion: reduceMotion,
+        cadence: still ? 0 : legs.current ? legs.current.cadence() : held.current.push ? 100 : held.current.pedal ? 90 : 0, effort: still ? 0 : rider.current.effort,
+        shortcut: 'none', shortcutIndex: -1, reducedMotion: reducedMotion.current,
       })
       redraw()
     })
@@ -183,6 +186,7 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
         <View pointerEvents="none" style={{ position: 'absolute', top: 72, left: space.sm, right: space.sm, alignItems: 'center', gap: space.xs }}>
           <Chip>{running.label} · {clock(Math.ceil(draftTestSeconds - test.current.race.t))} left</Chip>
           <Chip>{running.hint(profile.ftp)}</Chip>
+          {legs.current?.silent() && <Banner tint={color.warning}>No data from your trainer. Your Dog has stopped.</Banner>}
         </View>
       )}
       {counting && !showing.current && !paused.current && <Countdown key={Math.ceil(countdown.current - 1e-6)} value={Math.ceil(countdown.current - 1e-6)} still={reduceMotion} />}

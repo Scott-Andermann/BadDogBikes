@@ -44,9 +44,9 @@ it.each([
     [2, line],
   ] as const) {
     const test = createDraftTest('wheel', ftp, { slope, riderKg: 75, wheels })
-    // 2 W over the table holds the wheel; 4 W under lets it go.
+    // 2 W over the table holds the wheel; 2 W under lets it go.
     expect(draftReading(ride(test, watts + 2)).gap).toBeLessThan(3.6)
-    expect(draftReading(ride(test, watts - 4)).gap).toBeGreaterThan(4)
+    expect(draftReading(ride(test, watts - 2)).gap).toBeGreaterThan(4)
   }
 })
 
