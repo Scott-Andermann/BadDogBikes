@@ -78,6 +78,9 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
   }
   const again = (next: DraftRun) => {
     test.current = createDraftTest(next, profile.ftp)
+    // The results cover the pads, so a pad held then never hears its release. Each run also starts on fresh demo legs.
+    held.current = { pedal: false, push: false }
+    rider.current = freshRider()
     countdown.current = raceStart.countdownSeconds
     showing.current = false
     setCopied(null)
