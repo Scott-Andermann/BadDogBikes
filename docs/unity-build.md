@@ -138,13 +138,12 @@ Set up once:
 
 1. In App Store Connect, create the app for `com.baddogbikes.app` and an internal TestFlight group that includes you.
 2. Create a Team API key with the Admin role. Keep the `.p8` file outside the repo.
-3. Add the app's Apple ID number as `submit.preview.ios.ascAppId` in `eas.json`.
-4. Run `eas credentials --platform ios`, choose the `preview` profile and set up the App Store Connect API key for EAS Submit. EAS stores this key and uses it for uploads.
+3. Put the app's Apple ID number in `submit.preview.ios.ascAppId` in `eas.json`.
 
 For each build:
 
 1. Run `npm ci` and `npm run unity:ios`. EAS uploads `unity/builds/ios` from this checkout, so an old framework gives an old race scene.
-2. Set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`) in the shell.
+2. Set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`) in the shell. The build and the upload both read them, so EAS does not ask for an Apple ID login.
 3. Run `eas build --platform ios --profile preview --auto-submit`. EAS keeps the build number and raises it each time.
 4. When Apple finishes processing the build, install it from the TestFlight app.
 
