@@ -40,6 +40,9 @@ function realSpeed(power: number, drag: number): number {
 
 const scale = ftpSpeed / realSpeed(road.ftpWatts, 1)
 
+/** A track speed as the road speed it stands for, in km/h. */
+export const realKmh = (speed: number): number => (speed / scale) * 3.6
+
 /** Steady track speed for an effort. `drag` is the share of air drag left: 1 alone, less in a draft. */
 export const speedAt = (effort: number, drag = 1): number =>
   realSpeed(effort * road.ftpWatts, drag) * scale

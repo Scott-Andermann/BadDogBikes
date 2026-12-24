@@ -71,6 +71,8 @@ export type Racer = {
   /** Share of the rider's FTP being ridden. */
   effort: number
   cadence?: number
+  /** Share of FTP this NPC holds whatever happens around it, as a draft test's pacer does. */
+  holds?: number
   /** Share of air drag saved right now. */
   draft: number
   /** Out of the line and into the wind, passing or dropping back. */
@@ -628,7 +630,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   const lap =
     r.widthMeters === undefined ? undefined : route?.loop ? route.lengthMeters : r.lapMeters
   const ride = (x: Racer, file?: FileStep): Racer => {
-    const near = around(r.racers, x, lap)
+    // A rider holding a set effort looks at nobody: it never drafts, waits or passes.
+    const near: Around =
+      x.holds === undefined
+        ? around(r.racers, x, lap)
+        : { ahead: null, gap: Infinity, behind: null, gapBehind: Infinity, wheels: 0 }
     const isDog = x.style === null
 
     if (x.finishedAt !== null) {
@@ -658,11 +664,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     const seen = file && x.wide ? around(r.racers, x, lap, true) : near
     const frontSince = seen.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd } = x
-    let want = effort,
+    let want = x.holds ?? effort,
       follow = false
     const dropping = () =>
       !!file && !isDog && move.kind === 'swap' && (x.wide || near.ahead === null)
-    if (x.profile) {
+    if (x.profile && x.holds === undefined) {
       const flat: View = {
         t: r.t,
         meters: x.meters,

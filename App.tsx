@@ -20,6 +20,7 @@ import { RouteRideScreen, type RouteRideEnd } from './src/app/RouteRideScreen'
 import { RouteSummaryScreen } from './src/app/RouteSummaryScreen'
 import { SummaryScreen } from './src/app/SummaryScreen'
 import { RaceScreen } from './src/app/RaceScreen'
+import { DraftTestScreen } from './src/app/DraftTestScreen'
 import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
 import { RideHistoryScreen } from './src/app/RideHistoryScreen'
@@ -210,6 +211,9 @@ export default function App() {
       case 'connectRace':
         return <ConnectScreen sensors={sensors} startLabel="Start Race" onBack={home} onStart={(trainer) => startRace(screen.pick, trainer)} />
       case 'race':
+        if (screen.choice.draftTest) {
+          return <DraftTestScreen key={screen.key} profile={profile} run={screen.choice.draftTest} trainer={screen.trainer} onDone={home} />
+        }
         return (
           <RaceScreen
             key={screen.key}
