@@ -12,6 +12,9 @@ Ride → Race → Sizzle, 2 laps, warm-up on, Race cards on.
 4. Quit Race asks first. `Esc` or Cancel returns to the menu with the Race still paused. A second `Esc` resumes.
 5. Confirm Quit Race: the summary opens. A Race ridden to the line opens it by itself.
 
+6. On the pads the menu says "You are riding on the on-screen pads" and has no Scan button.
+7. A Training Ride, a Route Ride and the Ramp Test each still show ✕.
+
 ## Difficulty
 
 1. `[` and `]` change the level only while the menu is open. The − and + buttons change it too.
