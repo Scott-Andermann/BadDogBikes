@@ -73,7 +73,7 @@ public class EnvironmentTests
                 RideExcitementTests.AssertClear(track, landmarks, RouteScenery.Overhead);
                 var near = Enumerable.Range((int)mark.fromMeters - 80, (int)(mark.toMeters - mark.fromMeters) + 160)
                     .Select(m => track.Main.PoseAt(m)).ToArray();
-                var camera = near.SelectMany(p => new[] { 6f, 9.5f }.Select(back => p.position - p.rotation * Vector3.forward * back)).ToArray();
+                var camera = near.SelectMany(p => new[] { 7.75f, 9.5f }.Select(back => p.position - p.rotation * Vector3.forward * back)).ToArray();
                 foreach (var v in Vertices(meshes))
                     Assert.That(camera.Any(c => v.y - c.y > 0.5f && v.y - c.y < RouteScenery.Overhead && Vector2.Distance(Flat(v), Flat(c)) < 0.7f),
                         Is.False, $"{mark.type} at {mark.fromMeters} m is in the camera's path at {v}");

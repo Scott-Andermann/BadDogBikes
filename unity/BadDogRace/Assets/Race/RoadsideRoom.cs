@@ -17,7 +17,7 @@ public class RoadsideRoom
         {
             var pose = track.Main.PoseAt(m);
             middle.Add(SceneryStretches.Flat(pose.position));
-            foreach (var back in new[] { 6f, 9.5f }) behind.Add(SceneryStretches.Flat(pose.position - pose.rotation * Vector3.forward * back));
+            foreach (var back in new[] { 7.75f, 9.5f }) behind.Add(SceneryStretches.Flat(pose.position - pose.rotation * Vector3.forward * back));
         }
         (road, camera, half) = (new RoadGrid(middle), new RoadGrid(behind), track.WidthMeters / 2f);
     }

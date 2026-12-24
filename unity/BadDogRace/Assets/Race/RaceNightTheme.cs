@@ -141,7 +141,7 @@ public class RaceNightTheme : SceneryTheme
         {
             var pose = track.Main.PoseAt(m);
             road.Add(pose.position);
-            foreach (var behind in new[] { 6f, 9.5f }) camera.Add(pose.position - pose.rotation * Vector3.forward * behind);
+            foreach (var behind in new[] { 7.75f, 9.5f }) camera.Add(pose.position - pose.rotation * Vector3.forward * behind);
         }
         static float Apart(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         var group = s.Group("shopfronts").transform;

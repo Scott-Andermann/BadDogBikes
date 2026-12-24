@@ -47,7 +47,7 @@ public class RideExcitementTests
             var at = Flat(tree.pose.position);
             Assert.That(riders.Min(p => Vector2.Distance(at, Flat(p.position))) - tree.radius, Is.GreaterThan(track.WidthMeters / 2f), $"on the road at {tree.meters:F0} m");
             // The camera follows 6 m behind, or 9.5 m in a pack, and swings wide of the road in tight turns.
-            foreach (var back in new[] { 6f, 9.5f })
+            foreach (var back in new[] { 7.75f, 9.5f })
                 Assert.That(riders.Min(p => Vector2.Distance(at, Flat(p.position - p.rotation * Vector3.forward * back))) - tree.radius, Is.GreaterThan(0.4f), $"in the camera at {tree.meters:F0} m");
             foreach (var trap in traps)
                 Assert.That(Mathf.Repeat(trap - tree.meters, track.Main.Length), Is.GreaterThan(30f), "in front of a Speed Trap sign");
