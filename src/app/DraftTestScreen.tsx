@@ -12,11 +12,11 @@ import { RaceView } from '../race/RaceView'
 import { freshRider, rideDemo } from '../racing/demoRider'
 import {
   createDraftTest,
-  draftColumns,
   draftHeadings,
   draftReading,
   draftReport,
   draftResult,
+  draftRows,
   draftRuns,
   draftTestDone,
   draftTestSeconds,
@@ -53,7 +53,7 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
   const held = useRef({ pedal: false, push: false })
   const legs = useRef<TrainerRider | null>(null)
   const paused = useRef(false)
-  /** The latest result of each run ridden on this visit. */
+  /** Every run finished on this visit, in order, so two attempts can be compared. */
   const results = useRef<DraftResult[]>([])
   /** Set when a run is over or given up: the results are on screen. */
   const showing = useRef(false)
@@ -120,7 +120,7 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
       test.current = stepDraftTest(test.current, tick, rider.current.effort)
       const result = draftResult(test.current)
       if (result) {
-        results.current = [...results.current.filter((x) => x.run !== result.run), result]
+        results.current = [...results.current, result]
         showing.current = true
       }
     })
@@ -196,10 +196,10 @@ export function DraftTestScreen({ profile, run, trainer, onDone }: { profile: Pr
           <H>{draftTestDone(test.current) ? 'Run finished' : 'Draft test results'}</H>
           <P dim>Averages over the last minute of each run.</P>
           <View>
-            {[draftHeadings, ...results.current.map(draftColumns)].map((row, i) => (
+            {[draftHeadings, ...draftRows(results.current)].map((row, i) => (
               <View key={row[0]} style={{ flexDirection: 'row', gap: space.xs }}>
                 {row.map((value, j) => (
-                  <Text key={j} selectable style={{ flex: j === 0 ? 2 : 1, textAlign: j === 0 ? 'left' : 'right', color: i === 0 ? color.secondary : color.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
+                  <Text key={j} selectable style={{ flex: j === 0 ? 0.4 : j === 1 ? 2 : 1, textAlign: j < 2 ? 'left' : 'right', color: i === 0 ? color.secondary : color.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
                 ))}
               </View>
             ))}

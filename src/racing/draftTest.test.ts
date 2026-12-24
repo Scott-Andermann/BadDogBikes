@@ -61,9 +61,11 @@ it('averages only the last minute of a two minute run, then stands still', () =>
   expect(draftResult(ride(test, 400, 30))).toEqual(result)
 })
 
-it('writes the results out to be copied', () => {
-  const result = { run: 'wheel' as const, watts: 202.4, kmh: 37.14, gap: 3.42, draft: 0.3 }
-  expect(draftReport([result])).toBe(
-    'Run\tWatts\tkm/h\tGap (m)\tDraft\nOn the wheel\t202\t37.1\t3.4\t30%',
+it('writes every attempt out to be copied, numbered in the order ridden', () => {
+  const first = { run: 'wheel' as const, watts: 230.2, kmh: 37.14, gap: 3.42, draft: 0.3 }
+  expect(draftReport([first, { ...first, watts: 204.6 }])).toBe(
+    '#\tRun\tWatts\tkm/h\tGap (m)\tDraft\n' +
+      '1\tOn the wheel\t230\t37.1\t3.4\t30%\n' +
+      '2\tOn the wheel\t205\t37.1\t3.4\t30%',
   )
 })

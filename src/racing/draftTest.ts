@@ -127,16 +127,19 @@ export function draftResult(test: DraftTest): DraftResult | null {
   }
 }
 
-/** One result as the columns of the report. */
-export const draftColumns = (r: DraftResult): string[] => [
-  draftRuns.find((x) => x.id === r.run)!.label,
-  String(Math.round(r.watts)),
-  r.kmh.toFixed(1),
-  r.gap.toFixed(1),
-  `${Math.round(r.draft * 100)}%`,
-]
-export const draftHeadings = ['Run', 'Watts', 'km/h', 'Gap (m)', 'Draft']
+export const draftHeadings = ['#', 'Run', 'Watts', 'km/h', 'Gap (m)', 'Draft']
+
+/** The results as rows of columns, numbered in the order ridden. */
+export const draftRows = (results: DraftResult[]): string[][] =>
+  results.map((r, i) => [
+    String(i + 1),
+    draftRuns.find((x) => x.id === r.run)!.label,
+    String(Math.round(r.watts)),
+    r.kmh.toFixed(1),
+    r.gap.toFixed(1),
+    `${Math.round(r.draft * 100)}%`,
+  ])
 
 /** The results as tab-separated text, which pastes into a sheet or an issue. */
 export const draftReport = (results: DraftResult[]): string =>
-  [draftHeadings, ...results.map(draftColumns)].map((row) => row.join('\t')).join('\n')
+  [draftHeadings, ...draftRows(results)].map((row) => row.join('\t')).join('\n')
