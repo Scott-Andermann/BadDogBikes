@@ -4,6 +4,7 @@ import { color, displayFont, radius, space } from '../design/theme'
 import { clock } from '../racing/raceDisplay'
 import { raceTuning } from '../racing/raceSim'
 import { raceStart, warmupDuration } from '../racing/raceStart'
+import { draftRuns, draftTestSeconds, type DraftRun } from '../racing/draftTest'
 import { raceCourse, raceCourses, raceLaps, raceMinutes } from './raceCourse'
 import { formatKm } from './routeFormat'
 import { DifficultySlider } from './DifficultySlider'
@@ -13,7 +14,7 @@ import { Wheel } from './Wheel'
 import type { RaceTrackId } from '../race/protocol'
 import { raceLab } from '../race/raceMeter'
 
-export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number; cardsEnabled: boolean; fieldSize: number; /** Fixed in the test mode, to ride the same Race again. */ seed?: number }
+export type RacePick = { track: RaceTrackId; laps: number; warmupSeconds: number; cardsEnabled: boolean; fieldSize: number; /** Fixed in the test mode, to ride the same Race again. */ seed?: number; /** In the test mode, rides the Draft test instead of a Race. */ draftTest?: DraftRun }
 export type RaceChoice = RacePick & { voice: boolean; clock: 1 | 3; onTrainer: boolean }
 
 /** Picks a course, a number of laps and a warm-up. A Race is never set by time. */
@@ -88,10 +89,24 @@ export function RaceSetup({ rider, difficulty, onDifficulty, pick, onPick, onBac
                 onStep={(by) => onPick({ ...pick, seed: ((pick.seed ?? 0) + by) || undefined })} />
             </View>
           )}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Race, ${formatKm(course.lapMeters * laps)}, about ${minutes} minutes`} onPress={onStart}
+          {raceLab && (
+            <View accessibilityRole="radiogroup" accessibilityLabel="Draft test" style={[row, { flexWrap: 'wrap' }]}>
+              <Label>Draft test</Label>
+              {[{ id: undefined, label: 'Off' }, ...draftRuns].map((option) => {
+                const chosen = pick.draftTest === option.id
+                return (
+                  <Pressable key={option.label} accessibilityRole="radio" accessibilityState={{ checked: chosen }} onPress={() => onPick({ ...pick, draftTest: option.id })}
+                    style={[cell, { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm, borderWidth: 2, borderColor: chosen ? color.primary : color.panel }]}>
+                    <Text style={{ color: color.text, fontSize: 14, fontWeight: '800' }}>{option.label}</Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+          )}
+          <Pressable accessibilityRole="button" accessibilityLabel={pick.draftTest ? 'Start Draft test' : `Race, ${formatKm(course.lapMeters * laps)}, about ${minutes} minutes`} onPress={onStart}
             style={({ pressed }) => ({ minHeight: 64, borderRadius: radius.panel, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? color.pressed : color.primary })}>
-            <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 23 }}>Race</Text>
-            <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '600' }}>{formatKm(course.lapMeters * laps)}, about {minutes} min</Text>
+            <Text style={{ color: color.onPrimary, fontFamily: displayFont, fontSize: 23 }}>{pick.draftTest ? 'Draft test' : 'Race'}</Text>
+            <Text style={{ color: color.onPrimary, fontSize: 14, fontWeight: '600' }}>{pick.draftTest ? `Furnace District, ${draftTestSeconds / 60} min, one pacer` : `${formatKm(course.lapMeters * laps)}, about ${minutes} min`}</Text>
           </Pressable>
         </View>
       </View>
