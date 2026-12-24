@@ -46,7 +46,8 @@
     "ios": {
       "bundleIdentifier": "com.baddogbikes.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "badDogBikes does not use your photos. A file library it includes requires this message."
       },
       "icon": {
         "light": "./assets/runtime/club-chainring/v1/icon-light.png",
