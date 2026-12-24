@@ -61,6 +61,17 @@ it('averages only the last minute of a two minute run, then stands still', () =>
   expect(draftResult(ride(test, 400, 30))).toEqual(result)
 })
 
+// 37.1 km/h is the road speed of a 250 W reference rider on a flat Region track, which the pacer rides at.
+it('records watts, speed, gap and Draft share, live and in the result', () => {
+  const test = ride(createDraftTest('wheel', ftp), 202)
+  for (const recorded of [draftReading(test), draftResult(test)!]) {
+    expect(recorded.watts).toBeCloseTo(202, 0)
+    expect(recorded.kmh).toBeCloseTo(37.1, 1)
+    expect(recorded.gap).toBeCloseTo(3.4, 1)
+    expect(recorded.draft).toBeCloseTo(0.3, 5)
+  }
+})
+
 it('writes every attempt out to be copied, numbered in the order ridden', () => {
   const first = { run: 'wheel' as const, watts: 230.2, kmh: 37.14, gap: 3.42, draft: 0.3 }
   expect(draftReport([first, { ...first, watts: 204.6 }])).toBe(
