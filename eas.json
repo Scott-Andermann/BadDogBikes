@@ -13,6 +13,10 @@
     }
   },
   "submit": {
-    "preview": {}
+    "preview": {
+      "ios": {
+        "ascAppId": "6851838780"
+      }
+    }
   }
 }
