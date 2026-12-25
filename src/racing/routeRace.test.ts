@@ -211,7 +211,9 @@ describe('an NPC coming out of a corner', () => {
 
 describe('a line of riders braking for a slow corner', () => {
   // Sizzle's first corner is 12 km/h. Ten riders in one file used to concertina almost to a stop behind it (#122).
-  it('keeps every NPC rolling', () => {
+  it('keeps every NPC rolling, without the line riding into itself', () => {
+    // Seconds that two riders in the line spent closer than a bike's length.
+    let overlapped = 0
     for (const seed of [31676, 31677]) {
       let r = createRouteRace(sizzle, 3, { ftp: 270, riderKg: 75 }, seed, false, {}, 10)
       // The Dog is taken out of the way.
@@ -224,8 +226,14 @@ describe('a line of riders braking for a slow corner', () => {
           crawling[n] = x.speed < 1.5 ? crawling[n]! + 0.1 : 0
           expect(crawling[n]).toBeLessThan(5)
         })
+        const line = r.racers.slice(1).filter((x) => !x.wide && !x.aside && !x.traps.spill)
+        for (const [n, x] of line.entries())
+          for (const o of line.slice(n + 1))
+            if (Math.abs(x.meters - o.meters) < 1.7) overlapped += 0.1
       }
     }
+    // What these two Races came to before the fix, rounded up. Without any holding back it is over 90.
+    expect(overlapped).toBeLessThan(10)
   }, 60_000)
 
   // At the corner's own speed, and crawling under it.
