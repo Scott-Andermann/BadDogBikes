@@ -7,7 +7,7 @@ import { routeById } from '../race/routes'
 import { lapClock } from '../racing/raceDisplay'
 import { Columns } from './charts/Columns'
 import { missing, Small } from './detail/parts'
-import { describeMilestone, durations, onTrainer, shortDate } from './milestones'
+import { describeMilestone, durations, onTrainer, peaksKnown, shortDate } from './milestones'
 import type { Profile } from './profile'
 import { nextMilestones, powerBests, totals, weeklyLoad, type PowerBest } from './progress'
 import { raceCourse } from './raceCourse'
@@ -90,7 +90,10 @@ function Progress({ rides, onRide }: { rides: RideEntry[]; onRide: Props['onRide
         </View>
       </Panel>
       <Panel>
-        <H size="sub">Best power</H>
+        <View>
+          <H size="sub">Best power</H>
+          {!peaksKnown(rides.filter(onTrainer)) && <Small>Still reading older Rides.</Small>}
+        </View>
         <View>
           <View style={{ flexDirection: 'row' }}>
             <View style={{ flex: 1 }} />
