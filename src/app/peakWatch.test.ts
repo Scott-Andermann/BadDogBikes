@@ -35,6 +35,32 @@ it('names only the longest of the efforts a break ends, once riding goes on', ()
   expect(ride(watch, 100, 100)).toEqual([{ at: 1, callout: { seconds: 300, watts: 320 } }])
 })
 
+it('gives one callout for one long effort, the longest', () => {
+  const watch = createPeakWatch({ 60: 300, 300: 280 })
+  expect(ride(watch, 320, 310)).toEqual([])
+  // The minute is over after 3 s, the five minutes after 14.
+  expect(ride(watch, 100, 400)).toEqual([{ at: 14, callout: { seconds: 300, watts: 320 } }])
+})
+
+it('falls back on the shorter best if the longer one was called out too recently', () => {
+  const watch = createPeakWatch({ 60: 400, 300: 280 })
+  ride(watch, 320, 300)
+  expect(ride(watch, 100, 20)).toEqual([{ at: 14, callout: { seconds: 300, watts: 320 } }])
+  // A hard minute straight after lifts the last five over 320 W too, but those can't be shown again yet.
+  const again = [...ride(watch, 420, 60), ...ride(watch, 330, 20), ...ride(watch, 100, 400)]
+  expect(again.map((x) => x.callout)).toEqual([{ seconds: 60, watts: 420 }])
+})
+
+it('counts the five minutes from when a held best was shown', () => {
+  const watch = createPeakWatch({ 60: 300, 300: 280 })
+  // The hard minute ends inside the five, so it is held, and a break brings only the longer one.
+  expect([...ride(watch, 330, 300), ...ride(watch, 400, 60), ...ride(watch, 330, 100)]).toEqual([])
+  watch.break()
+  expect(ride(watch, 420, 1)).toEqual([{ at: 1, callout: { seconds: 300, watts: 344 } }])
+  // The minute was never shown, so it is free to be.
+  expect([...ride(watch, 420, 60), ...ride(watch, 100, 60)].map((x) => x.callout)).toEqual([{ seconds: 60, watts: 420 }])
+})
+
 it('shows a duration again only after five minutes, and only for more watts', () => {
   const watch = createPeakWatch({ 60: 300 })
   const sprint = (watts: number, rest: number) => [...ride(watch, watts, 60), ...ride(watch, 100, rest)].map((x) => x.callout!.watts)

@@ -90,6 +90,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
   const paused = useRef(false)
   const [silent, setSilent] = useState(false)
+  const [reading, setReading] = useState<number | null>(null)
   /** A long name, many laps and a heart rate take two lines on a phone, which moves the map down. */
   const [chipHeight, setChipHeight] = useState(22)
   const hearTraps = useTrapSounds(profile, paused.current)
@@ -160,7 +161,10 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
       if (done.current) return
       host.send({ ...routeFrame(sim.current, reducedMotion.current, paused.current, chase.view(sim.current)?.meters), at })
       if (sim.current.finished) { finish(false); return }
-      if (routeTrainer) setSilent(routeTrainer.silent())
+      if (routeTrainer) {
+        setSilent(routeTrainer.silent())
+        setReading(routeTrainer.reading())
+      }
       render((n) => n + 1)
     })
     const stopWatching = trainer?.link.subscribeConnectionState((state) => {
@@ -222,10 +226,11 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
   const slowed = fast && nearTrap(s)
   const heartRate = trainer?.link.getHeartRate()
   const notice = notices.view(performance.now(), card !== null || paused.current)
+  const watts = trainer ? reading : s.power
   const cells: Cell[] = [
     { label: 'km/h', value: `${Math.round(kmh)}`, tint: color.text },
     // No reading takes no room: 0 W would look like one.
-    ...(silent ? [] : [{ label: 'Watts', value: `${Math.round(s.power)}`, tint: color.text }]),
+    ...(watts === null ? [] : [{ label: 'Watts', value: `${Math.round(watts)}`, tint: color.text }]),
     { label: 'Slope', value: slope === 0 ? '0%' : `${slope > 0 ? '▲' : '▼'}${Math.abs(slope)}%`, tint: slope > 0 ? color.warning : color.text },
     { label: 'Time', value: formatTime(s.seconds), tint: color.text },
   ]

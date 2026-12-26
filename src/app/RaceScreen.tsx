@@ -349,6 +349,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   const covered = shownCard !== null && cardCovers
   if (profile.lapTimeDisplay === 'off') notices.drop('lap')
   const notice = notices.view(performance.now(), shownCard !== null || paused.current || !(racing || start.phase === 'warmup'))
+  const watts = legs.current?.reading() ?? null
   const heartRate = trainer?.link.getHeartRate()
   const cells: Cell[] = warmingUp ? [
     { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },
@@ -357,7 +358,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   ] : [
     { label: 'Position', value: `${place} / ${race.racers.length}`, tint: place === 1 ? color.connected : color.text },
     // No reading takes no room: a silent trainer's last watts would look like now.
-    ...(legs.current && !legs.current.silent() ? [{ label: 'Watts', value: `${Math.round(legs.current.watts())}`, tint: color.text }] : []),
+    ...(watts === null ? [] : [{ label: 'Watts', value: `${Math.round(watts)}`, tint: color.text }]),
     ...(heartRate === undefined ? [] : [{ label: 'Heart rate', value: `${heartRate}`, tint: color.text }]),
     { label: 'Lap', value: `${lap} / ${choice.laps}`, tint: color.text },
   ]

@@ -27,6 +27,12 @@ it('says only what is known about a lap', () => {
   expect(lapBannerText(1, 60, null, undefined)).toBe('Lap 1 · 1:00.0')
 })
 
+it('compares laps as they are shown', () => {
+  // 3:33.0 and 3:32.9 are shown, though the times are only 0.02 s apart.
+  expect(lapBannerText(2, 212.96, null, 212.94)).toBe('Lap 2 · 3:33.0 · +0.1 s')
+  expect(lapBannerText(2, 212.96, null, 213.04)).toBe('Lap 2 · 3:33.0 · level')
+})
+
 describe('notices', () => {
   const shown = (notices: ReturnType<typeof createNotices>, nowMs: number, blocked = false) => notices.view(nowMs, blocked).shown?.text
 

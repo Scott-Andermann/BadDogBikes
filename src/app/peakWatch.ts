@@ -29,32 +29,35 @@ export function createPeakWatch(bests: Peaks) {
   /** Seconds since the last break, and in all. */
   let length = 0
   let heard = 0
-  let waiting: PeakCallout | null = null
+  /** The longest best that is over, until no longer effort is still beating its own: one effort gives one callout. */
+  let held: (typeof efforts)[number] | null = null
 
-  /** Ends these efforts, listed shortest first, and picks the one to call out. */
-  function end(over: typeof efforts): PeakCallout | null {
-    let called: (typeof efforts)[number] | undefined
-    for (const effort of over) {
-      effort.beaten = Math.round(effort.top! / effort.seconds)
-      effort.top = null
-      if (heard - effort.calledAt >= quietSeconds) called = effort
-    }
-    if (!called) return null
-    called.calledAt = heard
-    return { seconds: called.seconds, watts: called.beaten }
+  function end(effort: (typeof efforts)[number]) {
+    effort.beaten = Math.round(effort.top! / effort.seconds)
+    effort.top = null
+    if (heard - effort.calledAt >= quietSeconds && effort.seconds >= (held?.seconds ?? 0)) held = effort
   }
 
   function stop() {
-    waiting = end(efforts.filter((effort) => effort.top !== null)) ?? waiting
+    for (const effort of efforts) {
+      if (effort.top !== null) end(effort)
+      effort.sum = 0
+    }
     length = 0
-    for (const effort of efforts) effort.sum = 0
+  }
+
+  function release(): PeakCallout | null {
+    const effort = held
+    if (!effort || efforts.some((other) => other.seconds > effort.seconds && other.top !== null)) return null
+    held = null
+    effort.calledAt = heard
+    return { seconds: effort.seconds, watts: effort.beaten }
   }
 
   return {
-    /** Once per ridden second. Returns a callout once the effort is over. */
+    /** Once per ridden second. Returns a callout once the whole effort is over. */
     hear(watts: number | null): PeakCallout | null {
       heard++
-      const over: typeof efforts = []
       if (watts === null) stop()
       else {
         for (const effort of efforts) {
@@ -67,14 +70,12 @@ export function createPeakWatch(bests: Peaks) {
           if (effort.top === null) {
             if (Math.round(effort.sum / seconds) > Math.max(best, effort.beaten)) effort.top = effort.sum
           } else if (effort.sum > effort.top) effort.top = effort.sum
-          else if (effort.sum < overShare * effort.top) over.push(effort)
+          else if (effort.sum < overShare * effort.top) end(effort)
         }
         latest[length % longest] = watts
         length++
       }
-      const callout = end(over) ?? waiting
-      waiting = null
-      return callout
+      return release()
     },
     /** A pause or lost connection. It ends every effort; a best among them comes with the next second ridden. */
     break: stop,
