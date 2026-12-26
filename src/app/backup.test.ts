@@ -5,7 +5,7 @@ import { raceCourses } from './raceCourse'
 import { maxLaps, routes } from '../race/routes'
 import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBackup, storedRides, type Backup } from './backup'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, pickOffer, setChainGoal, setFtp, type Profile, type RaceResult, type RampRide, type RideResult, type RouteResult } from './profile'
-import { keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
+import { fillInPeaks, keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
 import { loadProfile, localDay, profileKey, saveProfile } from './storage'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
@@ -335,6 +335,33 @@ describe('restoring', () => {
     expect(await restore(text)).toMatchObject({ ok: true, profile: playedProfile() })
     expect((await loadRides()).map((ride) => ride.kind)).toEqual(['training'])
     expect(await AsyncStorage.getItem('badDogBikes.trainer.v1')).toBe('{"id":"t","name":"Kickr"}')
+  })
+})
+
+describe('restoring while old Rides are getting their power bests', () => {
+  it('waits for the write in progress, so it cannot bring back a Ride the restore removed', async () => {
+    const empty = checked((await made()).text)
+    const { files } = fakeFiles()
+    await saveRide(realRides().training, recording, files)
+    const [ride] = await loadRides()
+    await AsyncStorage.setItem(keyPrefix + ride!.id, JSON.stringify({ ...ride, peaks: undefined }))
+
+    const setItem = jest.mocked(AsyncStorage.setItem)
+    const write = setItem.getMockImplementation()!
+    let started = () => {}
+    let release = () => {}
+    const writing = new Promise<void>((resolve) => { started = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    setItem.mockImplementationOnce(async (key, value) => { started(); await gate; await write(key, value) })
+
+    const filling = fillInPeaks(files)
+    await writing
+    const restoring = restoreBackup(empty, { pendingSaves: settled, files: null })
+    // Long enough for a restore that does not wait to have finished.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    release()
+    await Promise.all([filling, restoring])
+    expect(await loadRides()).toEqual([])
   })
 })
 

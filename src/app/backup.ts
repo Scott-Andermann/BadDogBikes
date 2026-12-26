@@ -4,7 +4,7 @@ import { Invalid, literal, object, timestamp, type Parse } from './backupParse'
 import { fitFilePattern, parseEntry, parseProfile, parseRides } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
 import type { Profile } from './profile'
-import { keyPrefix, loadRides, type RideEntry, type RideFiles } from './rideHistory'
+import { keyPrefix, loadRides, stopFillingInPeaks, type RideEntry, type RideFiles } from './rideHistory'
 import { profileKey } from './storage'
 
 const marker = 'bad-dog-bikes-backup'
@@ -174,11 +174,12 @@ async function withFilesHeld(rides: RideEntry[], before: Snapshot, files: RideFi
 }
 
 /**
- * Replaces the profile and every Ride with the backup's, or changes nothing. Waits for Rides still being saved, takes a copy of what is stored,
+ * Replaces the profile and every Ride with the backup's, or changes nothing. Waits for Rides still being saved, stops the filling in of peaks, takes a copy of what is stored,
  * writes the profile last, and puts the copy back if any write fails. FIT files of Rides that are gone are deleted only once it has worked.
  */
 export async function restoreBackup(backup: Backup, { pendingSaves, files = deviceFiles }: { pendingSaves: Promise<void>; files?: RideFiles | null }): Promise<Restored> {
   await pendingSaves.catch(() => {})
+  await stopFillingInPeaks()
   let before: Snapshot
   try {
     before = await snapshot()

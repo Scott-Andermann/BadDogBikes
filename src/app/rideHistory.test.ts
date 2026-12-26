@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
-import { fillInPeaks, keepRide, keyPrefix, loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
+import { fillInPeaks, keepRide, keyPrefix, loadRides, raceEntry, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideFiles } from './rideHistory'
 import { recordsFromRides } from './recordsHall'
 import { loadChart } from './rideChart'
 import { buildRideFit } from '../core/ride-fit'
@@ -225,12 +225,56 @@ describe('fillInPeaks', () => {
   it('marks a missing file, but leaves a Ride on the pads, or one storage would not give up, to be tried again', async () => {
     const { files } = fakeFiles()
     await oldRide(files, 1, 150)
-    await files.remove('1.fit')
     await oldRide(files, 2, 200, { trainerActiveSeconds: null })
     await oldRide(files, 3, 250)
+    await files.remove('3.fit')
     files.read = async () => { throw new Error('storage') }
     await fillInPeaks(files)
-    expect(await peaksById()).toEqual({ 1: {}, 2: undefined, 3: undefined })
+    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined, 3: {} })
+  })
+
+  /** Holds every file read until `release`; `reading` settles when the first one starts. */
+  function heldReads(files: RideFiles) {
+    const read = files.read
+    let started = () => {}
+    let release = () => {}
+    const reading = new Promise<void>((resolve) => { started = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const held = jest.spyOn(files, 'read').mockImplementation(async (name) => { started(); await gate; return read(name) })
+    return { held, reading, release }
+  }
+
+  it('gives up the whole run at the first storage error, so a stuck browser is asked once', async () => {
+    const { files } = fakeFiles()
+    for (const id of [1, 2, 3]) await oldRide(files, id, 150)
+    const has = jest.spyOn(files, 'has').mockRejectedValue(new Error('IndexedDB did not answer.'))
+    await fillInPeaks(files)
+    expect(has).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not hold up the save of a new Ride while a file read hangs', async () => {
+    const { files } = fakeFiles()
+    await oldRide(files, 1, 150)
+    const { reading, release } = heldReads(files)
+    const filling = fillInPeaks(files)
+    await reading
+    await keepRide(buildRoute(route, 2), undefined, { pending: Promise.resolve() })
+    expect((await loadRides()).map((ride) => ride.id)).toEqual([2, 1])
+    release()
+    await filling
+  })
+
+  it('once stopped, writes nothing from the read in progress and starts no other file', async () => {
+    const { files } = fakeFiles()
+    for (const id of [1, 2]) await oldRide(files, id, 150)
+    const { held, reading, release } = heldReads(files)
+    void fillInPeaks(files)
+    await reading
+    const stopped = stopFillingInPeaks()
+    release()
+    await stopped
+    expect(held).toHaveBeenCalledTimes(1)
+    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined })
   })
 
   it('does not bring back a Ride deleted while its file was being read', async () => {

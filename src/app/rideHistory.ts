@@ -234,20 +234,40 @@ export async function keepRide(
   return { ...ride, past }
 }
 
-/** Adds `peaks` to trainer Rides that lack it, one file at a time. A file that cannot be decoded gets `{}`, so it is not tried again. */
-export async function fillInPeaks(files: RideFiles | null = deviceFiles): Promise<void> {
+let stopper = new AbortController()
+let filling = Promise.resolve()
+
+/**
+ * Adds `peaks` to trainer Rides that lack it, one file at a time. A file that is missing or cannot be decoded gets `{}`, so it is not
+ * tried again. It runs beside saves, never ahead of them. Never rejects.
+ */
+export function fillInPeaks(files: RideFiles | null = deviceFiles): Promise<void> {
+  filling = Promise.all([filling, fill(files, stopper.signal)]).then(() => {})
+  return filling
+}
+
+/** Resolves once no more peaks will be written. Wait for it before replacing or deleting stored Rides. */
+export function stopFillingInPeaks(): Promise<void> {
+  stopper.abort()
+  stopper = new AbortController()
+  return filling
+}
+
+async function fill(files: RideFiles | null, signal: AbortSignal): Promise<void> {
   if (!files) return
-  for (const { id, fitFile, peaks, trainerActiveSeconds } of await loadRides()) {
-    if (typeof trainerActiveSeconds !== 'number' || !fitFile || peaks) continue
-    try {
+  try {
+    for (const { id, fitFile, peaks, trainerActiveSeconds } of await loadRides()) {
+      if (signal.aborted) return
+      if (typeof trainerActiveSeconds !== 'number' || !fitFile || peaks) continue
       const recording = (await files.has(fitFile)) ? readRideFit(await files.read(fitFile)) : null
       const found = recording ? powerPeaks(rideSeconds({ ...recording, startedAtMs: 0 })) : {}
       // Read again just before writing: the Ride may have been deleted meanwhile.
       const raw = await AsyncStorage.getItem(keyPrefix + id)
+      if (signal.aborted) return
       if (raw !== null) await AsyncStorage.setItem(keyPrefix + id, JSON.stringify({ ...JSON.parse(raw), peaks: found }))
-    } catch {
-      // Storage failed, which says nothing about the file. The next launch tries again.
     }
+  } catch {
+    // Storage failed, which says nothing about the files. Stuck storage takes seconds to fail each time, so the next launch tries again.
   }
 }
 

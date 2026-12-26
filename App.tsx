@@ -64,11 +64,7 @@ export default function App() {
 
   const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
-  const trackRideSave = (save: Promise<unknown>) => {
-    pendingRideSaves.current = Promise.allSettled([pendingRideSaves.current, save]).then(() => {})
-  }
-
-  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage(); trackRideSave(fillInPeaks()) }, [])
+  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage(); void fillInPeaks() }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
   /** For a change that may arrive late, such as after the microphone prompt: it keeps whatever was saved meanwhile. */
@@ -78,6 +74,9 @@ export default function App() {
       void saveProfile(next)
       return next
     })
+  }
+  const trackRideSave = (save: Promise<unknown>) => {
+    pendingRideSaves.current = Promise.allSettled([pendingRideSaves.current, save]).then(() => {})
   }
 
   if (!profile || !(fontsLoaded || fontError)) {
