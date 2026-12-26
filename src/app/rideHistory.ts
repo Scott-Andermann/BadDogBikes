@@ -1,5 +1,6 @@
 // Every finished or Forfeited Ride, kept on the phone: one AsyncStorage entry each, plus a FIT file where the Ride was recorded.
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { readRideFit } from '../core/fit-read'
 import { buildRideFit, type RideRecording } from '../core/ride-fit'
 import { powerPeaks, rideNumbers, type Peaks, type RideNumbers } from '../core/ride-metrics'
 import { rideSeconds } from '../core/ride-seconds'
@@ -159,9 +160,9 @@ export function fitFileName(finishedAtMs: number): string {
 
 /**
  * The FIT file first, then the entry, so an entry never points at a missing file. The chart file is last, so full
- * storage costs the charts before the Ride. Returns false if the entry could not be saved; never throws.
+ * storage costs the charts before the Ride. Never throws; the entry and chart come back even if they were not saved.
  */
-export async function saveRide(entry: RideEntry, recording?: RideRecording, files: RideFiles | null = deviceFiles, ghostBefore?: GhostLap | null): Promise<boolean> {
+async function store(entry: RideEntry, recording: RideRecording | undefined, files: RideFiles | null, ghostBefore?: GhostLap | null) {
   let fitFile: string | null = null
   if (recording && files) {
     try {
@@ -172,19 +173,33 @@ export async function saveRide(entry: RideEntry, recording?: RideRecording, file
       // The rider still has the Ride in the list, and the summary can export from memory.
     }
   }
-  try {
-    await AsyncStorage.setItem(keyPrefix + entry.id, JSON.stringify({ ...entry, fitFile }))
-  } catch {
-    return false
-  }
-  if (entry.trainerActiveSeconds !== null && recording && files) {
+  const kept: RideEntry = { ...entry, fitFile }
+  let chart: RideChart | null = null
+  if (entry.trainerActiveSeconds !== null && recording) {
     try {
-      await files.write(chartFileName(entry.id), encodeChart(buildChart(entry.id, recording, ghostBefore)))
+      chart = buildChart(entry.id, recording, ghostBefore)
     } catch {
       // The Ride is kept; only its charts are missing.
     }
   }
-  return true
+  try {
+    await AsyncStorage.setItem(keyPrefix + entry.id, JSON.stringify(kept))
+  } catch {
+    return { saved: false, entry: kept, chart }
+  }
+  if (chart && files) {
+    try {
+      await files.write(chartFileName(entry.id), encodeChart(chart))
+    } catch {
+      // As above.
+    }
+  }
+  return { saved: true, entry: kept, chart }
+}
+
+/** Returns false if the entry could not be saved; never throws. */
+export async function saveRide(entry: RideEntry, recording?: RideRecording, files: RideFiles | null = deviceFiles, ghostBefore?: GhostLap | null): Promise<boolean> {
+  return (await store(entry, recording, files, ghostBefore)).saved
 }
 
 const kinds = ['training', 'race', 'route', 'ramp']
@@ -206,13 +221,37 @@ export async function loadRides(): Promise<RideEntry[]> {
     .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
 }
 
-/** Saves a finished Ride as it ends, and says so if it could not be kept. The summary opens either way. */
-export async function keepRide(entry: RideEntry, recording?: RideRecording, tell: (title: string, message: string) => void = tellRider, ghostBefore?: GhostLap | null): Promise<void> {
-  if (await saveRide(entry, recording, deviceFiles, ghostBefore)) return
-  tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
+/** Waits for `pending`, loads the past Rides, then saves this one, and says so if it could not be kept. Never rejects. */
+export async function keepRide(
+  entry: RideEntry,
+  recording: RideRecording | undefined,
+  { pending, ghostBefore, tell = tellRider }: { pending: Promise<void>; ghostBefore?: GhostLap | null; tell?: (title: string, message: string) => void },
+): Promise<SavedRide> {
+  await pending.catch(() => {})
+  const past = await loadRides().then((rides) => rides.filter((ride) => ride.finishedAtMs < entry.finishedAtMs), () => [])
+  const { saved, ...ride } = await store(entry, recording, deviceFiles, ghostBefore)
+  if (!saved) tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
+  return { ...ride, past }
 }
 
-export const recordTraining = (ride: RideResult, report: RideReport, rider: RiderNow) => keepRide(trainingEntry(ride, report, Date.now(), rider), ride.recording)
-export const recordRace = (race: RaceResult, report: Earnings, rider: RiderNow) => keepRide(raceEntry(race, report, Date.now(), rider), race.recording)
-export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport, rider: RiderNow) => keepRide(routeEntry(layout, end, report, Date.now(), rider), end.recording, tellRider, end.ghostBefore)
-export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number, rider: RiderNow) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now(), rider), ride.recording)
+/** Adds `peaks` to trainer Rides that lack it, one file at a time. A file that cannot be decoded gets `{}`, so it is not tried again. */
+export async function fillInPeaks(files: RideFiles | null = deviceFiles): Promise<void> {
+  if (!files) return
+  for (const { id, fitFile, peaks, trainerActiveSeconds } of await loadRides()) {
+    if (typeof trainerActiveSeconds !== 'number' || !fitFile || peaks) continue
+    try {
+      const recording = (await files.has(fitFile)) ? readRideFit(await files.read(fitFile)) : null
+      const found = recording ? powerPeaks(rideSeconds({ ...recording, startedAtMs: 0 })) : {}
+      // Read again just before writing: the Ride may have been deleted meanwhile.
+      const raw = await AsyncStorage.getItem(keyPrefix + id)
+      if (raw !== null) await AsyncStorage.setItem(keyPrefix + id, JSON.stringify({ ...JSON.parse(raw), peaks: found }))
+    } catch {
+      // Storage failed, which says nothing about the file. The next launch tries again.
+    }
+  }
+}
+
+export const recordTraining = (ride: RideResult, report: RideReport, rider: RiderNow, pending: Promise<void>) => keepRide(trainingEntry(ride, report, Date.now(), rider), ride.recording, { pending })
+export const recordRace = (race: RaceResult, report: Earnings, rider: RiderNow, pending: Promise<void>) => keepRide(raceEntry(race, report, Date.now(), rider), race.recording, { pending })
+export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport, rider: RiderNow, pending: Promise<void>) => keepRide(routeEntry(layout, end, report, Date.now(), rider), end.recording, { pending, ghostBefore: end.ghostBefore })
+export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number, rider: RiderNow, pending: Promise<void>) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now(), rider), ride.recording, { pending })

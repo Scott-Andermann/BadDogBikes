@@ -11,7 +11,7 @@ export type FitActivity = Readonly<{
 
 export type FitPause = Readonly<{ startMs: number; endMs: number }>
 
-const fitEpochMs = Date.UTC(1989, 11, 31)
+export const fitEpochMs = Date.UTC(1989, 11, 31)
 const maxUint32Value = 0xfffffffe
 const enumField = 0x00
 const uint8 = 0x02
@@ -56,7 +56,7 @@ function defineMessage<const Fields extends readonly Field[]>(
   }
 }
 
-function crc16(bytes: Iterable<number>): number {
+export function crc16(bytes: Iterable<number>): number {
   let crc = 0
   for (const byte of bytes) {
     crc ^= byte

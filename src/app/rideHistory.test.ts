@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
-import { keepRide, loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
+import { fillInPeaks, keepRide, keyPrefix, loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
 import { recordsFromRides } from './recordsHall'
 import { loadChart } from './rideChart'
+import { buildRideFit } from '../core/ride-fit'
 import { routes } from '../race/routes'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
@@ -161,11 +162,12 @@ it('keeps player splits in saved races and ranks the fastest lap independently o
 
 describe('keepRide', () => {
   const entry = buildRoute(route, Date.UTC(2026, 11, 19, 9))
+  const pending = Promise.resolve()
 
-  it('tells the rider when the entry cannot be saved, and keeps nothing', async () => {
+  it('tells the rider when the entry cannot be saved, keeps nothing, and still hands the Ride back', async () => {
     const tell = jest.fn()
     ;(AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('quota'))
-    await keepRide(entry, undefined, tell)
+    await expect(keepRide(entry, undefined, { pending, tell })).resolves.toMatchObject({ entry: { id: entry.id }, chart: null, past: [] })
     expect(tell).toHaveBeenCalledTimes(1)
     expect(tell.mock.calls[0]![0]).toBe('Ride not saved')
     expect(await loadRides()).toEqual([])
@@ -173,9 +175,71 @@ describe('keepRide', () => {
 
   it('says nothing when the entry is saved', async () => {
     const tell = jest.fn()
-    await keepRide(entry, undefined, tell)
+    await keepRide(entry, undefined, { pending, tell })
     expect(tell).not.toHaveBeenCalled()
     expect(await loadRides()).toHaveLength(1)
+  })
+
+  it('counts a Ride still being saved among the past ones, and no later Ride', async () => {
+    const later = buildRoute(route, entry.finishedAtMs + 60_000)
+    await saveRide(buildRoute(route, later.finishedAtMs + 60_000), undefined, null)
+    const first = keepRide(entry, undefined, { pending })
+    const second = keepRide(later, undefined, { pending: first.then(() => {}) })
+    expect((await second).past.map((ride) => ride.id)).toEqual([entry.id])
+  })
+
+  it('saves the Ride when past Rides cannot be loaded', async () => {
+    jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error('broken'))
+    expect((await keepRide(entry, undefined, { pending })).past).toEqual([])
+    expect(await loadRides()).toHaveLength(1)
+  })
+})
+
+describe('fillInPeaks', () => {
+  /** An entry from before peaks were kept, with its FIT file. */
+  async function oldRide(files: RideFiles, id: number, watts: number, change: object = {}) {
+    const data = recording(Array.from({ length: 70 }, () => watts))
+    await files.write(`${id}.fit`, buildRideFit(data.startedAtMs, data.samples).bytes)
+    const entry = { ...buildRoute(route, id), trainerActiveSeconds: 70, fitFile: `${id}.fit`, ...change }
+    await AsyncStorage.setItem(keyPrefix + id, JSON.stringify(entry))
+  }
+  const peaksById = async () => Object.fromEntries((await loadRides()).map((ride) => [ride.id, ride.peaks]))
+
+  it('works out the peaks, marks a damaged file, and reads nothing the second time', async () => {
+    const { files, written } = fakeFiles()
+    await oldRide(files, 1, 150)
+    await oldRide(files, 2, 200)
+    await oldRide(files, 3, 250)
+    written.get('2.fit')![20]! ^= 1
+    const read = jest.spyOn(files, 'read')
+    await fillInPeaks(files)
+    const peaks = await peaksById()
+    expect(peaks[1]).toMatchObject({ 60: 150 })
+    expect(peaks[2]).toEqual({})
+    expect(peaks[3]).toMatchObject({ 60: 250 })
+    read.mockClear()
+    await fillInPeaks(files)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('marks a missing file, but leaves a Ride on the pads, or one storage would not give up, to be tried again', async () => {
+    const { files } = fakeFiles()
+    await oldRide(files, 1, 150)
+    await files.remove('1.fit')
+    await oldRide(files, 2, 200, { trainerActiveSeconds: null })
+    await oldRide(files, 3, 250)
+    files.read = async () => { throw new Error('storage') }
+    await fillInPeaks(files)
+    expect(await peaksById()).toEqual({ 1: {}, 2: undefined, 3: undefined })
+  })
+
+  it('does not bring back a Ride deleted while its file was being read', async () => {
+    const { files } = fakeFiles()
+    await oldRide(files, 1, 150)
+    const read = files.read
+    files.read = async (name) => { await AsyncStorage.removeItem(keyPrefix + 1); return read(name) }
+    await fillInPeaks(files)
+    expect(await loadRides()).toEqual([])
   })
 })
 
