@@ -69,6 +69,7 @@ export function RampTestScreen({ profile, trainer, onFinish }: { profile: Profil
       const still = view.paused || view.silent
       place.current = advanceTrack(place.current, still ? 0 : tickMs / 1000, speedFor(view.watts, profile.ftp))
       recorder?.setDistance(place.current.dogMeters)
+      recorder?.setContext(view.phase === 'warmup' ? {} : { targetWatts: view.targetWatts ?? undefined })
     })
     const stopClock = driveRideClock(clock, 1, (at) => {
       const view = session.view()

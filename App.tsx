@@ -24,7 +24,8 @@ import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
 import { RideHistoryScreen } from './src/app/RideHistoryScreen'
 import { RecordsHallScreen } from './src/app/RecordsHallScreen'
-import { recordRace, recordRamp, recordRoute, recordTraining, type RideEntry } from './src/app/rideHistory'
+import { excludeRidesFromBackup } from './src/app/deviceFiles'
+import { fillInPeaks, recordRace, recordRamp, recordRoute, recordTraining, retryFileRemovals, type RideEntry, type SavedRide } from './src/app/rideHistory'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { askBrowserToKeepStorage, loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
@@ -41,17 +42,17 @@ type Screen =
   | { name: 'rideSetup' }
   | { name: 'connectRace'; pick: RacePick }
   | { name: 'race'; choice: RaceChoice; key: number; trainer: PairedTrainer | null }
-  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings }
+  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings; saved: Promise<SavedRide> }
   | { name: 'ride'; ride: BuiltRide; key: number; rider: Rider | PairedTrainer }
   | { name: 'ftp' }
   | { name: 'records' }
   | { name: 'history'; ride?: RideEntry }
   | { name: 'connectRamp' }
   | { name: 'ramp'; key: number; trainer: PairedTrainer | null }
-  | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
-  | { name: 'summary'; ride: RideResult; report: RideReport }
+  | { name: 'rampSummary'; ride: RampRide; earnings: Earnings; saved: Promise<SavedRide> }
+  | { name: 'summary'; ride: RideResult; report: RideReport; saved: Promise<SavedRide> }
   | { name: 'route'; routeId: string; laps: number; timeTrial: boolean; key: number; trainer: PairedTrainer | null }
-  | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
+  | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport; saved: Promise<SavedRide> }
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -64,7 +65,7 @@ export default function App() {
 
   const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
-  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage() }, [])
+  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage(); void retryFileRemovals(); void fillInPeaks(); void excludeRidesFromBackup() }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
   /** For a change that may arrive late, such as after the microphone prompt: it keeps whatever was saved meanwhile. */
@@ -75,7 +76,7 @@ export default function App() {
       return next
     })
   }
-  const trackRideSave = (save: Promise<void>) => {
+  const trackRideSave = (save: Promise<unknown>) => {
     pendingRideSaves.current = Promise.allSettled([pendingRideSaves.current, save]).then(() => {})
   }
 
@@ -104,8 +105,9 @@ export default function App() {
   const finishRamp = (ride: RampRide) => {
     const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
     update(next)
-    trackRideSave(recordRamp(ride, earnings, profile.ftp))
-    setScreen({ name: 'rampSummary', ride, earnings })
+    const saved = recordRamp(ride, earnings, profile.ftp, profile, pendingRideSaves.current)
+    trackRideSave(saved)
+    setScreen({ name: 'rampSummary', ride, earnings, saved })
   }
 
   const body = (() => {
@@ -207,8 +209,9 @@ export default function App() {
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
-              trackRideSave(recordTraining(ride, report))
-              setScreen({ name: 'summary', ride, report })
+              const saved = recordTraining(ride, report, profile, pendingRideSaves.current)
+              trackRideSave(saved)
+              setScreen({ name: 'summary', ride, report, saved })
             }}
           />
         )
@@ -227,8 +230,9 @@ export default function App() {
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
-              trackRideSave(recordRace(race, report))
-              setScreen({ name: 'raceSummary', choice: screen.choice, race, report })
+              const saved = recordRace(race, report, profile, pendingRideSaves.current)
+              trackRideSave(saved)
+              setScreen({ name: 'raceSummary', choice: screen.choice, race, report, saved })
             }}
           />
         )
@@ -260,8 +264,9 @@ export default function App() {
               settledRoute.current = screen.key
               const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
               update(next)
-              trackRideSave(recordRoute(layout, end, report))
-              setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
+              const saved = recordRoute(layout, end, report, profile, pendingRideSaves.current)
+              trackRideSave(saved)
+              setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report, saved })
             }}
           />
         )

@@ -14,8 +14,10 @@ import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
 import type { RouteLayout } from '../race/routes'
 import { createLapChase, type GhostView } from '../route/lapChase'
+import type { GhostLap } from '../route/ghost'
 import { currentLap, rideMeters, routeSlope, startMeters, startRoute, type RouteState } from '../route/routeSim'
 import { createRouteTrainer } from '../route/routeTrainer'
+import { routeElevation } from '../route/slope'
 import { nearTrap, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { openGhost } from './ghostStore'
@@ -40,6 +42,10 @@ export type RouteRideEnd = {
   result: RouteResult
   traps: TrapResult[]
   recording?: RideRecording
+  /** The Ghost as the Ride started, for the chart file only. */
+  ghostBefore?: GhostLap | null
+  /** Where and when the Ride ended, on the recording's scale, for timing the climbs. */
+  courseEnd?: { rideSeconds: number; courseMeters: number }
   /** Saved separately on older Rides whose finish times included penalties. */
   ridingSeconds?: number
 }
@@ -50,6 +56,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
   const sim = useRef<RouteState>(startRoute(layout, { ftp: profile.ftp, riderKg: profile.riderKg }, laps, { seed: Date.now(), easeOff: profile.brakeOnEase, runUp: timeTrial ? runUpMeters : undefined }))
   const [ghost] = useState(() => openGhost(layout, trainer ? 'trainer' : 'pads'))
   const [chase] = useState(() => createLapChase(ghost, timeTrial))
+  const ghostBefore = useRef<GhostLap | null>(null)
   const [, render] = useState(0)
   const lapTimes = useRef<number[]>([])
   const held = useRef({ pedal: false, push: false })
@@ -95,11 +102,13 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
     report.current(routeRideEnd({
       state: s, forfeited, lapTimes: lapTimes.current, onTrainer: trainer !== null,
       record: { bestLapSeconds: ghost.best()?.seconds ?? null, attempts: ghost.record().attempts },
-      trainerDistanceMeters: distance.meters(), recording: recorder.current?.recording(),
+      trainerDistanceMeters: distance.meters(), recording: recorder.current?.recording(), ghostBefore: ghostBefore.current,
     }))
   }
 
   useEffect(() => {
+    // Asked for before any lap can be offered, so it runs first and sees the Ghost this Ride set out against.
+    void ghost.ready().then(() => { ghostBefore.current = ghost.best() })
     host.send({ ...rigMessage(trackId, profile.rig, []), startsRide: true, ...(timeTrial && { ghost: true }) })
     const clock = createSimulatedClock()
     if (trainer) {
@@ -119,6 +128,9 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
       sim.current = next
       hearTraps(next)
       recorder.current?.setDistance(next.meters - startMeters(next))
+      recorder.current?.setContext({ rideSeconds: next.seconds, courseMeters: next.meters, speedKmh: next.speed * 3.6, elevationMeters: routeElevation(layout, next.meters) })
+      if (next.traps.results.length > previous.traps.results.length) recorder.current?.mark('trap')
+      if (next.traps.spill && !previous.traps.spill) recorder.current?.mark('spill')
     }
     const stopStep = clock.every(demoTick * 1000, step)
     const stopClock = driveRideClock(clock, 1, (at) => {

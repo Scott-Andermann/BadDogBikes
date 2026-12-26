@@ -1,10 +1,13 @@
 // What a backup file may hold. Each parser builds new values from the fields the app knows, so a file can never bring in anything else.
+import { peakSeconds, type Peaks, type RideNumbers } from '../core/ride-metrics'
 import { ftpLimits } from '../game/rampTest'
 import { item, type Slot } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
 import { difficultyTuning } from '../racing/difficulty'
 import { array, boolean, check, day, integer, Invalid, literal, nullable, number, object, oneOf, optional, orElse, pattern, record, text, type Parse } from './backupParse'
 import type { Grade } from '../design/theme'
+import type { BestLap } from './bestLap'
+import type { ClimbTime } from './climbs'
 import type { ChallengeResult } from '../game/ledger'
 import { riderKgRange, type Earnings, type Offer, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport, type RouteResult } from './profile'
 import type { RideEntry } from './rideHistory'
@@ -190,6 +193,7 @@ const routeResult: Parse<RouteResult> = object({
   lengthMeters: meters,
   climbMeters: meters,
   timeTrial: optional(object({ finished: boolean, bestLapSeconds: nullable(seconds), attempts: count })),
+  runUpSeconds: optional(seconds),
   ...trainerMetrics,
 })
 
@@ -215,13 +219,29 @@ const rampResult: Parse<Omit<RampRide, 'recording'>> = object({
   ...trainerMetrics,
 })
 
-const routeEnd: Parse<Omit<RouteRideEnd, 'recording'>> = object({
+const routeEnd: Parse<Omit<RouteRideEnd, 'recording' | 'ghostBefore' | 'courseEnd'>> = object({
   result: routeResult,
   traps: array(trapResult, 100_000),
   ridingSeconds: optional(seconds),
 })
 
 export const fitFilePattern = /^badDogBikes-\d{4}-\d{2}-\d{2}-\d{6}\.fit$/
+
+const rideNumbers: Parse<RideNumbers> = object({
+  ridingSeconds: seconds,
+  averageWatts: watts,
+  weightedWatts: nullable(watts),
+  intensity: nullable(number(0, 1000)),
+  load: nullable(number(0, 100_000)),
+  workKj: number(0, 1_000_000_000),
+  zoneSeconds: array(seconds, 6, 6) as Parse<RideNumbers['zoneSeconds']>,
+})
+
+const peaks: Parse<Peaks> = object(Object.fromEntries(peakSeconds.map((duration) => [duration, optional(watts)])))
+
+const bestLap: Parse<BestLap> = object({ seconds, startSeconds: seconds, startMeters: meters, lapMeters: meters, solo: boolean, road: text(100, 1) })
+
+const climb: Parse<ClimbTime> = object({ startMeters: meters, endMeters: meters, seconds, averageWatts: nullable(watts) })
 
 const entryCommon = {
   version: literal(1),
@@ -235,6 +255,13 @@ const entryCommon = {
   averageWatts: nullable(watts),
   /** Exactly what `fitFileName` makes: nothing else may name a file in this browser. */
   fitFile: nullable(pattern(fitFilePattern, 'a FIT file name this app makes')),
+  riderFtp: optional(number(ftpLimits.min, ftpLimits.max)),
+  riderKg: optional(number(riderKgRange.min, riderKgRange.max)),
+  numbers: optional(rideNumbers),
+  peaks: optional(peaks),
+  bestLap: optional(bestLap),
+  climbs: optional(array(climb, 1000)),
+  hasHeartRate: optional(boolean),
 }
 
 const entryKinds = {

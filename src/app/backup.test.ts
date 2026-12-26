@@ -5,8 +5,9 @@ import { raceCourses } from './raceCourse'
 import { maxLaps, routes } from '../race/routes'
 import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBackup, storedRides, type Backup } from './backup'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, pickOffer, setChainGoal, setFtp, type Profile, type RaceResult, type RampRide, type RideResult, type RouteResult } from './profile'
-import { keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
+import { deleteRide, fillInPeaks, keyPrefix, loadRides, raceEntry, rampEntry, retryFileRemovals, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
 import { loadProfile, localDay, profileKey, saveProfile } from './storage'
+import { chartFileName } from './rideChart'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -35,6 +36,16 @@ const checked = (text: string): Backup => {
 }
 
 beforeEach(() => AsyncStorage.clear())
+afterEach(() => stopFillingInPeaks())
+
+/** Waits for work a restore leaves running. */
+async function until(done: () => boolean | Promise<boolean>) {
+  for (let i = 0; i < 100; i++) {
+    if (await done()) return
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  throw new Error('It never happened.')
+}
 
 describe('a backup of the profile', () => {
   it('restores the Rep, Rig, FTP and settings it was made from, after the site data is cleared', async () => {
@@ -305,8 +316,10 @@ describe('restoring', () => {
     const [mine] = await loadRides()
     expect(kept.has(mine!.fitFile!)).toBe(true)
 
-    refuse('setItem')
-    await restore(text, { files })
+    // The list of files to remove, then the profile.
+    refuse('setItem', 2)
+    expect(await restore(text, { files })).toMatchObject({ ok: false })
+    await retryFileRemovals(files)
     expect(kept.has(mine!.fitFile!)).toBe(true)
 
     const remove = files.remove
@@ -315,7 +328,70 @@ describe('restoring', () => {
     files.remove = remove
     await saveRide(realRides().race, recording, files)
     expect(await restore(text, { files })).toMatchObject({ ok: true })
+    await until(() => kept.size === 0)
+  })
+
+  it('tries again at the next launch to delete a file that would not go', async () => {
+    const text = await goodBackup()
+    const { files, kept } = fakeFiles()
+    await saveRide(realRides().training, recording, files)
+    expect(kept.size).toBe(2)
+    const remove = jest.spyOn(files, 'remove').mockRejectedValue(new Error('blocked'))
+    expect(await restore(edited(text, (b) => { b.rides = [] }), { files })).toMatchObject({ ok: true })
+    await until(() => remove.mock.calls.length === 2)
+    remove.mockRestore()
+    await retryFileRemovals(files)
     expect(kept.size).toBe(0)
+  })
+
+  it('takes back a deleted Ride with the files that would not go, and the next launch spares them', async () => {
+    const { files, kept } = fakeFiles()
+    await saveRide(realRides().training, recording, files)
+    const [ride] = await loadRides()
+    const { text } = await made()
+    const remove = jest.spyOn(files, 'remove').mockRejectedValue(new Error('blocked'))
+    expect(await deleteRide(ride!, files)).toBe('filesLeft')
+    remove.mockRestore()
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    await retryFileRemovals(files)
+    expect((await loadRides())[0]!.fitFile).toBe(ride!.fitFile)
+    expect([...kept.keys()].sort()).toEqual([ride!.fitFile!, chartFileName(ride!.id)].sort())
+  })
+
+  it('does not forget the files of a Ride deleted before the restore', async () => {
+    const text = await goodBackup()
+    const { files, kept } = fakeFiles()
+    await saveRide(realRides().race, recording, files)
+    const remove = jest.spyOn(files, 'remove').mockRejectedValue(new Error('blocked'))
+    await deleteRide((await loadRides())[0]!, files)
+    remove.mockRestore()
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    expect(kept.size).toBeGreaterThan(0)
+    await retryFileRemovals(files)
+    expect(kept.size).toBe(0)
+  })
+
+  it('fills in the power bests of the Rides it brought back', async () => {
+    const { files } = fakeFiles()
+    await saveRide(realRides().training, recording, files)
+    const text = edited((await made()).text, (b) => { delete b.rides[0].peaks })
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    await until(async () => (await loadRides())[0]!.peaks !== undefined)
+  })
+
+  it('removes the chart file with the FIT file of a Ride it drops, and keeps both for a Ride it keeps', async () => {
+    const onTrainer = (hour: number) => ({ ...realRides().training, id: at(hour), finishedAtMs: at(hour) })
+    const { files, kept } = fakeFiles()
+    await saveRide(onTrainer(8), recording, files)
+    const text = (await made()).text
+    const keptFiles = [...kept.keys()]
+    await saveRide(onTrainer(9), recording, files)
+    expect(kept.size).toBe(4)
+
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    await until(() => kept.size === 2)
+    expect([...kept.keys()]).toEqual(keptFiles)
+    expect(keptFiles).toContain(chartFileName(at(8)))
   })
 
   it('waits for a Ride still being saved, so it cannot appear after the restore', async () => {
@@ -335,6 +411,33 @@ describe('restoring', () => {
     expect(await restore(text)).toMatchObject({ ok: true, profile: playedProfile() })
     expect((await loadRides()).map((ride) => ride.kind)).toEqual(['training'])
     expect(await AsyncStorage.getItem('badDogBikes.trainer.v1')).toBe('{"id":"t","name":"Kickr"}')
+  })
+})
+
+describe('restoring while old Rides are getting their power bests', () => {
+  it('waits for the write in progress, so it cannot bring back a Ride the restore removed', async () => {
+    const empty = checked((await made()).text)
+    const { files } = fakeFiles()
+    await saveRide(realRides().training, recording, files)
+    const [ride] = await loadRides()
+    await AsyncStorage.setItem(keyPrefix + ride!.id, JSON.stringify({ ...ride, peaks: undefined }))
+
+    const setItem = jest.mocked(AsyncStorage.setItem)
+    const write = setItem.getMockImplementation()!
+    let started = () => {}
+    let release = () => {}
+    const writing = new Promise<void>((resolve) => { started = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    setItem.mockImplementationOnce(async (key, value) => { started(); await gate; await write(key, value) })
+
+    const filling = fillInPeaks(files)
+    await writing
+    const restoring = restoreBackup(empty, { pendingSaves: settled, files: null })
+    // Long enough for a restore that does not wait to have finished.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    release()
+    await Promise.all([filling, restoring])
+    expect(await loadRides()).toEqual([])
   })
 })
 

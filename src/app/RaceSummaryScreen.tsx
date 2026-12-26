@@ -1,7 +1,7 @@
 import { ScrollView, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { clock, lapClock, ordinal } from '../racing/raceDisplay'
-import { ExportFitButton } from './ExportFitButton'
+import { ExportFitButton, recordedHeartRate } from './ExportFitButton'
 import { exportRideFit } from './exportRideFit'
 import type { RaceResult, Earnings } from './profile'
 import { raceCourse } from './raceCourse'
@@ -45,7 +45,7 @@ export function RaceSummaryScreen({ race, report, onKennel, onHome, onAgain, cou
         </Panel>
       )}
       <RepPanel report={report} />
-      {race.recording && <ExportFitButton onExport={() => exportRideFit(race.recording!)} />}
+      {race.recording && <ExportFitButton hasHeartRate={recordedHeartRate(race.recording)} onExport={() => exportRideFit(race.recording!)} />}
       {onAgain && <Button label="Race again" onPress={onAgain} />}
       {onHome && <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind="secondary" onPress={onHome} />}
     </ScrollView>

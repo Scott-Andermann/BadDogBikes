@@ -3,10 +3,11 @@ import { ActivityIndicator, FlatList, Pressable, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { ExportFitButton } from './ExportFitButton'
 import { shareSavedFit } from './exportRideFit'
-import { loadRides, type RideEntry } from './rideHistory'
+import { deleteRide, loadRides, type RideEntry } from './rideHistory'
 import { describeRide, formatMinutes } from './rideHistoryRow'
 import { formatKm, formatTime } from './routeFormat'
 import { SavedRideSummary } from './SavedRideSummary'
+import { tellRider } from './tellRider'
 import { Button, H, P, Panel } from './ui'
 
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -27,7 +28,7 @@ function RideRow({ entry, onOpen }: { entry: RideEntry; onOpen: () => void }) {
           {formatMinutes(entry.minutesRidden)} · {entry.rep.toLocaleString()} Rep{entry.averageWatts !== null ? ` · avg ${entry.averageWatts} W` : ''}
         </P>
       </Pressable>
-      {entry.fitFile !== null && <ExportFitButton onExport={() => shareSavedFit(entry.fitFile!)} />}
+      {entry.fitFile !== null && <ExportFitButton hasHeartRate={entry.hasHeartRate} onExport={() => shareSavedFit(entry.fitFile!)} />}
     </Panel>
   )
 }
@@ -36,9 +37,25 @@ export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { i
   const [rides, setRides] = useState<RideEntry[] | null>(null)
   const [selected, setSelected] = useState<RideEntry | null>(initialRide ?? null)
   const [failed, setFailed] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   useEffect(() => {
     if (!initialRide) pendingRideSaves.then(loadRides).then(setRides, () => setFailed(true))
   }, [initialRide, pendingRideSaves])
+
+  const remove = async (entry: RideEntry) => {
+    setDeleting(true)
+    // A Ride still being saved could write its files after they were removed.
+    await pendingRideSaves
+    const result = await deleteRide(entry)
+    setDeleting(false)
+    setConfirming(false)
+    if (result === 'failed') { tellRider('Ride not deleted', 'This Ride is still in your Ride history. Try again.'); return }
+    if (result === 'filesLeft') tellRider('Ride deleted', "Its files couldn't be removed yet. The app tries again the next time it starts.")
+    if (initialRide) { onBack(); return }
+    setRides((all) => all && all.filter((ride) => ride.id !== entry.id))
+    setSelected(null)
+  }
 
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
@@ -75,8 +92,22 @@ export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { i
           </View>
           <SavedRideSummary entry={selected} />
           <View style={{ padding: space.lg, gap: space.md }}>
-            {selected.fitFile !== null && <ExportFitButton onExport={() => shareSavedFit(selected.fitFile!)} />}
-            <Button kind="secondary" label={initialRide ? 'Back to Records Hall' : 'Back to Ride history'} onPress={initialRide ? onBack : () => setSelected(null)} />
+            {confirming ? (
+              <View style={{ gap: space.sm, borderWidth: 2, borderColor: color.warning, borderRadius: 12, padding: space.md }} accessibilityRole="alert">
+                <H size="sub">Delete this Ride?</H>
+                <P>Its numbers, charts and FIT file are removed from this device. You keep the Rep and Chain it earned. This can't be undone.</P>
+                <Button label="Delete Ride" disabled={deleting} onPress={() => { void remove(selected) }} />
+                <Button kind="secondary" label="Keep it" disabled={deleting} onPress={() => setConfirming(false)} />
+              </View>
+            ) : (
+              <>
+                {selected.fitFile !== null && <ExportFitButton hasHeartRate={selected.hasHeartRate} onExport={() => shareSavedFit(selected.fitFile!)} />}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                  <Button kind="secondary" style={{ flexGrow: 1 }} label={initialRide ? 'Back to Records Hall' : 'Back to Ride history'} onPress={initialRide ? onBack : () => setSelected(null)} />
+                  <Button kind="secondary" style={{ flexGrow: 1 }} label="Delete this Ride" onPress={() => setConfirming(true)} />
+                </View>
+              </>
+            )}
           </View>
         </>
       )}
