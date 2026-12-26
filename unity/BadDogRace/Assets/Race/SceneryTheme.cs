@@ -48,6 +48,41 @@ public abstract class SceneryTheme
             }
     }
 
+    /// A tuft of broad pointed blades fanning out from `root`, each seen from both sides.
+    protected static void Tuft(SceneryMesh mesh, Vector3 root, float height, float wide, int blades, System.Random random, Color32 color, Color32 other)
+    {
+        for (var i = 0; i < blades; i++)
+        {
+            var angle = i * 2f * Mathf.PI / blades + Between(random, 0f, 0.7f);
+            var way = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            var side = new Vector3(-way.z, 0f, way.x) * wide / 2f;
+            var up = Vector3.up * height * Between(random, 0.65f, 1f);
+            var mid = root + way * height * 0.14f + up * 0.6f;
+            var tip = root + way * height * 0.45f + up;
+            var paint = i % 2 == 0 ? color : other;
+            mesh.Quad(root - side, mid - side, mid + side, root + side, paint);
+            mesh.Quad(root + side, mid + side, mid - side, root - side, paint);
+            mesh.Triangle(mid - side, tip, mid + side, paint);
+            mesh.Triangle(mid + side, tip, mid - side, paint);
+        }
+    }
+
+    /// A convex outline in `at`'s x and y, made solid from `from` to `to` along its z.
+    protected static void Extrude(SceneryMesh mesh, Pose at, Vector2[] outline, float from, float to, Color32 color)
+    {
+        Vector3 P(Vector2 p, float z) => at.position + at.rotation * new Vector3(p.x, p.y, z);
+        var middle = Vector2.zero;
+        foreach (var p in outline) middle += p / outline.Length;
+        var forward = at.rotation * Vector3.forward;
+        for (var i = 0; i < outline.Length; i++)
+        {
+            Vector2 a = outline[i], b = outline[(i + 1) % outline.Length];
+            mesh.Facing(P(a, from), P(b, from), P(b, to), P(a, to), at.rotation * (Vector3)((a + b) / 2f - middle), color);
+            mesh.Facing(P(middle, to), P(a, to), P(b, to), forward, color);
+            mesh.Facing(P(middle, from), P(a, from), P(b, from), -forward, color);
+        }
+    }
+
     public abstract bool Knows(string type);
 
     /// Builds everything into `scenery`. `spacing` is the distance between roadside posts; 0 leaves out the whole roadside.
