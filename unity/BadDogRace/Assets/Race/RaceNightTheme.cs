@@ -166,15 +166,28 @@ public class RaceNightTheme : SceneryTheme
 
                     // Each end stands on the road's height beside it, so a picture on a slope doesn't float.
                     float Lift(Vector3 end) => track.Main.PoseAt(m + Vector3.Dot(end - at.position, at.rotation * Vector3.forward)).position.y - at.position.y;
-                    var shop = pictures.Pick(next++);
+                    var shopIndex = next++;
+                    var shop = pictures.Pick(shopIndex);
                     pictures.Add(shop, left + Vector3.up * Lift(left), right + Vector3.up * Lift(right));
+
+                    if (shopIndex % 3 == 0)
+                    {
+                        var vending = shopIndex % 6 == 0;
+                        var prop = vending ? pictures.VendingMachine : pictures.DeliveryCrates;
+                        var centre = Vector3.Lerp(left, right, side < 0f ? 0.77f : 0.23f) + facing * 0.9f;
+                        var span = (right - left).normalized * (vending ? 1.25f : 1.65f);
+                        var propLeft = centre - span;
+                        var propRight = centre + span;
+                        if (!InTheWay(propLeft) && !InTheWay(centre) && !InTheWay(propRight))
+                            pictures.Add(prop, propLeft + Vector3.up * Lift(propLeft), propRight + Vector3.up * Lift(propRight));
+                    }
 
                     // Something solid behind the lower half, so it isn't a sheet of paper.
                     var tall = NeonShopfront.Wide * shop.h / shop.w * 0.55f;
                     var back = new Pose((left + right) / 2f - facing * 1.3f, Quaternion.LookRotation(facing));
                     backs.Box(back, new Vector3(0f, (tall - RouteScenery.Deep) / 2f, 0f),
                         new Vector3(NeonShopfront.Wide * 0.8f, tall + RouteScenery.Deep, 2.4f), Back);
-                    AddPavement(pavement, reflections, track, m, side, RouteScenery.Hex(shop.neon));
+                    AddPavement(pavement, reflections, track, m, side, shop.neon);
                 }
             s.Keep(pictures.Build("shopfronts", group, paint));
             s.Add(backs, "shopfront backs", group, s.Solid);
@@ -184,7 +197,7 @@ public class RaceNightTheme : SceneryTheme
     }
 
     /// The pavement in front of one shop, following the road's height, with its lights smeared across it.
-    static void AddPavement(SceneryMesh pavement, SceneryMesh reflections, RaceTrack track, float meters, float side, Color32 neon)
+    static void AddPavement(SceneryMesh pavement, SceneryMesh reflections, RaceTrack track, float meters, float side, int neon)
     {
         var edge = track.WidthMeters / 2f;
         Vector3 P(float along, float out_, float lift) =>
@@ -195,8 +208,11 @@ public class RaceNightTheme : SceneryTheme
         void Smear(float along, float thick, Color32 color) =>
             reflections.Facing(P(along - thick, 0.1f, -0.03f), P(along + thick, 0.1f, -0.03f), P(along + thick, 1.15f, -0.03f), P(along - thick, 1.15f, -0.03f),
                 Vector3.up, color);
-        var dim = Color32.Lerp(neon, Stone, 0.35f);
-        foreach (var along in new[] { -2.6f, -1.9f, 0.4f }) Smear(along, 0.16f, dim);
+        if (neon != 0)
+        {
+            var dim = Color32.Lerp(RouteScenery.Hex(neon), Stone, 0.35f);
+            foreach (var along in new[] { -2.6f, -1.9f, 0.4f }) Smear(along, 0.16f, dim);
+        }
         Smear(-0.6f, 0.3f, Color32.Lerp(Warm, Stone, 0.4f));
     }
 
