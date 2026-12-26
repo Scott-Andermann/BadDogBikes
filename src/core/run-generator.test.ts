@@ -8,7 +8,7 @@ test.each([
 ] as const)(
   'maps each %s Challenge to one Node and ends at its Region Boss',
   (region, durationMinutes, bossId) => {
-    const plan = buildPlan({ levelType: region, durationMinutes, depth: 1, ftpWatts: 200 })
+    const plan = buildPlan({ levelType: region, durationMinutes, depth: 1, ftpWatts: 200, seed: 0 })
     const original = JSON.parse(JSON.stringify(plan))
     plan.phases.forEach(Object.freeze)
     plan.drills.forEach(Object.freeze)
@@ -30,7 +30,7 @@ test.each([
 test('the Recovery before the final Challenge offers choices even on a two-Challenge Plan', () => {
   const region = 'threshold'
   const depth = 1
-  const plan = buildPlan({ levelType: region, durationMinutes: 30, depth, ftpWatts: 200 })
+  const plan = buildPlan({ levelType: region, durationMinutes: 30, depth, ftpWatts: 200, seed: 0 })
   const { nodes } = generateRunMap({ plan, region, depth, seed: 'short ride' })
 
   expect(nodes[0]).toMatchObject({
@@ -43,7 +43,7 @@ test('the Recovery before the final Challenge offers choices even on a two-Chall
 
 test('the same seed reproduces the Map across calls and different seeds vary the choices', () => {
   const region = 'endurance'
-  const plan = buildPlan({ levelType: region, durationMinutes: 90, depth: 2, ftpWatts: 200 })
+  const plan = buildPlan({ levelType: region, durationMinutes: 90, depth: 2, ftpWatts: 200, seed: 0 })
   const input = { plan, region, depth: 2, seed: 'canal' } as const
   const first = generateRunMap(input)
   const second = generateRunMap({ ...input, seed: 'waterfront' })
@@ -61,7 +61,7 @@ test('the same seed reproduces the Map across calls and different seeds vary the
 
 test('Depth raises the Region Boss difficulty without increasing the Node count', () => {
   const region = 'vo2Max'
-  const plan = buildPlan({ levelType: region, durationMinutes: 30, depth: 1, ftpWatts: 200 })
+  const plan = buildPlan({ levelType: region, durationMinutes: 30, depth: 1, ftpWatts: 200, seed: 0 })
   const shallow = generateRunMap({ plan, region, depth: 1, seed: 42 })
   const deeper = generateRunMap({ plan, region, depth: 3, seed: 42 })
   expect(deeper.nodes).toHaveLength(shallow.nodes.length)

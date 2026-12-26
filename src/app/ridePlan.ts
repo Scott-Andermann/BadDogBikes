@@ -86,7 +86,7 @@ const rivals: { name: string; quirk: RivalQuirk; quirkText: string }[] = [
 export function buildRide({ type, minutes, depth, ftp, seed, demo: short }: {
   type: RideType; minutes: number; depth: number; ftp: number; seed: number; demo: boolean
 }): BuiltRide {
-  const credited = buildPlan({ levelType: planTypes[type], durationMinutes: minutes, depth, ftpWatts: ftp })
+  const credited = buildPlan({ levelType: planTypes[type], durationMinutes: minutes, depth, ftpWatts: ftp, seed })
   const plan = short
     ? { ...credited, drills: [], phases: credited.phases.map((p) => ({ ...p, durationMs: demo.phaseSeconds[p.kind] * 1000 })) }
     : credited
