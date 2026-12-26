@@ -16,11 +16,13 @@ public class RaceNightTheme : SceneryTheme
 
     public override void Dress(RouteScenery s, float spacing)
     {
-        var barriers = s.Group("barriers", hiddenByReducedMotion: true).transform;
         if (spacing > 0f)
         {
-            AddBarriers(s, barriers);
-            AddCables(s);
+            if (s.Sea == 0)
+            {
+                AddBarriers(s, s.Group("barriers", hiddenByReducedMotion: true).transform);
+                AddCables(s);
+            }
             AddShopfronts(s);
         }
         foreach (var mark in s.Landmarks)
@@ -129,38 +131,50 @@ public class RaceNightTheme : SceneryTheme
         s.Add(wires, "wires", group, s.Solid);
     }
 
-    /// Neon shops close behind the railing all round the lap, on a strip of pavement their lights spill across.
+    /// Neon shops behind the railing, with pavement reflections. On the waterfront they stand on the town side.
     static void AddShopfronts(RouteScenery s)
     {
         var track = s.Track;
         var length = track.Main.Length;
         var half = track.WidthMeters / 2f;
-        var road = new List<Vector3>();
-        var camera = new List<Vector3>();
+        var roadPoints = new List<Vector2>();
+        var cameraPoints = new List<Vector2>();
+        var shortcutPoints = new List<Vector2>();
         for (var m = 0f; m < length; m += 1f)
         {
             var pose = track.Main.PoseAt(m);
-            road.Add(pose.position);
-            foreach (var behind in new[] { 7.75f, 9.5f }) camera.Add(pose.position - pose.rotation * Vector3.forward * behind);
+            roadPoints.Add(SceneryStretches.Flat(pose.position));
+            foreach (var behind in new[] { 7.75f, 9.5f })
+                cameraPoints.Add(SceneryStretches.Flat(pose.position - pose.rotation * Vector3.forward * behind));
         }
-        static float Apart(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+        foreach (var path in track.Shortcuts)
+            for (var m = 0f; m <= path.Length; m += 1f)
+                shortcutPoints.Add(SceneryStretches.Flat(path.PoseAt(m).position));
+        var road = new RoadGrid(roadPoints);
+        var camera = new RoadGrid(cameraPoints);
+        var shortcuts = new RoadGrid(shortcutPoints);
+        bool InTheWay(Vector3 point)
+        {
+            var p = SceneryStretches.Flat(point);
+            return road.Any(p, half + 1f) || camera.Any(p, 1.5f) || shortcuts.Any(p, 4.5f);
+        }
         var group = s.Group("shopfronts").transform;
         var paint = s.Keep(NeonShopfront.Paint());
         var next = 0;
+        var sides = s.Sea == 0 ? new[] { -1f, 1f } : new[] { (float)-s.Sea };
         var meters = RouteScenery.JointMeters(track, Shopfront);
         foreach (var stretch in meters.GroupBy(m => (int)(m / RouteScenery.ChunkMeters)))
         {
             var pictures = new NeonShopfront();
             SceneryMesh backs = new(), pavement = new(), reflections = new();
             foreach (var m in stretch)
-                foreach (var side in new[] { -1f, 1f })
+                foreach (var side in sides)
                 {
                     if (Near(s, m, 14f) || m < 14f || m > length - 14f
                         || new[] { -10f, -5f, 0f, 5f, 10f }.Any(along => BeforeTrap(s, m + along))) continue;
                     var at = RouteScenery.Upright(track, m);
                     var (left, right, facing) = NeonShopfront.Ground(at, side, half);
-                    // Neither the picture nor the block behind it may reach the road, another part of the lap or the camera.
-                    bool InTheWay(Vector3 p) => road.Any(r => Apart(p, r) < half + 1f) || camera.Any(c => Apart(p, c) < 1.5f);
+                    // Check the illustrated front and the block behind it against the roads and the chase camera.
                     if (Enumerable.Range(0, 24).Any(i => InTheWay(Vector3.Lerp(left, right, i / 23f))
                             || InTheWay(Vector3.Lerp(left, right, i / 23f) - facing * 2.5f))) continue;
 

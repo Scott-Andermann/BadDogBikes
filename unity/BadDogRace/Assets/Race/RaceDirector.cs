@@ -26,7 +26,8 @@ public class RaceDirector : MonoBehaviour
     BrakeSurface[] brakes;
     float[] spillTurns;
     float bannerCorner;
-    RouteScenery scenery; // only on a Route with a settings file
+    RouteScenery scenery;
+    bool routeEffects;
     RideAir air;
     readonly EffortSurge surge = new();
     ChallengeFinishLine finishLine;
@@ -177,7 +178,8 @@ public class RaceDirector : MonoBehaviour
         var settings = Resources.Load<TextAsset>($"Tracks/{name}/scenery");
         var roads = Resources.Load<TextAsset>($"Tracks/{name}/layout"); // Routes only
         brakes = BrakeSurface.BuildAll(track, roads ? roads.text : null, world.transform);
-        scenery = settings ? RouteScenery.Build(track, settings.text, roads ? roads.text : null, world.transform, PostSpacing) : null;
+        scenery = settings ? RouteScenery.Build(track, settings.text, roads ? roads.text : null, world.transform, PostSpacing, addJoints: roads) : null;
+        routeEffects = roads && scenery;
 
         RenderSettings.fogColor = theme.fog;
         RenderSettings.fogStartDistance = theme.fogStart;
@@ -357,12 +359,12 @@ public class RaceDirector : MonoBehaviour
         var spillTurn = SpillTurn(f.spillTrap);
         var steered = dogDown ? SpillPose(0, pose, f.spill, f.spillAge, f.spillRepair, spillTurn) : Steer(pose, pack.SwingSpeed(0), dogBalance.Speed);
         dog.transform.SetPositionAndRotation(steered.position, steered.rotation);
-        surge.Step(f.effort, !scenery || f.reducedMotion || dogDown, Time.deltaTime);
+        surge.Step(f.effort, !routeEffects || f.reducedMotion || dogDown, Time.deltaTime);
         dog.RidePose(lean, f.spill, f.spillAge, f.spillRepair, f.reducedMotion, spillTurn, surge.Amount);
         dog.Animate(dogDown ? 0f : f.cadence, speed, f.reducedMotion || dogDown, surge: surge.Amount);
         if (scenery) scenery.Step(f.dogMeters, f.reducedMotion);
         air.Step(pose, dogBalance.Speed, RideAir.Wind(dogBalance.Speed, (pose.rotation * Vector3.forward).y, GapAhead(f, lap)),
-            RideAir.Dusty(dogBalance.Speed, lean), !scenery || f.reducedMotion || dogDown || snap);
+            RideAir.Dusty(dogBalance.Speed, lean), !routeEffects || f.reducedMotion || dogDown || snap);
         dog.Struggle(onCut && !f.reducedMotion ? 1f : 0f);
 
         for (var i = 0; i < gates.Length; i++) gates[i].SetOpen(f.shortcutIndex == i && f.shortcut != "none");
@@ -411,7 +413,7 @@ public class RaceDirector : MonoBehaviour
 
         if (ghost) ghost.Follow(track, pack, f, BendReach, cam.transform.position, snap);
 
-        var lively = scenery && !dogDown;
+        var lively = routeEffects && !dogDown;
         var preview = !HasLiveFrames;
         var foreground = lively && (frames.HasFrame || trackName == StartTrack()) && (!preview || PreviewCamera != "baseline");
         var wideForeground = foreground && (!preview || PreviewCamera != "low");
