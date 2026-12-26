@@ -60,7 +60,7 @@ Rebuild Overgrowth from `route.json` without a GPX file with `blender --backgrou
 
 `hothouse` (`HothouseTheme.cs`) adds ferns, glowing mushrooms, fireflies and rising embers, and lava that flows down its falls until Reduce Motion holds it still. Its ground slopes from one part of the road to another, so the laps of a spiral sit on one mountainside, and its edge lines glow down the sides of the deck too (`blend` and `lit_edge` in `looks.py`).
 
-On a `woods`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
+On a `woods`, `rainforest`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
 
 Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12, Rattlesnake, Dog Bone and Lighthouse Road with 10, and Caldera with 9.
 

@@ -82,7 +82,7 @@ public class WoodsTheme : SceneryTheme
     /// Both roadsides at each joint, leaving out posts that would land on the road inside a tight turn, and those a tree replaces.
     public static Pose[] PostPlaces(RaceTrack track, float spacing, Tree[] trees = null) => PostPlaces(track, RouteScenery.JointMeters(track, spacing), trees);
 
-    static Pose[] PostPlaces(RaceTrack track, float[] joints, Tree[] trees) => RoadsideRoom.Edges(track, joints, 0.17f)
+    protected static Pose[] PostPlaces(RaceTrack track, float[] joints, Tree[] trees = null) => RoadsideRoom.Edges(track, joints, 0.17f)
         .Where(post => trees == null || !trees.Any(t => t.meters == post.meters && t.side == post.side))
         .Select(post => post.pose).ToArray();
 

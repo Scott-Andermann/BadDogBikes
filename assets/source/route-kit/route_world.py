@@ -432,8 +432,8 @@ class RouteWorld(Mesh):
     def add_scenery(self):
         rng = random.Random(717)
         scenery = []
-        spacing = max(19, round(self.stations[-1] / 400))
         farther = getattr(self, self.route.get('farther', self.look['farther']))
+        spacing = max(19, round(self.stations[-1] / (170 if farther == self.giants else 400)))
         beside = getattr(self, self.look['beside'])
         for offset in range(14, int(self.stations[-1]) - 12, spacing):
             p, d, _ = self.at(offset)
@@ -459,6 +459,8 @@ class RouteWorld(Mesh):
     def rainforest_floor(self):
         """A moss bank along the deck, with layers of leaves between the roadside and the distant trees."""
         rng = random.Random(723)
+        # Keep the baked leaf count bounded. Unity supplies the close foliage as the rider moves.
+        spacing = max(4, math.ceil(self.stations[-1] / 375))
         for side in (-1, 1):
             previous = None
             for p, d, z, drawn in zip(self.positions, self.headings, self.heights, self.route['drawn']):
@@ -475,7 +477,7 @@ class RouteWorld(Mesh):
                     for i, palette in enumerate((('197041', '207A43', '17673E'), ('125338', '16593F', '15684C'))):
                         self.facing([previous[i], section[i], section[i + 1], previous[i + 1]], UP, rng.choice(palette))
                 previous = section
-            for meters in range(0, int(self.stations[-1]), 4):
+            for meters in range(0, int(self.stations[-1]), spacing):
                 p, d, z = self.at(meters)
                 across = right(d.normalized()) * side
                 gap = rng.uniform(1.35, 3.2)
@@ -495,7 +497,8 @@ class RouteWorld(Mesh):
     def add_treeline(self):
         """Plain giants far out from every part of the road, so that no view runs off to a bare horizon."""
         rng = random.Random(719)
-        spacing, near, far = 12, 32, 72  # the ground ends a little past `far`
+        spacing = max(12, math.ceil(12 * math.sqrt(self.stations[-1] / 1500)))
+        near, far = 32, 72  # the ground ends a little past `far`
         xs, ys = zip(*self.positions)
         for x in range(int(min(xs)) - far, int(max(xs)) + far, spacing):
             for y in range(int(min(ys)) - far, int(max(ys)) + far, spacing):
@@ -632,7 +635,7 @@ class RouteWorld(Mesh):
             tip = v3(point + way * size * rng.uniform(1, 1.35), z + size * rng.uniform(.1, .5))
             a, b = v3(middle - side, z + size * .75), v3(middle + side, z + size * .75)
             color = rng.choice(('1D6B47', '2A8456', '17573C'))
-            if self.look is LOOKS['rainforest']:
+            if self.look is LOOKS['rainforest'] and self.stations[-1] <= 4000:
                 # Split each blade at its raised midrib so it catches light even when viewed edge-on.
                 rib = v3(middle, z + size * .88)
                 for edge, tint in ((a, color), (b, rng.choice(('237B48', '389D52', '3C9142')))):
