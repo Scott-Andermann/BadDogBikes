@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// Sizzle's look: trees, posts and paving joints every few meters, with a tunnel, a neon arch, a tree canopy and a crowd.
+/// The woods: trees, posts and paving joints every few meters, with a tunnel, a neon arch, a tree canopy and a crowd.
 public class WoodsTheme : SceneryTheme
 {
     static readonly Color32 Post = Hex(0x8C7FB8), Wall = Hex(0x33305A), WallDark = Hex(0x262347),
@@ -12,12 +12,26 @@ public class WoodsTheme : SceneryTheme
     /// A tree beside the road at `meters`, taking the place of a post.
     public struct Tree { public Pose pose; public float meters, side, radius, height; public bool pine; }
 
-    Transform posts, trees;
+    protected Transform posts, trees;
     RoadsideRoom room; // for stretches
 
     public override bool Knows(string type) => type is "tunnel" or "arch" or "canopy" or "crowd";
 
     public override void Dress(RouteScenery s, float spacing)
+    {
+        AddRoadside(s, spacing);
+        foreach (var mark in s.Landmarks)
+            switch (mark.type)
+            {
+                case "tunnel": AddTunnel(s, mark); break;
+                case "arch": AddArch(s, mark); break;
+                case "canopy": AddCanopy(s, mark); break;
+                case "crowd": s.AddCrowd(mark, bothSides: false, simple: s.Long, Portal, Board, Cyan, Pink); break;
+            }
+    }
+
+    /// What stands along the whole lap: trees and posts.
+    protected virtual void AddRoadside(RouteScenery s, float spacing)
     {
         posts = s.Group("posts", hiddenByReducedMotion: true).transform;
         trees = s.Group("trees", hiddenByReducedMotion: true).transform;
@@ -29,14 +43,6 @@ public class WoodsTheme : SceneryTheme
             foreach (var stretch in PostPlaces(s.Track, spacing, places).Select((pose, i) => (pose, i)).GroupBy(p => (int)(p.i * spacing / 2f / RouteScenery.ChunkMeters)))
                 AddPosts(s, stretch.Select(p => p.pose));
         }
-        foreach (var mark in s.Landmarks)
-            switch (mark.type)
-            {
-                case "tunnel": AddTunnel(s, mark); break;
-                case "arch": AddArch(s, mark); break;
-                case "canopy": AddCanopy(s, mark); break;
-                case "crowd": s.AddCrowd(mark, bothSides: false, simple: s.Long, Portal, Board, Cyan, Pink); break;
-            }
     }
 
     public override bool ByStretch => true;
@@ -99,7 +105,7 @@ public class WoodsTheme : SceneryTheme
         s.Add(mesh, "trees", trees, s.Solid);
     }
 
-    void AddPosts(RouteScenery s, IEnumerable<Pose> places)
+    protected void AddPosts(RouteScenery s, IEnumerable<Pose> places)
     {
         SceneryMesh body = new(), tip = new();
         foreach (var pose in places)
@@ -112,7 +118,7 @@ public class WoodsTheme : SceneryTheme
     }
 
     /// How much farther out each side stands than on Sizzle's 3.2 m road, which the landmarks were drawn for.
-    static float Widening(RouteScenery s) => Mathf.Max(0f, s.Track.WidthMeters / 2f - 1.6f);
+    protected static float Widening(RouteScenery s) => Mathf.Max(0f, s.Track.WidthMeters / 2f - 1.6f);
     static Vector2 Wider(Vector2 p, float by) => new Vector2(p.x + Mathf.Sign(p.x) * by, p.y);
     static Vector3 Wider(Vector3 p, float by) => new Vector3(p.x + (p.x > 0f ? by : p.x < 0f ? -by : 0f), p.y, p.z);
 
@@ -168,7 +174,7 @@ public class WoodsTheme : SceneryTheme
     }
 
     /// Trees that meet over the road, with a string of lanterns under them.
-    static void AddCanopy(RouteScenery s, RouteScenery.Landmark mark)
+    protected virtual void AddCanopy(RouteScenery s, RouteScenery.Landmark mark)
     {
         SceneryMesh trees = new(), lanterns = new();
         var n = 0;

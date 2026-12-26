@@ -72,6 +72,26 @@ class RouteWorldTests(unittest.TestCase):
         self.assertIn(roof, town)
         self.assertNotIn(trunk, town)
 
+    def test_giants_come_with_a_treeline_far_out_on_every_side_standing_on_the_ground(self):
+        ring = [Fix(.001 * math.sin(a / 20 * math.tau), .001 * math.cos(a / 20 * math.tau), 100) for a in range(21)]
+        line = clean_line([Planned(ring)])
+
+        def far_out(**extra):
+            world = RouteWorld(dict(points=line.points, stations=line.stations, drawn=line.drawn, traps=[], loop=True,
+                                    theme='blue-hour', **extra))
+            tops = [v for vertices, _, colors, _ in world.tiles.values() for v in vertices
+                    if v[2] > max(world.heights) + 15 and side_of(world, Vector((v[0], v[1])))[1] > 45]
+            return world, tops
+
+        world, tops = far_out(farther='giants')
+        middle = sum(world.positions, Vector((0, 0))) / len(world.positions)
+        radius = max((p - middle).length for p in world.positions)
+        outside = {math.floor(math.atan2(v[1] - middle.y, v[0] - middle.x) / math.tau * 12) for v in tops
+                   if math.dist(v[:2], middle) > radius}
+        self.assertEqual(len(outside), 12, 'a gap in the treeline')
+        self.assertLess(max(side_of(world, Vector((v[0], v[1])))[1] for v in tops), 82, 'beyond the end of the ground')
+        self.assertEqual(far_out()[1], [], 'only the giants have a treeline')
+
     def test_every_look_builds_a_model_and_a_sky(self):
         line = clean_line([Planned([Fix(0, .01, 100), Fix(0, .0153899, 102)])])
         for name in LOOKS:

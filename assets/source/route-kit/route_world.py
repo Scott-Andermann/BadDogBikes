@@ -451,6 +451,25 @@ class RouteWorld(Mesh):
             if offset % (spacing * 3) == 14:
                 beside(p, d)
         assert all(self.clear(point, 2.6) for point in scenery), 'Scenery overlapped the route.'
+        if farther == self.giants:
+            self.add_treeline()
+
+    def add_treeline(self):
+        """Plain giants far out from every part of the road, so that no view runs off to a bare horizon."""
+        rng = random.Random(719)
+        spacing, near, far = 12, 32, 72  # the ground ends a little past `far`
+        xs, ys = zip(*self.positions)
+        for x in range(int(min(xs)) - far, int(max(xs)) + far, spacing):
+            for y in range(int(min(ys)) - far, int(max(ys)) + far, spacing):
+                point = Vector((x + rng.uniform(-4, 4), y + rng.uniform(-4, 4)))
+                if not near <= self.road.find(v3(point, 0))[2] <= far:
+                    continue
+                ground, height, girth = self.terrain.at(point), rng.uniform(22, 34), rng.uniform(.7, 1.3)
+                if self.hides_board(point, girth):
+                    continue
+                self.tower(point, girth, ground - 2, ground + height * .75, '413452', sides=5, top=girth * .7)
+                self.tower(point, rng.uniform(5, 7.5), ground + height * .55, ground + height,
+                           rng.choice(('24505E', '2D6974')), sides=5, top=1)
 
     # What stands farther out: each gives the room it needs at `offset` meters and how to build it.
     def pines(self, offset):
@@ -468,6 +487,19 @@ class RouteWorld(Mesh):
             base = ground + height * (.31 + .25 * k)
             self.tower(point, 1.8 - .4 * k, base, base + height * .47,
                        ('24505E', '2D6974')[k], sides=5, top=.10)
+
+    def giants(self, offset):
+        return 3.0, self.giant
+
+    def giant(self, point, d, rng):
+        """A rainforest giant: a thick bare trunk with its crown far overhead."""
+        ground, height, girth = self.terrain.at(point), rng.uniform(24, 36), rng.uniform(.9, 1.7)
+        if self.hides_board(point, girth):
+            return
+        self.tower(point, girth, ground - 1.2, ground + height, '413452', sides=6, top=girth * .6)
+        for k in range(2):
+            base = ground + height * (.72 + .16 * k)
+            self.tower(point, 6.5 - 2 * k, base, base + height * .2, ('24505E', '2D6974')[k], sides=6, top=1.2)
 
     def building(self, point, d, rng):
         ground = self.terrain.at(point)
@@ -764,6 +796,27 @@ class RouteWorld(Mesh):
                     self.poly([v3(p + d * near + r * (a + wide), z + .06), v3(p + d * far + r * (a + wide), z + .06),
                                v3(p + d * far + r * a, z + .06), v3(p + d * near + r * a, z + .06)], color)
 
+    def board(self, trap):
+        """Where a trap's board stands beside its corner, or None where it has to hang over the road."""
+        p, d, _ = self.at(trap['cornerMeters'])
+        r = right(d.normalized())
+        return next((point for distance in (self.half + gap for gap in (4, 7, 11, 15)) for side in (trap['side'], -trap['side'])
+                     if self.clear(point := p + r * distance * side, 2.55)), None)
+
+    def hides_board(self, point, radius):
+        """Whether something there would come between a rider nearing a trap and its board."""
+        for trap in self.route['traps']:
+            board = self.board(trap)
+            if board is None:
+                continue
+            for back in range(0, 40, 2):
+                eye = self.at(trap['cornerMeters'] - back)[0]
+                line = board - eye
+                along = min(1, max(0, (point - eye).dot(line) / line.length_squared))
+                if (point - eye - line * along).length < radius + 2.15 * along:
+                    return True
+        return False
+
     def add_traps(self):
         arrows = set()
         # On the Dog's side of a wide road; across the middle of a narrow one.
@@ -782,8 +835,7 @@ class RouteWorld(Mesh):
             p, d, z = self.at(trap['cornerMeters'])
             d = d.normalized()
             r = right(d)
-            q = next((point for distance in (self.half + gap for gap in (4, 7, 11, 15)) for side in (trap['side'], -trap['side'])
-                      if self.clear(point := p + r * distance * side, 2.55)), None)
+            q = self.board(trap)
             if q is None:
                 q = p
                 post = p + r * (self.half + 1)
