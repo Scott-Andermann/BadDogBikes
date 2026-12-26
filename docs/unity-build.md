@@ -21,7 +21,7 @@ cd unity/BadDogRace
 
 `ArtSync` takes every `dog-`, `bike-`, `head-` and `neck-` model in `assets/runtime` at its newest revision, and pins the tracks (`Tracks`). How to model a part: `assets/source/riders/README.md`. A new item also needs a line in `src/design/itemArt.ts`; `src/kennel/rigArt.test.ts` fails when a catalog item has no model or picture. The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
 
-## Compare the Sizzle chase camera
+## Compare the Overgrowth chase camera
 
 Build the Mac preview player, then capture the same stretch at a fixed 4 m/s (14.4 km/h).
 Run these commands from the repo root.
@@ -50,7 +50,9 @@ Check the Expo HUD and compare frame rate separately in matched device builds.
 
 The theme also picks the model's sky and ground (`assets/source/route-kit/looks.py`) and the fog and light (`RaceTheme.cs`), so a change of theme needs a re-import. `drive-in` also has tumbleweeds and dust, kept in a small pool that moves with the rider (`SceneryDrift.cs`).
 
-`rainforest` (`RainforestTheme.cs`, Sizzle) is the woods' posts, tunnel, arch and crowd under giant trees with ferns below, in Unity and in the model (`giants` in `route_world.py`, which also rings the course with a distant treeline). Sizzle's GPX isn't needed to rebuild its model: `blender --background --factory-startup --python assets/source/route-kit/build_route.py -- assets/source/route-sizzle/v1 assets/runtime/route-sizzle/v1` builds it from `route.json`.
+`rainforest` (Overgrowth) uses Blender for the banks, distant trees and canopy. In Unity, `RainforestTheme.cs` places the roadside scenery using the Speed Trap board positions in `racing-line.json` to keep signs visible. `RainforestMesh.cs` maps the four sprite sheets from `assets/source/rainforest-*/v1` onto trunks, boulders, foliage and vines. Run `ArtSync.Sync` after changing the sheets.
+
+Rebuild Overgrowth from `route.json` without a GPX file with `blender --background --factory-startup --python assets/source/route-kit/build_route.py -- assets/source/route-sizzle/v1 assets/runtime/route-sizzle/v1`.
 
 `race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and painted shop fronts (`NeonShopfront.cs`), built whole at load time. The shop fronts are cut from the concept art and remixed into one texture sheet; after changing them, run `python3 assets/source/neon-shops/make_shops.py` (needs Pillow), then `ArtSync.Sync`.
 
@@ -62,7 +64,7 @@ On a `woods`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside
 
 Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12, Rattlesnake, Dog Bone and Lighthouse Road with 10, and Caldera with 9.
 
-Sizzle's roadside posts and paving joints are 4 m apart, with giant trees set back behind them on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
+Overgrowth's paving joints are 4 m apart, with roadside posts at every other joint. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
 the canopy (1150 m) and the crowd before the finish line (1450 m).
 
@@ -193,7 +195,7 @@ python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name" --check
 python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name"
 ```
 
-Roads are 12 m wide. For a narrow track, append `--width` in meters (3 to 12) to both commands; 3.2 fits two bikes side by side, or three handlebar to handlebar. Stretches closer together than the width become one road, so a twisty trail needs its real width. Sizzle uses `--width 3.2`; pass it again with `--replace`.
+Roads are 12 m wide. For a narrow track, append `--width` in meters (3 to 12) to both commands; 3.2 fits two bikes side by side, or three handlebar to handlebar. Stretches closer together than the width become one road, so a twisty trail needs its real width. Overgrowth uses `--width 3.2` and keeps the ID `route-sizzle` for saved rides. Use the Blender command above to rebuild it in place. The GPX importer derives a new ID from the display name.
 
 A Route that ends within 40 m of its start becomes a loop: its ends are joined, the app offers a number of laps, and a checkered banner hangs over the line. If the start is in a corner, the line moves to the road just before it. `--check` prints `loop` when this happens.
 

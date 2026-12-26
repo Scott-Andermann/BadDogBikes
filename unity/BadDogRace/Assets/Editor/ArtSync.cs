@@ -44,6 +44,9 @@ public class ArtSync : AssetPostprocessor
         Directory.CreateDirectory("Assets/Resources/Shops");
         File.Copy(Path.Combine(Repo, "assets/runtime/neon-shops/v1/shops.png"), "Assets/Resources/Shops/shops.png", true);
         File.Copy(Path.Combine(Repo, "assets/runtime/neon-shops/v1/shops.json"), "Assets/Resources/Shops/shops-list.json", true);
+        Directory.CreateDirectory("Assets/Resources/Rainforest");
+        foreach (var sheet in new[] { "trunks", "vines", "plants", "rocks" })
+            File.Copy(Path.Combine(Repo, $"assets/source/rainforest-{sheet}/v1/{sheet}.png"), $"Assets/Resources/Rainforest/{sheet}.png", true);
         var routes = Routes();
         foreach (var route in routes)
         {
@@ -62,11 +65,13 @@ public class ArtSync : AssetPostprocessor
         AssetDatabase.Refresh();
     }
 
-    /// The shop sheet is the scene's one texture: ASTC on the phone, cut out, its edges kept when seen from far off.
+    /// Cutout sheets use ASTC on the phone and preserve their silhouettes in mipmaps.
     void OnPreprocessTexture()
     {
-        if (!assetPath.Contains("/Resources/Shops/")) return;
+        var rainforest = assetPath.Contains("/Resources/Rainforest/");
+        if (!rainforest && !assetPath.Contains("/Resources/Shops/")) return;
         var importer = (TextureImporter)assetImporter;
+        if (rainforest) importer.npotScale = TextureImporterNPOTScale.None;
         importer.wrapMode = TextureWrapMode.Clamp;
         importer.mipMapsPreserveCoverage = true;
         importer.alphaTestReferenceValue = 0.5f;

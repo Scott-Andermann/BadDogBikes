@@ -35,18 +35,20 @@ public class RainforestSceneryTests
             var past = Flat(track.Main.PoseAt(trap).position + pose.rotation * Vector3.forward * 25f);
             return trees.Any(t => Vector2.Distance(Flat(t.pose.position), past) < 18f);
         }), Is.GreaterThanOrEqualTo(7));
-        foreach (var trap in traps)
+        Assert.That(track.BoardPositions.Length, Is.EqualTo(traps.Length));
+        for (var index = 0; index < traps.Length; index++)
         {
+            var trap = traps[index];
             Assert.That(trees.Count(t => Mathf.Repeat(trap - t.meters, track.Main.Length) < 30f), Is.GreaterThan(0), $"a clearing before {trap} m");
-            // Its board stands 4 m off one side of the road at the corner, 4.25 m wide.
-            foreach (var side in new[] { -1f, 1f })
+            var board = Flat(track.BoardPositions[index]);
+            for (var back = 4f; back <= 32f; back += 1f)
             {
-                var board = Flat(RaceTrack.Offset(track.Main.PoseAt(trap), side * (track.WidthMeters / 2f + 4f)).position);
-                for (var back = 4f; back <= 32f; back += 1f)
-                {
-                    var eye = Flat(track.Main.PoseAt(trap - back).position);
-                    Assert.That(trees.Min(t => Off(Flat(t.pose.position), eye, board) - t.trunk), Is.GreaterThan(0f), $"board at {trap} m hidden from {back} m back");
-                }
+                var pose = track.Main.PoseAt(trap - back);
+                var eye = Flat(pose.position - pose.rotation * Vector3.forward * 7.75f);
+                var halfBoard = Flat(track.Main.PoseAt(trap).rotation * Vector3.right) * 2.125f;
+                foreach (var target in new[] { board, board - halfBoard, board + halfBoard })
+                    Assert.That(trees.Min(t => Off(Flat(t.pose.position), eye, target) - t.trunk), Is.GreaterThan(0f),
+                        $"board at {trap} m hidden from {back} m back");
             }
         }
     }

@@ -7,9 +7,9 @@
   },
   {
     "id": "route-sizzle",
-    "name": "Sizzle",
+    "name": "Overgrowth",
     "folder": "route-sizzle/v1",
-    "theme": "blue-hour"
+    "theme": "rainforest"
   },
   {
     "id": "route-crit",

@@ -36,6 +36,8 @@ Shader "Race/Toon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fog
+            #pragma multi_compile_local _ RAINFOREST_LIGHT
+            #include "RainforestLight.hlsl"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float3 positionWS : TEXCOORD1; half4 color : COLOR; half fog : TEXCOORD2; };
             Varyings vert(Attributes i)
@@ -63,7 +65,11 @@ Shader "Race/Toon"
                 lit += _RimColor.rgb * step(0.45, rim) * 0.5;
                 // Glowing surfaces skip shading and push a little past 1 so bloom picks them up.
                 lit = lerp(lit, base * (1 + _Emission * 0.25), saturate(_Emission));
-                lit = lerp(lit, MixFog(lit, i.fog), _FogAmount);
+                #if defined(RAINFOREST_LIGHT)
+                    lit = RainforestLight(lit, i.positionWS);
+                #else
+                    lit = lerp(lit, MixFog(lit, i.fog), _FogAmount);
+                #endif
                 return half4(lit, 1);
             }
             ENDHLSL
@@ -78,6 +84,8 @@ Shader "Race/Toon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fog
+            #pragma multi_compile_local _ RAINFOREST_LIGHT
+            #include "RainforestLight.hlsl"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             struct Varyings { float4 positionCS : SV_POSITION; half fog : TEXCOORD0; };
             Varyings vert(Attributes i)

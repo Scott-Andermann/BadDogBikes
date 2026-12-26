@@ -63,6 +63,17 @@ def previews(mesh, source):
 def build(source, runtime):
     route = json.loads((source / 'route.json').read_text(encoding='utf-8'))
     mesh = RouteWorld(route)
+    if route['theme'] == 'rainforest':
+        # The board can move to either verge or overhead to clear another bend.
+        path = runtime / 'racing-line.json'
+        line = json.loads(path.read_text(encoding='utf-8'))
+        line['boards'] = []
+        for trap in route['traps']:
+            centre, _, z = mesh.at(trap['cornerMeters'])
+            board = mesh.board(trap)
+            x, y = centre if board is None else board
+            line['boards'].append([x, y, z])
+        path.write_text(json.dumps(line) + '\n', encoding='utf-8')
     sky = make_sky(route['theme'])
     layout = json.loads((runtime / 'layout.json').read_text(encoding='utf-8'))
     meta = dict(

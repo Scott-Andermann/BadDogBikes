@@ -34,6 +34,7 @@ const looks: Record<TrackId, { name: string; accent: string; art: number }> = {
 const routeArt: Record<string, number | undefined> = {
   'blue-hour': art.regionEndurance, 'drive-in': art.driveIn, 'low-tide': art.lowTide, hothouse: art.hothouse,
   'race-night': art.raceNight,
+  rainforest: art.rainforest,
 }
 const lines: Record<string, { theme: string } | undefined> = routeLines
 
