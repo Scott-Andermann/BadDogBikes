@@ -160,10 +160,10 @@ public class RainforestTheme : WoodsTheme
     {
         s.Solid.EnableKeyword("RAINFOREST_LIGHT");
         pictures = new System.Random(77);
-        trunksPaint = RainforestMesh.Paint(s, "trunks", BarkDark);
-        plantsPaint = RainforestMesh.Paint(s, "plants");
-        rocksPaint = RainforestMesh.Paint(s, "rocks", Hex(0x442D46));
-        vinesPaint = RainforestMesh.Paint(s, "vines");
+        trunksPaint = RainforestMesh.Paint(s, "Rainforest/trunks", BarkDark);
+        plantsPaint = RainforestMesh.Paint(s, "Rainforest/plants");
+        rocksPaint = RainforestMesh.Paint(s, "Rainforest/rocks", Hex(0x442D46));
+        vinesPaint = RainforestMesh.Paint(s, "Rainforest/vines");
         posts = s.Group("posts", hiddenByReducedMotion: true).transform;
         trees = s.Group("trees", hiddenByReducedMotion: true).transform;
         plants = s.Group("plants", hiddenByReducedMotion: true).transform;
