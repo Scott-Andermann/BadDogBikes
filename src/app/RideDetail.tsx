@@ -9,7 +9,7 @@ import { ElevationSpeedPanel, GapPanel } from './detail/CoursePanels'
 import { MilestonesPanel } from './detail/MilestonesPanel'
 import { Small } from './detail/parts'
 import { CurvePanel, PowerPanel, ZonesPanel } from './detail/PowerPanels'
-import { bestCurve, climbRows } from './rideDetailData'
+import { bestCurve, climbRows, curveBest } from './rideDetailData'
 import type { SavedRide } from './rideHistory'
 import { formatTime } from './routeFormat'
 import { P, Panel } from './ui'
@@ -89,6 +89,7 @@ export function RideDetail({ saved, lap, children }: { saved: SavedRide | null; 
   const data = saved?.chart ?? null
   const climbs = useMemo(() => (saved ? climbRows(saved.entry, saved.past ?? []) : []), [saved])
   const best = useMemo(() => (saved ? bestCurve(saved.past ?? [], saved.entry.finishedAtMs) : {}), [saved])
+  const newBest = useMemo(() => (saved ? curveBest(saved.entry, saved.past ?? []) : null), [saved])
   return (
     <>
       <BestLapPanel saved={saved} instead={lap} />
@@ -100,7 +101,7 @@ export function RideDetail({ saved, lap, children }: { saved: SavedRide | null; 
       {children}
       {climbs.length > 0 && <ClimbTable climbs={climbs} compared={saved?.past != null} />}
       {data && entry?.numbers && <ZonesPanel zoneSeconds={entry.numbers.zoneSeconds} />}
-      {data && entry?.peaks && <CurvePanel peaks={entry.peaks} best={best} />}
+      {data && entry?.peaks && <CurvePanel peaks={entry.peaks} best={best} newBest={newBest} />}
     </>
   )
 }

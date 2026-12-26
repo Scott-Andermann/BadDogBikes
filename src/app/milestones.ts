@@ -29,6 +29,9 @@ function markPassed({ first, every }: typeof rideCountMarks, before: number, aft
   return mark !== undefined && mark > before ? mark : null
 }
 
+/** Pad watts are made up, so only a Ride on a trainer counts toward records and totals. */
+export const onTrainer = (ride: RideEntry) => typeof ride.trainerActiveSeconds === 'number'
+
 /** The Ride with the most of something, the earliest of equals. */
 function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => number | undefined) {
   let best: { value: number; atMs: number } | null = null
@@ -43,16 +46,28 @@ function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => number | u
 
 const beat = (previous: { value: number; atMs: number }) => ({ previous: previous.value, previousAtMs: previous.atMs })
 
+/** Whether there are enough Rides with power bests for a new one to mean something. */
+export const hasPowerHistory = (rides: readonly RideEntry[]) =>
+  rides.filter((ride) => Object.keys(ride.peaks ?? {}).length > 0).length >= ridesBeforeRecords
+
+/** False while a Ride is waiting for its file to be read: it could have beaten anything. */
+export const peaksKnown = (rides: readonly RideEntry[]) => !rides.some((ride) => !ride.peaks && ride.fitFile !== null)
+
+export const withinNinetyDays = (rides: readonly RideEntry[], nowMs: number) =>
+  rides.filter((ride) => ride.finishedAtMs >= nowMs - ninetyDaysMs)
+
+/** Whether past trainer Rides can say what a 90-day power best is at `nowMs`. Until then, nothing is called a new one. */
+export const recentBestsKnown = (ridden: readonly RideEntry[], nowMs: number) =>
+  hasPowerHistory(ridden) && peaksKnown(withinNinetyDays(ridden, nowMs))
+
 /** The bests this Ride set, the biggest gain of each kind first. */
 function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
   const allTime: Milestone[] = []
   const recent: Milestone[] = []
-  if (past.filter((ride) => Object.keys(ride.peaks ?? {}).length > 0).length >= ridesBeforeRecords) {
-    // A Ride still waiting for its file to be read could have beaten anything.
-    const known = (rides: readonly RideEntry[]) => !rides.some((ride) => !ride.peaks && ride.fitFile !== null)
-    const lately = past.filter((ride) => ride.finishedAtMs >= entry.finishedAtMs - ninetyDaysMs)
-    const allKnown = known(past)
-    const latelyKnown = known(lately)
+  if (hasPowerHistory(past)) {
+    const lately = withinNinetyDays(past, entry.finishedAtMs)
+    const allKnown = peaksKnown(past)
+    const latelyKnown = recentBestsKnown(past, entry.finishedAtMs)
     for (const seconds of peakSeconds) {
       const value = entry.peaks?.[seconds]
       if (value === undefined) continue
@@ -75,9 +90,8 @@ function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
 export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Milestone[] {
   const report = entry.kind === 'ramp' ? entry.summary?.earnings : entry.summary?.report
   const chainGoal: Milestone[] = report?.chainGoalMet ? [{ kind: 'chainGoal', value: report.chainAfter }] : []
-  // Pad watts are made up, so a Ride on the pads sets and holds no records.
-  if (typeof entry.trainerActiveSeconds !== 'number') return chainGoal
-  const ridden = past.filter((ride) => typeof ride.trainerActiveSeconds === 'number')
+  if (!onTrainer(entry)) return chainGoal
+  const ridden = past.filter(onTrainer)
   const found: Milestone[] = []
   const { allTime, recent } = powerBests(entry, ridden)
 
@@ -115,8 +129,8 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
   found.push(...recent.slice(0, 1))
 
   const longest = mostIn(ridden, (ride) => ride.trainerActiveSeconds!)
-  if (ridden.length >= ridesBeforeRecords && longest && entry.trainerActiveSeconds - longest.value >= 60)
-    found.push({ kind: 'longestRide', value: entry.trainerActiveSeconds, ...beat(longest) })
+  if (ridden.length >= ridesBeforeRecords && longest && entry.trainerActiveSeconds! - longest.value >= 60)
+    found.push({ kind: 'longestRide', value: entry.trainerActiveSeconds!, ...beat(longest) })
 
   const count = markPassed(rideCountMarks, ridden.length, ridden.length + 1)
   if (count !== null) found.push({ kind: 'rideCount', value: count })

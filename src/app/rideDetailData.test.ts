@@ -3,7 +3,7 @@ import { climbsOf } from './climbs'
 import { roadOf } from './bestLap'
 import { raceCourses } from './raceCourse'
 import type { ChartMoment, RideChart } from './rideChart'
-import { bestCurve, challengeRows, climbRows, finishGap, lapRows, riderAttacks } from './rideDetailData'
+import { bestCurve, challengeRows, climbRows, curveBest, finishGap, lapRows, riderAttacks } from './rideDetailData'
 import type { RideEntry } from './rideHistory'
 
 const row = (t: number, more: Partial<RideSecond> = {}): RideSecond => ({ t, watts: 200, cadenceRpm: 90, heartRateBpm: null, ...more })
@@ -131,4 +131,32 @@ it('takes the best power at each duration from the 90 days before a Ride', () =>
     rideOn(100 * day, 0, { peaks: { 5: 1000 } }), rideOn(101 * day, 0, { peaks: { 5: 1000 } }),
   ]
   expect(bestCurve(past, 100 * day)).toEqual({ 5: 600, 60: 320 })
+})
+
+describe('the new best marked on the power curve', () => {
+  const at = 100 * day
+  const mine = rideOn(at, 0, { peaks: { 5: 610, 60: 400, 300: 250 } })
+  const before = (days: number, more: Partial<RideEntry> = {}) => rideOn(at - days * day, 0, { peaks: { 5: 600, 60: 300 }, ...more })
+  const three = [before(1), before(2), before(3)]
+
+  it('is the biggest gain, once three Rides came before', () => {
+    expect(curveBest(mine, three)).toBe(60)
+    expect(curveBest(mine, [before(1)])).toBeNull()
+    expect(curveBest(mine, [])).toBeNull()
+  })
+
+  it('counts no Ride on the pads, and none finished later, towards the three', () => {
+    expect(curveBest(mine, [...three.slice(1), before(4, { trainerActiveSeconds: null })])).toBeNull()
+    expect(curveBest(mine, [...three.slice(1), before(-1)])).toBeNull()
+  })
+
+  it('waits while a Ride from the last 90 days is unread, but not for an older one', () => {
+    const unread = { peaks: undefined, fitFile: 'badDogBikes-2026-01-01-000000.fit' }
+    expect(curveBest(mine, [...three, before(30, unread)])).toBeNull()
+    expect(curveBest(mine, [...three, before(95, unread)])).toBe(60)
+  })
+
+  it('is absent when nothing was beaten', () => {
+    expect(curveBest(rideOn(at, 0, { peaks: { 5: 600 } }), three)).toBeNull()
+  })
 })

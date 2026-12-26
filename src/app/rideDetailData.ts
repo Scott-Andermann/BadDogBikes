@@ -1,9 +1,9 @@
 // The rows behind the summaries' tables, marks and power curve, apart from the views so they can be tested.
-import { averageOf, peakSeconds, type Peaks } from '../core/ride-metrics'
+import { averageOf, peakSeconds, type Peaks, type PeakSeconds } from '../core/ride-metrics'
 import type { RaceTrackId } from '../race/protocol'
 import { roadOf } from './bestLap'
 import { climbsOf, type ClimbTime } from './climbs'
-import { ninetyDaysMs } from './milestones'
+import { onTrainer, recentBestsKnown, withinNinetyDays } from './milestones'
 import { raceCourses } from './raceCourse'
 import type { RideChart } from './rideChart'
 import type { RideEntry } from './rideHistory'
@@ -99,17 +99,25 @@ export function climbRows(entry: RideEntry, past: readonly RideEntry[]): (ClimbT
   })
 }
 
+const riddenBefore = (past: readonly RideEntry[], finishedAtMs: number) => past.filter((ride) => onTrainer(ride) && ride.finishedAtMs < finishedAtMs)
+
 /** The best power at each duration in the 90 days before a Ride. */
 export function bestCurve(past: readonly RideEntry[], finishedAtMs: number): Peaks {
   const best: Peaks = {}
-  for (const ride of past) {
-    // Pad watts are made up.
-    if (typeof ride.trainerActiveSeconds !== 'number') continue
-    if (ride.finishedAtMs >= finishedAtMs || ride.finishedAtMs < finishedAtMs - ninetyDaysMs) continue
+  for (const ride of withinNinetyDays(riddenBefore(past, finishedAtMs), finishedAtMs)) {
     for (const seconds of peakSeconds) {
       const watts = ride.peaks?.[seconds]
       if (watts !== undefined && watts > (best[seconds] ?? 0)) best[seconds] = watts
     }
   }
   return best
+}
+
+/** The duration with the biggest gain on the curve before, to call a new best. Null when Milestones wouldn't claim one either. */
+export function curveBest({ peaks, finishedAtMs }: RideEntry, past: readonly RideEntry[]): PeakSeconds | null {
+  if (!recentBestsKnown(riddenBefore(past, finishedAtMs), finishedAtMs)) return null
+  const best = bestCurve(past, finishedAtMs)
+  const gain = (seconds: PeakSeconds) => (peaks?.[seconds] ?? 0) / (best[seconds] ?? Infinity)
+  const [top] = peakSeconds.filter((seconds) => gain(seconds) > 1).sort((a, b) => gain(b) - gain(a))
+  return top ?? null
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { color, space } from '../design/theme'
-import type { RouteLayout } from '../race/routes'
+import { routeById, type RouteLayout } from '../race/routes'
 import { lapClock } from '../racing/raceDisplay'
 import { rankForRep, repForRank } from '../progression/club'
 import { tuning } from '../progression/tuning'
@@ -28,7 +28,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
   const next = repForRank(rank + 1)
   // Only Rides saved before Spills have penalties; their finish time includes them.
   const penalty = traps.reduce((sum, t) => sum + (t.penaltySeconds ?? 0), 0)
-  const best = bestLine(result.finishSeconds, report.previousBest, report.isBest, result.laps)
+  const best = bestLine(result.finishSeconds, report.previousBest, report.isBest, result.laps, result.laps > 1 || routeById(result.routeId)?.loop === true)
   const row = (label: string, value: number, note?: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>  {note}</Text> : null}</P>

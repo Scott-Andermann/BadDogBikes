@@ -26,10 +26,10 @@ export const formatGap = (seconds: number): string => {
   return `${tenths < 0 ? '−' : '+'}${Math.abs(tenths).toFixed(1)} s`
 }
 
-/** How a finish compares with the best time, or null for a Forfeit. */
-export function bestLine(finishSeconds: number | null, previousBest: number | null, isBest: boolean, laps: number): string | null {
+/** How a finish compares with the best time, or null for a Forfeit. Laps are only named on a `loop`. */
+export function bestLine(finishSeconds: number | null, previousBest: number | null, isBest: boolean, laps: number, loop: boolean): string | null {
   if (finishSeconds === null) return null
-  if (previousBest === null) return `First finish over ${formatLaps(laps)}`
+  if (previousBest === null) return loop ? `First finish over ${formatLaps(laps)}` : 'First finish'
   if (isBest) return `New best · ${formatDiff(finishSeconds - previousBest)} on ${formatTime(previousBest)}`
   return `Best stays ${formatTime(previousBest)} · ${formatDiff(finishSeconds - previousBest)}`
 }

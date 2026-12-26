@@ -1,7 +1,7 @@
 // Power and heart rate through a Ride, time in zones and the power curve.
 import { useMemo } from 'react'
 import { View } from 'react-native'
-import { peakSeconds, type Peaks } from '../../core/ride-metrics'
+import { peakSeconds, type Peaks, type PeakSeconds } from '../../core/ride-metrics'
 import { chart, space } from '../../design/theme'
 import { BarRows } from '../charts/BarRows'
 import { LineChart } from '../charts/LineChart'
@@ -95,17 +95,14 @@ export const ZonesPanel = ({ zoneSeconds }: { zoneSeconds: readonly number[] }) 
   </Panel>
 )
 
-/** This Ride's best power at each duration, beside the rider's best before it. */
-export function CurvePanel({ peaks, best }: { peaks: Peaks; best: Peaks }) {
+/** This Ride's best power at each duration, beside the rider's best before it. `newBest` is the one that gets the words. */
+export function CurvePanel({ peaks, best, newBest }: { peaks: Peaks; best: Peaks; newBest: PeakSeconds | null }) {
   const { compared, lines } = useMemo(() => {
     const line = (from: Peaks) => peakSeconds.map((seconds, x) => ({ x, y: from[seconds] ?? null }))
     const mine = line(peaks)
     const before = line(best)
     const compared = before.some(({ y }) => y !== null)
-    // Only the biggest gain gets the words.
-    const [top] = mine
-      .flatMap(({ x, y }) => { const old = before[x]!.y; return y !== null && old !== null && y > old ? [{ x, y, gain: y / old }] : [] })
-      .sort((a, b) => b.gain - a.gain)
+    const top = newBest === null ? undefined : peaks[newBest]
     const most = Math.max(greatest(mine), greatest(before))
     return {
       compared,
@@ -113,7 +110,7 @@ export function CurvePanel({ peaks, best }: { peaks: Peaks; best: Peaks }) {
         series: [...(compared ? [{ points: before, tint: chart.compare }] : []), { points: mine, tint: chart.rider }],
         // Room above the lines for the words.
         yTicks: ticks(0, top ? most * 1.25 : most, 4),
-        marks: top ? [{ x: top.x, y: top.y, label: `${top.y} W, new best` }] : [],
+        marks: newBest !== null && top ? [{ x: peakSeconds.indexOf(newBest), y: top, label: `${top} W, new best` }] : [],
         xLabels: peakSeconds.map((seconds, x) => ({ x, label: durations[seconds] })),
         readout: (at: number) => {
           const x = Math.round(at)
@@ -122,7 +119,7 @@ export function CurvePanel({ peaks, best }: { peaks: Peaks; best: Peaks }) {
         },
       },
     }
-  }, [peaks, best])
+  }, [peaks, best, newBest])
   if (!Object.keys(peaks).length) return null
   return (
     <Panel style={{ gap: space.sm }}>
