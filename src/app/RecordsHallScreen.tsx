@@ -5,6 +5,7 @@ import { chart, color, space, touch } from '../design/theme'
 import { rankForRep, rankName } from '../progression/club'
 import { routeById } from '../race/routes'
 import { lapClock } from '../racing/raceDisplay'
+import { AchievementList } from './AchievementPanels'
 import { Columns } from './charts/Columns'
 import { missing, Small } from './detail/parts'
 import { describeMilestone, durations, onTrainer, peaksKnown, shortDate } from './milestones'
@@ -140,6 +141,7 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
           <H size="sub">Club progress</H>
           <P>{rankName(rank)} · Rank {rank} · {profile.rep.toLocaleString()} Rep</P>
         </Panel>
+        {profile.achievements && <AchievementList saved={profile.achievements} />}
         {failed ? (
           <P dim>Your saved ride records could not be read.</P>
         ) : !stats ? (

@@ -197,6 +197,10 @@ _Avoid_: Daily streak (Streak means consecutive Passes)
 Something a Ride achieved for the first time or better than ever, such as a Best lap, a power best or a total. It is saved with the Ride as it stood that day, and earns no Rep.
 _Avoid_: Achievement, badge, trophy
 
+**Achievement**:
+Something a rider unlocks once for good, serious or silly, that pays bonus Rep. Its name shows from the start; what it takes stays hidden until it is unlocked.
+_Avoid_: Badge, trophy, Milestone (that is a record of one Ride)
+
 **Club Rank**:
 A step in lifetime Rep; each grants an Offer.
 _Avoid_: Level

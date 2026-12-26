@@ -6,6 +6,12 @@ export type ChainWeek = { monday: string; rides: number; goal: number }
 /** Days are local calendar dates as YYYY-MM-DD. `length` counts ride days; weeks run Monday to Sunday. */
 export type Chain = { length: number; lastRideDay: string | null; week: ChainWeek | null }
 
+/** The date in local time, as 2026-12-25. */
+export function dayOf(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 const dayNumber = (day: string): number => {
   const [y, m, d] = day.split('-').map(Number)
   return Math.round(Date.UTC(y!, m! - 1, d!) / 86_400_000)
@@ -13,7 +19,7 @@ const dayNumber = (day: string): number => {
 const dayString = (n: number): string => new Date(n * 86_400_000).toISOString().slice(0, 10)
 // Day 0, 1970-01-01, was a Thursday.
 const mondayNumber = (day: string): number => dayNumber(day) - ((dayNumber(day) + 3) % 7)
-const mondayOf = (day: string): string => dayString(mondayNumber(day))
+export const mondayOf = (day: string): string => dayString(mondayNumber(day))
 
 export const emptyChain: Chain = { length: 0, lastRideDay: null, week: null }
 

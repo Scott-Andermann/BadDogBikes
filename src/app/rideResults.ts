@@ -16,6 +16,7 @@ export function raceResult({ race, track, laps, lapMeters, lapTimes, warmupSecon
   onTrainer: boolean; recorder: Recorder | null; virtualDistanceMeters: number
 }): RaceResult {
   const seconds = dogOf(race).finishedAt ?? race.t
+  const traps = dogOf(race).traps.results
   return {
     track, laps, lapMeters, finished: raceOver(race), place: placeOf(race, 'dog'), seconds, warmupSeconds,
     cardsEnabled: race.cardsEnabled, cardsPlayed: race.cardsPlayed, difficulty: payLevel(race.levelSeconds, race.difficulty), lapTimes: [...lapTimes],
@@ -24,6 +25,7 @@ export function raceResult({ race, track, laps, lapMeters, lapTimes, warmupSecon
     trainerDistanceMeters: recorder?.distanceMeters(),
     virtualDistanceMeters,
     recording: recorder?.recording(),
+    ...(traps.length > 0 && { traps }),
   }
 }
 

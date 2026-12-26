@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { TrainerDevice } from '../core/trainer-link'
+import { dayOf } from '../progression/chain'
 import { newProfile, restoreProfile, type Profile } from './profile'
 
 export const profileKey = 'badDogBikes.profile.v1'
@@ -21,12 +22,6 @@ export function localDay(offsetDays: number): string {
   const d = new Date()
   d.setDate(d.getDate() + offsetDays)
   return dayOf(d)
-}
-
-/** The date in local time, as 2026-12-25. */
-export function dayOf(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 const trainerKey = 'badDogBikes.trainer.v1'

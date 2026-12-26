@@ -6,6 +6,7 @@ import { color, displayFont, radius, space } from '../design/theme'
 import { RigStage } from '../kennel/RigStage'
 import { currentChain, ridesThisWeek } from '../progression/chain'
 import { rankForRep, rankName, repForRank } from '../progression/club'
+import { PastAchievements } from './AchievementPanels'
 import { ftpTestDue, type Profile } from './profile'
 import { TestDuePanel } from './repPanels'
 import { localDay } from './storage'
@@ -58,6 +59,7 @@ export function HomeScreen({ profile, sensors, onRide, onGarage, onSettings, onR
           )}
         </MenuItem>
         <MenuItem label="Records Hall" onPress={onRecords} />
+        {!!profile.achievements?.fromPast && <PastAchievements count={profile.achievements.fromPast} onSee={onRecords} />}
         {ftpTestDue(profile) && <TestDuePanel onRampTest={onRampTest} />}
       </ScrollView>
     </View>

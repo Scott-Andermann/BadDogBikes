@@ -9,6 +9,8 @@ import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
 import type { RaceTrackId } from '../race/protocol'
 import { clampDifficulty, difficultyTuning } from '../racing/difficulty'
+import type { TrapResult } from '../route/speedTraps'
+import { freshAchievements, restoreAchievements, type AchievementId, type Achievements } from './achievements'
 import type { LapTimeDisplay } from './lapTimeBanner'
 import type { RideType } from './ridePlan'
 
@@ -51,6 +53,8 @@ export type Profile = {
   lapTimeDisplay: LapTimeDisplay
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
+  /** Null until the Rides saved before Achievements have been counted. */
+  achievements: Achievements | null
 }
 
 const freshDepths = (): Record<RideType, number> => ({ Threshold: 1, Endurance: 1, 'VO2 Max': 1 })
@@ -78,6 +82,7 @@ export const newProfile = (): Profile => ({
   brakeOnEase: false,
   lapTimeDisplay: 'all',
   routeBests: {},
+  achievements: freshAchievements(),
 })
 
 export type BrakeSettings = Pick<Profile, 'brakePrompts' | 'brakeOnEase'>
@@ -143,6 +148,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
       ? rest.lapTimeDisplay
       : fresh.lapTimeDisplay,
     routeBests: usableBests(rest.routeBests),
+    achievements: restoreAchievements(rest.achievements),
     depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths },
   }
 }
@@ -186,6 +192,8 @@ export type Earnings = {
   newOffers: Offer[]
   /** This Ride is the one that reached the week's Chain goal. */
   chainGoalMet?: boolean
+  /** What this Ride unlocked. Their Rep is in `rep`. */
+  achievements?: AchievementId[]
 }
 export type RideReport = Earnings & { depthBefore: number; depthAfter: number; bossWon: boolean }
 
@@ -323,6 +331,8 @@ export type RaceResult = TrainerRideMetrics & {
   standings: { name: string; you: boolean; seconds: number | null; meters: number; /** Only on Races saved before Spills, and part of `seconds`. */ penaltySeconds?: number }[]
   /** Only a Race on a trainer has one. For the FIT file only; never saved with the Profile. */
   recording?: RideRecording
+  /** How each Speed Trap went. Races saved before Achievements have none. */
+  traps?: TrapResult[]
 }
 
 /** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */
