@@ -14,7 +14,8 @@
     "testflight": "bash scripts/testflight.sh",
     "testflight:update": "eas update --channel preview --platform ios --environment preview",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "web:smoke": "node tooling/web-journey/smoke.js"
   },
   "dependencies": {
     "@azesmway/react-native-unity": "^1.1.1",
@@ -52,6 +53,7 @@
     "fit-file-parser": "^7.0.0",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.3.0",
     "typescript": "~6.0.3"
   }
