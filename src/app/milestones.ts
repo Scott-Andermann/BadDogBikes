@@ -29,17 +29,22 @@ function markPassed({ first, every }: typeof rideCountMarks, before: number, aft
   return mark !== undefined && mark > before ? mark : null
 }
 
+/** The first mark past `total`. */
+export function nextMark({ first, every }: typeof rideCountMarks, total: number): number {
+  return first.find((mark) => mark > total) ?? (Math.floor(total / every) + 1) * every
+}
+
 /** Pad watts are made up, so only a Ride on a trainer counts toward records and totals. */
 export const onTrainer = (ride: RideEntry) => typeof ride.trainerActiveSeconds === 'number'
 
 /** The Ride with the most of something, the earliest of equals. */
-function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => number | undefined) {
-  let best: { value: number; atMs: number } | null = null
+export function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => number | undefined) {
+  let best: { value: number; atMs: number; ride: RideEntry } | null = null
   for (const ride of rides) {
     const value = of(ride)
     if (value === undefined) continue
     if (!best || value > best.value || (value === best.value && ride.finishedAtMs < best.atMs))
-      best = { value, atMs: ride.finishedAtMs }
+      best = { value, atMs: ride.finishedAtMs, ride }
   }
   return best
 }

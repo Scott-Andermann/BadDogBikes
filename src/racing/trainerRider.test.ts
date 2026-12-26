@@ -26,11 +26,14 @@ function setup() {
 describe('racing on a trainer', () => {
   it('rides at the measured share of FTP, and stops when the trainer falls silent', () => {
     const { rider, ride, wait } = setup()
+    expect(rider.reading()).toBeNull()
     ride(250)
+    expect(rider.reading()).toBe(250)
     expect(rider.effort()).toBe(1.25)
     wait(3000)
     expect(rider.effort()).toBe(1.25)
     wait(1)
+    expect(rider.reading()).toBeNull()
     expect(rider.effort()).toBe(0)
     expect(rider.cadence()).toBe(0)
     ride(100)

@@ -12,6 +12,7 @@ export function createRouteTrainer(link: TrainerLink, ftp: number, nowMs: () => 
       return stepRoute(state, dt, { power: rider.watts(), cadence: rider.cadence() })
     },
     silent: rider.silent,
+    reading: rider.reading,
     stop: rider.stop,
   }
 }
