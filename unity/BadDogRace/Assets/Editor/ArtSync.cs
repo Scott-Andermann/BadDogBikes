@@ -48,6 +48,9 @@ public class ArtSync : AssetPostprocessor
         Directory.CreateDirectory("Assets/Resources/Rainforest");
         foreach (var sheet in new[] { "trunks", "vines", "plants", "rocks" })
             File.Copy(Path.Combine(Repo, $"assets/source/rainforest-{sheet}/v1/{sheet}.png"), $"Assets/Resources/Rainforest/{sheet}.png", true);
+        Directory.CreateDirectory("Assets/Resources/Caldera");
+        foreach (var sheet in new[] { "mushrooms", "guardians", "lava" })
+            File.Copy(Path.Combine(Repo, $"assets/source/caldera-{sheet}/v1/{sheet}.png"), $"Assets/Resources/Caldera/{sheet}.png", true);
         var routes = Routes();
         foreach (var route in routes)
         {
@@ -73,10 +76,10 @@ public class ArtSync : AssetPostprocessor
     /// Cutout sheets use ASTC on the phone and preserve their silhouettes in mipmaps.
     void OnPreprocessTexture()
     {
-        var rainforest = assetPath.Contains("/Resources/Rainforest/");
-        if (!rainforest && !assetPath.Contains("/Resources/Shops/")) return;
+        var sheets = assetPath.Contains("/Resources/Rainforest/") || assetPath.Contains("/Resources/Caldera/");
+        if (!sheets && !assetPath.Contains("/Resources/Shops/")) return;
         var importer = (TextureImporter)assetImporter;
-        if (rainforest) importer.npotScale = TextureImporterNPOTScale.None;
+        if (sheets) importer.npotScale = TextureImporterNPOTScale.None;
         importer.wrapMode = TextureWrapMode.Clamp;
         importer.mipMapsPreserveCoverage = true;
         importer.alphaTestReferenceValue = 0.5f;

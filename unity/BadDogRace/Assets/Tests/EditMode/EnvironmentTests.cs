@@ -15,7 +15,7 @@ public class EnvironmentTests
 
     static readonly string[] Desert = { "posts", "reflectors", "cacti", "rocks" }, Blown = { "tumbleweed", "dust" },
         Coast = { "posts", "rails", "huts", "grass" }, Aloft = { "gull" },
-        Jungle = { "posts", "buds", "ferns", "stems", "mushrooms" }, Glowing = { "firefly", "ember" };
+        Jungle = { "posts", "buds", "ferns", "mushrooms", "lava rocks" }, Glowing = { "firefly", "ember" };
 
     /// Each Route with the names of its theme's roadside and moving meshes.
     static readonly object[] Routes =
@@ -121,7 +121,7 @@ public class EnvironmentTests
         foreach (var corner in scenery.Traps)
         {
             scenery.Step(corner - 20f, false);
-            var tall = Vertices(Meshes(scenery, new[] { "cacti", "rocks", "huts", "ferns", "mushrooms" })).Select(Flat).ToArray();
+            var tall = Vertices(Meshes(scenery, new[] { "cacti", "rocks", "huts", "ferns", "mushrooms", "lava rocks" })).Select(Flat).ToArray();
             Assert.That(tall, Is.Not.Empty);
             for (var back = 3f; back < RouteScenery.TrapSight - 4f; back += 2f)
                 foreach (var side in new[] { -1f, 1f })

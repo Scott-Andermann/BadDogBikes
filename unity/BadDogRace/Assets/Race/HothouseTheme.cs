@@ -8,14 +8,10 @@ using UnityEngine;
 public class HothouseTheme : SceneryTheme
 {
     static readonly Color32 Leaf = Hex(0x2C9A62), LeafDark = Hex(0x1C7248), LeafLight = Hex(0x48BC78),
-        Stalk = Hex(0x1D4A34), Bud = Hex(0x4FF0B4), Stem = Hex(0xBFE6D6), Gill = Hex(0xE6FFF2),
-        Pink = Hex(0xE048C0), Cyan = Hex(0x22C4DC), Amber = Hex(0xF09A2C), Spot = Hex(0xFFF2D8),
-        Basalt = Hex(0x4C3A50), BasaltDark = Hex(0x322638), BasaltLight = Hex(0x6A5064),
-        Lava = Hex(0xFF5A1E), LavaHot = Hex(0xFFA62C), LavaWhite = Hex(0xFFE070),
-        Timber = Hex(0x8A5636), TimberDark = Hex(0x5C3628), Plank = Hex(0xB0763E), Rope = Hex(0xD9B26A),
-        RopeDark = Hex(0xA8844E), Vine = Hex(0x4A5A30), VineDark = Hex(0x35401F),
-        Stone = Hex(0x8FA8A0), StoneDark = Hex(0x647C7A), StoneLight = Hex(0xB4CCBE), Moss = Hex(0x3E8A58),
-        Firefly = Hex(0xD6FF6A), Ember = Hex(0xFF7A2A);
+        Stalk = Hex(0x1D4A34), Bud = Hex(0x4FF0B4), Pink = Hex(0xE048C0), Cyan = Hex(0x22C4DC), Amber = Hex(0xF09A2C),
+        Spot = Hex(0xFFF2D8), LavaHot = Hex(0xFFA62C), LavaWhite = Hex(0xFFE070), Timber = Hex(0x8A5636),
+        TimberDark = Hex(0x5C3628), Plank = Hex(0xB0763E), Rope = Hex(0xD9B26A), RopeDark = Hex(0xA8844E),
+        Vine = Hex(0x4A5A30), VineDark = Hex(0x35401F), Firefly = Hex(0xD6FF6A), Ember = Hex(0xFF7A2A);
 
     /// Where the jungle floor lies beside the road, about, below the road itself.
     const float Ground = -0.65f;
@@ -26,9 +22,14 @@ public class HothouseTheme : SceneryTheme
 
     class Fall { public Transform blob; public Vector3[] path; public float along, length, speed; }
 
+    /// Metres to a pixel of the sheets, for the guardians and their fire pillars.
+    const float Carved = 0.0145f;
+
     Transform posts, plants, mushrooms;
     RoadsideRoom room;
     Material soft; // a gentler glow than the lights'
+    // Cutout sheets. The foliage is Overgrowth's, tinted for the night.
+    Material caps, guardians, molten, ferns, vines;
     readonly List<SceneryDrift> drifting = new();
     readonly List<Fall> flowing = new();
 
@@ -40,16 +41,33 @@ public class HothouseTheme : SceneryTheme
     {
         room = new RoadsideRoom(s.Track);
         soft = s.Paint(1.2f);
+        Material Sheet(string path, Color tint)
+        {
+            var paint = RainforestMesh.Paint(s, path);
+            paint.SetColor("_Tint", tint);
+            paint.SetFloat("_Dapple", 0f);
+            return paint;
+        }
+        var night = new Color(0.62f, 0.82f, 0.86f);
+        caps = Sheet("Caldera/mushrooms", new Color(1.12f, 1.12f, 1.12f));
+        guardians = Sheet("Caldera/guardians", new Color(0.88f, 0.96f, 0.96f));
+        molten = Sheet("Caldera/lava", new Color(1.15f, 1.15f, 1.15f));
+        ferns = Sheet("Rainforest/plants", night);
+        vines = Sheet("Rainforest/vines", night);
         posts = s.Group("posts", hiddenByReducedMotion: true).transform;
         plants = s.Group("plants", hiddenByReducedMotion: true).transform;
         mushrooms = s.Group("mushrooms", hiddenByReducedMotion: true).transform;
         InStretches(s, spacing, AddRoadside);
         flowing.Clear();
+        var fall = 0;
         foreach (var mark in s.Landmarks)
             switch (mark.type)
             {
-                case "lava-falls": AddLavaFalls(s, mark.fromMeters); break;
-                case "rope-bridge": AddRopeBridge(s, mark.fromMeters); break;
+                case "lava-falls": AddLavaFalls(s, mark.fromMeters, fall++ % 2 == 1); break;
+                case "rope-bridge":
+                    AddRopeBridge(s, mark.fromMeters);
+                    AddFirePillars(s, mark.fromMeters - 9f);
+                    break;
                 case "vine-tunnel": AddVineTunnel(s, mark); break;
                 case "dog-gate": AddDogGate(s, mark.fromMeters); break;
             }
@@ -75,7 +93,8 @@ public class HothouseTheme : SceneryTheme
 
     void AddRoadside(RouteScenery s, float[] joints, int first, int end, int stretch)
     {
-        SceneryMesh stalks = new(), buds = new(), leaves = new(), stems = new(), caps = new();
+        SceneryMesh stalks = new(), buds = new(), fernStalks = new();
+        RainforestMesh leaves = new(), clumps = new(), crags = new();
         foreach (var (pose, _, _) in RoadsideRoom.Edges(s.Track, joints[first..end], 0.25f))
         {
             // Three faces to a stalk and three to its bud: there are thousands.
@@ -92,14 +111,49 @@ public class HothouseTheme : SceneryTheme
         foreach (var place in room.Beside(joints, first, end, s.Landmarks, s.Traps, random, new Vector2(0.9f, 1.4f), new Vector2(0.4f, 2.6f)))
         {
             var choice = random.Next(20);
-            if (choice < 9) AddMushrooms(stems, caps, place.pose, place.radius, random);
-            else if (choice < 17) AddFern(leaves, place.pose, place.radius, random);
+            var root = place.pose.position + Vector3.up * Ground;
+            if (choice < 9)
+            {
+                // Six clumps: pink, cyan and amber, two shapes of each. Turned a little to the road.
+                var wide = place.radius * Between(random, 1.6f, 2f);
+                Stand(clumps, random.Next(6), root, Turned(place, 20f), wide, wide);
+            }
+            else if (choice < 17)
+            {
+                var right = place.pose.rotation * Quaternion.Euler(0f, Between(random, -40f, 40f), 0f) * Vector3.right;
+                leaves.Plant(random.Next(6), root, right, place.radius, place.radius * Between(random, 1.2f, 2f));
+                fernStalks.Prism(place.pose, new Vector3(0f, -RouteScenery.Deep, 0f), new Vector3(0f, Ground + 0.2f, 0f), 0.12f, 0.07f, 3, 0f, Stalk, Stalk);
+            }
+        }
+        // Now and then a lava formation stands farther back. The single fall is kept for the landmarks.
+        foreach (var place in room.Beside(joints, first, end, s.Landmarks, s.Traps, random, new Vector2(2.4f, 3.4f), new Vector2(2.5f, 8f)))
+        {
+            if (random.Next(6) != 0) continue;
+            var wide = place.radius * 2f;
+            Stand(crags, 1 + random.Next(5), place.pose.position + Vector3.up * Ground, Turned(place, 30f), wide, wide);
         }
         s.Add(stalks, "posts", posts, s.Solid);
         s.Add(buds, "buds", posts, s.Glow);
-        s.Add(leaves, "ferns", plants, s.Solid);
-        s.Add(stems, "stems", mushrooms, s.Solid);
-        s.Add(caps, "mushrooms", mushrooms, soft);
+        s.Add(fernStalks, "fern stalks", plants, s.Solid);
+        leaves.Build(s, "ferns", plants, ferns);
+        crags.Build(s, "lava rocks", plants, molten);
+        clumps.Build(s, "mushrooms", mushrooms, caps);
+    }
+
+    /// Facing whoever rides up to a place, turned `degrees` toward the road.
+    static Quaternion Turned(RoadsideRoom.Place place, float degrees) => place.pose.rotation * Quaternion.Euler(0f, place.side * degrees, 0f);
+
+    /// A cell standing on `foot`, `wide` by `tall` metres, less `margin` pixels off each side. Its lowest row runs on down into the ground, fading to dark.
+    static void Stand(RainforestMesh mesh, int cell, Vector3 foot, Quaternion facing, float wide, float tall, bool mirrored = false, int margin = 0)
+    {
+        var half = facing * Vector3.right * (wide * (512 - 2 * margin) / 1024f);
+        var (from, to) = mirrored ? (512 - margin, margin) : (margin, 512 - margin);
+        const int sole = 468; // the row that meets the ground
+        var above = tall * (480 - sole) / 480f;
+        mesh.Card(cell, foot - half, foot + half, above, tall, from, to, 0, sole);
+        // Dark within half a metre, where the ground drops away beneath it.
+        mesh.Card(cell, foot - half, foot + half, above - 0.5f, above, from, to, sole - 2, sole, shadeBelow: 0.2f);
+        mesh.Card(cell, foot - half, foot + half, -RouteScenery.Deep, above - 0.5f, from, to, sole - 2, sole, 0.2f, 0.2f);
     }
 
     /// A blade of a plant, seen from both sides.
@@ -107,72 +161,6 @@ public class HothouseTheme : SceneryTheme
     {
         mesh.Triangle(a, b, c, color);
         mesh.Triangle(c, b, a, color);
-    }
-
-    static void AddFern(SceneryMesh mesh, Pose at, float radius, System.Random random)
-    {
-        Vector3 P(Vector3 p) => at.position + at.rotation * p;
-        var height = radius * Between(random, 0.9f, 2f);
-        var root = new Vector3(0f, Ground, 0f);
-        mesh.Prism(at, new Vector3(0f, -RouteScenery.Deep, 0f), new Vector3(0f, Ground + height * 0.3f, 0f), 0.12f, 0.07f, 3, 0f, Stalk, Stalk);
-        var turn = Between(random, 0f, 6.28f);
-        for (var i = 0; i < 6; i++)
-        {
-            var a = turn + i * 1.047f;
-            var way = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-            var side = new Vector3(-way.z, 0f, way.x) * radius * 0.24f;
-            var middle = root + way * radius * 0.5f + Vector3.up * height * Between(random, 0.8f, 1.05f);
-            var tip = root + way * radius * 0.98f + Vector3.up * height * Between(random, 0.35f, 0.7f);
-            var color = i % 3 == 0 ? Leaf : i % 3 == 1 ? LeafDark : LeafLight;
-            Blade(mesh, P(root + Vector3.up * height * 0.25f), P(middle - side), P(middle + side), color);
-            Blade(mesh, P(middle - side), P(tip), P(middle + side), color);
-        }
-    }
-
-    /// Two or three mushrooms together, their caps glowing one color.
-    static void AddMushrooms(SceneryMesh stems, SceneryMesh caps, Pose at, float radius, System.Random random)
-    {
-        var color = random.Next(3) switch { 0 => Pink, 1 => Cyan, _ => Amber };
-        var count = random.Next(3) == 0 ? 3 : 2;
-        var turn = Between(random, 0f, 6.28f);
-        for (var i = 0; i < count; i++)
-        {
-            var out_ = i == 0 ? 0f : radius * 0.62f;
-            var a = turn + i * 2.4f;
-            var size = i == 0 ? Between(random, 1f, 2.3f) : Between(random, 0.4f, 0.95f);
-            var wide = i == 0 ? Mathf.Min(radius * 0.92f, size * 0.7f) : size * 0.5f;
-            AddMushroom(stems, caps, at, new Vector3(Mathf.Cos(a) * out_, Ground, Mathf.Sin(a) * out_), size, wide, a, color);
-        }
-    }
-
-    static void AddMushroom(SceneryMesh stems, SceneryMesh caps, Pose at, Vector3 foot, float height, float wide, float turn, Color32 color)
-    {
-        Vector3 P(int i, float r, float y) => at.position + at.rotation *
-            (foot + new Vector3(Mathf.Cos(turn + i * 1.047f) * r, y, Mathf.Sin(turn + i * 1.047f) * r));
-        var top = at.position + at.rotation * (foot + Vector3.up * (height + wide * 0.75f));
-        var under = at.position + at.rotation * (foot + Vector3.up * (height + wide * 0.08f));
-        var thick = 0.06f + wide * 0.16f;
-        for (var i = 0; i < 4; i++)
-        {
-            // A square stem, reaching down into the ground.
-            Vector3 Q(int k, float r, float y) => at.position + at.rotation *
-                (foot + new Vector3(Mathf.Cos(turn + k * 1.571f) * r, y, Mathf.Sin(turn + k * 1.571f) * r));
-            stems.Quad(Q(i, thick * 1.3f, -RouteScenery.Deep - Ground), Q(i, thick, height + wide * 0.1f), Q(i + 1, thick, height + wide * 0.1f),
-                Q(i + 1, thick * 1.3f, -RouteScenery.Deep - Ground), Stem);
-        }
-        for (var i = 0; i < 6; i++)
-        {
-            Vector3 a = P(i, wide, height), b = P(i + 1, wide, height), c = P(i, wide * 0.68f, height + wide * 0.5f), d = P(i + 1, wide * 0.68f, height + wide * 0.5f);
-            caps.Quad(a, c, d, b, color);
-            caps.Triangle(c, top, d, color);
-            if (height > 1f) caps.Triangle(under, a, b, Gill); // a low cap's underside is never seen
-            if (i % 2 == 0 && wide > 0.4f)
-            {
-                var middle = Vector3.Lerp(Vector3.Lerp(c, d, 0.5f), top, 0.35f);
-                var lift = (middle - under).normalized * 0.03f;
-                caps.Triangle(Vector3.Lerp(middle, c, 0.28f) + lift, Vector3.Lerp(middle, top, 0.3f) + lift, Vector3.Lerp(middle, d, 0.28f) + lift, Spot);
-            }
-        }
     }
 
     // ------------------------------------------------------------ drifting things
@@ -224,10 +212,10 @@ public class HothouseTheme : SceneryTheme
         return Height(1f) > Height(-1f) ? 1f : -1f;
     }
 
-    /// A face of black rock on the uphill side, with lava pouring over its lip into a pool.
-    void AddLavaFalls(RouteScenery s, float meters)
+    /// Crags of basalt on the uphill side, with lava pouring down the middle one into its pool.
+    void AddLavaFalls(RouteScenery s, float meters, bool split)
     {
-        SceneryMesh rock = new(), lava = new(), green = new();
+        RainforestMesh lava = new(), green = new();
         var side = Uphill(s.Track, meters);
         var half = s.Track.WidthMeters / 2f;
         var road = RouteScenery.Upright(s.Track, meters);
@@ -236,79 +224,41 @@ public class HothouseTheme : SceneryTheme
         var back = -(road.rotation * Vector3.forward);
         var inward = road.rotation * (Vector3.right * -side);
         var face = new Pose(place, Quaternion.LookRotation((back + inward).normalized));
-        const float tall = 12.5f;
-        var rough = new System.Random(3050);
-        // Columns of basalt, lower toward the ends, with a notch in the middle where the lava comes over.
-        for (var i = -4; i <= 4; i++)
-        {
-            var x = i * 1.25f;
-            var height = tall - Mathf.Abs(i) * 1.25f + Between(rough, -0.7f, 0.9f) - (i == 0 ? 0.9f : 0f);
-            var z = -0.7f - Between(rough, 0f, 0.5f) - (i == 0 ? 0.4f : 0f);
-            rock.Prism(face, new Vector3(x, -RouteScenery.Deep, z), new Vector3(x, height, z - 0.3f), 1.05f, 0.82f, 6,
-                Between(rough, 0f, 1f), i % 2 == 0 ? Basalt : BasaltDark, BasaltLight);
-            if (i % 2 == 0)
-                rock.Prism(face, new Vector3(x * 0.95f, -RouteScenery.Deep, z - 1.5f), new Vector3(x * 0.9f, height * 0.75f, z - 1.8f), 1.5f, 0.9f, 6,
-                    Between(rough, 0f, 1f), BasaltDark, Basalt);
-        }
-        // The fall: its path down the face, from the lip to the pool.
-        var path = new[] { new Vector3(0.1f, tall - 0.75f, -0.9f), new Vector3(0f, tall - 1.1f, 0.55f), new Vector3(-0.45f, 7.6f, 0.6f),
-            new Vector3(0.4f, 4.7f, 0.7f), new Vector3(-0.2f, 1.8f, 0.8f), new Vector3(0.1f, Ground + 0.2f, 1.2f) };
-        var widths = new[] { 1.3f, 1.2f, 0.9f, 1.3f, 1.1f, 2f };
-        Vector3 P(Vector3 p) => face.position + face.rotation * p;
-        var front = face.rotation * Vector3.forward;
-        for (var i = 0; i + 1 < path.Length; i++)
-            foreach (var (share, proud, color) in new[] { (1f, 0f, Lava), (0.55f, 0.04f, LavaHot) })
-            {
-                Vector3 a = path[i] + Vector3.forward * proud, b = path[i + 1] + Vector3.forward * proud;
-                Vector3 wa = Vector3.right * widths[i] * share, wb = Vector3.right * widths[i + 1] * share;
-                lava.Facing(P(a - wa), P(a + wa), P(b + wb), P(b - wb), front + Vector3.up, color);
-            }
-        // Thin runnels beside it.
-        foreach (var (x, top, low) in new[] { (-2.6f, 8.4f, 3.2f), (2.45f, 7.6f, 0.4f) })
-        {
-            lava.Box(face, new Vector3(x, (top + low) / 2f, -0.02f), new Vector3(0.16f, top - low, 0.12f), Lava);
-            lava.Box(face, new Vector3(x + 0.12f, low - 0.3f, 0.05f), new Vector3(0.3f, 0.5f, 0.12f), LavaHot);
-        }
-        // The pool it lands in, rimmed with rocks.
-        foreach (var (radius, y, color) in new[] { (2.3f, 0.12f, Lava), (1.3f, 0.16f, LavaHot) })
-        {
-            var centre = new Vector3(0f, Ground + y, 1.9f);
-            for (var i = 0; i < 12; i++)
-            {
-                Vector3 Rim(int k) => P(centre + new Vector3(Mathf.Cos(k * 0.524f) * radius * 1.3f, 0f, Mathf.Sin(k * 0.524f) * radius * 0.75f));
-                lava.Facing(P(centre), Rim(i), Rim(i + 1), Vector3.up, color);
-            }
-        }
-        for (var i = 0; i <= 8; i++)
-        {
-            var a = i * Mathf.PI / 8f;
-            var at = new Vector3(Mathf.Cos(a) * 3.2f, 0f, 1.9f + Mathf.Sin(a) * 1.9f);
-            rock.Prism(face, at + Vector3.down * RouteScenery.Deep, at + Vector3.up * Between(rough, -0.35f, 0.15f), 0.65f, 0.4f, 6, i, BasaltDark, Basalt);
-        }
-        foreach (var x in new[] { -5.2f, 5f, -4.2f, 4.1f })
-            AddFern(green, new Pose(P(new Vector3(x, 0f, 0.6f)), face.rotation), 1.1f, rough);
-        AddFern(green, new Pose(P(new Vector3(-3.8f, tall - 3.6f, -0.8f)), face.rotation), 1.3f, rough);
-        s.Add(rock, "lava falls", s.LandmarkGroup, s.Solid);
-        s.Add(green, "lava falls ferns", s.LandmarkGroup, s.Solid);
-        s.Add(lava, "lava", s.LandmarkGroup, s.Glow);
+        Vector3 P(float x, float y, float z) => face.position + face.rotation * new Vector3(x, y, z);
+        const float wide = 15f, tall = 15f, pixel = wide / 512f;
+        var seen = face.rotation * Quaternion.Euler(0f, 180f, 0f); // a card's right is the right of whoever looks at it
+        Stand(lava, split ? 5 : 0, P(0f, Ground, 0f), seen, wide, tall, margin: 40);
+        // Two more shapes behind, up and down the road and farther from it.
+        var behind = place - inward * 5f + Vector3.up * Ground;
+        var along = road.rotation * Vector3.forward * 8f;
+        Stand(lava, split ? 2 : 1, behind + along, seen, 11f, 11f, margin: 30);
+        Stand(lava, split ? 4 : 2, behind - along, seen, 10f, 10f, margin: 20);
+        var rough = new System.Random(3050 + (split ? 1 : 0));
+        foreach (var x in new[] { -5.2f, 5f })
+            green.Plant(rough.Next(6), P(x, Ground, 1f), face.rotation * Vector3.right, 1.1f, 1.8f);
+        lava.Build(s, "lava", s.LandmarkGroup, molten);
+        green.Build(s, "lava falls ferns", s.LandmarkGroup, ferns);
 
-        // Bright clots that slide down the fall.
-        var world = path.Select(p => P(p + Vector3.forward * 0.12f)).ToArray();
+        // Bright clots that slide down the painted stream, from its lip to the pool. Each point is a pixel of the cell.
+        var stream = split
+            ? new[] { new Vector2(256, 250), new Vector2(256, 320), new Vector2(256, 385) }
+            : new[] { new Vector2(285, 200), new Vector2(268, 260), new Vector2(264, 370), new Vector2(240, 420), new Vector2(190, 445) };
+        var world = stream.Select(p => P((256f - p.x) * pixel, Ground + (480f - p.y) / 480f * tall, 0.3f)).ToArray();
         var length = 0f;
         for (var i = 1; i < world.Length; i++) length += Vector3.Distance(world[i - 1], world[i]);
-        for (var i = 0; i < 10; i++)
+        for (var i = 0; i < 6; i++)
         {
             var holder = s.Group("lava flow " + i, parent: s.LandmarkGroup).transform;
             var clot = new SceneryMesh();
             var tail = Between(rough, 0.5f, 0.9f);
             clot.Prism(Here, new Vector3(0f, -tail * 0.4f, 0f), Vector3.zero, 0.04f, 0.19f, 5, 0f, LavaWhite, LavaWhite);
             clot.Prism(Here, Vector3.zero, new Vector3(0f, tail, 0f), 0.19f, 0.02f, 5, 0f, LavaWhite, LavaHot);
-            s.Add(clot, "lava flow", holder, s.Glow);
+            s.Add(clot, "lava flow", holder, soft);
             // Spread evenly, and to either side of the middle.
             var fall = new Fall
             {
-                blob = holder, path = world.Select(p => p + face.rotation * Vector3.right * Between(rough, -0.35f, 0.35f)).ToArray(),
-                along = i * length / 10f, length = length, speed = Between(rough, 2.2f, 2.8f),
+                blob = holder, path = world.Select(p => p + face.rotation * Vector3.right * Between(rough, -0.3f, 0.3f)).ToArray(),
+                along = i * length / 6f, length = length, speed = Between(rough, 2.2f, 2.8f),
             };
             flowing.Add(fall);
             Place(fall);
@@ -453,6 +403,14 @@ public class HothouseTheme : SceneryTheme
                 Blade(green, tail, tip, other, colors[(i + 1) % 4]);
             }
         }
+        // Overgrowth's lianas, strung across high over the road.
+        RainforestMesh lianas = new();
+        for (var r = 0; r < ribs; r++)
+        {
+            var meters = from + (r + 0.5f) * step;
+            lianas.Vine(r % 6, P(meters, -half - 0.6f, 7.8f), P(meters, half + 0.6f, 7.8f), 1.7f);
+        }
+        lianas.Build(s, "vine tunnel lianas", s.LandmarkGroup, vines);
         // Flowers: one bunch every 6 m, the sides and colors taking turns, hanging just under the leaves.
         var bunch = 0;
         for (var m = from + 1.5f; m < to - 0.5f; m += 6f, bunch++)
@@ -483,84 +441,50 @@ public class HothouseTheme : SceneryTheme
     // ------------------------------------------------------------ dog gate
 
     /// A stone gate over the road with a bone on its lintel, and a great stone Dog sitting at either side of it.
-    static void AddDogGate(RouteScenery s, float meters)
+    void AddDogGate(RouteScenery s, float meters)
     {
-        SceneryMesh stone = new(), glow = new(), green = new();
+        RainforestMesh stone = new(), green = new();
         var pose = RouteScenery.Upright(s.Track, meters);
         var half = s.Track.WidthMeters / 2f;
-        var pillar = half + 1.2f;
-        const float deep = -RouteScenery.Deep, under = 6.4f;
-        Vector3 At(float x, float y, float z) => new(x, y, z);
+        // The gate's picture, cut in strips: the pillars and the bone keep their shape and the bare lintel stretches to fit.
+        const float scale = 0.03f, bone = 50f * scale;
+        var opening = half + 0.55f;
+        var x = new[] { -opening - 100f * scale, -opening, -bone, bone, opening, opening + 100f * scale };
+        var pixel = new[] { 40, 140, 205, 305, 370, 470 };
+        const int sole = 468, beam = 275; // rows: where a pillar meets the ground, and the tips of the lintel's moss
+        float Height(int row) => (480 - row) * scale;
+        Vector3 At(float across) => pose.position + pose.rotation * Vector3.right * across;
+        for (var i = 0; i + 1 < x.Length; i++)
+        {
+            stone.Card(3, At(x[i]), At(x[i + 1]), Height(beam), Height(40), pixel[i], pixel[i + 1], 40, beam);
+            if (i != 0 && i != x.Length - 2) continue; // nothing under the lintel but the pillars
+            stone.Card(3, At(x[i]), At(x[i + 1]), Height(sole), Height(beam), pixel[i], pixel[i + 1], beam, sole);
+            stone.Card(3, At(x[i]), At(x[i + 1]), -RouteScenery.Deep, Height(sole), pixel[i], pixel[i + 1], sole - 2, sole, shadeBelow: 0.15f);
+        }
+        var random = new System.Random((int)meters);
         foreach (var side in new[] { -1f, 1f })
         {
-            // Pillars of stacked blocks, each with a fire bowl.
-            for (var i = 0; i < 6; i++)
-            {
-                var bottom = i == 0 ? deep : i * 1.2f - 0.4f;
-                var top = i * 1.2f + 0.75f;
-                stone.Box(pose, At(side * pillar, (bottom + top) / 2f, 0f), At(i % 2 == 0 ? 1.3f : 1.15f, top - bottom, i % 2 == 0 ? 1.3f : 1.15f),
-                    i % 2 == 0 ? StoneDark : Stone);
-            }
-            stone.Box(pose, At(side * pillar, 8.35f, 0f), At(1.6f, 0.4f, 1.6f), StoneLight);
-            stone.Prism(pose, At(side * pillar, 8.55f, 0f), At(side * pillar, 8.95f, 0f), 0.35f, 0.65f, 8, 0f, StoneDark, StoneDark);
-            glow.Prism(pose, At(side * pillar, 8.95f, 0f), At(side * pillar, 9.45f, 0f), 0.45f, 0.3f, 6, 0f, Ember, Amber);
-            glow.Prism(pose, At(side * pillar, 9.45f, 0f), At(side * pillar, 10.1f, 0f), 0.3f, 0.02f, 6, 0.5f, Amber, LavaWhite);
-            // The plinth, and the Dog on it, facing whoever rides up and turned a little to the road.
-            var seat = pose.position + pose.rotation * At(side * (half + 2.7f), 0f, -2f);
-            var facing = pose.rotation * Quaternion.Euler(0f, 180f + side * 20f, 0f);
-            var dog = new Pose(seat, facing);
-            stone.Box(dog, At(0f, (1.4f + deep) / 2f, 0f), At(2.3f, 1.4f - deep, 2.6f), StoneDark);
-            stone.Box(dog, At(0f, 1.5f, 0f), At(2.6f, 0.25f, 2.9f), StoneLight);
-            AddBone(glow, dog, At(0f, 0.75f, 1.32f), 1.5f, Bud);
-            AddStoneDog(stone, glow, new Pose(dog.position + Vector3.up * 1.62f, facing));
-            // The Dog faces back down the road, so its own left is the road's right.
-            foreach (var (x, z) in new[] { (1.9f, 0.9f), (1.5f, -1.4f) })
-                AddFern(green, new Pose(dog.position + dog.rotation * At(-side * x, 0f, z), facing), 1.1f, new System.Random((int)(meters + x * 7f + side)));
+            // The Dogs sit a little before the gate, turned to the road. The right one is the left one in a mirror.
+            var seat = pose.position + pose.rotation * new Vector3(side * (half + 3.8f), 0f, -3f);
+            var facing = pose.rotation * Quaternion.Euler(0f, side * 15f, 0f);
+            Stand(stone, 0, seat, facing, 512f * Carved, 480f * Carved, mirrored: side > 0f, margin: 112);
+            foreach (var (across, along) in new[] { (2.6f, -0.3f), (1.2f, -1.6f) })
+                green.Plant(random.Next(6), seat + facing * new Vector3(side * across, Ground, along), facing * Vector3.right, 1.1f, 1.7f);
         }
-        // The lintel, its stones proud of one another, with a bone lit in the middle of both faces.
-        stone.Box(pose, At(0f, under + 0.55f, 0f), At(pillar * 2f + 1.8f, 1.1f, 1.1f), Stone);
-        stone.Box(pose, At(0f, under + 1.25f, 0f), At(pillar * 2f + 2.4f, 0.3f, 1.4f), StoneLight);
-        stone.Box(pose, At(0f, under + 1.7f, 0f), At(4.2f, 0.6f, 0.9f), StoneDark);
-        foreach (var turn in new[] { 180f, 0f })
-        {
-            var front = new Pose(pose.position, pose.rotation * Quaternion.Euler(0f, turn, 0f));
-            AddBone(glow, front, At(0f, under + 0.55f, 0.58f), 2.6f, Bud);
-            foreach (var x in new[] { -3.3f, -2.4f, 2.4f, 3.3f })
-                glow.Disc(front, At(x, under + 0.55f, 0.57f), 0.16f, 6, Amber);
-        }
-        foreach (var x in new[] { -0.8f, -0.45f, 0.4f, 0.85f })
-        {
-            var from = At(x * (pillar + 0.5f), under + 1.3f, -0.72f);
-            green.Bar(pose, from, from + Vector3.down * (1f + Mathf.Abs(x) * 0.35f), 0.14f, Moss);
-        }
-        s.Add(stone, "dog gate", s.LandmarkGroup, s.Solid);
-        s.Add(green, "dog gate creepers", s.LandmarkGroup, s.Solid);
-        s.Add(glow, "dog gate lights", s.LandmarkGroup, s.Glow);
+        stone.Build(s, "dog gate", s.LandmarkGroup, guardians);
+        green.Build(s, "dog gate ferns", s.LandmarkGroup, ferns);
     }
 
-    /// A great carved Dog sitting up, its nose along `at`'s forward.
-    static void AddStoneDog(SceneryMesh stone, SceneryMesh glow, Pose at)
+    /// A pillar with a fire on it at each side of the road.
+    void AddFirePillars(RouteScenery s, float meters)
     {
-        Vector3 At(float x, float y, float z) => new(x, y, z);
-        foreach (var x in new[] { -0.62f, 0.62f })
+        RainforestMesh stone = new();
+        var pose = RouteScenery.Upright(s.Track, meters);
+        foreach (var side in new[] { -1f, 1f })
         {
-            stone.Clump(at, At(x, 0.55f, -0.45f), 0.62f, x, StoneDark); // haunch
-            stone.Box(at, At(x, 0.12f, 0.2f), At(0.42f, 0.24f, 0.75f), Stone); // hind paw
-            stone.Prism(at, At(x * 0.55f, 0f, 0.65f), At(x * 0.5f, 1.55f, 0.3f), 0.2f, 0.27f, 6, 0f, Stone, StoneLight); // foreleg
-            stone.Box(at, At(x * 0.57f, 0.13f, 0.82f), At(0.42f, 0.26f, 0.5f), StoneLight);
+            var at = RaceTrack.Offset(pose, side * (s.Track.WidthMeters / 2f + 2.4f)).position;
+            Stand(stone, 4, at, pose.rotation, 512f * Carved, 480f * Carved, mirrored: side > 0f, margin: 180);
         }
-        stone.Prism(at, At(0f, 0.25f, -0.45f), At(0f, 2.05f, 0.15f), 0.72f, 0.55f, 7, 0.2f, Stone, StoneDark); // body
-        stone.Clump(at, At(0f, 1.6f, 0.32f), 0.55f, 0.4f, StoneLight); // chest
-        stone.Prism(at, At(0f, 1.9f, 0.1f), At(0f, 2.5f, 0.28f), 0.42f, 0.38f, 7, 0f, Stone, StoneDark); // neck
-        stone.Box(at, At(0f, 2.05f, 0.28f), At(0.95f, 0.17f, 0.85f), Moss); // a collar gone green
-        stone.Box(at, At(0f, 2.85f, 0.32f), At(1.15f, 0.95f, 0.95f), Stone); // head
-        stone.Box(at, At(0f, 2.66f, 0.98f), At(0.66f, 0.48f, 0.55f), StoneLight); // muzzle
-        stone.Box(at, At(0f, 2.82f, 1.27f), At(0.3f, 0.22f, 0.12f), BasaltDark); // nose
-        foreach (var x in new[] { -1f, 1f })
-        {
-            stone.Prism(at, At(x * 0.45f, 3.2f, 0.25f), At(x * 0.72f, 3.95f, 0.15f), 0.3f, 0.03f, 4, 0.78f, Stone, StoneDark); // ear
-            glow.Box(at, At(x * 0.29f, 3.02f, 0.81f), At(0.22f, 0.16f, 0.04f), Amber); // eye
-        }
-        stone.Bar(at, At(0f, 0.3f, -0.95f), At(0.85f, 0.2f, -0.2f), 0.26f, StoneDark); // tail curled round
+        stone.Build(s, "fire pillars", s.LandmarkGroup, guardians);
     }
 }

@@ -9,10 +9,11 @@ sealed class RainforestMesh
     readonly List<Color32> shades = new();
     readonly List<int> triangles = new();
 
+    /// `sheet` is a path under Resources, such as Rainforest/plants.
     public static Material Paint(RouteScenery scenery, string sheet, Color core = default)
     {
         var paint = new Material(Resources.Load<Shader>("Race/Rainforest"));
-        paint.SetTexture("_BaseMap", Resources.Load<Texture2D>($"Rainforest/{sheet}"));
+        paint.SetTexture("_BaseMap", Resources.Load<Texture2D>(sheet));
         paint.SetColor("_Core", core);
         return scenery.Keep(paint);
     }
@@ -148,6 +149,19 @@ sealed class RainforestMesh
                 Vertex(cell, point - Vector3.up * (row * drop), 1 + t * 510, 32 + row * 447, 1f);
             }
         Join(first, 5);
+    }
+
+    /// An upright picture of part of a cell, from `left` to `right` on the ground and from `low` to `high` above it.
+    /// Cut `from` a greater x `to` a smaller one to mirror it.
+    public void Card(int cell, Vector3 left, Vector3 right, float low, float high, int from, int to, int top, int bottom,
+        float shadeBelow = 1f, float shadeAbove = 1f)
+    {
+        var first = vertices.Count;
+        Vertex(cell, left + Vector3.up * low, from, bottom, shadeBelow);
+        Vertex(cell, right + Vector3.up * low, to, bottom, shadeBelow);
+        Vertex(cell, left + Vector3.up * high, from, top, shadeAbove);
+        Vertex(cell, right + Vector3.up * high, to, top, shadeAbove);
+        Join(first, 2);
     }
 
     public void Build(RouteScenery scenery, string name, Transform parent, Material paint)
