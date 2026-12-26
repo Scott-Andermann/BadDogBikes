@@ -52,6 +52,7 @@ First write `{"theme": "<theme>", "landmarks": []}` as the settings file, plus `
 | Theme        | Look                                                                   | Landmarks                                                                                                                                      |
 | ------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `woods`      | trees, posts, paving joints; suits narrow trails                       | `tunnel` (from–to, about 35 m), `arch` (at, top of a climb), `canopy` (from–to, about 70 m), `crowd` (from, to = from + 18, before the finish) |
+| `rainforest` | giant trees with their crowns out of view, posts, paving joints; narrow trails | the same as `woods` |
 | `race-night` | neon shopfronts, lantern railing, cables, own night sky; suits streets | `grandstand` (from–to, 40–70 m), `arch` (at), `footbridge` (at), `floodlight` (at)                                                             |
 | `drive-in`   | desert at sunset: saguaros, rocks, tumbleweeds                         | `rock-arch` (at), `trestle` (at), `movie-screen` (from–to, about 40 m), `fuel-stop` (from–to, about 30 m)                                      |
 | `low-tide`   | morning seaside: railings, huts, boats, gulls                          | `lighthouse` (at), `pier-wheel` (at), `cliff-tunnel` (from–to, about 60 m), `crowd` (from–to, about 40 m)                                      |
@@ -61,7 +62,7 @@ Place landmarks from the built `assets/runtime/<route-id>/v1/layout.json`: `slop
 
 `low-tide` also needs `"sea": "left"` or `"right"`, the side of the road the water is on, seen riding; no other theme may have it. Put a `pier-wheel` where the road runs low, near the water.
 
-Over 4 km, only `woods`, `drive-in`, `low-tide` and `hothouse` build their roadside around the rider. Say so before giving a longer Route `race-night`: the whole roadside would load at once.
+Over 4 km, only `woods`, `drive-in`, `low-tide` and `hothouse` build their roadside around the rider. Say so before giving a longer Route `race-night` or `rainforest`: the whole roadside would load at once.
 
 A request for a new look is a new theme: a design and coding job, with its own picture for race setup (`routeArt` in `src/app/raceCourse.ts`, cropped from a `-raceClipSize 1290x798` capture). Say so and ask, instead of stretching an existing one.
 

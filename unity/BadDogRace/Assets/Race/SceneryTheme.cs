@@ -8,6 +8,7 @@ public abstract class SceneryTheme
     public static SceneryTheme Named(string name) => name switch
     {
         "woods" => new WoodsTheme(),
+        "rainforest" => new RainforestTheme(),
         "race-night" => new RaceNightTheme(),
         "drive-in" => new DriveInTheme(),
         "low-tide" => new LowTideTheme(),

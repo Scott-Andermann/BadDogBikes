@@ -97,6 +97,7 @@ LOOKS = {
 # A scenery settings file's `theme`: the look it takes, and what stands `farther` out, the one thing a theme can change in it.
 THEMES = {
     'woods': ('blue-hour', {}),
+    'rainforest': ('blue-hour', {'farther': 'giants'}),
     'race-night': ('race-night', {}),
     'drive-in': ('drive-in', {}),
     'low-tide': ('low-tide', {}),

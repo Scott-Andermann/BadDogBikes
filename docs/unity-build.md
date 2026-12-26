@@ -46,9 +46,11 @@ Check the Expo HUD and compare frame rate separately in matched device builds.
 
 ## Route scenery
 
-`assets/scenery/<route-id>.json` gives a Route a theme (`woods`, `race-night`, `drive-in`, `low-tide` or `hothouse`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
+`assets/scenery/<route-id>.json` gives a Route a theme (`woods`, `rainforest`, `race-night`, `drive-in`, `low-tide` or `hothouse`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
 
 The theme also picks the model's sky and ground (`assets/source/route-kit/looks.py`) and the fog and light (`RaceTheme.cs`), so a change of theme needs a re-import. `drive-in` also has tumbleweeds and dust, kept in a small pool that moves with the rider (`SceneryDrift.cs`).
+
+`rainforest` (`RainforestTheme.cs`, Sizzle) is the woods' posts, tunnel, arch and crowd under giant trees with ferns below, in Unity and in the model (`giants` in `route_world.py`, which also rings the course with a distant treeline). Sizzle's GPX isn't needed to rebuild its model: `blender --background --factory-startup --python assets/source/route-kit/build_route.py -- assets/source/route-sizzle/v1 assets/runtime/route-sizzle/v1` builds it from `route.json`.
 
 `race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and painted shop fronts (`NeonShopfront.cs`), built whole at load time. The shop fronts are cut from the concept art and remixed into one texture sheet; after changing them, run `python3 assets/source/neon-shops/make_shops.py` (needs Pillow), then `ArtSync.Sync`.
 
@@ -60,7 +62,7 @@ On a `woods`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside
 
 Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12, Rattlesnake, Dog Bone and Lighthouse Road with 10, and Caldera with 9.
 
-Sizzle's roadside posts and paving joints are 4 m apart, with trees in place of about half the posts on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
+Sizzle's roadside posts and paving joints are 4 m apart, with giant trees set back behind them on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
 the canopy (1150 m) and the crowd before the finish line (1450 m).
 
