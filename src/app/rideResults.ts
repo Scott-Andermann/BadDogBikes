@@ -61,6 +61,8 @@ export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainer
       trainerDistanceMeters,
       virtualDistanceMeters: s.meters - startMeters(s),
       ...(trial && { timeTrial: { finished, ...record } }),
+      // lapTimes leaves the run-up out, so its time goes on its own: the best lap starts after it.
+      ...(trial && lapTimes.length > 0 && { runUpSeconds: lapTimes[0] }),
     },
     traps: s.traps.results,
     recording,

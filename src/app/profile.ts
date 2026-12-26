@@ -272,7 +272,7 @@ function grantBonus(profile: Profile, earnings: Earnings, bonus: 'depth' | 'ftpT
 export const routeBestKey = (routeId: string, laps: number): string => (laps > 1 ? `${routeId}@${laps}` : routeId)
 
 /** A Route Ride's distance and climb add up all its laps. A null finish time means a Forfeit. */
-export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number; timeTrial?: TimeTrialResult }
+export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number; timeTrial?: TimeTrialResult; runUpSeconds?: number }
 
 /** Only a Time Trial has one. The records are as they stood when it ended. */
 export type TimeTrialResult = { finished: boolean; bestLapSeconds: number | null; attempts: number }
