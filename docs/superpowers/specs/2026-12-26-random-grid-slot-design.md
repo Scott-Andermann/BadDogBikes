@@ -14,4 +14,4 @@
 
 **Design.** In `createRace`, draw a slot from 0 to `fieldSize - 1` after the rivals are picked. The rider takes that slot and the rival who would have had it takes slot 0. `createRouteRace`'s single-file grid for narrow roads keeps the same order.
 
-**Accepted side effect.** A rider starting further back rides a few meters more on the first Lap.
+**Accepted side effect.** A rider starting further back rides more on the first Lap: up to 31 m from the back of a ten-rider single-file grid. It counts in that Lap's time, so it matters for records in one-lap Races.
