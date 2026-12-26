@@ -27,6 +27,8 @@ free_gb=$(($(df -Pk . | awk 'NR==2 { print $4 }') / 1024 / 1024))
 npm ci --no-audit --no-fund
 runtime=$(runtime_version)
 commit=$(git rev-parse HEAD)
+note=""
+if [ -n "$(git status --porcelain)" ]; then note="Built with uncommitted changes."; fi
 
 stamp=unity/builds/ios/source-hash
 if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$(bash scripts/unity-source-hash.sh)" ]; then
@@ -44,4 +46,5 @@ mkdir -p build
 rm -f "$ipa"
 eas build --platform ios --profile preview --local --non-interactive --output "$ipa"
 eas submit --platform ios --profile preview --path "$ipa" --non-interactive
-record_shipped "$runtime" "$commit"
+number=$(unzip -p "$ipa" 'Payload/*.app/Info.plist' | plutil -extract CFBundleVersion raw -o - -)
+record_shipped "build-$number" "$runtime" "$commit" "$note"

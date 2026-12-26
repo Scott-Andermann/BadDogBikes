@@ -180,7 +180,7 @@ An update only reaches builds with the same runtime version, which is a fingerpr
 
 `bash scripts/ship-testflight.sh` picks for you: it publishes an update if the last build can run the latest `origin/master`, and builds otherwise. Add `--dry-run` to see which, or `--here` to ship the current checkout. In Claude Code, `/ship-testflight` does the same.
 
-It compares against `~/.appstoreconnect/baddogbikes-shipped`, which `npm run testflight` and this script write. A build made elsewhere, such as on EAS servers, is not recorded there: run `npm run testflight` after one.
+Each build and update is recorded as a tag on GitHub, `testflight/build-<number>` or `testflight/update-<UTC time>`, on the commit it shipped. The tag's message holds the runtime version, and the script compares against the newest tag. `npm run testflight` records builds too. `npm run testflight:update` on its own and `eas build` on EAS servers do not record anything.
 
 ## Imported Routes
 

@@ -4,7 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 // Runs the real script in a throwaway repo, with npm and npx faked so nothing is built or published.
-let root, repo, home, log, record
+let root, repo, origin, log
 
 const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
 const commit = (message) => {
@@ -16,11 +16,9 @@ const commit = (message) => {
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-'))
   repo = path.join(root, 'repo')
-  home = path.join(root, 'home')
   log = path.join(root, 'npm.log')
-  record = path.join(home, '.appstoreconnect', 'baddogbikes-shipped')
   const bin = path.join(root, 'bin')
-  for (const dir of [path.join(repo, 'scripts'), path.dirname(record), bin]) {
+  for (const dir of [path.join(repo, 'scripts'), bin]) {
     fs.mkdirSync(dir, { recursive: true })
   }
   for (const name of ['ship-testflight.sh', 'shipped.sh']) {
@@ -34,7 +32,7 @@ beforeEach(() => {
   git('init', '-q')
   git('config', 'user.email', 'test@example.com')
   git('config', 'user.name', 'Test')
-  const origin = path.join(root, 'origin.git')
+  origin = path.join(root, 'origin.git')
   execFileSync('git', ['init', '-q', '--bare', origin])
   git('remote', 'add', 'origin', origin)
   git('add', '.')
@@ -50,7 +48,6 @@ function ship(runtime, args = [], env = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      HOME: home,
       PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
       FAKE_RUNTIME: runtime,
       ...env,
@@ -60,7 +57,29 @@ function ship(runtime, args = [], env = {}) {
   return { status: result.status, calls }
 }
 
-const shipped = (runtime, sha) => fs.writeFileSync(record, `runtime=${runtime}\ncommit=${sha}\n`)
+// A ship recorded from another checkout: the tag is on origin only.
+function shipped(runtime, sha, name = 'build-1', date = '2026-01-01T00:00:00Z') {
+  execFileSync('git', ['tag', '-a', `testflight/${name}`, '-m', `runtime=${runtime}`, sha], {
+    cwd: repo,
+    env: { ...process.env, GIT_COMMITTER_DATE: date },
+  })
+  git('push', '-q', 'origin', `testflight/${name}`)
+  git('tag', '-d', `testflight/${name}`)
+}
+
+// What origin has recorded, as "name runtime commit".
+const records = () =>
+  execFileSync(
+    'git',
+    [
+      'for-each-ref',
+      '--format=%(refname:short) %(contents:subject) %(*objectname)',
+      'refs/tags/testflight',
+    ],
+    { cwd: origin, encoding: 'utf8' },
+  )
+    .trim()
+    .split('\n')
 
 test('a JavaScript change publishes an update and is remembered', () => {
   shipped('abc', git('rev-parse', 'HEAD'))
@@ -71,7 +90,9 @@ test('a JavaScript change publishes an update and is remembered', () => {
   expect(status).toBe(0)
   expect(calls).toContain('run testflight:update -- --message Fix the lap counter')
   expect(calls).not.toMatch(/^run testflight$/m)
-  expect(fs.readFileSync(record, 'utf8')).toBe(`runtime=abc\ncommit=${head}\n`)
+  expect(records()).toContainEqual(
+    expect.stringMatching(new RegExp(`^testflight/update-[\\d-]+ runtime=abc ${head}$`)),
+  )
 })
 
 test.each([
@@ -97,14 +118,35 @@ test('ships nothing when the latest commit is already on TestFlight', () => {
 })
 
 test('a failed update is not remembered as shipped', () => {
-  const before = git('rev-parse', 'HEAD')
-  shipped('abc', before)
+  shipped('abc', git('rev-parse', 'HEAD'))
   commit('Fix the lap counter')
 
   const { status } = ship('abc', [], { FAIL_SCRIPT: 'testflight:update' })
 
   expect(status).not.toBe(0)
-  expect(fs.readFileSync(record, 'utf8')).toBe(`runtime=abc\ncommit=${before}\n`)
+  expect(records()).toHaveLength(1)
+})
+
+test('compares against the newest record, not the first by name', () => {
+  shipped('old', git('rev-parse', 'HEAD'), 'update-20260101-000000', '2026-01-01T00:00:00Z')
+  shipped('abc', git('rev-parse', 'HEAD'), 'build-2', '2026-02-01T00:00:00Z')
+  commit('Fix the lap counter')
+
+  const { calls } = ship('abc')
+
+  expect(calls).toContain('run testflight:update')
+})
+
+test('an update still succeeds when its tag cannot be pushed', () => {
+  shipped('abc', git('rev-parse', 'HEAD'))
+  commit('Fix the lap counter')
+  fs.writeFileSync(path.join(origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', {
+    mode: 0o755,
+  })
+
+  const { status } = ship('abc')
+
+  expect(status).toBe(0)
 })
 
 test.each([

@@ -40,19 +40,21 @@ fi
 
 npm ci --no-audit --no-fund
 runtime=$(runtime_version)
-shipped_runtime=$(shipped_value runtime)
+fetch_shipped
+last_runtime=$(shipped_runtime)
+last_commit=$(shipped_commit)
 
-if [ "$runtime" != "$shipped_runtime" ]; then
+if [ "$runtime" != "$last_runtime" ]; then
   action=build
-  echo "ship: build. Runtime version ${runtime:0:12} differs from the last build's (${shipped_runtime:0:12})."
-elif [ "$head" = "$(shipped_value commit)" ]; then
+  echo "ship: build. Runtime version ${runtime:0:12} differs from the last build's (${last_runtime:0:12})."
+elif [ "$head" = "$last_commit" ]; then
   echo "ship: nothing to do. ${head:0:7} is already on TestFlight."
   exit 0
 else
   action=update
   echo "ship: update. The last build can run these changes (runtime version ${runtime:0:12})."
 fi
-git log --oneline "$(shipped_value commit)..$head" 2>/dev/null | head -20 || true
+git log --oneline "$last_commit..$head" 2>/dev/null | head -20 || true
 if $dry_run; then exit 0; fi
 
 if [ "$action" = build ]; then
@@ -60,5 +62,5 @@ if [ "$action" = build ]; then
 else
   [ -n "$message" ] || message=$(git log -1 --format=%s)
   npm run testflight:update -- --message "$message" --non-interactive
-  record_shipped "$runtime" "$head"
+  record_shipped "update-$(date -u +%Y%m%d-%H%M%S)" "$runtime" "$head"
 fi

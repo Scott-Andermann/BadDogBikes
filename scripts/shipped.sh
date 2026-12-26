@@ -1,19 +1,37 @@
-# Sourced by the TestFlight scripts. Remembers on this Mac what TestFlight last got, because EAS does
-# not list local builds. It lives outside the repo so every worktree reads the same record.
-shipped_record="$HOME/.appstoreconnect/baddogbikes-shipped"
+# Sourced by the TestFlight scripts. Each build and update is recorded as a testflight/* tag on
+# origin, because EAS does not list local builds. The tag's message holds the runtime version.
 
 runtime_version() {
   npx expo-updates runtimeversion:resolve --platform ios --workflow managed |
     node -e 'const v = JSON.parse(require("fs").readFileSync(0)).runtimeVersion; if (!v) process.exit(1); console.log(v)'
 }
 
-# record_shipped <runtime version> <commit>
+# record_shipped <build-N|update-TIME> <runtime version> <commit> [note]
+# The app has already shipped by now, so a tag that cannot be saved is a warning, not a failure.
 record_shipped() {
-  mkdir -p "$(dirname "$shipped_record")"
-  printf 'runtime=%s\ncommit=%s\n' "$1" "$2" >"$shipped_record"
+  local tag="testflight/$1"
+  if ! { git tag -a "$tag" -m "runtime=$2${4:+$'\n'$4}" "$3" &&
+    git push -q origin "refs/tags/$tag"; }; then
+    echo "testflight: shipped, but the tag $tag did not reach origin. Run: git push origin $tag" >&2
+  fi
 }
 
-# shipped_value runtime|commit
-shipped_value() {
-  if [ -f "$shipped_record" ]; then sed -n "s/^$1=//p" "$shipped_record"; fi
+fetch_shipped() {
+  git fetch -q origin 'refs/tags/testflight/*:refs/tags/testflight/*'
+}
+
+newest_shipped() {
+  git for-each-ref --sort=-taggerdate --count=1 --format='%(refname)' refs/tags/testflight
+}
+
+shipped_runtime() {
+  local tag
+  tag=$(newest_shipped)
+  if [ -n "$tag" ]; then git for-each-ref --format='%(contents)' "$tag" | sed -n 's/^runtime=//p'; fi
+}
+
+shipped_commit() {
+  local tag
+  tag=$(newest_shipped)
+  if [ -n "$tag" ]; then git rev-parse "$tag^{commit}"; fi
 }
