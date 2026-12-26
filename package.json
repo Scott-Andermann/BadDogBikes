@@ -11,6 +11,8 @@
     "android": "APP_VARIANT=development expo run:android",
     "ios": "APP_VARIANT=development expo run:ios",
     "unity:ios": "bash scripts/build-unity-ios.sh",
+    "testflight": "bash scripts/testflight.sh",
+    "testflight:update": "eas update --channel preview --platform ios --environment preview",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "format:check": "prettier --check ."
   },
@@ -30,6 +32,7 @@
     "expo-speech-recognition": "^58.2.0",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.25",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",

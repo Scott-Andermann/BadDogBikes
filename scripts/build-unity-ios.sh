@@ -23,3 +23,5 @@ framework=UnityFramework.framework
 mkdir -p "$build_root/ios"
 rm -rf "$build_root/ios/$framework"
 ditto "$build_root/ios-derived-data/Build/Products/Release-iphoneos/$framework" "$build_root/ios/$framework"
+# Lets scripts/testflight.sh tell whether this framework is older than the Unity sources.
+bash scripts/unity-source-hash.sh >"$build_root/ios/source-hash"
