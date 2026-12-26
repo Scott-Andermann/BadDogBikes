@@ -40,6 +40,7 @@ public class ArtSync : AssetPostprocessor
             Directory.CreateDirectory($"Assets/Resources/Tracks/{name}");
             foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json" })
                 File.Copy(Path.Combine(Repo, "assets/runtime", folder, file), $"Assets/Resources/Tracks/{name}/{file}", true);
+            CopyScenery(name);
         }
         Directory.CreateDirectory("Assets/Resources/Shops");
         File.Copy(Path.Combine(Repo, "assets/runtime/neon-shops/v1/shops.png"), "Assets/Resources/Shops/shops.png", true);
@@ -53,16 +54,20 @@ public class ArtSync : AssetPostprocessor
             Directory.CreateDirectory($"Assets/Resources/Tracks/{route.id}");
             foreach (var file in new[] { "track.fbx", "sky.fbx", "racing-line.json", "layout.json" })
                 File.Copy(Path.Combine(Repo, "assets/runtime", route.folder, file), $"Assets/Resources/Tracks/{route.id}/{file}", true);
-            // Settings live outside the route's folders, so re-importing the route keeps them.
-            var scenery = Path.Combine(Repo, "assets/scenery", route.id + ".json");
-            var copy = $"Assets/Resources/Tracks/{route.id}/scenery.json";
-            if (File.Exists(scenery)) File.Copy(scenery, copy, true);
-            else if (File.Exists(copy)) AssetDatabase.DeleteAsset(copy);
+            CopyScenery(route.id);
         }
         // A route removed from routes.json must not stay in the build.
         foreach (var dir in Directory.GetDirectories("Assets/Resources/Tracks", "route-*"))
             if (!routes.Any(r => r.id == Path.GetFileName(dir))) AssetDatabase.DeleteAsset(dir.Replace('\\', '/'));
         AssetDatabase.Refresh();
+    }
+
+    static void CopyScenery(string name)
+    {
+        var scenery = Path.Combine(Repo, "assets/scenery", name + ".json");
+        var copy = $"Assets/Resources/Tracks/{name}/scenery.json";
+        if (File.Exists(scenery)) File.Copy(scenery, copy, true);
+        else if (File.Exists(copy)) AssetDatabase.DeleteAsset(copy);
     }
 
     /// Cutout sheets use ASTC on the phone and preserve their silhouettes in mipmaps.
