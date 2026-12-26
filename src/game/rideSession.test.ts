@@ -12,8 +12,10 @@ import type { UpgradeId } from './upgrades'
 const { rig } = newProfile()
 const startedAtMs = Date.UTC(2026, 11, 19, 8)
 
-async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn = rig, asleepMs = () => 0 }: {
+async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn = rig, even = true, asleepMs = () => 0 }: {
   rider?: SimulatedTrainerProfile; demo?: boolean; trainer?: TrainerLink; rig?: typeof rig
+  /** False keeps the Workout Shape, so each Challenge has its own target. */
+  even?: boolean
   /** How long the phone has been suspended: real time that the Ride's clock never saw. */
   asleepMs?: () => number
 } = {}) {
@@ -26,7 +28,7 @@ async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn
   trainer.setControl = (c) => { controls.push(c); send(c) }
   const built = buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo })
   const session = createRideSession({
-    ride: { ...built, plan: evenChallenges(built.plan, 190) },
+    ride: even ? { ...built, plan: evenChallenges(built.plan, 190) } : built,
     rig: worn, ftp: 200, trainer, clock, random: () => 0.99, now: () => startedAtMs + clock.nowMs() + asleepMs(),
   })
   return {
@@ -256,12 +258,13 @@ describe('a trainer that is connected but silent', () => {
 })
 
 it('records the Plan\'s watts with every sample, and where each Challenge starts and ends', async () => {
-  const s = await start()
+  const s = await start({ even: false })
   rideUntil(s, (v) => v.race !== null && v.race.shortcuts.length > 0)
   s.session.takeShortcut()
   const { recording } = s.ride(150).result!
   const planned = buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo: true })
     .plan.phases.filter((phase) => phase.kind === 'challenge')
+  expect(planned[0]!.targetWatts).not.toBe(planned[1]!.targetWatts)
   const moments = recording!.moments!
   expect(moments.map((m) => m.kind)).toEqual(['challenge', 'shortcut', 'recovery', 'challenge', 'recovery'])
   const starts = moments.filter((m) => m.kind === 'challenge')
