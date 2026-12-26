@@ -1,5 +1,10 @@
+import { raceCourse } from './raceCourse'
 import { recordsFromRides } from './recordsHall'
 import type { RideEntry } from './rideHistory'
+
+/** What an old entry says of its laps: how long each was. */
+const raceOn = { race: { lapMeters: raceCourse('furnace').lapMeters } } as never
+const routeOn = { end: { result: { lengthMeters: raceCourse('furnace').lapMeters } } } as never
 
 const common = (id: number) => ({
   version: 1 as const, id, finishedAtMs: id, minutesRidden: 45,
@@ -52,10 +57,19 @@ it('keeps the deepest boss clear and fastest completed route per lap count acros
 })
 
 it('compares lap records across route rides and races on the same course', () => {
-  const route: RideEntry = { ...common(1), kind: 'route', routeId: 'furnace', laps: 1, finishSeconds: 80, isBest: false }
-  const race: RideEntry = { ...common(2), kind: 'race', course: 'furnace', laps: 1, finished: true, seconds: 90, place: 2, fieldSize: 4 }
+  const route: RideEntry = { ...common(1), trainerActiveSeconds: 80, summary: routeOn, kind: 'route', routeId: 'furnace', laps: 1, finishSeconds: 80, isBest: false }
+  const race: RideEntry = { ...common(2), trainerActiveSeconds: 90, summary: raceOn, kind: 'race', course: 'furnace', laps: 1, finished: true, seconds: 90, place: 2, fieldSize: 4 }
   expect(recordsFromRides([race, route]).raceLapBests).toEqual([{ ride: route, lap: 1, seconds: 80 }])
   expect(recordsFromRides([race, { ...route, finishSeconds: 100 }]).raceLapBests).toEqual([{ ride: race, lap: 1, seconds: 90 }])
+})
+
+it('leaves pad laps out of the lap records and counts Time Trial laps', () => {
+  const pads: RideEntry = { ...common(1), summary: raceOn, kind: 'race', course: 'furnace', laps: 1, finished: true, seconds: 20, place: 1, fieldSize: 4 }
+  const trial: RideEntry = {
+    ...common(2), trainerActiveSeconds: 200, kind: 'route', routeId: 'furnace', laps: 2, finishSeconds: null, isBest: false,
+    summary: { end: { result: { lengthMeters: 2 * raceCourse('furnace').lapMeters, lapTimes: [52, 48], timeTrial: { finished: true } } } } as never,
+  }
+  expect(recordsFromRides([pads, trial]).raceLapBests).toEqual([{ ride: trial, lap: 2, seconds: 48 }])
 })
 
 test('demo rides do not contribute to trainer-backed in-app distance', () => {

@@ -145,7 +145,7 @@ describe('saveRide and loadRides', () => {
 })
 
 it('keeps player splits in saved races and ranks the fastest lap independently of total time', async () => {
-  const race = { track: 'furnace', laps: 2, lapMeters: 1000, finished: true, place: 2, seconds: 90, warmupSeconds: 0, cardsPlayed: 0, standings: [] } satisfies RaceResult
+  const race = { track: 'furnace', laps: 2, lapMeters: 1000, finished: true, place: 2, seconds: 90, warmupSeconds: 0, trainerActiveSeconds: 90, cardsPlayed: 0, standings: [] } satisfies RaceResult
   const fastestRace = raceEntry({ ...race, lapTimes: [44, 46] }, earnings(40), 1700000010000)
   const fastestLap = raceEntry({ ...race, laps: 3, seconds: 145, lapTimes: [57, 39, 49] }, earnings(40), 1700000020000)
   const unfinished = raceEntry({ ...race, finished: false, lapTimes: [20] }, earnings(40), 1700000030000)
