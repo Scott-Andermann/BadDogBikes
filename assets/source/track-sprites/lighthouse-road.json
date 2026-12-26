@@ -1,0 +1,61 @@
+{
+  "image": "lighthouse-road.png",
+  "origin": "top-left",
+  "units": "pixels",
+  "frames": {
+    "lighthouse": {
+      "x": 0,
+      "y": 0,
+      "width": 421,
+      "height": 418
+    },
+    "pier-wheel": {
+      "x": 421,
+      "y": 0,
+      "width": 409,
+      "height": 418
+    },
+    "beach-huts": {
+      "x": 830,
+      "y": 0,
+      "width": 424,
+      "height": 418
+    },
+    "railing": {
+      "x": 0,
+      "y": 418,
+      "width": 421,
+      "height": 418
+    },
+    "dune-grass": {
+      "x": 421,
+      "y": 418,
+      "width": 409,
+      "height": 418
+    },
+    "sailboat": {
+      "x": 830,
+      "y": 418,
+      "width": 424,
+      "height": 418
+    },
+    "gull-up": {
+      "x": 0,
+      "y": 836,
+      "width": 421,
+      "height": 418
+    },
+    "gull-down": {
+      "x": 421,
+      "y": 836,
+      "width": 393,
+      "height": 418
+    },
+    "cliff-tunnel": {
+      "x": 814,
+      "y": 836,
+      "width": 440,
+      "height": 418
+    }
+  }
+}
