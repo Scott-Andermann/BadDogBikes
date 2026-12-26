@@ -1,6 +1,7 @@
 import { routes, type RouteLayout } from '../race/routes'
 import { stopCue } from '../route/speedTraps'
 import { freshRider, rideDemo } from './demoRider'
+import { frontGrid } from './frontGrid.testutil'
 import {
   createRouteRace,
   dogOf,
@@ -20,7 +21,7 @@ const rider = { ftp: 250, riderKg: 75 }
 
 /** Rides the pads to the line, letting go at each cue if `heeds`. */
 function race(layout: RouteLayout, seed: number, heeds: boolean): RaceState {
-  let r = createRouteRace(layout, 1, rider, seed),
+  let r = frontGrid(createRouteRace(layout, 1, rider, seed)),
     legs = freshRider()
   while (!raceOver(r) && r.t < 2000) {
     const cue = stopCue(trapRider(r, dogOf(r))!)

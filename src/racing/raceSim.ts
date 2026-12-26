@@ -177,13 +177,20 @@ export const createRouteRace = (
     undefined,
     { difficulty, minutes: (laps * lapSeconds({ layout, ...rider })) / 60 },
   )
-  const back = race.racers.at(-1)!.meters
+  const grid = [...race.racers].sort(
+    (a, b) => b.meters - a.meters || (b.lateral ?? 0) - (a.lateral ?? 0),
+  )
+  const back = grid.at(-1)!.meters
   const restrictedGrid =
     race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= mergeRoom
   return {
     ...race,
     ...(restrictedGrid && {
-      racers: race.racers.map((x, i) => ({ ...x, meters: -i * drafting.wheel, lateral: 0 })),
+      racers: race.racers.map((x) => ({
+        ...x,
+        meters: -grid.indexOf(x) * drafting.wheel,
+        lateral: 0,
+      })),
     }),
     road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
   }
@@ -251,12 +258,18 @@ export function createRace(
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
   )
+  const racers = [racer(null, 0), ...npcs]
+  // The rider trades grid places with whoever drew the slot. A generator of its own leaves the Race's draws alone.
+  const slot = Math.floor(draws(~seed).next() * fieldSize)
+  const [dog, other] = [racers[0]!, racers[slot]!]
+  racers[slot] = { ...other, meters: dog.meters, lateral: dog.lateral }
+  racers[0] = { ...dog, meters: other.meters, lateral: other.lateral }
   return {
     t: 0,
     raceMeters,
     road: null,
     ...(twoWide && { widthMeters, lapMeters }),
-    racers: [racer(null, 0), ...npcs],
+    racers,
     cardsEnabled: true,
     hand: [],
     meter: 0,
