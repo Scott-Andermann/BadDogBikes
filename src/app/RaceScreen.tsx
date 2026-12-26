@@ -382,7 +382,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
       </View>}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, right: space.sm, display: covered ? 'none' : 'flex' }}>
-        <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end" showProfileMarker={false}
+        <CourseMinimap courseId={choice.track} meters={warmingUp ? solo.meters : dog.meters} align="flex-end"
           rivals={warmingUp ? [] : race.racers.slice(1).map((rival) => ({ id: rival.id, meters: rival.meters, tint: npcTint(rival.profile!.id) }))} />
       </View>
 

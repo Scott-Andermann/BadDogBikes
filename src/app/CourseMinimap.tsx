@@ -19,7 +19,6 @@ type Props = {
   lane?: TrackState['lane']
   align?: 'flex-start' | 'flex-end'
   rivals?: { id: string; meters: number; tint: string }[]
-  showProfileMarker?: boolean
 }
 
 export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
@@ -42,7 +41,7 @@ export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
   )
 }
 
-function CourseMap({ courseId, meters, lane, rivals = [], showProfileMarker = true }: Props) {
+function CourseMap({ courseId, meters, lane, rivals = [] }: Props) {
   const withShortcuts = lane !== undefined
   const map = useMemo(() => buildCourseMap(courseId, withShortcuts, width, height, profileHeight), [courseId, withShortcuts])
   if (!map) return null
@@ -73,7 +72,7 @@ function CourseMap({ courseId, meters, lane, rivals = [], showProfileMarker = tr
             <GradeLines segments={segments} thickness={2} />
           </View>
         ))}
-        {showProfileMarker && <RiderMarker point={rider.profile} size={7} />}
+        <RiderMarker point={rider.profile} size={7} />
       </View>
     </View>
   )
