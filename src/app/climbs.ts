@@ -59,10 +59,10 @@ type Placed = RideSecond & { rideSeconds: number; courseMeters: number }
 
 /** When the rider first reached `meters`, or null if the rows don't reach either side of it. */
 function secondsAt(rows: readonly Placed[], meters: number): number | null {
-  const i = rows.findIndex((row) => row.courseMeters >= meters)
+  const i = rows.findIndex((row) => row.courseMeters >= meters - slack)
   const after = rows[i]
   if (!after) return null
-  if (after.courseMeters === meters) return after.rideSeconds
+  if (Math.abs(after.courseMeters - meters) <= slack) return after.rideSeconds
   // The clock and the road both start from 0, ahead of the first row.
   const before =
     rows[i - 1] ??
@@ -73,15 +73,25 @@ function secondsAt(rows: readonly Placed[], meters: number): number | null {
 }
 
 /** The fastest time up each climb over every lap. A climb not ridden to its top is left out. */
-export function climbTimes(layout: RouteLayout, rows: readonly RideSecond[]): ClimbTime[] {
+export function climbTimes(
+  layout: RouteLayout,
+  rows: readonly RideSecond[],
+  /** Where and when the Ride ended: the last row is usually a little short of it. */
+  finish?: { rideSeconds: number; courseMeters: number },
+): ClimbTime[] {
   // A Race's warm-up is nowhere on the course.
   const placed = rows.filter(
     (row): row is Placed => row.rideSeconds !== undefined && row.courseMeters !== undefined,
   )
-  const end = placed.at(-1)?.courseMeters ?? 0
+  let end = placed.at(-1)?.courseMeters ?? 0
+  if (finish && finish.courseMeters > end) {
+    // No reading was taken there, so it has no watts.
+    placed.push({ ...finish, t: placed.length, watts: null, cadenceRpm: null, heartRateBpm: null })
+    end = finish.courseMeters
+  }
   return climbsOf(layout).flatMap(({ startMeters, endMeters }) => {
     let best: ClimbTime | undefined
-    for (let line = 0; line + endMeters <= end; line += layout.lengthMeters) {
+    for (let line = 0; line + endMeters <= end + slack; line += layout.lengthMeters) {
       const bottom = secondsAt(placed, line + startMeters)
       const top = secondsAt(placed, line + endMeters)
       if (bottom === null || top === null || (best && top - bottom >= best.seconds)) continue

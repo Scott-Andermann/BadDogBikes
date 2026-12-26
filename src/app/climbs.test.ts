@@ -85,6 +85,15 @@ describe('the climb times of a Ride', () => {
     )
   })
 
+  it('times a climb ending at the line from the finish, when the rows stop short of it', () => {
+    const toTheLine = { ...road([500, 0], [400, 0.05]), loop: false }
+    const rows = [row(0, 0, 100), row(50, 500, 200), row(88, 880, 300)]
+    expect(climbTimes(toTheLine, rows, { rideSeconds: 90, courseMeters: 900 })).toEqual([
+      { startMeters: 500, endMeters: 900, seconds: 40, averageWatts: 250 },
+    ])
+    expect(climbTimes(toTheLine, rows)).toEqual([])
+  })
+
   it('leaves out a climb the rows do not cover from bottom to top', () => {
     expect(climbTimes(layout, [row(0, 150, 200), row(40, 550, 200), row(90, 1400, 200)])).toEqual(
       [],
