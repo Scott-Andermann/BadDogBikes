@@ -37,7 +37,8 @@ public class EnvironmentTests
         try
         {
             var track = new RaceTrack(Text($"Tracks/{route}/racing-line"), route);
-            var scenery = RouteScenery.Build(track, settings ?? Text($"Tracks/{route}/scenery"), Text($"Tracks/{route}/layout"), parent.transform, spacing, theme);
+            var layout = Resources.Load<TextAsset>($"Tracks/{route}/layout"); // Routes only
+            var scenery = RouteScenery.Build(track, settings ?? Text($"Tracks/{route}/scenery"), layout ? layout.text : null, parent.transform, spacing, theme);
             Assert.That(scenery, Is.Not.Null, route);
             check(track, scenery);
         }
