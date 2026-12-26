@@ -20,7 +20,7 @@ export const distanceMarks = { first: [100_000, 250_000, 500_000, 1_000_000], ev
 
 /** Three past Rides, so the first Ride doesn't set six records. */
 const ridesBeforeRecords = 3
-const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000
+export const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000
 
 /** The highest mark that going from `before` to `after` passes. */
 function markPassed({ first, every }: typeof rideCountMarks, before: number, after: number): number | null {
@@ -128,13 +128,13 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
   return [...found, ...chainGoal, ...allTime.slice(1), ...recent.slice(1)]
 }
 
-const durations: Record<PeakSeconds, string> = { 5: '5 s', 15: '15 s', 60: '1 min', 300: '5 min', 600: '10 min', 1200: '20 min' }
-const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+export const durations: Record<PeakSeconds, string> = { 5: '5 s', 15: '15 s', 60: '1 min', 300: '5 min', 600: '10 min', 1200: '20 min' }
+export const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 export function describeMilestone({ kind, value, seconds, name, previous, previousAtMs }: Milestone): { title: string; detail: string | null } {
   /** "7 W more than 21 Nov". Null without the old value, which only a Backup could leave out. */
   const than = (words: (now: number, before: number) => string) =>
-    previous === undefined || previousAtMs === undefined ? null : `${words(value, previous)} than ${date(previousAtMs)}`
+    previous === undefined || previousAtMs === undefined ? null : `${words(value, previous)} than ${shortDate(previousAtMs)}`
   const faster = than((now, before) => `${(before - now).toFixed(2)} s faster`)
   const watts = than((now, before) => `${now - before} W more`)
   const on = name === undefined ? '' : ` on ${name}`

@@ -122,11 +122,12 @@ export const statTint: Record<Stat, string> = {
   cornering: '#FF786A', braking: '#FFA45E', cards: '#F2CB68', aero: '#54DDF0', drafting: '#75E6BF', wake: '#AC8AFF',
 }
 
+export const gradeSymbol: Record<Grade, string> = { Grey: '○', Cyan: '◆', Magenta: '★', Gold: '♛' }
+
 export function GradeBadge({ grade }: { grade: Grade }) {
-  const symbol = { Grey: '○', Cyan: '◆', Magenta: '★', Gold: '♛' }[grade]
   return (
     <View style={[s.badge, { borderColor: grades[grade] }]}>
-      <Text style={{ color: grades[grade], fontWeight: '800', fontSize: 13 }}>{symbol} {grade}</Text>
+      <Text style={{ color: grades[grade], fontWeight: '800', fontSize: 13 }}>{gradeSymbol[grade]} {grade}</Text>
     </View>
   )
 }

@@ -26,6 +26,7 @@ import { RideHistoryScreen } from './src/app/RideHistoryScreen'
 import { RecordsHallScreen } from './src/app/RecordsHallScreen'
 import { excludeRidesFromBackup } from './src/app/deviceFiles'
 import { fillInPeaks, recordRace, recordRamp, recordRoute, recordTraining, type RideEntry, type SavedRide } from './src/app/rideHistory'
+import { WhenSaved } from './src/app/RideDetail'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { askBrowserToKeepStorage, loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
@@ -237,15 +238,15 @@ export default function App() {
           />
         )
       case 'raceSummary':
-        return <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} onAgain={() => raceAgain(screen.choice)} />
+        return <WhenSaved saved={screen.saved}>{(saved) => <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} onAgain={() => raceAgain(screen.choice)} saved={saved} />}</WhenSaved>
       case 'connectRamp':
         return <ConnectScreen sensors={sensors} startLabel="Start Ramp Test" onBack={home} onStart={startRamp} />
       case 'ramp':
         return <RampTestScreen key={screen.key} profile={profile} trainer={screen.trainer} onFinish={finishRamp} />
       case 'rampSummary':
         return (
-          <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
-            onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} />
+          <WhenSaved saved={screen.saved}>{(saved) => <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
+            onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} saved={saved} />}</WhenSaved>
         )
       case 'route': {
         const layout = routeById(screen.routeId)
@@ -274,10 +275,10 @@ export default function App() {
       case 'routeSummary': {
         const layout = routeById(screen.routeId)
         if (!layout) return null
-        return <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
+        return <WhenSaved saved={screen.saved}>{(saved) => <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} saved={saved} />}</WhenSaved>
       }
       case 'summary':
-        return <SummaryScreen ride={screen.ride} report={screen.report} testDue={ftpTestDue(profile)} onRampTest={rampTest} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
+        return <WhenSaved saved={screen.saved}>{(saved) => <SummaryScreen ride={screen.ride} report={screen.report} testDue={ftpTestDue(profile)} onRampTest={rampTest} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} saved={saved} />}</WhenSaved>
     }
   })()
 

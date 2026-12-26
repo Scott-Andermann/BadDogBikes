@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, Pressable, View } from 'react-native'
 import { color, space } from '../design/theme'
 import { ExportFitButton } from './ExportFitButton'
 import { shareSavedFit } from './exportRideFit'
-import { deleteRide, loadRides, type RideEntry } from './rideHistory'
+import { loadChart } from './rideChart'
+import { deleteRide, loadRides, type RideEntry, type SavedRide } from './rideHistory'
 import { describeRide, formatMinutes } from './rideHistoryRow'
 import { formatKm, formatTime } from './routeFormat'
 import { SavedRideSummary } from './SavedRideSummary'
@@ -36,12 +37,24 @@ function RideRow({ entry, onOpen }: { entry: RideEntry; onOpen: () => void }) {
 export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { initialRide?: RideEntry; pendingRideSaves: Promise<void>; onBack: () => void }) {
   const [rides, setRides] = useState<RideEntry[] | null>(null)
   const [selected, setSelected] = useState<RideEntry | null>(initialRide ?? null)
+  const [detail, setDetail] = useState<SavedRide | null>(null)
   const [failed, setFailed] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   useEffect(() => {
-    if (!initialRide) pendingRideSaves.then(loadRides).then(setRides, () => setFailed(true))
-  }, [initialRide, pendingRideSaves])
+    pendingRideSaves.then(loadRides).then(setRides, () => setFailed(true))
+  }, [pendingRideSaves])
+  // The result shows at once; what needs the chart and the Rides before this one follows.
+  useEffect(() => {
+    let current = true
+    setDetail(null)
+    // Without the Rides before it, every lap would look like a first.
+    if (selected && rides)
+      void loadChart(selected.id).then((chart) => {
+        if (current) setDetail({ entry: selected, chart, past: rides.filter((ride) => ride.finishedAtMs < selected.finishedAtMs) })
+      })
+    return () => { current = false }
+  }, [selected, rides])
 
   const remove = async (entry: RideEntry) => {
     setDeleting(true)
@@ -84,12 +97,14 @@ export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { i
         <>
           <View style={{ padding: space.lg, paddingBottom: space.sm, gap: space.sm }}>
             <H size="sub">{describeRide(selected).title}</H>
-            <P dim>{when(selected.finishedAtMs)}{selected.averageWatts !== null ? ` · avg ${selected.averageWatts} W` : ''}</P>
+            {/* Pad watts are made up. */}
+            <P dim>{when(selected.finishedAtMs)}{!selected.numbers && selected.trainerActiveSeconds !== null && selected.averageWatts !== null ? ` · avg ${selected.averageWatts} W` : ''}</P>
             {selected.virtualDistanceMeters != null && <P dim>In-app distance · {formatKm(selected.virtualDistanceMeters)}</P>}
             {selected.trainerDistanceMeters != null && <P dim>Trainer distance · {formatKm(selected.trainerDistanceMeters)}</P>}
-            {selected.trainerActiveSeconds != null && <P dim>Active trainer time · {formatTime(selected.trainerActiveSeconds)}</P>}
+            {/* The key numbers below have the time and the watts. */}
+            {!selected.numbers && selected.trainerActiveSeconds != null && <P dim>Active trainer time · {formatTime(selected.trainerActiveSeconds)}</P>}
           </View>
-          <SavedRideSummary entry={selected} />
+          <SavedRideSummary entry={selected} saved={detail} />
           <View style={{ padding: space.lg, gap: space.md }}>
             {confirming ? (
               <View style={{ gap: space.sm, borderWidth: 2, borderColor: color.warning, borderRadius: 12, padding: space.md }} accessibilityRole="alert">
