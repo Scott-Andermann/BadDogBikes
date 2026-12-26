@@ -43,7 +43,13 @@ test('the Recovery before the final Challenge offers choices even on a two-Chall
 
 test('the same seed reproduces the Map across calls and different seeds vary the choices', () => {
   const region = 'endurance'
-  const plan = buildPlan({ levelType: region, durationMinutes: 90, depth: 2, ftpWatts: 200, seed: 0 })
+  const plan = buildPlan({
+    levelType: region,
+    durationMinutes: 90,
+    depth: 2,
+    ftpWatts: 200,
+    seed: 0,
+  })
   const input = { plan, region, depth: 2, seed: 'canal' } as const
   const first = generateRunMap(input)
   const second = generateRunMap({ ...input, seed: 'waterfront' })
@@ -61,7 +67,13 @@ test('the same seed reproduces the Map across calls and different seeds vary the
 
 test('Depth raises the Region Boss difficulty without increasing the Node count', () => {
   const region = 'vo2Max'
-  const plan = buildPlan({ levelType: region, durationMinutes: 30, depth: 1, ftpWatts: 200, seed: 0 })
+  const plan = buildPlan({
+    levelType: region,
+    durationMinutes: 30,
+    depth: 1,
+    ftpWatts: 200,
+    seed: 0,
+  })
   const shallow = generateRunMap({ plan, region, depth: 1, seed: 42 })
   const deeper = generateRunMap({ plan, region, depth: 3, seed: 42 })
   expect(deeper.nodes).toHaveLength(shallow.nodes.length)

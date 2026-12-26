@@ -95,15 +95,21 @@ test.each([1, 100])(
 
 test.each([1, 100])('keeps representable low FTP in zone 2 at Depth %i', (depth) => {
   for (const seed of seeds) {
-    const { phases } = buildPlan({ levelType: 'endurance', durationMinutes: 45, depth, ftpWatts: 6, seed })
+    const { phases } = buildPlan({
+      levelType: 'endurance',
+      durationMinutes: 45,
+      depth,
+      ftpWatts: 6,
+      seed,
+    })
     expect(phases.map(({ targetWatts }) => targetWatts)).toEqual([3, 4, 3, 4, 3, 4, 3])
   }
 })
 
 test.each([1, Number.MAX_VALUE])('rejects FTP %s with invalid whole-watt targets', (ftpWatts) => {
-  expect(() => buildPlan({ levelType: 'vo2Max', durationMinutes: 30, depth: 1, ftpWatts, seed: 0 })).toThrow(
-    RangeError,
-  )
+  expect(() =>
+    buildPlan({ levelType: 'vo2Max', durationMinutes: 30, depth: 1, ftpWatts, seed: 0 }),
+  ).toThrow(RangeError)
 })
 
 test('Drills mark short segments inside Endurance Challenges at steady zone 2 power', () => {
@@ -138,7 +144,13 @@ test('every Endurance Challenge stays in zone 2, including those without Drills'
   for (const durationMinutes of [45, 60, 90, 120]) {
     for (const depth of [1, 2, 3, 4, 5, 6, 7, 8, 100]) {
       for (const seed of seeds) {
-        const plan = buildPlan({ levelType: 'endurance', durationMinutes, depth, ftpWatts: 240, seed })
+        const plan = buildPlan({
+          levelType: 'endurance',
+          durationMinutes,
+          depth,
+          ftpWatts: 240,
+          seed,
+        })
         for (const phase of plan.phases) {
           if (phase.kind !== 'challenge') continue
           expect(phase.targetWatts).toBeGreaterThanOrEqual(135)
@@ -158,7 +170,9 @@ test('a VO2 Max Ladder gets shorter and harder every Challenge', () => {
   const input = { ...sixtyVo2, seed: 1 }
   const hard = challenges(input)
   expect(buildPlan(input).shape).toBe('ladder')
-  expect(hard.map((p) => Math.round(p.durationMs / 1000))).toEqual([378, 347, 316, 285, 255, 224, 193, 162])
+  expect(hard.map((p) => Math.round(p.durationMs / 1000))).toEqual([
+    378, 347, 316, 285, 255, 224, 193, 162,
+  ])
   expect(hard.map((p) => p.targetWatts)).toEqual([204, 208, 212, 216, 220, 224, 228, 232])
 })
 
@@ -166,31 +180,44 @@ test.each([
   ['endurance', [45, 60, 90, 120], 65, 71],
   ['threshold', [30, 45, 60, 75], 95, 102],
   ['vo2Max', [30, 45, 60, 75], 108, 115],
-] as const)("%s shapes keep today's Challenge time and average power", (levelType, durations, start, cap) => {
-  for (const durationMinutes of durations) {
-    for (const depth of [1, 4, 7, 8]) for (const ftpWatts of [240, 400, 574]) {
-      for (const seed of seeds) {
-        const { phases } = buildPlan({ levelType, durationMinutes, depth, ftpWatts, seed })
-        expect(phases.reduce((sum, p) => sum + p.durationMs, 0)).toBe(durationMinutes * 60_000)
-        const hard = phases.filter(({ kind }) => kind === 'challenge')
-        const average = hard.reduce((sum, p) => sum + p.durationMs * p.targetWatts, 0) / hard.reduce((sum, p) => sum + p.durationMs, 0)
-        const flat = Math.round((ftpWatts * Math.min(start + depth - 1, cap)) / 100)
-        expect(Math.abs(average - flat)).toBeLessThanOrEqual(1)
-      }
+] as const)(
+  "%s shapes keep today's Challenge time and average power",
+  (levelType, durations, start, cap) => {
+    for (const durationMinutes of durations) {
+      for (const depth of [1, 4, 7, 8])
+        for (const ftpWatts of [240, 400, 574]) {
+          for (const seed of seeds) {
+            const { phases } = buildPlan({ levelType, durationMinutes, depth, ftpWatts, seed })
+            expect(phases.reduce((sum, p) => sum + p.durationMs, 0)).toBe(durationMinutes * 60_000)
+            const hard = phases.filter(({ kind }) => kind === 'challenge')
+            const average =
+              hard.reduce((sum, p) => sum + p.durationMs * p.targetWatts, 0) /
+              hard.reduce((sum, p) => sum + p.durationMs, 0)
+            const flat = Math.round((ftpWatts * Math.min(start + depth - 1, cap)) / 100)
+            expect(Math.abs(average - flat)).toBeLessThanOrEqual(1)
+          }
+        }
     }
-  }
-})
+  },
+)
 
 test('takes turns between shapes', () => {
-  expect(seeds.map((seed) => buildPlan({ ...sixtyVo2, seed }).shape)).toEqual(['pyramid', 'ladder', 'mixed'])
-  expect(['pyramid', 'ladder', 'mixed']).toContain(buildPlan({ ...sixtyVo2, seed: Number.MAX_SAFE_INTEGER }).shape)
+  expect(seeds.map((seed) => buildPlan({ ...sixtyVo2, seed }).shape)).toEqual([
+    'pyramid',
+    'ladder',
+    'mixed',
+  ])
+  expect(['pyramid', 'ladder', 'mixed']).toContain(
+    buildPlan({ ...sixtyVo2, seed: Number.MAX_SAFE_INTEGER }).shape,
+  )
 })
 
 test('a two-Challenge Ride alternates Ladder and Mixed, which differ', () => {
   const input = { levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 } as const
   expect([0, 1].map((seed) => buildPlan({ ...input, seed }).shape)).toEqual(['ladder', 'mixed'])
-  expect(challenges({ ...input, seed: 1 }).map((p) => p.targetWatts))
-    .not.toEqual(challenges({ ...input, seed: 0 }).map((p) => p.targetWatts))
+  expect(challenges({ ...input, seed: 1 }).map((p) => p.targetWatts)).not.toEqual(
+    challenges({ ...input, seed: 0 }).map((p) => p.targetWatts),
+  )
 })
 
 test('a Pyramid peaks in the middle', () => {

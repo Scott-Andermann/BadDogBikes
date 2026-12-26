@@ -140,7 +140,8 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts, seed }:
   }
 
   // A Pyramid needs a middle.
-  const shapes: readonly WorkoutShape[] = challengeCount < 3 ? ['ladder', 'mixed'] : ['pyramid', 'ladder', 'mixed']
+  const shapes: readonly WorkoutShape[] =
+    challengeCount < 3 ? ['ladder', 'mixed'] : ['pyramid', 'ladder', 'mixed']
   const shape = shapes[seed % shapes.length]!
   const levels = shapeLevels(shape, challengeCount, seed)
   const weights = levels.map((level) => 1 - LENGTH_SWING * level)
@@ -151,9 +152,13 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts, seed }:
   const spareMs = totalChallengeMs - durations.reduce((sum, ms) => sum + ms, 0)
   const depthPercent = Math.min(start + (depth - 1) * DEPTH_STEP_PERCENT, cap)
   // Near the top of zone 2 the whole shape flattens; clamping only the hard Challenges would lose work.
-  const swing = levelType === 'endurance'
-    ? Math.min(tuning.swingPercent, (ENDURANCE_ZONE_PERCENT.max - depthPercent) / (Math.max(...levels) - meanLevel))
-    : tuning.swingPercent
+  const swing =
+    levelType === 'endurance'
+      ? Math.min(
+          tuning.swingPercent,
+          (ENDURANCE_ZONE_PERCENT.max - depthPercent) / (Math.max(...levels) - meanLevel),
+        )
+      : tuning.swingPercent
   const challengeWatts = levels.map((level) => {
     const target = watts(depthPercent + swing * (level - meanLevel))
     return Math.max(zoneMinWatts, Math.min(target, zoneMaxWatts))

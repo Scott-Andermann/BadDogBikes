@@ -56,7 +56,10 @@ async function setup(
     unsubscribeTelemetry.mockImplementation(subscribeTelemetry(listener))
     return unsubscribeTelemetry
   })
-  const plan = evenChallenges(buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200, seed: 0 }), 190)
+  const plan = evenChallenges(
+    buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200, seed: 0 }),
+    190,
+  )
   if (interruptStart) {
     setControl.mockImplementationOnce(() => {
       void trainer.disconnect()
