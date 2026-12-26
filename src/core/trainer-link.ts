@@ -7,6 +7,9 @@ export type TrainerTelemetry = Readonly<{
   heartRateBpm?: number
 }>
 
+/** Readings outside these count as never sent: the FIT encoder throws above 254, which loses the whole file. */
+export const sensorLimits = { heartRate: { min: 30, max: 250 }, cadence: { max: 254 } } as const
+
 /** What the app asks the trainer to do: hold a power, or feel like a hill so the rider sets the power. */
 export type TrainerControl =
   | Readonly<{ kind: 'erg'; watts: number }>

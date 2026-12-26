@@ -1,4 +1,5 @@
 import { buildPlan } from '../core/plan'
+import { buildRideFit, type RideSample } from '../core/ride-fit'
 import { startRide } from '../core/ride-engine'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { createBluetoothTrainer, type TrainerRadio } from './trainer'
@@ -117,11 +118,65 @@ test('timestamps power in the Ride clock and never uses strap readings as traine
     timestampMs: 42,
     powerWatts: 175,
     cadenceRpm: 85,
+    heartRateBpm: 145,
   })
   expect(link.getHeartRate()).toBe(145)
   fake.drop()
   fake.data(65, 0, 250, 0)
   expect(receive).toHaveBeenCalledTimes(1)
+})
+
+test('puts the strap reading into each power sample', async () => {
+  const fake = testRadio()
+  const link = await connected(fake)
+  const receive = jest.fn()
+  link.subscribeTelemetry(receive)
+  link.setHeartRate(151)
+  // Power, with the trainer's own heart rate of 120: the strap wins.
+  fake.data(0x41, 2, 175, 0, 120)
+  expect(receive.mock.lastCall![0]).toMatchObject({ heartRateBpm: 151 })
+
+  await jest.advanceTimersByTimeAsync(6000)
+  fake.data(65, 0, 175, 0)
+  expect('heartRateBpm' in receive.mock.lastCall![0]).toBe(false)
+
+  fake.data(0x41, 2, 175, 0, 120)
+  expect(receive.mock.lastCall![0]).toMatchObject({ heartRateBpm: 120 })
+})
+
+test.each([0, 29, 251, 300, 65_535])('ignores a heart rate of %i', async (bpm) => {
+  const link = await connected(testRadio())
+  link.setHeartRate(150)
+  link.setHeartRate(bpm)
+  expect(link.getHeartRate()).toBe(150)
+})
+
+test.each([30, 250])('keeps a heart rate of %i, at the edge of the limits', async (bpm) => {
+  const link = await connected(testRadio())
+  link.setHeartRate(bpm)
+  expect(link.getHeartRate()).toBe(bpm)
+})
+
+test('ignores a heart rate outside the limits from the trainer too', async () => {
+  const fake = testRadio()
+  const link = await connected(fake)
+  fake.data(0x41, 2, 175, 0, 150)
+  fake.data(0x41, 2, 175, 0, 255)
+  expect(link.getHeartRate()).toBe(150)
+})
+
+test('keeps a FIT file whole when the trainer reports cadence 300', async () => {
+  const fake = testRadio()
+  const link = await connected(fake)
+  const samples: RideSample[] = []
+  link.subscribeTelemetry((sample) => samples.push(sample))
+  // Cadence (in half rpm) and power in one notification, so a bad cadence must not cost the power.
+  for (const rpm of [90, 300, 91]) {
+    fake.data(0x45, 0, (rpm * 2) & 0xff, (rpm * 2) >> 8, 175, 0)
+    await jest.advanceTimersByTimeAsync(1000)
+  }
+  expect(() => buildRideFit(Date.UTC(2026, 11, 25), samples)).not.toThrow()
+  expect(samples.map((sample) => sample.cadenceRpm)).toEqual([90, 90, 91])
 })
 
 test('publishes distance-only notifications without generating a power sample', async () => {
