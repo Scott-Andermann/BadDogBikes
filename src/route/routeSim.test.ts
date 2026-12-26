@@ -1,3 +1,4 @@
+import { routeElevation } from './slope'
 import type { RouteLayout } from '../race/routes'
 import { currentLap, routeSlope, startRoute, stepRoute, type RouteState } from './routeSim'
 
@@ -163,4 +164,20 @@ describe('finishing', () => {
     expect(routeSlope(layout, 25)).toBe(-0.03)
     expect(routeSlope(layout, 30)).toBe(-0.03)
   })
+})
+
+it('gives the height above the start between steps, round a loop again and held past the end of a road', () => {
+  const road = {
+    id: 'r',
+    name: 'r',
+    lengthMeters: 300,
+    climbMeters: 10,
+    stepMeters: 100,
+    slopes: [0.1, 0, -0.04],
+    traps: [],
+  }
+  expect([0, 50, 150, 250, 400].map((meters) => routeElevation(road, meters))).toEqual([
+    0, 5, 10, 8, 6,
+  ])
+  expect(routeElevation({ ...road, loop: true }, 350)).toBeCloseTo(5)
 })

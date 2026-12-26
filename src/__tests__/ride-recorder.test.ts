@@ -99,6 +99,39 @@ describe('createRideRecorder', () => {
     expect(recorder.distanceMeters()).toBe(18)
   })
 
+  it('files each sample with the context set just before it', () => {
+    const s = setup()
+    s.ride(1)
+    s.recorder.setContext({ targetWatts: 190, place: 2 })
+    s.ride(2)
+    s.recorder.setContext({ speedKmh: 30 })
+    s.ride(1)
+    const { samples } = s.recorder.recording()!
+    expect(samples.map((x) => [x.targetWatts, x.place, x.speedKmh])).toEqual([
+      [undefined, undefined, undefined],
+      [190, 2, undefined],
+      [190, 2, undefined],
+      [undefined, undefined, 30],
+    ])
+  })
+
+  it('marks moments on its own clock, and takes none while paused or stopped', () => {
+    const s = setup()
+    s.ride(2)
+    s.recorder.mark('card', 'Squeaky Toy')
+    s.recorder.setContext({ place: 1 })
+    s.recorder.pause()
+    s.recorder.mark('spill')
+    s.recorder.setContext({ place: 5 })
+    s.recorder.resume()
+    s.ride(1)
+    s.recorder.stop()
+    s.recorder.mark('trap')
+    const { moments, samples } = s.recorder.recording()!
+    expect(moments).toEqual([{ kind: 'card', atMs: start + 2000, label: 'Squeaky Toy' }])
+    expect(samples.at(-1)!.place).toBe(1)
+  })
+
   it('has nothing to export before the trainer has spoken', () => {
     expect(setup().recorder.recording()).toBeUndefined()
   })

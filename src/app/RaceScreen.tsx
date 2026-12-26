@@ -21,7 +21,7 @@ import { rankForRep } from '../progression/club'
 import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
-import { routeSlope } from '../route/slope'
+import { routeElevation, routeSlope } from '../route/slope'
 import { trapSigns, wallUp } from '../route/speedTraps'
 import type { PairedTrainer, Sensors } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
@@ -136,7 +136,9 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   }
   const play = (id: CardId) => {
     if (paused.current || startRef.current.phase !== 'race') return
-    raceRef.current = playCard(raceRef.current!, id)
+    const before = raceRef.current!
+    raceRef.current = playCard(before, id)
+    if (raceRef.current !== before) recorder.current?.mark('card', card(id).name)
     render((n) => n + 1)
   }
   const confirmQuit = (confirming: boolean) => {
@@ -166,6 +168,27 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
       race: settled.current ?? raceRef.current!, track: choice.track, laps: choice.laps, lapMeters: course.lapMeters, lapTimes: lapTimer.times, warmupSeconds,
       onTrainer: trainer !== null, recorder: recorder.current, virtualDistanceMeters: virtualDistance.current,
     }))
+  }
+
+  /** What the recording keeps of one step, between the Race before it and after it. */
+  const recordMoment = (before: RaceState, after: RaceState) => {
+    const log = recorder.current
+    if (!log) return
+    const me = dogOf(after)
+    const place = placeOf(after, me.id)
+    log.setContext({
+      rideSeconds: after.t,
+      courseMeters: me.meters,
+      speedKmh: me.speed * 3.6,
+      ...(after.road && { elevationMeters: routeElevation(after.road.layout, me.meters) }),
+      // In standings order, like the places.
+      gapSeconds: gaps.behind(after)[place - 1],
+      place,
+    })
+    after.racers.forEach((x, i) => {
+      if (x !== me && x.move.kind === 'attack' && before.racers[i]!.move.kind !== 'attack') log.mark('rivalAttack', x.name)
+    })
+    if (me.traps.spill && !dogOf(before).traps.spill) log.mark('spill')
   }
 
   const frame = (): FrameMsg => {
@@ -226,6 +249,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
           warmup.current = stepRace(r, tick / clockRate, riderRef.current.effort)
           virtualDistance.current += Math.max(0, dogOf(warmup.current).meters - dogOf(r).meters)
           recorder.current?.setDistance(virtualDistance.current)
+          recorder.current?.setContext({ speedKmh: dogOf(warmup.current).speed * 3.6 })
         }
         startRef.current = stepStart(startRef.current, tick / clockRate)
         if (phase === 'warmup' && startRef.current.phase !== 'warmup') recorder.current?.breakDistanceSegment()
@@ -243,6 +267,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
       lapTimer.record(r, raceRef.current)
       if (lapTimer.times.length > previousLaps) lapShownFrom.current = performance.now()
       gaps.record(raceRef.current)
+      recordMoment(r, raceRef.current)
       if (raceOver(raceRef.current)) {
         recorder.current?.stop()
         settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null

@@ -253,6 +253,25 @@ describe('a trainer that is connected but silent', () => {
   })
 })
 
+it('records the Plan\'s watts with every sample, and where each Challenge starts and ends', async () => {
+  const s = await start()
+  rideUntil(s, (v) => v.race !== null && v.race.shortcuts.length > 0)
+  s.session.takeShortcut()
+  const { recording } = s.ride(150).result!
+  const planned = buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo: true })
+    .plan.phases.filter((phase) => phase.kind === 'challenge')
+  const moments = recording!.moments!
+  expect(moments.map((m) => m.kind)).toEqual(['challenge', 'shortcut', 'recovery', 'challenge', 'recovery'])
+  const starts = moments.filter((m) => m.kind === 'challenge')
+  const ends = moments.filter((m) => m.kind === 'recovery')
+  planned.forEach((phase, i) => {
+    // A sample covers the second before it, so one on the boundary belongs to what just ended.
+    const during = recording!.samples.filter((x) => x.timestampMs > starts[i]!.atMs && x.timestampMs <= ends[i]!.atMs)
+    expect(during.length).toBeGreaterThanOrEqual(phase.durationMs / 1000 - 1)
+    expect(new Set(during.map((x) => x.targetWatts))).toEqual(new Set([phase.targetWatts]))
+  })
+})
+
 describe('choosing an Upgrade in Recovery', () => {
   it('in a full Ride closes 30 s before the Challenge, taking the first card if none was chosen', async () => {
     const s = await start({ demo: false })

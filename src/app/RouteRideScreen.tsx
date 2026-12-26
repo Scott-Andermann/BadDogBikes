@@ -16,6 +16,7 @@ import type { RouteLayout } from '../race/routes'
 import { createLapChase, type GhostView } from '../route/lapChase'
 import { currentLap, rideMeters, routeSlope, startMeters, startRoute, type RouteState } from '../route/routeSim'
 import { createRouteTrainer } from '../route/routeTrainer'
+import { routeElevation } from '../route/slope'
 import { nearTrap, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { openGhost } from './ghostStore'
@@ -119,6 +120,9 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
       sim.current = next
       hearTraps(next)
       recorder.current?.setDistance(next.meters - startMeters(next))
+      recorder.current?.setContext({ rideSeconds: next.seconds, courseMeters: next.meters, speedKmh: next.speed * 3.6, elevationMeters: routeElevation(layout, next.meters) })
+      if (next.traps.results.length > previous.traps.results.length) recorder.current?.mark('trap')
+      if (next.traps.spill && !previous.traps.spill) recorder.current?.mark('spill')
     }
     const stopStep = clock.every(demoTick * 1000, step)
     const stopClock = driveRideClock(clock, 1, (at) => {

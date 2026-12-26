@@ -5,7 +5,7 @@ import type { RideResult } from '../app/profile'
 import { complianceRules, judgeCompliance, type ComplianceResult } from '../core/compliance'
 import type { PlanPhase } from '../core/plan'
 import { createRideDistance } from '../core/ride-distance'
-import type { RideSample } from '../core/ride-fit'
+import type { MomentKind, RideMoment, RideSample } from '../core/ride-fit'
 import { startRide, type ChallengeWindow, type RideSnapshot } from '../core/ride-engine'
 import type { SimulatedLink, TrainerClock, TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
 import { item } from '../progression/catalog'
@@ -90,6 +90,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   const startedAtMs = now()
   let toRealMs = startedAtMs - clock.nowMs()
   const samples: RideSample[] = []
+  const moments: RideMoment[] = []
+  const mark = (kind: MomentKind) => moments.push({ kind, atMs: clock.nowMs() + toRealMs })
   const distance = createRideDistance()
   const pauses: { startMs: number; endMs: number }[] = []
   let pausedAtMs: number | null = null
@@ -108,7 +110,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     latest = heard
     heardAtMs = Math.max(heardAtMs, heard.timestampMs)
     if (snapshot.status !== 'riding') return
-    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs, distanceMeters: track.dogMeters }
+    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs, distanceMeters: track.dogMeters, targetWatts: phases[phaseIndex]!.targetWatts }
     // One per second is all a FIT file holds.
     const last = samples[samples.length - 1]
     if (!last || Math.floor(sample.timestampMs / 1000) > Math.floor(last.timestampMs / 1000)) samples.push(sample)
@@ -117,6 +119,9 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
 
   function enter(index: number) {
     const phase = phases[index]!
+    // A Challenge ends for a reader of the recording where the next thing starts, the cool-down included.
+    if (phase.kind === 'challenge') mark('challenge')
+    else if (phase.kind === 'recovery' || phases[index - 1]?.kind === 'challenge') mark('recovery')
     if (phase.kind === 'recovery') {
       recovery = { offer: offerUpgrades(ledger.upgrades, random, { size: ledger.offerSize }), choice: null }
     }
@@ -279,7 +284,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       trainerActiveSeconds: trainer.subscribeDistance ? riddenMs / 1000 : undefined,
       trainerDistanceMeters: distance.meters(),
       virtualDistanceMeters: track.dogMeters,
-      recording: { startedAtMs, samples, pauses, distanceMeters: track.dogMeters },
+      recording: { startedAtMs, samples, pauses, moments, distanceMeters: track.dogMeters },
     }
   }
 
@@ -316,6 +321,7 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       if (onAutopilot(race)) excluded[excluded.length - 1]!.endMs = riddenMs + complianceRules.settleMs
       race = next
       shortcutTakenThisRun = true
+      mark('shortcut')
       track = takeLane(track)
       steerTrainer()
     },
