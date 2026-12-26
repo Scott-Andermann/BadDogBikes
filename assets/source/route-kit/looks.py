@@ -29,6 +29,16 @@ LOOKS = {
         'pillar': '585175', 'start': '62E6F2', 'finish': 'CA9FF3',
         'beside': 'nothing', 'farther': 'buildings',  # Unity's lantern railing stands where lamps would
     },
+    'rainforest': {
+        'sky': {
+            'bands': ((-34, '459588'), (2, '68BFB1'), (12, '8EE6BE'), (32, 'B7EEA4'), (90, 'FFF3AC')),
+            'headlands': (('51AE98', 24, 6, 15), ('388F7A', 32, 3, 9)),
+        },
+        'ground': ('104D40', '115342', '135744', '13513E', '115043'),
+        'edge': '49E5F5', 'lit_edge': True, 'bank': '203848', 'lane': '486E82', 'joint': '463F68',
+        'pillar': '374650', 'start': '62E6F2', 'finish': 'CA9FF3',
+        'beside': 'nothing', 'farther': 'giants',
+    },
     'drive-in': {
         'sky': {
             # The band at the horizon is the haze Unity fogs the ground into (RaceTheme); below it is desert floor.
@@ -97,7 +107,7 @@ LOOKS = {
 # A scenery settings file's `theme`: the look it takes, and what stands `farther` out, the one thing a theme can change in it.
 THEMES = {
     'woods': ('blue-hour', {}),
-    'rainforest': ('blue-hour', {'farther': 'giants'}),
+    'rainforest': ('rainforest', {}),
     'race-night': ('race-night', {}),
     'drive-in': ('drive-in', {}),
     'low-tide': ('low-tide', {}),

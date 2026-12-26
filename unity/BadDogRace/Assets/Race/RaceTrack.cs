@@ -5,7 +5,7 @@ using UnityEngine;
 /// A track's racing line and Shortcut paths from racing-line.json. Closed tracks are laps, including Routes that loop; open ones run from start to finish.
 public class RaceTrack
 {
-    [Serializable] class Line { public float lengthMeters, widthMeters; public string theme; public Vec[] points; public Cut[] shortcuts; }
+    [Serializable] class Line { public float lengthMeters, widthMeters; public string theme; public Vec[] points, boards; public Cut[] shortcuts; }
     [Serializable] class Cut { public string id; public float entryMeters; public float exitMeters; public float lengthMeters; public float gateMeters; public Vec[] points; }
     // JsonUtility can't read nested arrays, so points are re-shaped to objects before parsing.
     [Serializable] class Vec { public float x, y, z; }
@@ -27,6 +27,7 @@ public class RaceTrack
     public float DogLane { get; }
     public float RivalLane { get; }
     public float WidthMeters { get; }
+    public Vector3[] BoardPositions { get; }
 
     /// A rider's offset from the Dog's line, kept on the road of a narrow track.
     public float OnRoad(float side)
@@ -48,6 +49,7 @@ public class RaceTrack
         Closed = !System.Text.RegularExpressions.Regex.IsMatch(json, "\"closed\"\\s*:\\s*false");
         Theme = string.IsNullOrEmpty(line.theme) ? name : line.theme;
         LengthMeters = line.lengthMeters;
+        BoardPositions = Array.ConvertAll(line.boards ?? Array.Empty<Vec>(), ToUnity);
         WidthMeters = line.widthMeters > 0f ? line.widthMeters : FullWidth;
         var narrowing = WidthMeters / FullWidth;
         DogLane = 1.4f * narrowing;

@@ -117,7 +117,7 @@ public class WoodsTheme : SceneryTheme
         s.Add(tip, "reflectors", posts, s.Glow);
     }
 
-    /// How much farther out each side stands than on Sizzle's 3.2 m road, which the landmarks were drawn for.
+    /// How much farther out each side stands than on Overgrowth's 3.2 m road, which the landmarks were drawn for.
     protected static float Widening(RouteScenery s) => Mathf.Max(0f, s.Track.WidthMeters / 2f - 1.6f);
     static Vector2 Wider(Vector2 p, float by) => new Vector2(p.x + Mathf.Sign(p.x) * by, p.y);
     static Vector3 Wider(Vector3 p, float by) => new Vector3(p.x + (p.x > 0f ? by : p.x < 0f ? -by : 0f), p.y, p.z);

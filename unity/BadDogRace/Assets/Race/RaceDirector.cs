@@ -150,6 +150,13 @@ public class RaceDirector : MonoBehaviour
         RaceLook.Apply(model, solid, glow);
         track = new RaceTrack(Resources.Load<TextAsset>($"Tracks/{name}/racing-line").text, name);
         var theme = RaceTheme.For(track.Theme);
+        if (track.Theme == "rainforest")
+        {
+            solid.SetShaderPassEnabled("SRPDefaultUnlit", false);
+            glow.SetShaderPassEnabled("SRPDefaultUnlit", false);
+            solid.EnableKeyword("RAINFOREST_LIGHT");
+            glow.EnableKeyword("RAINFOREST_LIGHT");
+        }
 
         var backdrop = RaceLook.Make(emission: 1f, outline: 0f);
         backdrop.SetFloat("_FogAmount", 0f);
