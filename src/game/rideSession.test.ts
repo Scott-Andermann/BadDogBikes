@@ -1,6 +1,7 @@
 import FitParser from 'fit-file-parser'
 import { buildRide } from '../app/ridePlan'
 import { newProfile } from '../app/profile'
+import { evenChallenges } from '../core/even-plan.testutil'
 import { buildRideFit } from '../core/ride-fit'
 import { createSimulatedClock } from '../core/simulated-clock'
 import type { TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
@@ -23,8 +24,9 @@ async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn
   const controls: TrainerControl[] = []
   const send = trainer.setControl
   trainer.setControl = (c) => { controls.push(c); send(c) }
+  const built = buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo })
   const session = createRideSession({
-    ride: buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo }),
+    ride: { ...built, plan: evenChallenges(built.plan, 190) },
     rig: worn, ftp: 200, trainer, clock, random: () => 0.99, now: () => startedAtMs + clock.nowMs() + asleepMs(),
   })
   return {

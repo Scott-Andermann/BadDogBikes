@@ -18,6 +18,10 @@ _Avoid_: Mode, category, level (alone)
 The prescribed power targets for a Ride, derived from Level Type, target duration and FTP. It is the floor of work; the game can never lower it.
 _Avoid_: Workout, program
 
+**Workout Shape**:
+The pattern of Challenge lengths and targets in a Ride: Pyramid, Ladder or Mixed.
+_Avoid_: Level, pattern
+
 **FTP**:
 The rider's functional threshold power in watts, used to turn the Plan's zones into absolute targets.
 
