@@ -21,8 +21,8 @@ public class RainforestTheme : WoodsTheme
     Transform plants;
     Material trunksPaint, plantsPaint, rocksPaint, vinesPaint;
     System.Random pictures;
-
-    public override bool ByStretch => false;
+    Giant[] longGiants;
+    Plant[] longPlants;
 
     /// One giant at every other joint, the sides taking turns, wherever it fits. Before a Speed Trap, where those are
     /// left out, giants stand well back instead, clear of the view to its board.
@@ -167,6 +167,14 @@ public class RainforestTheme : WoodsTheme
         posts = s.Group("posts", hiddenByReducedMotion: true).transform;
         trees = s.Group("trees", hiddenByReducedMotion: true).transform;
         plants = s.Group("plants", hiddenByReducedMotion: true).transform;
+        if (s.Long)
+        {
+            // Keep placements for the full lap, and build their meshes only while nearby.
+            longPlants = PlantPlaces(s.Track, s.Landmarks);
+            longGiants = TreePlaces(s.Track, s.Traps, s.Track.Main.Length / s.Joints.Length, s.Landmarks);
+            AddGates(s);
+            return;
+        }
         if (spacing <= 0f) return;
         foreach (var stretch in PlantPlaces(s.Track, s.Landmarks).GroupBy(p => (int)(p.meters / RouteScenery.ChunkMeters)))
             AddPlants(s, stretch);
@@ -176,6 +184,20 @@ public class RainforestTheme : WoodsTheme
         foreach (var stretch in PostPlaces(s.Track, spacing * 2f).Select((pose, i) => (pose, i)).GroupBy(p => (int)(p.i * spacing / RouteScenery.ChunkMeters)))
             AddPosts(s, stretch.Select(p => p.pose));
         AddGates(s);
+    }
+
+    public override void DressStretch(RouteScenery s, Stretch stretch)
+    {
+        var joints = s.Joints[stretch.FirstJoint..stretch.EndJoint];
+        var from = joints[0];
+        var to = stretch.EndJoint < s.Joints.Length ? s.Joints[stretch.EndJoint] : s.Track.Main.Length;
+        bool InStretch(float meters) => meters >= from && meters < to;
+
+        pictures = new System.Random(77 + stretch.Index);
+        AddPlants(s, longPlants.Where(p => InStretch(p.meters)));
+        var giants = longGiants.Where(g => InStretch(g.meters)).ToArray();
+        if (giants.Length > 0) AddGiants(s, giants, "trees", trees);
+        AddPosts(s, PostPlaces(s.Track, joints));
     }
 
     /// A giant on each side at both ends of the tunnel, and beside the arch, so they stand in the forest.
