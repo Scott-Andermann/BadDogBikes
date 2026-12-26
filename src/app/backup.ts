@@ -5,7 +5,7 @@ import { fitFilePattern, parseEntry, parseProfile, parseRides } from './backupSc
 import { deviceFiles } from './deviceFiles'
 import type { Profile } from './profile'
 import { chartFileName } from './rideChart'
-import { keyPrefix, loadRides, removeRideFiles, stopFillingInPeaks, type RideEntry, type RideFiles } from './rideHistory'
+import { cancelRemoval, changeRides, expectRemoval, keyPrefix, loadRides, removeFiles, type RideEntry, type RideFiles } from './rideHistory'
 import { profileKey } from './storage'
 
 const marker = 'bad-dog-bikes-backup'
@@ -175,12 +175,16 @@ async function withFilesHeld(rides: RideEntry[], before: Snapshot, files: RideFi
 }
 
 /**
- * Replaces the profile and every Ride with the backup's, or changes nothing. Waits for Rides still being saved, stops the filling in of peaks, takes a copy of what is stored,
+ * Replaces the profile and every Ride with the backup's, or changes nothing. Waits for Rides still being saved, takes a copy of what is stored,
  * writes the profile last, and puts the copy back if any write fails. FIT and chart files of Rides that are gone are deleted only once it has worked.
  */
 export async function restoreBackup(backup: Backup, { pendingSaves, files = deviceFiles }: { pendingSaves: Promise<void>; files?: RideFiles | null }): Promise<Restored> {
+  // Before its turn: a save that fails takes one too.
   await pendingSaves.catch(() => {})
-  await stopFillingInPeaks()
+  return changeRides(files, () => replaceAll(backup, files))
+}
+
+async function replaceAll(backup: Backup, files: RideFiles | null): Promise<Restored> {
   let before: Snapshot
   try {
     before = await snapshot()
@@ -191,23 +195,25 @@ export async function restoreBackup(backup: Backup, { pendingSaves, files = devi
   const rides = await withFilesHeld(backup.rides, before, files)
   const writes: [string, string][] = rides.map((ride) => [keyPrefix + ride.id, JSON.stringify(ride)])
   const wanted = new Set(writes.map(([key]) => key))
+  const gone = [...before.rides.keys()].filter((key) => !wanted.has(key))
+  const kept = new Set(rides.map((ride) => ride.fitFile))
+  const unwanted = files
+    ? [...[...before.rides.values()].flatMap((raw) => fitFileOf(raw) ?? []).filter((name) => !kept.has(name)), ...gone.map((key) => chartFileName(Number(key.slice(keyPrefix.length))))]
+    : []
+  if (unwanted.length > 0) await expectRemoval(unwanted)
   try {
-    const gone = [...before.rides.keys()].filter((key) => !wanted.has(key))
     if (gone.length > 0) await AsyncStorage.multiRemove(gone)
     if (writes.length > 0) await AsyncStorage.multiSet(writes)
     await AsyncStorage.setItem(profileKey, JSON.stringify(backup.profile))
   } catch {
-    return await rollBack(before)
+    const restored = await rollBack(before)
+    if (restored && unwanted.length > 0) await cancelRemoval(unwanted)
+    return restored
       ? { ok: false, message: `The browser has no room to keep this backup, so it was not restored. ${untouched} Free up space for this site, then try again.` }
       : { ok: false, message: 'The browser stopped part way through restoring, and your progress could not be put back. Choose the same backup file and restore it again.' }
   }
 
-  if (files) {
-    const kept = new Set(rides.flatMap((ride) => (ride.fitFile === null ? [] : [ride.fitFile])))
-    const orphans = new Set([...before.rides.values()].flatMap((raw) => fitFileOf(raw) ?? []).filter((name) => !kept.has(name)))
-    const charts = [...before.rides.keys()].filter((key) => !wanted.has(key)).map((key) => chartFileName(Number(key.slice(keyPrefix.length))))
-    // Not awaited: the restore is done, and a file that cannot be deleted only takes up room.
-    void removeRideFiles(files, [...orphans, ...charts])
-  }
+  // Started but not waited for: the restore is done, and a file that will not go is tried again at the next launch.
+  await removeFiles(unwanted, files)
   return { ok: true, profile: backup.profile }
 }

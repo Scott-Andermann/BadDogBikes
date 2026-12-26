@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
-import { deleteRide, fillInPeaks, fitFileName, keepRide, keyPrefix, loadRides, raceEntry, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideFiles } from './rideHistory'
+import { deleteRide, fillInPeaks, fitFileName, keepRide, keyPrefix, loadRides, raceEntry, retryFileRemovals, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideFiles } from './rideHistory'
 import { recordsFromRides } from './recordsHall'
 import { chartFileName, loadChart } from './rideChart'
 import { buildRideFit } from '../core/ride-fit'
@@ -34,6 +34,16 @@ function fakeFiles(failWrites = false) {
 }
 
 beforeEach(() => AsyncStorage.clear())
+afterEach(() => stopFillingInPeaks())
+
+/** Waits for work nobody hands back a promise for. */
+async function until(done: () => Promise<boolean>) {
+  for (let i = 0; i < 100; i++) {
+    if (await done()) return
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  throw new Error('It never happened.')
+}
 
 describe('entry builders', () => {
   it('keeps a Forfeited Ride Forfeited, with the Rep it kept', () => {
@@ -131,6 +141,15 @@ describe('saveRide and loadRides', () => {
     expect(await saveRide(buildRoute(route, 1_000), undefined, null)).toBe(false)
   })
 
+  it('leaves no FIT file behind when the entry itself cannot be saved', async () => {
+    const { files, written } = fakeFiles()
+    const write = jest.spyOn(files, 'write')
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('full'))
+    expect(await saveRide(buildRoute(route, 1_000), recording([100]), files)).toBe(false)
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(written.size).toBe(0)
+  })
+
   it('gives two Rides on one day separate files', async () => {
     const { files, written } = fakeFiles()
     const first = buildRoute(route, new Date(2026, 11, 19, 8, 0, 0).getTime())
@@ -222,15 +241,52 @@ describe('fillInPeaks', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
-  it('marks a missing file, but leaves a Ride on the pads, or one storage would not give up, to be tried again', async () => {
+  it('marks a missing file, and leaves a Ride on the pads alone', async () => {
     const { files } = fakeFiles()
-    await oldRide(files, 1, 150)
     await oldRide(files, 2, 200, { trainerActiveSeconds: null })
     await oldRide(files, 3, 250)
     await files.remove('3.fit')
-    files.read = async () => { throw new Error('storage') }
     await fillInPeaks(files)
-    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined, 3: {} })
+    expect(await peaksById()).toEqual({ 2: undefined, 3: {} })
+  })
+
+  /** Newest first, so Ride 2 is read between the other two. */
+  async function middleFileFails() {
+    const { files } = fakeFiles()
+    for (const id of [1, 2, 3]) await oldRide(files, id, 150)
+    const read = files.read
+    files.read = async (name) => { if (name === '2.fit') throw new Error('IndexedDB did not answer.'); return read(name) }
+    return files
+  }
+
+  it('gives up a file that cannot be read while storage still answers, and goes on to the older Rides', async () => {
+    const files = await middleFileFails()
+    await fillInPeaks(files)
+    expect(await peaksById()).toMatchObject({ 1: { 60: 150 }, 2: {}, 3: { 60: 150 } })
+    expect((await peaksById())[2]).toEqual({})
+  })
+
+  it('gives up no file when storage stops answering during a read, and leaves the rest for the next launch', async () => {
+    const files = await middleFileFails()
+    const { has, read } = files
+    let stuck = false
+    files.read = async (name) => { stuck = name === '2.fit'; return read(name) }
+    files.has = async (name) => { if (stuck) throw new Error('IndexedDB did not answer.'); return has(name) }
+    await fillInPeaks(files)
+    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined, 3: expect.objectContaining({ 60: 150 }) })
+  })
+
+  it('writes nothing for a file that turns out unreadable after the run was stopped', async () => {
+    const files = await middleFileFails()
+    const has = files.has
+    let stopped: Promise<void> | undefined
+    let looks = 0
+    // The second look at Ride 2 is the check after its failed read.
+    files.has = async (name) => { if (name === '2.fit' && ++looks === 2) stopped = stopFillingInPeaks(); return has(name) }
+    await fillInPeaks(files)
+    await stopped
+    expect(looks).toBe(2)
+    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined, 3: expect.objectContaining({ 60: 150 }) })
   })
 
   /** Holds every file read until `release`; `reading` settles when the first one starts. */
@@ -285,6 +341,36 @@ describe('fillInPeaks', () => {
     await fillInPeaks(files)
     expect(await loadRides()).toEqual([])
   })
+
+  it('starts again after a delete, without the delete waiting for it', async () => {
+    const { files } = fakeFiles()
+    for (const id of [1, 2]) await oldRide(files, id, 150)
+    const { reading, release } = heldReads(files)
+    await deleteRide((await loadRides())[0]!, files)
+    await reading
+    expect(await peaksById()).toEqual({ 1: undefined })
+    release()
+    await until(async () => (await peaksById())[1] !== undefined)
+  })
+
+  it('brings back neither of two Rides deleted at once, though the first delete starts it again', async () => {
+    const { files } = fakeFiles()
+    for (const id of [1, 2, 3]) await oldRide(files, id, 150)
+    const removeItem = jest.mocked(AsyncStorage.removeItem)
+    const really = removeItem.getMockImplementation()!
+    const [, second, first] = await loadRides()
+    // The second Ride goes between the check that it is still there and the write of its peaks.
+    const setItem = jest.mocked(AsyncStorage.setItem)
+    const write = setItem.getMockImplementation()!
+    setItem.mockImplementation(async (key, value) => { await new Promise((resolve) => setTimeout(resolve, 20)); await write(key, value) })
+    removeItem.mockImplementation(async (key) => { if (key === keyPrefix + second!.id) await new Promise((resolve) => setTimeout(resolve, 10)); await really(key) })
+    await Promise.all([deleteRide(first!, files), deleteRide(second!, files)])
+    await until(async () => (await peaksById())[3] !== undefined)
+    await stopFillingInPeaks()
+    setItem.mockImplementation(write)
+    removeItem.mockImplementation(really)
+    expect((await loadRides()).map((ride) => ride.id)).toEqual([3])
+  })
 })
 
 describe('deleteRide', () => {
@@ -301,24 +387,86 @@ describe('deleteRide', () => {
   it('removes the entry and both its files, and leaves another Ride from the same day alone', async () => {
     const { files, written, gone, kept } = await twoRides()
     expect(written.size).toBe(4)
-    expect(await deleteRide(gone, files)).toBe(true)
+    expect(await deleteRide(gone, files)).toBe('deleted')
     expect(await loadRides()).toEqual([kept])
     expect([...written.keys()].sort()).toEqual(filesOf(kept.id).sort())
   })
 
-  it('still removes the entry, and the other file, when a file cannot be removed', async () => {
-    const { files, written, gone, kept } = await twoRides()
+  /** Deletes a Ride whose FIT file will not go, as when the browser blocks it. */
+  async function fitFileStays() {
+    const rides = await twoRides()
+    const { files, gone } = rides
     const remove = files.remove
     files.remove = async (name) => { if (name === gone.fitFile) throw new Error('blocked'); await remove(name) }
-    expect(await deleteRide(gone, files)).toBe(true)
+    expect(await deleteRide(gone, files)).toBe('filesLeft')
+    files.remove = remove
+    await stopFillingInPeaks()
+    return rides
+  }
+
+  it('removes the entry and the other file when one cannot be removed, and tries that one again at the next launch', async () => {
+    const { files, written, gone, kept } = await fitFileStays()
     expect(await loadRides()).toEqual([kept])
-    expect(written.has(chartFileName(gone.id))).toBe(false)
+    expect([...written.keys()].sort()).toEqual([...filesOf(kept.id), gone.fitFile].sort())
+    await retryFileRemovals(files)
+    expect([...written.keys()].sort()).toEqual(filesOf(kept.id).sort())
+    // Nothing is left to try.
+    const remove = jest.spyOn(files, 'remove')
+    await retryFileRemovals(files)
+    expect(remove).not.toHaveBeenCalled()
+  })
+
+  it('has the names on the list before the entry goes, so closing the app midway leaves no file behind', async () => {
+    const { files, written, gone, kept } = await twoRides()
+    let midway: [string, string | null][] = []
+    const removeItem = jest.mocked(AsyncStorage.removeItem)
+    const really = removeItem.getMockImplementation()!
+    removeItem.mockImplementationOnce(async (key) => {
+      await really(key)
+      midway = [...await AsyncStorage.multiGet(await AsyncStorage.getAllKeys())]
+    })
+    const before = new Map(written)
+    await deleteRide(gone, files)
+    await stopFillingInPeaks()
+    // The device as it was the moment the entry went.
+    await AsyncStorage.clear()
+    await AsyncStorage.multiSet(midway as [string, string][])
+    for (const [name, bytes] of before) written.set(name, bytes)
+    await retryFileRemovals(files)
+    expect([...written.keys()].sort()).toEqual(filesOf(kept.id).sort())
+  })
+
+  it('spares a file an entry names again, even one too damaged to open', async () => {
+    const { files, written, gone } = await fitFileStays()
+    await AsyncStorage.setItem(keyPrefix + gone.id, JSON.stringify(gone).slice(0, -20))
+    await retryFileRemovals(files)
+    expect(written.has(gone.fitFile!)).toBe(true)
+  })
+
+  it('removes nothing while the entries cannot be read, and tries again later', async () => {
+    const { files, written, gone } = await fitFileStays()
+    jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error('broken'))
+    await retryFileRemovals(files)
+    expect(written.has(gone.fitFile!)).toBe(true)
+    await retryFileRemovals(files)
+    expect(written.has(gone.fitFile!)).toBe(false)
+  })
+
+  it('still deletes when storage is too full for the list, and lists what is left once there is room', async () => {
+    const { files, written, gone } = await twoRides()
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('quota'))
+    jest.spyOn(files, 'remove').mockRejectedValueOnce(new Error('blocked'))
+    expect(await deleteRide(gone, files)).toBe('filesLeft')
+    expect(written.size).toBe(3)
+    await retryFileRemovals(files)
+    expect(written.size).toBe(2)
   })
 
   it('touches no file when the entry cannot be removed', async () => {
     const { files, written, gone } = await twoRides()
     jest.mocked(AsyncStorage.removeItem).mockRejectedValueOnce(new Error('broken'))
-    expect(await deleteRide(gone, files)).toBe(false)
+    expect(await deleteRide(gone, files)).toBe('failed')
+    await retryFileRemovals(files)
     expect(await loadRides()).toHaveLength(2)
     expect(written.size).toBe(4)
   })
@@ -376,6 +524,12 @@ describe('what a trainer Ride adds to its entry', () => {
     })
     expect(entry.climbs!.length).toBeGreaterThan(0)
     expect(JSON.stringify(entry)).not.toContain('heartRateBpm')
+  })
+
+  it('shows one average everywhere: a spike the key numbers leave out is not in the history list either', () => {
+    const samples = data.samples.map((sample, i) => (i === 10 ? { ...sample, powerWatts: 30_000 } : sample))
+    const entry = routeEntry(layout, { result, traps: [], recording: { ...data, samples } }, routeReport, 1_000, rider)
+    expect(entry.averageWatts).toBe(200)
   })
 
   it('keeps the climbs of a quit Ride, but no best lap', () => {
