@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Platform, Pressable, Text, View } from 'react-native'
+import { AccessibilityInfo, AppState, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import { complianceRules } from '../core/compliance'
+import type { Peaks } from '../core/ride-metrics'
 import { createSimulatedClock } from '../core/simulated-clock'
 import { createSimulatedTrainer, type SimulatedTrainerProfile } from '../core/trainer-simulator'
 import { color, space } from '../design/theme'
@@ -19,7 +20,10 @@ import { rideTypes, type BuiltRide } from './ridePlan'
 import type { PairedTrainer } from '../ble/sensors'
 import { driveRideClock } from './rideClock'
 import { CourseMinimap } from './CourseMinimap'
-import { Banner, Chip, chipText, DataRow, glass, Pad, Sheet, type Cell, webKey } from './RideHud'
+import { createNotices } from './lapTimeBanner'
+import { calloutText, createLiveWatts, type PeakCallout } from './peakWatch'
+import { Banner, Chip, chipText, DataRow, glass, Notice, NoticeVoice, Pad, Sheet, type Cell, webKey } from './RideHud'
+import { useRideRecords } from './useRideRecords'
 import { UpgradeHand } from './UpgradeCard'
 import { Bar, Button, GradeBadge, H, Icon, IconRow, P } from './ui'
 import { useRaceHost } from '../race/RaceHost'
@@ -41,9 +45,9 @@ const clockText = (ms: number) => {
   return seconds < 90 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-type Props = { profile: Profile; ride: BuiltRide; rider: Rider | PairedTrainer; onFinish: (r: RideResult) => void }
+type Props = { profile: Profile; ride: BuiltRide; rider: Rider | PairedTrainer; pendingRideSaves: Promise<void>; onFinish: (r: RideResult) => void }
 
-export function RideScreen({ profile, ride, rider, onFinish }: Props) {
+export function RideScreen({ profile, ride, rider, pendingRideSaves, onFinish }: Props) {
   useKeepAwake()
   const [clock] = useState(createSimulatedClock)
   const [pads] = useState(() => (rider === 'pads' ? createPadTrainer(clock, profile.ftp) : null))
@@ -54,6 +58,13 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
   const held = useRef({ pedaling: false, push: false })
   const [ending, setEnding] = useState(false)
   const reducedMotion = useRef(false)
+  const narrow = useWindowDimensions().width < 600
+  const [notices] = useState(createNotices)
+  const [peakBests] = useState<Peaks>({})
+  const [liveWatts] = useState(() => createLiveWatts(peakBests))
+  /** A power best that waits for the work to be over. */
+  const heldBest = useRef<PeakCallout | null>(null)
+  Object.assign(peakBests, useRideRecords(pendingRideSaves)?.peaks)
   const host = useRaceHost()
   const { layout, region, track: trackId, hint } = rideTypes[ride.type]
   const perk = item(profile.rig.move).perk
@@ -63,10 +74,12 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     pads?.setPads(held.current)
     redrawScreen()
   }
+  const followPause = ({ status }: RideView) => (status === 'riding' ? liveWatts.resume() : liveWatts.pause())
   /** Passes a tap on to the session and shows the result at once. */
   const act = (action: (session: RideSession) => void) => {
     if (!sessionRef.current) return
     action(sessionRef.current)
+    followPause(sessionRef.current.view())
     redrawScreen()
   }
   const askToEnd = () => { act((s) => s.pause()); setEnding(true) }
@@ -100,8 +113,14 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     let finished = false
     let racing = -1
     let stopClock = () => {}
+    let stopHearing: (() => void) | undefined
     const onTick = (at: number) => {
       const view = sessionRef.current!.view()
+      followPause(view)
+      if (heldBest.current && view.status === 'riding' && (view.phase?.kind === 'recovery' || view.phase?.kind === 'coolDown')) {
+        notices.offer('best', calloutText(heldBest.current), performance.now())
+        heldBest.current = null
+      }
       const rival = view.race ? view.challengeIndex : -1
       if (rival !== racing) {
         racing = rival
@@ -121,7 +140,18 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
         await trainer.connect(device!.id)
       }
       if (gone) return
-      sessionRef.current = createRideSession({ ride, rig: profile.rig, ftp: profile.ftp, trainer, clock, random: Math.random, now: Date.now })
+      // The session reads the time as it starts and after each pause, to put its recording in real time. The same seconds are heard here.
+      let toRealMs = -Infinity
+      const now = () => {
+        const atMs = Date.now()
+        toRealMs = Math.max(toRealMs, atMs - clock.nowMs())
+        return atMs
+      }
+      sessionRef.current = createRideSession({ ride, rig: profile.rig, ftp: profile.ftp, trainer, clock, random: Math.random, now })
+      stopHearing = hardware?.link.subscribeTelemetry(({ powerWatts, timestampMs }) => {
+        const best = liveWatts.hear(powerWatts, timestampMs + toRealMs)
+        if (best && best.seconds >= (heldBest.current?.seconds ?? 0)) heldBest.current = best
+      })
       stopClock = driveRideClock(clock, 1, onTick)
       redrawScreen()
     })()
@@ -130,6 +160,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
     return () => {
       gone = true
       stopClock()
+      stopHearing?.()
       sessionRef.current?.forfeit()
       appState.remove()
       if (hardware) hardware.release()
@@ -187,6 +218,7 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
       ? { label: `${Math.round(view.minutes)} min in`, value: clockText(phase?.remainingMs ?? 0), tint: color.text }
       : { label: 'To finish', value: `${Math.ceil(remaining * 100)}%`, tint: color.text },
   ]
+  const notice = notices.view(performance.now(), paused || s !== null)
   const heartRateBpm = typeof rider === 'object' ? rider.link.getHeartRate() : undefined
   // Nothing judged yet reads as full, not as failing.
   const comp = view.compliance?.compliance ?? 1
@@ -221,9 +253,14 @@ export function RideScreen({ profile, ride, rider, onFinish }: Props) {
         </View>
       </View>
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm }}>
+      {/* On a narrow screen a callout takes the map's place: Recovery's panel leaves no other. */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 94, left: space.sm, display: notice.shown && narrow ? 'none' : 'flex' }}>
         <CourseMinimap courseId={trackId} meters={track.dogMeters} lane={track.lane} />
       </View>
+      <NoticeVoice said={notice.said} />
+      {notice.shown && <View pointerEvents="none" style={{ position: 'absolute', top: narrow ? 102 : 68, left: space.sm, right: space.sm }}>
+        <Notice notice={notice.shown} small={!narrow} />
+      </View>}
 
       {paused ? (
         <Sheet>

@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { color, space } from '../design/theme'
+import type { RideNotice } from './lapTimeBanner'
 import { Icon } from './ui'
 
 export const glass = '#180F24D9' // panels over the scene
@@ -56,6 +57,20 @@ export const Banner = ({ tint, icon, children }: { tint: string; icon?: number; 
     {icon !== undefined && <Icon source={icon} size={24} />}
     <Text style={{ flexShrink: 1, color: tint, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{children}</Text>
   </View>
+)
+
+const noticeTint = { lap: color.connected, best: color.warning }
+
+/** Passing news, only as wide as its text so it stays clear of the panels in the corners. NoticeVoice reads it out. */
+export const Notice = ({ notice, small }: { notice: RideNotice; small?: boolean }) => (
+  <View pointerEvents="none" aria-hidden style={{ alignSelf: 'center', maxWidth: '100%', backgroundColor: glass, borderRadius: small ? 8 : 12, paddingHorizontal: small ? 8 : 12, paddingVertical: small ? 3 : space.sm }}>
+    <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: noticeTint[notice.kind], fontWeight: '800', fontSize: small ? 13 : 16, fontVariant: ['tabular-nums'] }}>{notice.text}</Text>
+  </View>
+)
+
+/** Stays on screen throughout, as a live region only speaks when its text changes. */
+export const NoticeVoice = ({ said }: { said: string }) => (
+  <Text accessibilityLiveRegion="polite" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>{said}</Text>
 )
 
 /** A panel over the bottom of the scene that hides at most half of it. `tall` is for Recovery, whose buttons must show without scrolling. */

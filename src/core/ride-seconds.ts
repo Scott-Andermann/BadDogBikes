@@ -12,7 +12,7 @@ export type RideSecond = SampleContext & {
 }
 
 /** A longer silence than this is a lost connection, not a late sample. */
-const maxFilledGapSeconds = 3
+export const maxFilledGapSeconds = 3
 const second = (sample: RideSample) => Math.floor(sample.timestampMs / 1000)
 
 /** A recording as one row per ridden second, which is what the charts and ride numbers read. */

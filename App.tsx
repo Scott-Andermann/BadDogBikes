@@ -207,6 +207,7 @@ export default function App() {
             profile={profile}
             ride={screen.ride}
             rider={screen.rider}
+            pendingRideSaves={pendingRideSaves.current}
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
@@ -258,6 +259,7 @@ export default function App() {
             layout={layout}
             laps={screen.laps}
             timeTrial={screen.timeTrial}
+            pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
             onTrapSounds={(change) => update({ ...profile, ...change })}
             onFinish={(end) => {

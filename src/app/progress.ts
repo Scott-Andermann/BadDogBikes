@@ -1,6 +1,6 @@
 // How the rider is getting on over many Rides, for the Records Hall. Trainer Rides only.
 import { peakSeconds, type PeakSeconds } from '../core/ride-metrics'
-import { distanceMarks, mostIn, nextMark, ninetyDaysMs, onTrainer, rideCountMarks } from './milestones'
+import { distanceMarks, mostIn, nextMark, onTrainer, rideCountMarks, withinNinetyDays } from './milestones'
 import type { RideEntry } from './rideHistory'
 import { dayOf } from './storage'
 
@@ -43,7 +43,7 @@ export type PowerBest = { seconds: PeakSeconds; days90: Held; allTime: Held }
 
 export function powerBests(rides: readonly RideEntry[], now: Date): PowerBest[] {
   const ridden = rides.filter(onTrainer)
-  const lately = ridden.filter((ride) => ride.finishedAtMs >= now.getTime() - ninetyDaysMs)
+  const lately = withinNinetyDays(ridden, now.getTime())
   return peakSeconds.map((seconds) => {
     const held = (among: RideEntry[]): Held => {
       const best = mostIn(among, (ride) => ride.peaks?.[seconds])

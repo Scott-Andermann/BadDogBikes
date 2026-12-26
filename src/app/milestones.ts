@@ -51,16 +51,24 @@ export function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => num
 
 const beat = (previous: { value: number; atMs: number }) => ({ previous: previous.value, previousAtMs: previous.atMs })
 
+/** Whether there are enough Rides with power bests for a new one to mean something. */
+export const hasPowerHistory = (rides: readonly RideEntry[]) =>
+  rides.filter((ride) => Object.keys(ride.peaks ?? {}).length > 0).length >= ridesBeforeRecords
+
+/** False while a Ride is waiting for its file to be read: it could have beaten anything. */
+export const peaksKnown = (rides: readonly RideEntry[]) => !rides.some((ride) => !ride.peaks && ride.fitFile !== null)
+
+export const withinNinetyDays = (rides: readonly RideEntry[], nowMs: number) =>
+  rides.filter((ride) => ride.finishedAtMs >= nowMs - ninetyDaysMs)
+
 /** The bests this Ride set, the biggest gain of each kind first. */
 function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
   const allTime: Milestone[] = []
   const recent: Milestone[] = []
-  if (past.filter((ride) => Object.keys(ride.peaks ?? {}).length > 0).length >= ridesBeforeRecords) {
-    // A Ride still waiting for its file to be read could have beaten anything.
-    const known = (rides: readonly RideEntry[]) => !rides.some((ride) => !ride.peaks && ride.fitFile !== null)
-    const lately = past.filter((ride) => ride.finishedAtMs >= entry.finishedAtMs - ninetyDaysMs)
-    const allKnown = known(past)
-    const latelyKnown = known(lately)
+  if (hasPowerHistory(past)) {
+    const lately = withinNinetyDays(past, entry.finishedAtMs)
+    const allKnown = peaksKnown(past)
+    const latelyKnown = peaksKnown(lately)
     for (const seconds of peakSeconds) {
       const value = entry.peaks?.[seconds]
       if (value === undefined) continue
