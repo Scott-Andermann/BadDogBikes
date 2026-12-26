@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { parseEntry } from './backupSchema'
 import * as milestones from './milestones'
-import { describeMilestone, milestonesOf, type Milestone } from './milestones'
+import { describeMilestone, milestonesOf, type Milestone, type MilestoneKind } from './milestones'
 import { applyRide, newProfile, type RideResult } from './profile'
-import { raceCourse } from './raceCourse'
-import { keepRide, loadRides, type RideEntry } from './rideHistory'
+import { raceCourse, raceCourses } from './raceCourse'
+import { roadOf } from './bestLap'
+import { keepRide, loadRides, trainingEntry, type RideEntry } from './rideHistory'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -100,6 +101,16 @@ describe('course milestones', () => {
     expect(milestonesOf(race(now, 63), [race(daysAgo(2), 62)])).toEqual([])
   })
 
+  it('names one best, not two, when one lap of a Route is both', () => {
+    const lapped = (at: number, seconds: number, laps: number) => {
+      const { id, lapMeters } = raceCourses.find((course) => course.route)!
+      const road = roadOf(id)!
+      return { ...route(at, seconds, laps), routeId: id, bestLap: { seconds: seconds / laps, startSeconds: 0, startMeters: 0, lapMeters, solo: true, road } } as RideEntry
+    }
+    expect(kinds(milestonesOf(lapped(now, 600, 1), [lapped(daysAgo(1), 620, 1)]))).toEqual(['bestLap'])
+    expect(kinds(milestonesOf(lapped(now, 1200, 2), [lapped(daysAgo(1), 1240, 2)]))).toEqual(['bestLap', 'routeBest'])
+  })
+
   it('awards the first Race win on a course only', () => {
     const won = race(now, 60, { place: 1, bestLap: undefined, laps: 2 })
     expect(kinds(milestonesOf(won, [race(daysAgo(1), 50)]))).toEqual(['courseWin'])
@@ -155,6 +166,10 @@ describe('the weekly Chain goal', () => {
     expect(applyRide(before, quick, '2026-12-22').report.rep).toEqual(applyRide({ ...before, chainGoal: 7 }, quick, '2026-12-22').report.rep)
   })
 
+  it('is worded as the length of the Chain, which counts days and not Rides', () => {
+    expect(describeMilestone({ kind: 'chainGoal', value: 6 })).toEqual({ title: 'Chain 6', detail: 'Weekly goal met' })
+  })
+
   it('is a milestone even on the pads', () => {
     const met = ride(now, { trainerActiveSeconds: null, summary: { report: { chainGoalMet: true, chainAfter: 6 } } })
     expect(milestonesOf(met, [])).toEqual([{ kind: 'chainGoal', value: 6 }])
@@ -185,6 +200,21 @@ describe('saved milestones', () => {
     expect(kinds(entry.milestones!)).toEqual(['bossDepth', 'rideCount'])
     const [stored] = await loadRides()
     expect(parseEntry(JSON.parse(JSON.stringify(stored)), 'ride').milestones).toEqual(entry.milestones)
+  })
+
+  it('all come back from a Backup, whatever their kind', () => {
+    const every: Record<MilestoneKind, true> = {
+      bestLap: true, routeBest: true, powerAllTime: true, bossDepth: true, courseWin: true,
+      power90Days: true, longestRide: true, rideCount: true, distance: true, chainGoal: true,
+    }
+    const saved = Object.keys(every).map((kind) => ({
+      kind: kind as MilestoneKind, value: 256.5, seconds: 1200 as const, name: 'Old La Honda, 2 laps', previous: 249, previousAtMs: daysAgo(34),
+    }))
+    const quick = { type: 'Threshold', records: [], minutesRidden: 20, repScale: 1, forfeited: false } as RideResult
+    const { report } = applyRide({ ...newProfile(), chainGoal: 1 }, quick, '2026-12-25')
+    const parsed = parseEntry(JSON.parse(JSON.stringify({ ...trainingEntry(quick, report, now), milestones: saved })), 'ride')
+    expect(parsed.milestones).toEqual(saved)
+    expect(parsed.kind === 'training' && parsed.summary?.report.chainGoalMet).toBe(true)
   })
 
   it('never stop the Ride being saved', async () => {

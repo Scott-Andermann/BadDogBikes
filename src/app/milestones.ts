@@ -89,7 +89,9 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
       found.push({ kind: 'bestLap', value: lap.seconds, name: raceCourse(course).name, previous: best.seconds, previousAtMs: best.ride.finishedAtMs })
   }
 
-  if (entry.kind === 'route' && entry.finishSeconds !== null) {
+  // Over one lap the Route time and the lap are the same ride round, so the best lap says it.
+  const lapSaidIt = entry.kind === 'route' && entry.laps === 1 && found.some((m) => m.kind === 'bestLap')
+  if (entry.kind === 'route' && entry.finishSeconds !== null && !lapSaidIt) {
     const key = routeBestKey(entry.routeId, entry.laps)
     const best = recordsFromRides(ridden).routeBests.find((ride) => routeBestKey(ride.routeId, ride.laps) === key)
     if (best && entry.finishSeconds < best.finishSeconds) {
@@ -147,6 +149,6 @@ export function describeMilestone({ kind, value, seconds, name, previous, previo
     case 'longestRide': return { title: `Longest Ride: ${Math.floor(value / 60)} min`, detail: than((now, before) => `${Math.floor((now - before) / 60)} min more`) }
     case 'rideCount': return { title: `${value} Rides`, detail: null }
     case 'distance': return { title: `${(value / 1000).toLocaleString()} km ridden`, detail: null }
-    case 'chainGoal': return { title: `${value} ${value === 1 ? 'Ride' : 'Rides'} in the Chain`, detail: 'Weekly goal met' }
+    case 'chainGoal': return { title: `Chain ${value}`, detail: 'Weekly goal met' }
   }
 }
