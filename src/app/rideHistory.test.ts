@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
-import { fillInPeaks, keepRide, keyPrefix, loadRides, raceEntry, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideFiles } from './rideHistory'
+import { deleteRide, fillInPeaks, fitFileName, keepRide, keyPrefix, loadRides, raceEntry, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideFiles } from './rideHistory'
 import { recordsFromRides } from './recordsHall'
-import { loadChart } from './rideChart'
+import { chartFileName, loadChart } from './rideChart'
 import { buildRideFit } from '../core/ride-fit'
 import { routes } from '../race/routes'
 
@@ -284,6 +284,71 @@ describe('fillInPeaks', () => {
     files.read = async (name) => { await AsyncStorage.removeItem(keyPrefix + 1); return read(name) }
     await fillInPeaks(files)
     expect(await loadRides()).toEqual([])
+  })
+})
+
+describe('deleteRide', () => {
+  const onTrainer = (hour: number) => buildRoute({ ...route, trainerActiveSeconds: 2 }, new Date(2026, 11, 19, hour).getTime())
+  const filesOf = (id: number) => [fitFileName(id), chartFileName(id)]
+  async function twoRides() {
+    const { files, written } = fakeFiles()
+    const rides = [onTrainer(8), onTrainer(17)] as const
+    for (const ride of rides) await saveRide(ride, recording([100, 200]), files)
+    const [kept, gone] = await loadRides()
+    return { files, written, gone: gone!, kept: kept! }
+  }
+
+  it('removes the entry and both its files, and leaves another Ride from the same day alone', async () => {
+    const { files, written, gone, kept } = await twoRides()
+    expect(written.size).toBe(4)
+    expect(await deleteRide(gone, files)).toBe(true)
+    expect(await loadRides()).toEqual([kept])
+    expect([...written.keys()].sort()).toEqual(filesOf(kept.id).sort())
+  })
+
+  it('still removes the entry, and the other file, when a file cannot be removed', async () => {
+    const { files, written, gone, kept } = await twoRides()
+    const remove = files.remove
+    files.remove = async (name) => { if (name === gone.fitFile) throw new Error('blocked'); await remove(name) }
+    expect(await deleteRide(gone, files)).toBe(true)
+    expect(await loadRides()).toEqual([kept])
+    expect(written.has(chartFileName(gone.id))).toBe(false)
+  })
+
+  it('touches no file when the entry cannot be removed', async () => {
+    const { files, written, gone } = await twoRides()
+    jest.mocked(AsyncStorage.removeItem).mockRejectedValueOnce(new Error('broken'))
+    expect(await deleteRide(gone, files)).toBe(false)
+    expect(await loadRides()).toHaveLength(2)
+    expect(written.size).toBe(4)
+  })
+
+  it('never removes a file by a name the app does not make', async () => {
+    const { files, gone } = await twoRides()
+    const remove = jest.spyOn(files, 'remove')
+    await deleteRide({ ...gone, fitFile: '../profile.json' }, files)
+    expect(remove.mock.calls).toEqual([[chartFileName(gone.id)]])
+  })
+
+  it('waits for the power bests being written, so they cannot bring the Ride back', async () => {
+    const { files, gone, kept } = await twoRides()
+    await AsyncStorage.setItem(keyPrefix + gone.id, JSON.stringify({ ...gone, peaks: undefined }))
+    const setItem = jest.mocked(AsyncStorage.setItem)
+    const write = setItem.getMockImplementation()!
+    let started = () => {}
+    let release = () => {}
+    const writing = new Promise<void>((resolve) => { started = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    setItem.mockImplementationOnce(async (key, value) => { started(); await gate; await write(key, value) })
+
+    const filling = fillInPeaks(files)
+    await writing
+    const deleting = deleteRide(gone, files)
+    // Long enough for a delete that does not wait to have finished.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    release()
+    await Promise.all([filling, deleting])
+    expect((await loadRides()).map((ride) => ride.id)).toEqual([kept.id])
   })
 })
 

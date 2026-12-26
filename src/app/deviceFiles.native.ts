@@ -1,3 +1,4 @@
+import { excludeFromBackup } from '../../modules/ride-backup-exclusion'
 import type { RideFiles } from './rideHistory'
 
 const folder = 'rides'
@@ -6,7 +7,9 @@ const folder = 'rides'
 export const deviceFiles: RideFiles | null = {
   async write(name, bytes) {
     const { Directory, File, Paths } = await import('expo-file-system')
-    new Directory(Paths.document, folder).create({ idempotent: true, intermediates: true })
+    const rides = new Directory(Paths.document, folder)
+    rides.create({ idempotent: true, intermediates: true })
+    await excludeFromBackup(rides.uri)
     const file = new File(Paths.document, folder, name)
     if (file.exists) file.delete()
     file.create()
@@ -29,4 +32,15 @@ export const deviceFiles: RideFiles | null = {
     const file = new File(Paths.document, folder, name)
     if (file.exists) file.delete()
   },
+}
+
+/** Once at launch, for a folder an earlier version of the app made. Never rejects. */
+export async function excludeRidesFromBackup(): Promise<void> {
+  try {
+    const { Directory, Paths } = await import('expo-file-system')
+    const rides = new Directory(Paths.document, folder)
+    if (rides.exists) await excludeFromBackup(rides.uri)
+  } catch {
+    // The next launch or saved Ride tries again.
+  }
 }

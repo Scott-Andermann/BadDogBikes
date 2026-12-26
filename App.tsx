@@ -24,6 +24,7 @@ import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
 import { RideHistoryScreen } from './src/app/RideHistoryScreen'
 import { RecordsHallScreen } from './src/app/RecordsHallScreen'
+import { excludeRidesFromBackup } from './src/app/deviceFiles'
 import { fillInPeaks, recordRace, recordRamp, recordRoute, recordTraining, type RideEntry, type SavedRide } from './src/app/rideHistory'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
@@ -64,7 +65,7 @@ export default function App() {
 
   const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
-  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage(); void fillInPeaks() }, [])
+  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage(); void fillInPeaks(); void excludeRidesFromBackup() }, [])
 
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
   /** For a change that may arrive late, such as after the microphone prompt: it keeps whatever was saved meanwhile. */

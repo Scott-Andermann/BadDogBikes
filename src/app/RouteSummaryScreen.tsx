@@ -8,7 +8,7 @@ import { tuning } from '../progression/tuning'
 import type { RouteReport } from './profile'
 import type { RouteRideEnd } from './RouteRideScreen'
 import { exportRideFit } from './exportRideFit'
-import { ExportFitButton } from './ExportFitButton'
+import { ExportFitButton, recordedHeartRate } from './ExportFitButton'
 import { bestLine, formatKm, formatLaps, formatTime, trapLine } from './routeFormat'
 import { Bar, Button, H, IconRow, P, Panel } from './ui'
 
@@ -85,7 +85,7 @@ export function RouteSummaryScreen({ layout, end, report, onKennel, onHome }: Pr
         </Panel>
       )}
 
-      {end.recording && <ExportFitButton onExport={() => exportRideFit(end.recording!)} />}
+      {end.recording && <ExportFitButton hasHeartRate={recordedHeartRate(end.recording)} onExport={() => exportRideFit(end.recording!)} />}
 
       {!!result.lapTimes?.length && (
         <Panel>

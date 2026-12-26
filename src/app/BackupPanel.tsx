@@ -64,7 +64,7 @@ export function BackupPanel({ profile, settled, onRestored }: { profile: Profile
   return (
     <Panel>
       <H size="sub">Back up your progress</H>
-      <P dim>Your progress is kept in this browser only, for this web address. Clearing site data, or using another browser or computer, starts again from nothing. A backup holds your Rep, Rig, FTP and Ride history. FIT files are not included.</P>
+      <P dim>Your progress is kept in this browser only, for this web address. Clearing site data, or using another browser or computer, starts again from nothing. A backup holds your Rep, Rig, FTP and Ride history. It includes your weight. Charts, heart rate and FIT files are not included.</P>
       {choice ? (
         <View style={{ gap: space.sm, borderWidth: 2, borderColor: color.warning, borderRadius: 12, padding: space.md }} accessibilityRole="alert">
           <H size="sub">Replace your progress?</H>

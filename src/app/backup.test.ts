@@ -7,6 +7,7 @@ import { checkBackup, checkBackupFile, createBackup, maxBackupBytes, restoreBack
 import { applyRace, applyRampTest, applyRide, applyRouteRide, equip, grantRep, newProfile, pickOffer, setChainGoal, setFtp, type Profile, type RaceResult, type RampRide, type RideResult, type RouteResult } from './profile'
 import { fillInPeaks, keyPrefix, loadRides, raceEntry, rampEntry, routeEntry, saveRide, trainingEntry, type RideEntry, type RideFiles } from './rideHistory'
 import { loadProfile, localDay, profileKey, saveProfile } from './storage'
+import { chartFileName } from './rideChart'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -316,6 +317,20 @@ describe('restoring', () => {
     await saveRide(realRides().race, recording, files)
     expect(await restore(text, { files })).toMatchObject({ ok: true })
     expect(kept.size).toBe(0)
+  })
+
+  it('removes the chart file with the FIT file of a Ride it drops, and keeps both for a Ride it keeps', async () => {
+    const onTrainer = (hour: number) => ({ ...realRides().training, id: at(hour), finishedAtMs: at(hour) })
+    const { files, kept } = fakeFiles()
+    await saveRide(onTrainer(8), recording, files)
+    const text = (await made()).text
+    const keptFiles = [...kept.keys()]
+    await saveRide(onTrainer(9), recording, files)
+    expect(kept.size).toBe(4)
+
+    expect(await restore(text, { files })).toMatchObject({ ok: true })
+    expect([...kept.keys()]).toEqual(keptFiles)
+    expect(keptFiles).toContain(chartFileName(at(8)))
   })
 
   it('waits for a Ride still being saved, so it cannot appear after the restore', async () => {

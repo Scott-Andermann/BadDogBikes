@@ -32,6 +32,7 @@ export type RideChart = {
 }
 
 export const chartFileName = (rideId: number): string => `badDogBikes-ride-${rideId}.json`
+export const chartFilePattern = /^badDogBikes-ride-\d+\.json$/
 
 const maxBytes = 8 * 1024 * 1024
 const maxRows = 86_400

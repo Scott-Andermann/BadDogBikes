@@ -10,6 +10,7 @@
       "expo-status-bar",
       "@azesmway/react-native-unity",
       "./tooling/withUnityFramework",
+      "./tooling/withRideBackupRules",
       [
         "expo-speech-recognition",
         {

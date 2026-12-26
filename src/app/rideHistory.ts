@@ -10,9 +10,10 @@ import type { GhostLap } from '../route/ghost'
 import { bestLapOf, roadOf, type BestLap } from './bestLap'
 import { climbTimes, type ClimbTime } from './climbs'
 import type { Earnings, Profile, RaceResult, RampRide, RideReport, RideResult, RouteReport } from './profile'
+import { fitFilePattern } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
 import { raceCourse, raceCourses } from './raceCourse'
-import { buildChart, chartFileName, encodeChart, type RideChart } from './rideChart'
+import { buildChart, chartFileName, chartFilePattern, encodeChart, type RideChart } from './rideChart'
 import type { RideType } from './ridePlan'
 import { tellRider } from './tellRider'
 import type { RouteRideEnd } from './RouteRideScreen'
@@ -232,6 +233,24 @@ export async function keepRide(
   const { saved, ...ride } = await store(entry, recording, deviceFiles, ghostBefore)
   if (!saved) tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
   return { ...ride, past }
+}
+
+/** Removes as many as will go. Names can come from storage, so only the ones the app makes are touched. Never rejects. */
+export async function removeRideFiles(files: RideFiles, names: string[]): Promise<void> {
+  await Promise.allSettled(names.filter((name) => fitFilePattern.test(name) || chartFilePattern.test(name)).map(async (name) => files.remove(name)))
+}
+
+/** The entry first, then its files, so an entry never points at a missing file. False means the Ride is still there. Never rejects. */
+export async function deleteRide({ id, fitFile }: RideEntry, files: RideFiles | null = deviceFiles): Promise<boolean> {
+  // A late write of power bests could bring the Ride back.
+  await stopFillingInPeaks()
+  try {
+    await AsyncStorage.removeItem(keyPrefix + id)
+  } catch {
+    return false
+  }
+  if (files) await removeRideFiles(files, [chartFileName(id), ...(fitFile === null ? [] : [fitFile])])
+  return true
 }
 
 let stopper = new AbortController()

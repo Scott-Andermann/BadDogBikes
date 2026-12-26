@@ -3,7 +3,7 @@ import { icons } from '../design/art'
 import { color, space } from '../design/theme'
 import { upgradeArt } from '../design/upgradeArt'
 import { streakMultiplier } from '../progression/rep'
-import { ExportFitButton } from './ExportFitButton'
+import { ExportFitButton, recordedHeartRate } from './ExportFitButton'
 import { exportRideFit } from './exportRideFit'
 import type { RideReport, RideResult } from './profile'
 import { RankUp, RepPanel, TestDuePanel } from './repPanels'
@@ -63,7 +63,7 @@ export function SummaryScreen({ ride, report, testDue, onRampTest, onKennel, onH
         </Panel>
       </View>
 
-      {ride.recording && <ExportFitButton onExport={() => exportRideFit(ride.recording!)} />}
+      {ride.recording && <ExportFitButton hasHeartRate={recordedHeartRate(ride.recording)} onExport={() => exportRideFit(ride.recording!)} />}
 
       {onHome && <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />}
     </ScrollView>
