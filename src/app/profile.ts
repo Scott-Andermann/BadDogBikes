@@ -1,6 +1,6 @@
 import type { RideRecording } from '../core/ride-fit'
 import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
-import { changeChainGoal, currentChain, emptyChain, restoreChain, updateChain, validChainGoal, type Chain } from '../progression/chain'
+import { changeChainGoal, currentChain, ridesThisWeek, emptyChain, restoreChain, updateChain, validChainGoal, type Chain } from '../progression/chain'
 import { makeOffer, rankForRep, ranksCrossed } from '../progression/club'
 import { calculateRep, type RepBreakdown, type RepInput } from '../progression/rep'
 import type { Rig } from '../progression/rig'
@@ -184,6 +184,8 @@ export type Earnings = {
   chainBonusEligible: boolean
   qualifying: boolean
   newOffers: Offer[]
+  /** This Ride is the one that reached the week's Chain goal. */
+  chainGoalMet?: boolean
 }
 export type RideReport = Earnings & { depthBefore: number; depthAfter: number; bossWon: boolean }
 
@@ -210,6 +212,7 @@ function earn(
   })
 
   const repAfter = profile.rep + rep.total
+  const chainGoalMet = ridesThisWeek(profile.chain, rideDay) < profile.chainGoal && ridesThisWeek(chainUpdate.chain, rideDay) >= profile.chainGoal
   const rideCount = profile.rideCount + 1
   const newOffers = offersFor(profile, repAfter, rideCount)
 
@@ -230,6 +233,7 @@ function earn(
       chainBonusEligible: chainUpdate.bonusEligible,
       qualifying: ride.qualifying,
       newOffers,
+      ...(chainGoalMet && { chainGoalMet }),
     },
   }
 }
