@@ -3,6 +3,8 @@ import FitParser from 'fit-file-parser'
 import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
 import { keepRide, loadRides, raceEntry, routeEntry, saveRide, trainingEntry, type RideFiles } from './rideHistory'
 import { recordsFromRides } from './recordsHall'
+import { loadChart } from './rideChart'
+import { routes } from '../race/routes'
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
@@ -174,5 +176,74 @@ describe('keepRide', () => {
     await keepRide(entry, undefined, tell)
     expect(tell).not.toHaveBeenCalled()
     expect(await loadRides()).toHaveLength(1)
+  })
+})
+
+describe('what a trainer Ride adds to its entry', () => {
+  const layout = routes.find((r) => r.id === 'route-sizzle')!
+  const rider = { ftp: 200, riderKg: 70 }
+  // One sample a second up the whole Route, 10 m each.
+  const seconds = Math.ceil(layout.lengthMeters / 10)
+  const data = {
+    ...recording([]),
+    samples: Array.from({ length: seconds }, (_, i) => ({
+      timestampMs: Date.UTC(2026, 11, 19, 8) + i * 1000, powerWatts: 200, cadenceRpm: 90, heartRateBpm: 150,
+      rideSeconds: i + 1, courseMeters: (i + 1) * 10,
+    })),
+  }
+  const result: RouteResult = { routeId: layout.id, laps: 1, minutesRidden: 5, finishSeconds: seconds, lengthMeters: layout.lengthMeters, climbMeters: layout.climbMeters, lapTimes: [seconds], trainerActiveSeconds: seconds }
+  const entryOf = (change: Partial<RouteResult>) =>
+    routeEntry(layout, { result: { ...result, ...change }, traps: [], recording: data, courseEnd: { rideSeconds: seconds, courseMeters: layout.lengthMeters } }, routeReport, 1_000, rider)
+
+  it('keeps the rider as they were, the numbers, the best lap and the climbs, but no heart rate', () => {
+    const entry = entryOf({})
+    expect(entry).toMatchObject({
+      riderFtp: 200, riderKg: 70, hasHeartRate: true, numbers: { averageWatts: 200 }, peaks: { 5: 200 },
+      bestLap: { seconds, solo: true, lapMeters: layout.lengthMeters, startSeconds: 0 },
+    })
+    expect(entry.climbs!.length).toBeGreaterThan(0)
+    expect(JSON.stringify(entry)).not.toContain('heartRateBpm')
+  })
+
+  it('keeps the climbs of a quit Ride, but no best lap', () => {
+    const entry = entryOf({ finishSeconds: null })
+    expect(entry.climbs!.length).toBeGreaterThan(0)
+    expect(entry).not.toHaveProperty('bestLap')
+  })
+
+  it('counts a finished Time Trial, starting after its run-up', () => {
+    const trial = { finishSeconds: null, timeTrial: { finished: true, bestLapSeconds: 90, attempts: 1 }, runUpSeconds: 20, lapTimes: [90] }
+    expect(entryOf(trial).bestLap).toMatchObject({ seconds: 90, startSeconds: 20, startMeters: layout.lengthMeters })
+  })
+
+  it('adds nothing, and writes no chart, for a Ride on the pads', async () => {
+    const { files, written } = fakeFiles()
+    const entry = entryOf({ trainerActiveSeconds: undefined })
+    for (const field of ['riderFtp', 'riderKg', 'numbers', 'peaks', 'bestLap', 'climbs', 'hasHeartRate']) expect(entry).not.toHaveProperty(field)
+    await saveRide(entry, data, files)
+    expect([...written.keys()]).toEqual([(await loadRides())[0]!.fitFile])
+  })
+
+  it('leaves out what it cannot work out from no readings', () => {
+    const entry = routeEntry(layout, { result, traps: [] }, routeReport, 1_000, rider)
+    expect(entry).toMatchObject({ peaks: {}, climbs: [], hasHeartRate: false })
+    expect(entry).not.toHaveProperty('numbers')
+  })
+
+  it('writes the chart, with the Ghost the Ride started against', async () => {
+    const { files } = fakeFiles()
+    const ghost = { seconds: 80, samples: [{ t: 0, meters: 0, power: 200, speed: 10 }] }
+    await saveRide(entryOf({}), data, files, ghost)
+    expect(await loadChart(1_000, files)).toMatchObject({ rideId: 1_000, ghostBefore: { seconds: 80 } })
+  })
+
+  it('keeps the entry and its FIT file when the chart cannot be written', async () => {
+    const { files, written } = fakeFiles()
+    const write = files.write
+    files.write = async (name, bytes) => { if (name.endsWith('.json')) throw new Error('disk full'); await write(name, bytes) }
+    expect(await saveRide(entryOf({}), data, files)).toBe(true)
+    const [saved] = await loadRides()
+    expect(written.has(saved!.fitFile!)).toBe(true)
+    expect(await loadChart(1_000, files)).toBeNull()
   })
 })

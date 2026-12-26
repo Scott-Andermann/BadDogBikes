@@ -104,7 +104,7 @@ export default function App() {
   const finishRamp = (ride: RampRide) => {
     const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
     update(next)
-    trackRideSave(recordRamp(ride, earnings, profile.ftp))
+    trackRideSave(recordRamp(ride, earnings, profile.ftp, profile))
     setScreen({ name: 'rampSummary', ride, earnings })
   }
 
@@ -207,7 +207,7 @@ export default function App() {
             onFinish={(ride) => {
               const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
               update(next)
-              trackRideSave(recordTraining(ride, report))
+              trackRideSave(recordTraining(ride, report, profile))
               setScreen({ name: 'summary', ride, report })
             }}
           />
@@ -227,7 +227,7 @@ export default function App() {
             onFinish={(race) => {
               const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
               update(next)
-              trackRideSave(recordRace(race, report))
+              trackRideSave(recordRace(race, report, profile))
               setScreen({ name: 'raceSummary', choice: screen.choice, race, report })
             }}
           />
@@ -260,7 +260,7 @@ export default function App() {
               settledRoute.current = screen.key
               const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
               update(next)
-              trackRideSave(recordRoute(layout, end, report))
+              trackRideSave(recordRoute(layout, end, report, profile))
               setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
             }}
           />

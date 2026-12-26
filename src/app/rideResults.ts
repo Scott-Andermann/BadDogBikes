@@ -37,11 +37,12 @@ export function addLapTimes(lapTimes: number[], previous: RouteState, next: Rout
   }
 }
 
-export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainerDistanceMeters, recording, record = { bestLapSeconds: null, attempts: 0 } }: {
+export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainerDistanceMeters, recording, ghostBefore, record = { bestLapSeconds: null, attempts: 0 } }: {
   state: RouteState; forfeited: boolean; lapTimes: readonly number[]; onTrainer: boolean
   /** A Time Trial's records as the Ride ends. */
   record?: { bestLapSeconds: number | null; attempts: number }
   trainerDistanceMeters: number | undefined; recording: RouteRideEnd['recording']
+  ghostBefore?: RouteRideEnd['ghostBefore']
 }): RouteRideEnd {
   const finished = !forfeited && s.finished
   // A Time Trial's run-up counts as a lap of the simulation: it is neither timed nor part of the distance chosen.
@@ -66,6 +67,8 @@ export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainer
     },
     traps: s.traps.results,
     recording,
+    ghostBefore,
+    courseEnd: { rideSeconds: s.seconds, courseMeters: s.meters },
   }
 }
 
