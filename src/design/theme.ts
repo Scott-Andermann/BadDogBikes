@@ -7,6 +7,9 @@ export const color = {
   alarm: '#FF5C73',
 } as const
 
+/** Line and bar colors, checked for color blindness against the panel color. */
+export const chart = { rider: '#EE6557', compare: '#4E9BE8', reference: '#B9ACC9', grid: '#39294B' } as const
+
 export const grades = {
   Grey: '#A5A1B0', Cyan: '#54DDF0', Magenta: '#F477DC', Gold: '#F2CB68',
 } as const
