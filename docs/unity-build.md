@@ -176,6 +176,12 @@ The app downloads the update on one launch and runs it on the next, so close and
 
 An update only reaches builds with the same runtime version, which is a fingerprint of the native code, the app config and the Unity sources (`fingerprint.config.js`). After a change to any of those, the update is not delivered to older builds: run `npm run testflight` instead.
 
+#### Ship the latest code
+
+`bash scripts/ship-testflight.sh` picks for you: it publishes an update if the last build can run the latest `origin/master`, and builds otherwise. Add `--dry-run` to see which, or `--here` to ship the current checkout. In Claude Code, `/ship-testflight` does the same.
+
+Each build and update is recorded as a tag on GitHub, `testflight/build-<number>` or `testflight/update-<UTC time>`, on the commit it shipped. The tag's message holds the runtime version, and the script compares against the newest tag. `npm run testflight` records builds too. `npm run testflight:update` on its own and `eas build` on EAS servers do not record anything.
+
 ## Imported Routes
 
 From the repo root, check and import a GPX with elevation.
