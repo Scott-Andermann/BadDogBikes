@@ -150,8 +150,12 @@ export function buildPlan({ levelType, durationMinutes, depth, ftpWatts, seed }:
   const durations = weights.map((weight) => Math.floor((totalChallengeMs * weight) / totalWeight))
   const spareMs = totalChallengeMs - durations.reduce((sum, ms) => sum + ms, 0)
   const depthPercent = Math.min(start + (depth - 1) * DEPTH_STEP_PERCENT, cap)
+  // Near the top of zone 2 the whole shape flattens; clamping only the hard Challenges would lose work.
+  const swing = levelType === 'endurance'
+    ? Math.min(tuning.swingPercent, (ENDURANCE_ZONE_PERCENT.max - depthPercent) / (Math.max(...levels) - meanLevel))
+    : tuning.swingPercent
   const challengeWatts = levels.map((level) => {
-    const target = watts(depthPercent + tuning.swingPercent * (level - meanLevel))
+    const target = watts(depthPercent + swing * (level - meanLevel))
     return Math.max(zoneMinWatts, Math.min(target, zoneMaxWatts))
   })
   if (Math.min(...challengeWatts) <= warmUpWatts) {

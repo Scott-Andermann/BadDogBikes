@@ -168,13 +168,13 @@ test.each([
   ['vo2Max', [30, 45, 60, 75], 108, 115],
 ] as const)("%s shapes keep today's Challenge time and average power", (levelType, durations, start, cap) => {
   for (const durationMinutes of durations) {
-    for (const depth of [1, 4, 8]) {
+    for (const depth of [1, 4, 7, 8]) for (const ftpWatts of [240, 400, 574]) {
       for (const seed of seeds) {
-        const { phases } = buildPlan({ levelType, durationMinutes, depth, ftpWatts: 240, seed })
+        const { phases } = buildPlan({ levelType, durationMinutes, depth, ftpWatts, seed })
         expect(phases.reduce((sum, p) => sum + p.durationMs, 0)).toBe(durationMinutes * 60_000)
         const hard = phases.filter(({ kind }) => kind === 'challenge')
         const average = hard.reduce((sum, p) => sum + p.durationMs * p.targetWatts, 0) / hard.reduce((sum, p) => sum + p.durationMs, 0)
-        const flat = Math.round((240 * Math.min(start + depth - 1, cap)) / 100)
+        const flat = Math.round((ftpWatts * Math.min(start + depth - 1, cap)) / 100)
         expect(Math.abs(average - flat)).toBeLessThanOrEqual(1)
       }
     }

@@ -25,7 +25,7 @@ A shorter Challenge is harder and a longer one easier.
 
 - Length is in proportion to `1 - 0.4 × level`, scaled so the Challenges add up to the same total time as today.
 - Power is today's Depth target plus `swing × level`, shifted so the time-weighted average equals today's target.
-- Swing in % of FTP: Endurance 3, Threshold 5, VO2 Max 7. Endurance stays inside zone 2.
+- Swing in % of FTP: Endurance 3, Threshold 5, VO2 Max 7. Endurance stays inside zone 2; near that ceiling its swing narrows so the average still holds.
 
 Example, VO2 Max, 60 minutes, Depth 1, Ladder: from 6:18 at 102% down to 2:42 at 116%. At Depth 8 the last one is about 123%.
 
