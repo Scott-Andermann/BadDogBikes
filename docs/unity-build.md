@@ -54,7 +54,7 @@ The theme also picks the model's sky and ground (`assets/source/route-kit/looks.
 
 Rebuild Overgrowth from `route.json` without a GPX file with `blender --background --factory-startup --python assets/source/route-kit/build_route.py -- assets/source/route-sizzle/v1 assets/runtime/route-sizzle/v1`.
 
-`race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and painted shop fronts (`NeonShopfront.cs`), built whole at load time. The shop fronts are cut from the concept art and remixed into one texture sheet; after changing them, run `python3 assets/source/neon-shops/make_shops.py` (needs Pillow), then `ArtSync.Sync`.
+`race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and painted shop fronts (`NeonShopfront.cs`), built whole at load time. Crit packs `blue-hour-shops-all.png` and `blue-hour-street-props.png` from `assets/source/neon-alley-v1/` into one texture atlas. After changing the sprites, run `python3 assets/source/neon-shops/make_shops.py` (needs Pillow), then `ArtSync.Sync`.
 
 `low-tide` settings also say which side of the road the sea is on, `"sea": "left"` or `"right"`; no other theme takes it. The importer builds the sea and the shore into the model (`assets/source/route-kit/sea_world.py`), so changing the side needs a re-import. Unity adds the railings, beach huts, boats and gulls (`LowTideTheme.cs`). Its lighthouse beam, Ferris wheel and boats stop under Reduce Motion.
 
