@@ -29,14 +29,22 @@ function markPassed({ first, every }: typeof rideCountMarks, before: number, aft
   return mark !== undefined && mark > before ? mark : null
 }
 
+/** The first mark past `total`. */
+export function nextMark({ first, every }: typeof rideCountMarks, total: number): number {
+  return first.find((mark) => mark > total) ?? (Math.floor(total / every) + 1) * every
+}
+
+/** Pad watts are made up, so only a Ride on a trainer counts toward records and totals. */
+export const onTrainer = (ride: RideEntry) => typeof ride.trainerActiveSeconds === 'number'
+
 /** The Ride with the most of something, the earliest of equals. */
-function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => number | undefined) {
-  let best: { value: number; atMs: number } | null = null
+export function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => number | undefined) {
+  let best: { value: number; atMs: number; ride: RideEntry } | null = null
   for (const ride of rides) {
     const value = of(ride)
     if (value === undefined) continue
     if (!best || value > best.value || (value === best.value && ride.finishedAtMs < best.atMs))
-      best = { value, atMs: ride.finishedAtMs }
+      best = { value, atMs: ride.finishedAtMs, ride }
   }
   return best
 }
@@ -75,9 +83,8 @@ function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
 export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Milestone[] {
   const report = entry.kind === 'ramp' ? entry.summary?.earnings : entry.summary?.report
   const chainGoal: Milestone[] = report?.chainGoalMet ? [{ kind: 'chainGoal', value: report.chainAfter }] : []
-  // Pad watts are made up, so a Ride on the pads sets and holds no records.
-  if (typeof entry.trainerActiveSeconds !== 'number') return chainGoal
-  const ridden = past.filter((ride) => typeof ride.trainerActiveSeconds === 'number')
+  if (!onTrainer(entry)) return chainGoal
+  const ridden = past.filter(onTrainer)
   const found: Milestone[] = []
   const { allTime, recent } = powerBests(entry, ridden)
 
@@ -115,8 +122,8 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
   found.push(...recent.slice(0, 1))
 
   const longest = mostIn(ridden, (ride) => ride.trainerActiveSeconds!)
-  if (ridden.length >= ridesBeforeRecords && longest && entry.trainerActiveSeconds - longest.value >= 60)
-    found.push({ kind: 'longestRide', value: entry.trainerActiveSeconds, ...beat(longest) })
+  if (ridden.length >= ridesBeforeRecords && longest && entry.trainerActiveSeconds! - longest.value >= 60)
+    found.push({ kind: 'longestRide', value: entry.trainerActiveSeconds!, ...beat(longest) })
 
   const count = markPassed(rideCountMarks, ridden.length, ridden.length + 1)
   if (count !== null) found.push({ kind: 'rideCount', value: count })
