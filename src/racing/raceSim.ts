@@ -130,6 +130,28 @@ export const raceTuning = {
   accelerate: 2.5,
   coast: 6,
   brake: 0.7,
+  /**
+   * On the brakes for a corner, a rider behind a wheel eases for it early, but the wheel alone never takes them under
+   * `floor` of the corner's speed. Without that, each rider in a long line brakes harder than the one ahead (#122).
+   * One who is nearly overlapping still drops a little under that, or under a slower wheel, to open the gap.
+   */
+  cornerWheel: {
+    /** Meters before the brake point where this starts. */
+    from: 100,
+    /** Never sooner than this many meters past the start, so the grid can spread out first. */
+    clear: 50,
+    floor: 0.55,
+    /** Speed shed for each meter inside a wheel, per second. `drafting` riding uses 0.6. */
+    gain: 1.2,
+    /** Seconds of closing speed that count against the gap. */
+    anticipate: 0.15,
+    /** Closer than this many meters is nearly overlapping: a bike is about 1.7 m. */
+    room: 2.4,
+    /** Speed dropped under the floor for each meter inside `room`, per second. */
+    open: 0.6,
+    /** The floor only follows a wheel going at least this fast (m/s). */
+    rolling: 1.2,
+  },
   /** Passing needs a rider to be this much faster alone than the wheel ahead. */
   passMargin: 1.012,
   /** Below this speed (m/s), an unpowered Dog is too slow for rivals to follow. */
@@ -595,7 +617,15 @@ function stepOnRoad({
   let used = want
   let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
   if (!wide && !changedFiles && ahead && near.gap < drafting.wheel * 4) {
-    const onWheel = Math.max(0, ahead.speed + (near.gap - drafting.wheel) * 0.6)
+    // Only bigger fields make a line long enough to concertina, so four ride as they always have.
+    const corner =
+      r.racers.length > raceTuning.leastField &&
+      x.meters > raceTuning.cornerWheel.clear &&
+      trap &&
+      trap.brakeMeters - x.meters < raceTuning.cornerWheel.from
+        ? trap.targetKmh / 3.6
+        : undefined
+    const onWheel = wheelSpeed(x.speed, ahead.speed, near.gap, corner)
     if (onWheel < free) {
       free =
         onWheel < x.speed
@@ -623,6 +653,17 @@ function stepOnRoad({
       aside: file!.aside(line),
     }),
   }
+}
+
+/** The speed that holds or regains the wheel ahead. `corner` is the target of the corner being braked for. */
+function wheelSpeed(own: number, ahead: number, gap: number, corner?: number) {
+  const { floor, gain, anticipate, room, open, rolling } = raceTuning.cornerWheel
+  if (corner === undefined) return Math.max(0, ahead + (gap - drafting.wheel) * 0.6)
+  const early = gap - Math.max(0, own - ahead) * anticipate
+  // A wheel that has all but stopped gets no floor: matching it would leave no room, and riders end up inside it.
+  const least =
+    ahead < rolling ? 0 : Math.min(ahead, corner * floor) - Math.max(0, room - gap) * open
+  return Math.max(0, least, ahead + (early - drafting.wheel) * gain)
 }
 
 /** Debit the power the rival actually used, including any savings from sitting in the draft. */
@@ -792,7 +833,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     let settle: number = goal > x.speed ? raceTuning.accelerate : raceTuning.coast
     let used = want
     if (!wide && !changedFiles && near.ahead && near.gap < drafting.wheel * 4) {
-      const onWheel = Math.max(0, near.ahead.speed + (near.gap - drafting.wheel) * 0.6)
+      const onWheel = wheelSpeed(x.speed, near.ahead.speed, near.gap)
       if (onWheel < goal) {
         // Soft-pedaling on the wheel: an NPC only spends what the draft needs.
         if (x.style) used = Math.min(want, effortFor(onWheel / factor, drag))
