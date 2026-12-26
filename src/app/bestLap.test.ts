@@ -142,6 +142,20 @@ describe('a lap traced from a chart', () => {
     ])
   })
 
+  it('keeps a first lap that began well behind the start line', () => {
+    // Seven seconds pass before the line, as from the back of a long grid.
+    const rows = [row(0, 1, -30), row(1, 7, -2), row(2, 8, 5), row(3, 14, 90)]
+    const trace = lapTrace({ rideId: 1, moments: [], rows }, { ...lap, startSeconds: 0, startMeters: 0, seconds: 15 })
+    expect(trace?.points.map(({ t, meters }) => [t, meters])).toEqual([
+      [0, 0],
+      [1, 0],
+      [7, 0],
+      [8, 5],
+      [14, 90],
+      [15, 100],
+    ])
+  })
+
   it('is null when the chart stops short of the lap', () => {
     expect(lapTrace({ rideId: 1, moments: [], rows: rows.slice(0, 4) }, lap)).toBeNull()
     expect(lapTrace({ rideId: 1, moments: [], rows: rows.slice(5) }, lap)).toBeNull()

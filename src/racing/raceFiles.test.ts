@@ -1,18 +1,19 @@
 import { routeById } from '../race/routes'
 
+import { frontGrid } from './frontGrid.testutil'
 import { createRace, createRouteRace, raceOver, settleRace, standings, stepRace } from './raceSim'
 
 test('a ten-rider wide grid starts in five rows, with two distinct positions in each row', () => {
   const { racers } = createRace(1000, 7, {}, 10, 12)
-  expect(racers.map((x) => x.meters + 0)).toEqual([
+  expect(racers.map((x) => x.meters + 0).sort((a, b) => b - a)).toEqual([
     0, 0, -3.4, -3.4, -6.8, -6.8, -10.2, -10.2, -13.6, -13.6,
   ])
-  expect(new Set(racers.slice(0, 2).map((x) => x.lateral)).size).toBe(2)
+  expect(new Set(racers.map((x) => `${x.meters + 0},${x.lateral}`)).size).toBe(10)
   expect(racers[0]!.id).toBe('dog')
 })
 
 test('both grid files get a wheel while the riders beside each other at the front get no Draft', () => {
-  const race = stepRace(createRace(1000, 7, {}, 4, 12), 0.1, 0.85)
+  const race = stepRace(frontGrid(createRace(1000, 7, {}, 4, 12)), 0.1, 0.85)
   expect(race.racers.slice(0, 2).map((x) => x.draft)).toEqual([0, 0])
   expect(race.racers.slice(2).every((x) => x.draft >= 0.3)).toBe(true)
 })
@@ -123,6 +124,8 @@ test('an entirely narrow Route races as it did before two files', () => {
     traps: [],
   }
   let race = createRouteRace(layout, 1, { ftp: 250, riderKg: 75 }, 7)
+  // The grid the recording started from.
+  race = frontGrid(race)
   for (let i = 0; i < 200; i++) race = stepRace(race, 0.1, 1)
   // Recorded from the single-file sim, before this branch met #105, so two files leave a narrow road as it was.
   expect(race.racers.map((x) => [x.id, +x.meters.toFixed(3), +x.speed.toFixed(3)])).toEqual([
@@ -198,8 +201,9 @@ test('the bundled Crit and Sizzle courses use their authored road widths', () =>
   const rider = { ftp: 250, riderKg: 75 }
   const crit = createRouteRace(routeById('route-crit')!, 1, rider, 7)
   const sizzle = createRouteRace(routeById('route-sizzle')!, 1, rider, 7)
-  expect(crit.racers[0]!.meters).toBe(crit.racers[1]!.meters)
-  expect(sizzle.racers[1]!.meters).toBe(-3.4)
+  // Two abreast on the Crit, single file on Sizzle.
+  expect(new Set(crit.racers.map((x) => x.meters)).size).toBe(2)
+  expect(new Set(sizzle.racers.map((x) => x.meters)).size).toBe(4)
 })
 
 test('a loop starts single file if a narrowing is under the back rows before the line', () => {
@@ -325,7 +329,7 @@ test('riders on different laps keep clearance when sharing the same physical fil
 })
 
 test('a rival can pull out from behind a stationary rider and pass in the other file', () => {
-  let race = createRace(3000, 7, {}, 4, 6, 1000)
+  let race = frontGrid(createRace(3000, 7, {}, 4, 6, 1000))
   for (let i = 0; i < 200; i++) race = stepRace(race, 0.1, 0, 0)
   expect(race.racers[0]!.meters).toBe(0)
   expect(race.racers.slice(1).every((x) => x.meters > 100)).toBe(true)

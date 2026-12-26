@@ -191,7 +191,8 @@ export function lapTrace(chart: RideChart, lap: BestLap): LapTrace | null {
       : [
           {
             t: row.rideSeconds - lap.startSeconds,
-            meters: row.courseMeters - lap.startMeters,
+            // A grid slot is behind the start line, so the first lap begins below 0.
+            meters: Math.max(0, row.courseMeters - lap.startMeters),
             watts: row.watts,
             heartRateBpm: row.heartRateBpm,
             elevationMeters: row.elevationMeters ?? null,
