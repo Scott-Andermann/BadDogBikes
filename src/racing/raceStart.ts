@@ -66,7 +66,7 @@ export function warmupFor(race: RaceState): RaceState {
     ...race,
     raceMeters: road && !road.layout.loop ? road.layout.lengthMeters : Infinity,
     widthMeters: undefined,
-    racers: [{ ...dogOf(race), lateral: undefined }],
+    racers: [{ ...dogOf(race), meters: 0, lateral: undefined }],
     road: road && { ...road, layout: { ...road.layout, traps: [] } },
   }
 }
