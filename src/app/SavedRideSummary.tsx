@@ -3,19 +3,19 @@ import { space } from '../design/theme'
 import { clock } from '../racing/raceDisplay'
 import { RampSummaryScreen } from './RampSummaryScreen'
 import { RaceSummaryScreen } from './RaceSummaryScreen'
-import type { RideEntry } from './rideHistory'
+import type { RideEntry, SavedRide } from './rideHistory'
 import { describeRide, formatMinutes } from './rideHistoryRow'
 import { RouteSummaryScreen } from './RouteSummaryScreen'
 import { SummaryScreen } from './SummaryScreen'
 import { H, P, Panel } from './ui'
 
-export function SavedRideSummary({ entry }: { entry: RideEntry }) {
+export function SavedRideSummary({ entry, saved }: { entry: RideEntry; saved: SavedRide | null }) {
   if (entry.summary) {
     switch (entry.kind) {
-      case 'training': return <SummaryScreen {...entry.summary} />
-      case 'race': return <RaceSummaryScreen {...entry.summary} />
-      case 'route': return <RouteSummaryScreen {...entry.summary} />
-      case 'ramp': return <RampSummaryScreen {...entry.summary} />
+      case 'training': return <SummaryScreen {...entry.summary} saved={saved} />
+      case 'race': return <RaceSummaryScreen {...entry.summary} saved={saved} />
+      case 'route': return <RouteSummaryScreen {...entry.summary} saved={saved} />
+      case 'ramp': return <RampSummaryScreen {...entry.summary} saved={saved} />
     }
   }
 

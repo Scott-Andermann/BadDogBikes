@@ -1,5 +1,5 @@
 // What a backup file may hold. Each parser builds new values from the fields the app knows, so a file can never bring in anything else.
-import { peakSeconds, type Peaks, type RideNumbers } from '../core/ride-metrics'
+import { peakSeconds, type PeakSeconds, type Peaks, type RideNumbers } from '../core/ride-metrics'
 import { ftpLimits } from '../game/rampTest'
 import { item, type Slot } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
@@ -8,6 +8,7 @@ import { array, boolean, check, day, integer, Invalid, literal, nullable, number
 import type { Grade } from '../design/theme'
 import type { BestLap } from './bestLap'
 import type { ClimbTime } from './climbs'
+import type { Milestone, MilestoneKind } from './milestones'
 import type { ChallengeResult } from '../game/ledger'
 import { riderKgRange, type Earnings, type Offer, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport, type RouteResult } from './profile'
 import type { RideEntry } from './rideHistory'
@@ -126,6 +127,7 @@ const earningsShape = {
   chainBonusEligible: boolean,
   qualifying: boolean,
   newOffers: array(offer, 100),
+  chainGoalMet: optional(boolean),
 }
 const earnings: Parse<Earnings> = object(earningsShape)
 
@@ -243,6 +245,20 @@ const bestLap: Parse<BestLap> = object({ seconds, startSeconds: seconds, startMe
 
 const climb: Parse<ClimbTime> = object({ startMeters: meters, endMeters: meters, seconds, averageWatts: nullable(watts) })
 
+/** A course's name, shown as text: short, on one line. */
+const plainName = check(text(100, 1), (value) => !/\p{Cc}/u.test(value), 'no control characters')
+const figure = number(0, 1_000_000_000)
+const peakDuration = check(figure, (value) => (peakSeconds as readonly number[]).includes(value), 'a power best duration') as Parse<PeakSeconds>
+const milestone: Parse<Milestone> = object({
+  kind: oneOf<MilestoneKind>('bestLap', 'routeBest', 'powerAllTime', 'bossDepth', 'courseWin', 'power90Days', 'longestRide', 'rideCount', 'distance', 'chainGoal'),
+  value: figure,
+  seconds: optional(peakDuration),
+  name: optional(plainName),
+  previous: optional(figure),
+  // The last date a calendar can hold.
+  previousAtMs: optional(integer(1, 8_640_000_000_000_000)),
+})
+
 const entryCommon = {
   version: literal(1),
   id: integer(1, Number.MAX_SAFE_INTEGER),
@@ -262,6 +278,7 @@ const entryCommon = {
   bestLap: optional(bestLap),
   climbs: optional(array(climb, 1000)),
   hasHeartRate: optional(boolean),
+  milestones: optional(array(milestone, 20)),
 }
 
 const entryKinds = {

@@ -12,6 +12,7 @@ import { climbTimes, type ClimbTime } from './climbs'
 import type { Earnings, Profile, RaceResult, RampRide, RideReport, RideResult, RouteReport } from './profile'
 import { fitFilePattern } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
+import { milestonesOf, type Milestone } from './milestones'
 import { raceCourse, raceCourses } from './raceCourse'
 import { buildChart, chartFileName, chartFilePattern, encodeChart, type RideChart } from './rideChart'
 import type { RideType } from './ridePlan'
@@ -48,6 +49,8 @@ type Common = {
   bestLap?: BestLap
   climbs?: ClimbTime[]
   hasHeartRate?: boolean
+  /** As they stood when the Ride was saved, never worked out again. */
+  milestones?: Milestone[]
 }
 
 export type RideEntry = Common & (
@@ -62,7 +65,8 @@ const average = (recording?: RideRecording): number | null =>
     ? Math.round(recording.samples.filter((sample) => !sample.distanceOnly).reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.filter((sample) => !sample.distanceOnly).length)
     : null
 
-export type SavedRide = { entry: RideEntry; chart: RideChart | null; past: RideEntry[] }
+/** `past` is null when the Rides before this one could not be read. */
+export type SavedRide = { entry: RideEntry; chart: RideChart | null; past: RideEntry[] | null }
 export type RiderNow = Pick<Profile, 'ftp' | 'riderKg'>
 
 /** The most a Backup accepts: a sensor gone wrong over a long Ride could pass it. */
@@ -229,6 +233,16 @@ export async function loadRides(): Promise<RideEntry[]> {
     .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
 }
 
+/** A mistake here must not cost the rider the Ride. */
+function withMilestones(entry: RideEntry, past: readonly RideEntry[]): RideEntry {
+  try {
+    const milestones = milestonesOf(entry, past)
+    return milestones.length ? { ...entry, milestones } : entry
+  } catch {
+    return entry
+  }
+}
+
 /** Waits for `pending`, loads the past Rides, then saves this one, and says so if it could not be kept. Never rejects. */
 export async function keepRide(
   entry: RideEntry,
@@ -236,8 +250,9 @@ export async function keepRide(
   { pending, ghostBefore, tell = tellRider }: { pending: Promise<void>; ghostBefore?: GhostLap | null; tell?: (title: string, message: string) => void },
 ): Promise<SavedRide> {
   await pending.catch(() => {})
-  const past = await loadRides().then((rides) => rides.filter((ride) => ride.finishedAtMs < entry.finishedAtMs), () => [])
-  const { saved, ...ride } = await store(entry, recording, deviceFiles, ghostBefore)
+  const past = await loadRides().then((rides) => rides.filter((ride) => ride.finishedAtMs < entry.finishedAtMs), () => null)
+  // Without the past Rides, everything would look like a first.
+  const { saved, ...ride } = await store(past ? withMilestones(entry, past) : entry, recording, deviceFiles, ghostBefore)
   if (!saved) tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
   return { ...ride, past }
 }

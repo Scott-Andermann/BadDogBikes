@@ -1,20 +1,22 @@
 // What a finished Ride or Race earned, shared by both summaries.
-import { Text, View } from 'react-native'
-import { color } from '../design/theme'
+import { useState, type ReactNode } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import { icons } from '../design/art'
+import { color, space, touch } from '../design/theme'
 import { rankForRep, rankName, repForRank } from '../progression/club'
 import { tuning } from '../progression/tuning'
 import type { Earnings } from './profile'
-import { Bar, Button, H, P, Panel } from './ui'
+import { Bar, Button, H, IconRow, P, Panel } from './ui'
 
-/** Shows only when the Rep crossed a Club Rank. */
-export function RankUp({ report, onKennel }: { report: Earnings; onKennel?: () => void }) {
+/** Shows only when the Rep crossed a Club Rank. `fresh` points to the Garage from a summary with no button to it. */
+export function RankUp({ report, onKennel, fresh = onKennel !== undefined }: { report: Earnings; onKennel?: () => void; fresh?: boolean }) {
   const rank = rankForRep(report.repAfter)
   const offers = report.newOffers.filter((o) => !o.bonus).length
   if (rank <= rankForRep(report.repBefore)) return null
   return (
     <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
       <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: ${onKennel ? 'pick your new gear in the Garage.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
+      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: ${fresh ? 'pick your new gear in the Garage.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
       {onKennel && offers > 0 && <Button label="Choose now" onPress={onKennel} />}
     </Panel>
   )
@@ -25,6 +27,30 @@ const row = (label: string, value: number, note?: string) => (
     <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>  {note}</Text> : null}</P>
     <P style={{ fontWeight: '700' }}>+{value.toLocaleString()}</P>
   </View>
+)
+
+/** Rep, Rank and Chain in one row. `children` is the full breakdown it opens. */
+export function RepRow({ report, children }: { report: Earnings; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Panel style={{ paddingVertical: space.xs }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityHint="Shows what earned it" onPress={() => setOpen(!open)}
+          style={({ pressed }) => ({ minHeight: touch.minimum, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: space.md, opacity: pressed ? 0.7 : 1 })}>
+          <H size="sub">+{report.rep.total.toLocaleString()} Rep</H>
+          <P dim>Rank {rankForRep(report.repAfter)} · Chain {report.chainAfter} {open ? '⌃' : '›'}</P>
+        </Pressable>
+      </Panel>
+      {open && children}
+    </>
+  )
+}
+
+export const ChainPanel = ({ report }: { report: Earnings }) => (
+  <Panel style={{ flex: 1 }}>
+    <P dim>Chain</P>
+    <IconRow source={icons.chain} size={28}><H>{report.chainAfter}</H></IconRow>
+  </Panel>
 )
 
 export function RepPanel({ report, depth }: { report: Earnings; depth?: number }) {

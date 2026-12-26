@@ -164,7 +164,7 @@ describe('saveRide and loadRides', () => {
 })
 
 it('keeps player splits in saved races and ranks the fastest lap independently of total time', async () => {
-  const race = { track: 'furnace', laps: 2, lapMeters: 1000, finished: true, place: 2, seconds: 90, warmupSeconds: 0, cardsPlayed: 0, standings: [] } satisfies RaceResult
+  const race = { track: 'furnace', laps: 2, lapMeters: 1000, finished: true, place: 2, seconds: 90, warmupSeconds: 0, trainerActiveSeconds: 90, cardsPlayed: 0, standings: [] } satisfies RaceResult
   const fastestRace = raceEntry({ ...race, lapTimes: [44, 46] }, earnings(40), 1700000010000)
   const fastestLap = raceEntry({ ...race, laps: 3, seconds: 145, lapTimes: [57, 39, 49] }, earnings(40), 1700000020000)
   const unfinished = raceEntry({ ...race, finished: false, lapTimes: [20] }, earnings(40), 1700000030000)
@@ -204,12 +204,13 @@ describe('keepRide', () => {
     await saveRide(buildRoute(route, later.finishedAtMs + 60_000), undefined, null)
     const first = keepRide(entry, undefined, { pending })
     const second = keepRide(later, undefined, { pending: first.then(() => {}) })
-    expect((await second).past.map((ride) => ride.id)).toEqual([entry.id])
+    expect((await second).past?.map((ride) => ride.id)).toEqual([entry.id])
   })
 
   it('saves the Ride when past Rides cannot be loaded', async () => {
     jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error('broken'))
-    expect((await keepRide(entry, undefined, { pending })).past).toEqual([])
+    // Not an empty list, which would make this look like the first Ride.
+    expect((await keepRide(entry, undefined, { pending })).past).toBeNull()
     expect(await loadRides()).toHaveLength(1)
   })
 })
