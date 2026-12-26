@@ -37,7 +37,7 @@ let root: Root
 let props: Props
 
 function Screen({ settings, paused, listening }: Props) {
-  hear = useTrapSounds(settings, paused, listening)
+  hear = useTrapSounds(settings, paused, listening).hear
   return null
 }
 const show = (change: Partial<Props>) => act(async () => { props = { ...props, ...change }; root.render(<Screen {...props} />) })

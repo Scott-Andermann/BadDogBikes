@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Image, Platform, Pressable, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import type { PairedTrainer } from '../ble/sensors'
@@ -19,7 +19,7 @@ import type { GhostLap } from '../route/ghost'
 import { currentLap, rideMeters, routeSlope, startMeters, startRoute, type RouteState } from '../route/routeSim'
 import { createRouteTrainer } from '../route/routeTrainer'
 import { routeElevation } from '../route/slope'
-import { nearTrap, type TrapResult } from '../route/speedTraps'
+import { nearingCorner, nearTrap, type TrapResult } from '../route/speedTraps'
 import { CourseMinimap } from './CourseMinimap'
 import { openGhost } from './ghostStore'
 import { createNotices, lapBannerText, visibleLapTime } from './lapTimeBanner'
@@ -34,6 +34,9 @@ import { trapCard } from './trapCard'
 import { TrapCardView, useCardCoversCorners } from './TrapCardView'
 import { SpeakerButton } from './TrapSoundControls'
 import { useRideRecords } from './useRideRecords'
+import { AchievementPopup } from './AchievementPopup'
+import { AchievementPopupsContext } from './achievementPopups'
+import { liveAchievements } from './achievements'
 import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button, H } from './ui'
 
@@ -64,6 +67,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
   const [, render] = useState(0)
   const lapTimes = useRef<number[]>([])
   const [notices] = useState(createNotices)
+  const { popups } = useContext(AchievementPopupsContext)
   const [peakBests] = useState<Peaks>({})
   const [liveWatts] = useState(() => createLiveWatts(peakBests))
   const records = useRideRecords(pendingRideSaves, layout.id as RaceTrackId)
@@ -93,7 +97,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
   const [reading, setReading] = useState<number | null>(null)
   /** A long name, many laps and a heart rate take two lines on a phone, which moves the map down. */
   const [chipHeight, setChipHeight] = useState(22)
-  const hearTraps = useTrapSounds(profile, paused.current)
+  const { hear: hearTraps, chime } = useTrapSounds(profile, paused.current)
   const connected = !trainer || trainer.link.getConnectionState() === 'connected'
 
   const pause = () => {
@@ -153,7 +157,10 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
       hearTraps(next)
       recorder.current?.setDistance(next.meters - startMeters(next))
       recorder.current?.setContext({ rideSeconds: next.seconds, courseMeters: next.meters, speedKmh: next.speed * 3.6, elevationMeters: routeElevation(layout, next.meters) })
-      if (next.traps.results.length > previous.traps.results.length) recorder.current?.mark('trap')
+      if (next.traps.results.length > previous.traps.results.length) {
+        recorder.current?.mark('trap')
+        popups.offer(liveAchievements(next.traps.results, layout.id, profile.achievements))
+      }
       if (next.traps.spill && !previous.traps.spill) recorder.current?.mark('spill')
     }
     const stopStep = clock.every(demoTick * 1000, step)
@@ -225,7 +232,10 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
   const metersLeft = runUp ? layout.lengthMeters - s.meters : rideMeters(s) - s.meters
   const slowed = fast && nearTrap(s)
   const heartRate = trainer?.link.getHeartRate()
-  const notice = notices.view(performance.now(), card !== null || paused.current)
+  // A crash is news at once; only the next corner comes first.
+  const cornering = nearingCorner(s)
+  const popup = popups.view(performance.now(), cornering || paused.current)
+  const notice = notices.view(performance.now(), popup !== null || card !== null || paused.current)
   const watts = trainer ? reading : s.power
   const cells: Cell[] = [
     { label: 'km/h', value: `${Math.round(kmh)}`, tint: color.text },
@@ -276,6 +286,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
         </Sheet>
       ) : <View style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: space.sm, gap: space.sm }}>
         {silent && <Banner tint={color.warning}>No data from your trainer.</Banner>}
+        <AchievementPopup id={popup} chime={chime} still={reduceMotion} />
         {notice.shown && <Notice notice={notice.shown} />}
         {!trainer && <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Pad label="PEDAL" hint="ride 75% FTP · Space" on={held.current.pedal} tint={color.connected} onHold={(on) => hold('pedal', on)} />

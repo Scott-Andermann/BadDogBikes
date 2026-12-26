@@ -1,8 +1,8 @@
 // How the rider is getting on over many Rides, for the Records Hall. Trainer Rides only.
 import { peakSeconds, type PeakSeconds } from '../core/ride-metrics'
+import { dayOf } from '../progression/chain'
 import { distanceMarks, mostIn, nextMark, onTrainer, rideCountMarks, withinNinetyDays } from './milestones'
 import type { RideEntry } from './rideHistory'
-import { dayOf } from './storage'
 
 /** Built from calendar days, not spans of 24 h, so a clock change can't move a week's start. */
 const mondayOf = (date: Date, weeksBack = 0) =>

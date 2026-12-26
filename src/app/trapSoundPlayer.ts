@@ -1,13 +1,16 @@
-// Plays the Speed Trap sounds. Needs a build with expo-audio; without it everything else works and nothing is heard.
+// Plays the Speed Trap sounds and the Achievement chime. Needs a build with expo-audio; without it everything else works and nothing is heard.
 import type * as ExpoAudio from 'expo-audio'
 import type { AudioPlayer } from 'expo-audio'
 import type { TrapCue } from '../route/trapCues'
 
-const files: Record<TrapCue, number> = {
+export type RideSound = TrapCue | 'achievement'
+
+const files: Record<RideSound, number> = {
   upcoming: require('../../assets/runtime/trap-sounds/upcoming.wav'),
   upcomingEasy: require('../../assets/runtime/trap-sounds/upcoming-easy.wav'),
   cleared: require('../../assets/runtime/trap-sounds/cleared.wav'),
   failed: require('../../assets/runtime/trap-sounds/failed.wav'),
+  achievement: require('../../assets/runtime/trap-sounds/achievement.wav'),
 }
 
 function audio(): typeof ExpoAudio | null {
@@ -21,7 +24,7 @@ function audio(): typeof ExpoAudio | null {
 /** `sharesMicrophone` keeps the phone's audio session open between sounds, because closing it would stop voice commands. */
 export function createTrapSoundPlayer(sharesMicrophone = false) {
   const module = audio()
-  const players = new Map<TrapCue, AudioPlayer>()
+  const players = new Map<RideSound, AudioPlayer>()
   let stops = 0
   // Mixes with the rider's music and follows Silent Mode.
   const ready = module?.setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {})
@@ -34,7 +37,7 @@ export function createTrapSoundPlayer(sharesMicrophone = false) {
   }
 
   return {
-    async play(cue: TrapCue, volume: number) {
+    async play(cue: RideSound, volume: number) {
       if (!module) return
       const before = stops
       await ready

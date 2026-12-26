@@ -6,6 +6,7 @@ import { tuning } from '../progression/tuning'
 import { difficultyTuning } from '../racing/difficulty'
 import { array, boolean, check, day, integer, Invalid, literal, nullable, number, object, oneOf, optional, orElse, pattern, record, text, type Parse } from './backupParse'
 import type { Grade } from '../design/theme'
+import { isAchievementId, type AchievementId, type Achievements, type Tally } from './achievements'
 import type { BestLap } from './bestLap'
 import type { ClimbTime } from './climbs'
 import type { Milestone, MilestoneKind } from './milestones'
@@ -54,6 +55,29 @@ const chain = object({
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 
+/** An Achievement this version doesn't know is left out: a newer version may have made the file. */
+const knownIds: Parse<AchievementId[]> = (value, path) => [...new Set(array(text(100, 1), 1000)(value, path))].filter(isAchievementId)
+
+const total = number(0, 1_000_000_000_000)
+const courseIds = check(array(text(100, 1), 1000), unique, 'no repeats')
+const regionList = check(array(oneOf(...regions), regions.length), unique, 'no repeats')
+const tally: Parse<Tally> = object({
+  rides: count, seconds: total, meters: total, climbMeters: total, raceWins: count, raceSeconds: count, raceLasts: count, spills: count,
+  coursesWon: courseIds, routesFinished: courseIds, regions: regionList, bosses: regionList,
+  week: nullable(object({ lastDay: day, days: integer(1, 7) })),
+  today: nullable(object({ day, rides: count })),
+})
+const achievements: Parse<Achievements> = (value, path) => {
+  const { unlocked, ...rest } = object({
+    // The last date a calendar can hold.
+    unlocked: array(object({ id: text(100, 1), atMs: integer(0, 8_640_000_000_000_000) }), 1000),
+    tally,
+    fromPast: count,
+  })(value, path)
+  const seen = new Set<string>()
+  return { ...rest, unlocked: unlocked.flatMap(({ id, atMs }) => (isAchievementId(id) && !seen.has(id) && seen.add(id) ? [{ id, atMs }] : [])) }
+}
+
 const profileFields: Parse<Profile> = object({
   version: literal(1),
   rep: number(0, 1_000_000_000),
@@ -87,6 +111,8 @@ const profileFields: Parse<Profile> = object({
   brakeOnEase: orElse(boolean, false),
   lapTimeDisplay: oneOf('all', 'personalBest', 'off'),
   routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 5000, 200),
+  // Backups from before Achievements lack them; they are then counted from its Rides.
+  achievements: orElse(nullable(achievements), null),
 })
 
 /** Picking an item clears the one Offer it is in, so an item owned already or offered twice would leave the Garage stuck. */
@@ -115,7 +141,7 @@ const trainerMetrics = {
 }
 
 const repBreakdown = object({
-  challengeRep: amount, upgradeRep: amount, ridingRep: amount, bossRep: amount, chainRep: amount, routeRep: orElse(amount, 0), raceRep: orElse(amount, 0), total: amount,
+  challengeRep: amount, upgradeRep: amount, ridingRep: amount, bossRep: amount, chainRep: amount, routeRep: orElse(amount, 0), raceRep: orElse(amount, 0), achievementRep: optional(amount), total: amount,
 })
 
 const earningsShape = {
@@ -128,6 +154,7 @@ const earningsShape = {
   qualifying: boolean,
   newOffers: array(offer, 100),
   chainGoalMet: optional(boolean),
+  achievements: optional(knownIds),
 }
 const earnings: Parse<Earnings> = object(earningsShape)
 
@@ -164,6 +191,16 @@ const trainingResult: Parse<Omit<RideResult, 'recording'>> = object({
   ...trainerMetrics,
 })
 
+const trapResult: Parse<TrapResult> = object({
+  index: integer(0, 100_000),
+  cleared: boolean,
+  lucky: optional(check(boolean, (lucky) => lucky, 'true') as Parse<true>),
+  spill: optional(nullable(oneOf('fishtail', 'spinout', 'wipeout', 'flat', 'chain'))),
+  penaltySeconds: optional(seconds),
+  speedKmh: number(0, 1000),
+  at: orElse(seconds, 0),
+})
+
 const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
   track: text(100, 1) as Parse<RaceResult['track']>,
   laps: raceLapCount,
@@ -183,6 +220,7 @@ const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
     (rows) => rows.filter((row) => row.you).length === 1,
     'the rider exactly once',
   ),
+  traps: optional(array(trapResult, 100_000)),
   ...trainerMetrics,
 })
 
@@ -197,16 +235,6 @@ const routeResult: Parse<RouteResult> = object({
   timeTrial: optional(object({ finished: boolean, bestLapSeconds: nullable(seconds), attempts: count })),
   runUpSeconds: optional(seconds),
   ...trainerMetrics,
-})
-
-const trapResult: Parse<TrapResult> = object({
-  index: integer(0, 100_000),
-  cleared: boolean,
-  lucky: optional(check(boolean, (lucky) => lucky, 'true') as Parse<true>),
-  spill: optional(nullable(oneOf('fishtail', 'spinout', 'wipeout', 'flat', 'chain'))),
-  penaltySeconds: optional(seconds),
-  speedKmh: number(0, 1000),
-  at: orElse(seconds, 0),
 })
 
 /** On a loop a zone may begin before the line, so these can be negative. */

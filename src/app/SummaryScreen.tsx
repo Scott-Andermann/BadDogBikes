@@ -9,6 +9,7 @@ import { exportRideFit } from './exportRideFit'
 import type { RideReport, RideResult } from './profile'
 import { ChainPanel, RankUp, RepPanel, RepRow, TestDuePanel } from './repPanels'
 import { ChallengeTable } from './detail/Breakdowns'
+import { NewAchievements } from './AchievementPanels'
 import { RideDetail, Rewards, SummaryPage } from './RideDetail'
 import { challengeRows } from './rideDetailData'
 import type { SavedRide } from './rideHistory'
@@ -52,6 +53,7 @@ export function SummaryScreen({ ride, report, saved, testDue, onRampTest, onKenn
       <P dim>{ride.minutesRidden} min ridden · {passes}/{ride.records.length} Passes{ride.forfeited ? ' · earned Rewards kept, no Depth' : ''}</P>
 
       <Rewards saved={saved}>
+        <NewAchievements ids={report.achievements} />
         <RankUp report={report} onKennel={onKennel} />
 
         {report.newOffers.some((o) => o.bonus) && (

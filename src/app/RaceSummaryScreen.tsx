@@ -8,6 +8,7 @@ import type { RaceResult, Earnings } from './profile'
 import { raceCourse } from './raceCourse'
 import { ChainPanel, RankUp, RepPanel, RepRow } from './repPanels'
 import { LapTable } from './detail/Breakdowns'
+import { NewAchievements } from './AchievementPanels'
 import { RideDetail, Rewards, SummaryPage } from './RideDetail'
 import { lapRows, noChart } from './rideDetailData'
 import type { SavedRide } from './rideHistory'
@@ -39,7 +40,7 @@ export function RaceSummaryScreen({ race, report, saved, onKennel, onHome, onAga
     )}>
       <H size="title">{!race.finished ? 'Race left early' : race.place === 1 ? 'You won!' : `You finished ${ordinal(race.place)}`}</H>
       <P dim>{courseName} · {race.laps} lap{race.laps === 1 ? '' : 's'} · {race.difficulty !== undefined && `Difficulty ${race.difficulty} · `}{clock(race.seconds)}{race.warmupSeconds > 0 ? ` · ${clock(race.warmupSeconds)} warm-up` : ''}{race.cardsEnabled !== false ? ` · ${race.cardsPlayed} card${race.cardsPlayed === 1 ? '' : 's'} played` : ''}{race.finished ? '' : ' · riding Rep kept'}</P>
-      <Rewards saved={saved}><RankUp report={report} onKennel={onKennel} /></Rewards>
+      <Rewards saved={saved}><NewAchievements ids={report.achievements} /><RankUp report={report} onKennel={onKennel} /></Rewards>
       {race.finished && (
         <Panel>
           <H size="sub">Result</H>

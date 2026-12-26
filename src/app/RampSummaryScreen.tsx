@@ -6,6 +6,7 @@ import { rankForRep, rankName } from '../progression/club'
 import { tuning } from '../progression/tuning'
 import type { Earnings, RampRide } from './profile'
 import { RankUp, RepRow } from './repPanels'
+import { NewAchievements } from './AchievementPanels'
 import { RideDetail, Rewards, SummaryPage } from './RideDetail'
 import type { SavedRide } from './rideHistory'
 import { Button, H, IconRow, P, Panel } from './ui'
@@ -37,7 +38,7 @@ export function RampSummaryScreen({ ride, earnings, saved, currentFtp, onAccept,
     )}>
       <H size="title">{ride.demo ? 'Ramp Test demo' : ftp === null ? 'Ramp Test stopped' : 'Ramp Test done'}</H>
 
-      <Rewards saved={saved}><RankUp report={earnings} fresh={onKeep !== undefined} /></Rewards>
+      <Rewards saved={saved}><NewAchievements ids={earnings.achievements} /><RankUp report={earnings} fresh={onKeep !== undefined} /></Rewards>
 
       <Panel>
         {ftp === null ? (
@@ -72,7 +73,7 @@ export function RampSummaryScreen({ ride, earnings, saved, currentFtp, onAccept,
       <RepRow report={earnings}>
         <Panel>
           <H size="sub">+{earnings.rep.total.toLocaleString()} Rep</H>
-          <P dim>{ride.minutesRidden} min ridden{earnings.rep.chainRep > 0 ? ` · +${earnings.rep.chainRep} for the Chain` : ''}</P>
+          <P dim>{ride.minutesRidden} min ridden{earnings.rep.chainRep > 0 ? ` · +${earnings.rep.chainRep} for the Chain` : ''}{earnings.rep.achievementRep ? ` · +${earnings.rep.achievementRep.toLocaleString()} for Achievements` : ''}</P>
           <IconRow source={icons.chain}><P>Chain {earnings.chainAfter}</P></IconRow>
           {rank > rankForRep(earnings.repBefore) && (
             <P>Rank {rank} · {rankName(rank)}{offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Garage.` : ''}</P>

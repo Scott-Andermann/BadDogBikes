@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import type { RideNumbers } from '../core/ride-metrics'
 import { color, space } from '../design/theme'
+import { SummaryPopups } from './AchievementPopup'
 import { BestLapPanel } from './detail/BestLapPanel'
 import { ClimbTable } from './detail/Breakdowns'
 import { ElevationSpeedPanel, GapPanel } from './detail/CoursePanels'
@@ -26,12 +27,13 @@ export function WhenSaved({ saved, children }: { saved: Promise<SavedRide>; chil
   return children(ride)
 }
 
-/** The buttons stay below the page, so panels that arrive late never push them from under a finger. */
+/** Only a Ride that just ended has `actions`, and pop-ups. The buttons stay below the page, so panels that arrive late never push them from under a finger. */
 export function SummaryPage({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   const width = { width: '100%', maxWidth: 760, alignSelf: 'center' } as const
   return (
     <View style={{ flex: 1 }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ ...width, padding: space.lg, gap: space.lg, paddingBottom: 40 }}>{children}</ScrollView>
+      {actions && <View><SummaryPopups /></View>}
       {actions && (
         <View style={{ borderTopWidth: 1, borderTopColor: color.raised }}>
           <View style={{ ...width, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm }}>{actions}</View>

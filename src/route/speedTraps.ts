@@ -393,3 +393,7 @@ export function nearTrap(s: TrapRider): boolean {
     s.meters < next.exitMeters
   )
 }
+
+/** On the way into a corner, from its warning on. Not while sliding or fixing the bike from the last one. */
+export const nearingCorner = (s: TrapRider): boolean =>
+  !s.traps.spill && (warning(s) !== null || s.traps.brakingSince !== null)

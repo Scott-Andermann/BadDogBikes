@@ -12,6 +12,7 @@ import { ExportFitButton, recordedHeartRate } from './ExportFitButton'
 import { bestLine, formatKm, formatLaps, formatTime, trapLine } from './routeFormat'
 import { LapTable } from './detail/Breakdowns'
 import { ChainPanel, RankUp, RepRow } from './repPanels'
+import { NewAchievements } from './AchievementPanels'
 import { RideDetail, Rewards, SummaryPage } from './RideDetail'
 import { lapRows, noChart } from './rideDetailData'
 import type { SavedRide } from './rideHistory'
@@ -53,7 +54,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
       <P dim>{layout.name}{result.laps > 1 ? ` · ${formatLaps(result.laps)}` : ''} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{trial ? ` · ${trial.attempts} attempt${trial.attempts === 1 ? '' : 's'}` : ''}{finished ? '' : trial ? ' · Rep for the riding kept' : ' · no finish time, Rep for the riding kept'}</P>
       {finished && !trial && <P style={{ color: report.isBest ? color.warning : color.text, fontWeight: '700' }}>{formatTime(result.finishSeconds ?? 0)}{best ? ` · ${best}` : ''}</P>}
 
-      <Rewards saved={saved}><RankUp report={report} onKennel={onKennel} /></Rewards>
+      <Rewards saved={saved}><NewAchievements ids={report.achievements} /><RankUp report={report} onKennel={onKennel} /></Rewards>
 
       <RideDetail
         saved={saved}
@@ -99,6 +100,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
           {row('Riding', report.rep.ridingRep, `${tuning.repPerMinute}/min`)}
           {finished && row('Route', report.rep.routeRep, `${tuning.routeRepPerKm}/km + ${tuning.routeRepPerClimbMeter}/m climbed${report.isBest && report.previousBest !== null ? ` + ${tuning.routeBestRep} new best` : ''}`)}
           {row('Chain', report.rep.chainRep, report.chainBonusEligible ? `ride ${report.chainAfter}` : report.qualifying ? 'already rode today' : `needs ${tuning.chainQualifyingMinutes}+ min`)}
+          {!!report.rep.achievementRep && row('Achievements', report.rep.achievementRep)}
           <View style={{ height: 1, backgroundColor: color.raised }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <H size="sub">Total</H>

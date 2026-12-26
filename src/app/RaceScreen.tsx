@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { AppState, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
 import type { Peaks } from '../core/ride-metrics'
@@ -23,7 +23,7 @@ import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeElevation, routeSlope } from '../route/slope'
-import { trapSigns, wallUp } from '../route/speedTraps'
+import { nearingCorner, trapSigns, wallUp } from '../route/speedTraps'
 import type { PairedTrainer, Sensors } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
 import { createNotices, lapBannerText, visibleLapTime } from './lapTimeBanner'
@@ -41,6 +41,9 @@ import { trapCard } from './trapCard'
 import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
 import { SpeakerButton } from './TrapSoundControls'
 import { useRideRecords } from './useRideRecords'
+import { AchievementPopup } from './AchievementPopup'
+import { AchievementPopupsContext } from './achievementPopups'
+import { liveAchievements } from './achievements'
 import { useTrapSounds } from './useTrapSounds'
 import { Bar, Button } from './ui'
 
@@ -73,6 +76,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   const gaps = useRef(createRaceGaps()).current
   const [lapTimer] = useState(() => createLapTimer(course.lapMeters, choice.laps))
   const [notices] = useState(createNotices)
+  const { popups } = useContext(AchievementPopupsContext)
   const [peakBests] = useState<Peaks>({})
   const [liveWatts] = useState(() => createLiveWatts(peakBests))
   const records = useRideRecords(pendingRideSaves, choice.track)
@@ -108,7 +112,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   /** The pause menu is asking whether to quit. */
   const confirmingQuit = useRef(false)
   const [meter] = useState(() => (raceLab ? createRaceMeter() : null))
-  const hearTraps = useTrapSounds(profile, paused.current, profile.voiceCards && choice.cardsEnabled)
+  const { hear: hearTraps, chime } = useTrapSounds(profile, paused.current, profile.voiceCards && choice.cardsEnabled)
   const [, render] = useState(0)
   const host = useRaceHost()
   // A real trainer only ever rides in real time.
@@ -267,6 +271,8 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
       if (!raceOver(r)) meter?.sim(performance.now() - stepping)
       const onRoad = raceOver(r) ? null : trapRider(raceRef.current, dogOf(raceRef.current))
       if (onRoad) hearTraps(onRoad)
+      const corners = dogOf(raceRef.current).traps.results
+      if (corners.length > dogOf(r).traps.results.length) popups.offer(liveAchievements(corners, choice.track, profile.achievements))
       virtualDistance.current += Math.max(0, dogOf(raceRef.current).meters - dogOf(r).meters)
       recorder.current?.setDistance(virtualDistance.current)
       const previousLaps = lapTimer.times.length
@@ -348,7 +354,10 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   const shownCard = onRoad && racing && !paused.current ? trapCard(onRoad, profile.brakePrompts) : null
   const covered = shownCard !== null && cardCovers
   if (profile.lapTimeDisplay === 'off') notices.drop('lap')
-  const notice = notices.view(performance.now(), shownCard !== null || paused.current || !(racing || start.phase === 'warmup'))
+  // A crash is news at once; only the next corner comes first.
+  const cornering = onRoad !== null && nearingCorner(onRoad)
+  const popup = popups.view(performance.now(), cornering || paused.current || !racing)
+  const notice = notices.view(performance.now(), popup !== null || shownCard !== null || paused.current || !(racing || start.phase === 'warmup'))
   const watts = legs.current?.reading() ?? null
   const heartRate = trainer?.link.getHeartRate()
   const cells: Cell[] = warmingUp ? [
@@ -405,6 +414,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
           {/* The measuring mode holds the finish screen for minutes. */}
           {over && raceLab && <Button label="Continue to summary" onPress={finish} />}
           {start.phase === 'warmup' && <Button kind="secondary" label="Skip to the start" onPress={skipWarmup} style={{ backgroundColor: glass }} />}
+          <AchievementPopup id={popup} chime={chime} still={reduceMotion} />
           {notice.shown && <Notice notice={notice.shown} />}
           <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
             {over ? <Banner tint={place === 1 ? color.connected : color.warning}>{place === 1 ? 'You win the Race!' : `You finish ${ordinal(place)}`}</Banner>
