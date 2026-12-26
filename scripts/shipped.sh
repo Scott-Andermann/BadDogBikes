@@ -9,8 +9,9 @@ runtime_version() {
 # record_shipped <build-N|update-TIME> <runtime version> <commit> [note]
 # The app has already shipped by now, so a tag that cannot be saved is a warning, not a failure.
 record_shipped() {
-  local tag="testflight/$1"
-  if ! { git tag -a "$tag" -m "runtime=$2${4:+$'\n'$4}" "$3" &&
+  local tag="testflight/$1" note=()
+  if [ -n "${4:-}" ]; then note=(-m "$4"); fi # a second paragraph, so the runtime line stays whole
+  if ! { git tag -a "$tag" -m "runtime=$2" ${note[@]+"${note[@]}"} "$3" &&
     git push -q origin "refs/tags/$tag"; }; then
     echo "testflight: shipped, but the tag $tag did not reach origin. Run: git push origin $tag" >&2
   fi

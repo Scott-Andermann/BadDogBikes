@@ -127,6 +127,19 @@ test('a failed update is not remembered as shipped', () => {
   expect(records()).toHaveLength(1)
 })
 
+test('a build recorded with a note still matches its runtime version', () => {
+  execFileSync(
+    'bash',
+    ['-c', 'source scripts/shipped.sh; record_shipped build-6 abc HEAD "Uncommitted changes."'],
+    { cwd: repo },
+  )
+  commit('Fix the lap counter')
+
+  const { calls } = ship('abc')
+
+  expect(calls).toContain('run testflight:update')
+})
+
 test('compares against the newest record, not the first by name', () => {
   shipped('old', git('rev-parse', 'HEAD'), 'update-20260101-000000', '2026-01-01T00:00:00Z')
   shipped('abc', git('rev-parse', 'HEAD'), 'build-2', '2026-02-01T00:00:00Z')
