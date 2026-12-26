@@ -85,13 +85,18 @@ function totals(trainerActiveSeconds: number | undefined, recording?: RideRecord
   }
 }
 
-const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording, metrics?: Pick<RideResult, 'trainerActiveSeconds' | 'trainerDistanceMeters' | 'virtualDistanceMeters'>, rider?: RiderNow): Common => ({
-  ...totals(metrics?.trainerActiveSeconds, recording, rider),
-  version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, averageWatts: average(recording), fitFile: null,
-  virtualDistanceMeters: metrics?.virtualDistanceMeters ?? null,
-  trainerDistanceMeters: metrics?.trainerDistanceMeters ?? null,
-  trainerActiveSeconds: metrics?.trainerActiveSeconds ?? null,
-})
+const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording, metrics?: Pick<RideResult, 'trainerActiveSeconds' | 'trainerDistanceMeters' | 'virtualDistanceMeters'>, rider?: RiderNow): Common => {
+  const kept = totals(metrics?.trainerActiveSeconds, recording, rider)
+  return {
+    ...kept,
+    version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, fitFile: null,
+    // The key numbers leave out power spikes, and one Ride must not show two averages.
+    averageWatts: kept.numbers?.averageWatts ?? average(recording),
+    virtualDistanceMeters: metrics?.virtualDistanceMeters ?? null,
+    trainerDistanceMeters: metrics?.trainerDistanceMeters ?? null,
+    trainerActiveSeconds: metrics?.trainerActiveSeconds ?? null,
+  }
+}
 
 export function trainingEntry({ recording, ...ride }: RideResult, report: RideReport, finishedAtMs: number, rider?: RiderNow): RideEntry {
   return {
@@ -190,7 +195,9 @@ async function store(entry: RideEntry, recording: RideRecording | undefined, fil
   try {
     await AsyncStorage.setItem(keyPrefix + entry.id, JSON.stringify(kept))
   } catch {
-    return { saved: false, entry: kept, chart }
+    // Nothing would point at the FIT file. The summary can still export from memory.
+    if (fitFile) await (await takeTurns(() => removeFiles([kept.fitFile!], files))).done
+    return { saved: false, entry: { ...kept, fitFile: null }, chart }
   }
   if (chart && files) {
     try {
@@ -250,33 +257,131 @@ export async function keepRide(
   return { ...ride, past }
 }
 
-/** Removes as many as will go. Names can come from storage, so only the ones the app makes are touched. Never rejects. */
-export async function removeRideFiles(files: RideFiles, names: string[]): Promise<void> {
-  await Promise.allSettled(names.filter((name) => fitFilePattern.test(name) || chartFilePattern.test(name)).map(async (name) => files.remove(name)))
+let turn: Promise<unknown> = Promise.resolve()
+
+/** Deletes, restores and the start of file removals go one at a time, so none works from entries another is changing. */
+function takeTurns<T>(work: () => Promise<T>): Promise<T> {
+  const mine = turn.then(work)
+  turn = mine.catch(() => {})
+  return mine
 }
 
-/** The entry first, then its files, so an entry never points at a missing file. False means the Ride is still there. Never rejects. */
-export async function deleteRide({ id, fitFile }: RideEntry, files: RideFiles | null = deviceFiles): Promise<boolean> {
-  // A late write of power bests could bring the Ride back.
-  await stopFillingInPeaks()
+/** For work that deletes or replaces stored Rides. No peaks are written meanwhile, as that could bring a Ride back; filling them in starts again after it. */
+export function changeRides<T>(files: RideFiles | null, work: () => Promise<T>): Promise<T> {
+  return takeTurns(async () => {
+    await stopFillingInPeaks()
+    try {
+      return await work()
+    } finally {
+      void fillInPeaks(files)
+    }
+  })
+}
+
+/** The names of files still to be removed, for the next launch. It is no part of a Backup, and a restore or reset leaves it alone. */
+const removalsKey = 'badDogBikes.fileRemovals.v1'
+/** Names can come from storage or a Backup, so only the ones the app makes are ever touched. */
+const madeByApp = (name: unknown): name is string => typeof name === 'string' && (fitFilePattern.test(name) || chartFilePattern.test(name))
+
+/** Throws only if storage itself fails. */
+async function listedRemovals(): Promise<string[]> {
+  const raw = await AsyncStorage.getItem(removalsKey)
   try {
-    await AsyncStorage.removeItem(keyPrefix + id)
+    const names: unknown = JSON.parse(raw ?? '[]')
+    return Array.isArray(names) ? names.filter(madeByApp) : []
   } catch {
-    return false
+    return []
   }
-  if (files) await removeRideFiles(files, [chartFileName(id), ...(fitFile === null ? [] : [fitFile])])
-  return true
+}
+
+let listing = Promise.resolve()
+/** Takes `off` the list, then puts `on` it. Never rejects: with no room for the list, the removal itself is still tried. */
+function listRemovals({ on = [], off = [] }: { on?: string[]; off?: string[] }): Promise<void> {
+  listing = listing.then(async () => {
+    const before = await listedRemovals()
+    const names = [...new Set([...before.filter((name) => !off.includes(name)), ...on.filter(madeByApp)])]
+    if (names.length > 0) await AsyncStorage.setItem(removalsKey, JSON.stringify(names))
+    else if (before.length > 0) await AsyncStorage.removeItem(removalsKey)
+  }).catch(() => {})
+  return listing
+}
+
+/** Call before removing the entries that name these files, so closing the app midway leaves none behind. */
+export const expectRemoval = (names: string[]) => listRemovals({ on: names })
+export const cancelRemoval = (names: string[]) => listRemovals({ off: names })
+
+/** Whether a stored Ride names a file. It looks at the raw text, so an entry too damaged to open keeps its files too. */
+async function filesInUse(): Promise<(name: string) => boolean> {
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(keyPrefix))
+  const charts = new Set(keys.map((key) => chartFileName(Number(key.slice(keyPrefix.length)))))
+  const entries = (await AsyncStorage.multiGet(keys)).map(([key, raw]) => {
+    if (raw === null) throw new Error(`${key} could not be read.`)
+    return raw
+  })
+  return (name) => charts.has(name) || entries.some((raw) => raw.includes(name))
+}
+
+/**
+ * Removes the files no stored Ride names, or none if the Rides can't be read. Call it in a turn: every removal has started when this
+ * resolves. `done` says later whether all went; those that did not stay on the list. Neither rejects.
+ */
+export async function removeFiles(names: string[], files: RideFiles | null): Promise<{ done: Promise<boolean> }> {
+  const ours = names.filter(madeByApp)
+  if (!files || ours.length === 0) return { done: Promise.resolve(true) }
+  const inUse = await filesInUse().catch(() => null)
+  const tries = ours.map(async (name) => {
+    if (!inUse) return [name]
+    if (inUse(name)) return []
+    try { await files.remove(name); return [] } catch { return [name] }
+  })
+  const done = Promise.all(tries).then(async (results) => {
+    const left = results.flat()
+    await listRemovals({ off: ours, on: left })
+    return left.length === 0
+  })
+  return { done }
+}
+
+/** Once at launch: tries again to remove the files that would not go. Never rejects. */
+export async function retryFileRemovals(files: RideFiles | null = deviceFiles): Promise<void> {
+  try {
+    const { done } = await takeTurns(async () => removeFiles(await listedRemovals(), files))
+    await done
+  } catch {
+    // The list could not be read; the next launch tries again.
+  }
+}
+
+/** `failed`: the Ride is still there. `filesLeft`: it is gone, and its files go at a later launch. */
+export type Deletion = 'deleted' | 'filesLeft' | 'failed'
+
+/** The entry first, then its files, so an entry never points at a missing file. Never rejects. */
+export async function deleteRide({ id, fitFile }: RideEntry, files: RideFiles | null = deviceFiles): Promise<Deletion> {
+  const names = [chartFileName(id), ...(fitFile === null ? [] : [fitFile])]
+  const removing = await changeRides(files, async () => {
+    await expectRemoval(names)
+    try {
+      await AsyncStorage.removeItem(keyPrefix + id)
+    } catch {
+      await cancelRemoval(names)
+      return null
+    }
+    return removeFiles(names, files)
+  })
+  if (!removing) return 'failed'
+  return (await removing.done) ? 'deleted' : 'filesLeft'
 }
 
 let stopper = new AbortController()
 let filling = Promise.resolve()
 
 /**
- * Adds `peaks` to trainer Rides that lack it, one file at a time. A file that is missing or cannot be decoded gets `{}`, so it is not
- * tried again. It runs beside saves, never ahead of them. Never rejects.
+ * Adds `peaks` to trainer Rides that lack it, one file at a time. A file that is missing, unreadable or damaged gets `{}`, so it is
+ * not tried again. It runs beside saves, never ahead of them, and after any run already going. Never rejects.
  */
 export function fillInPeaks(files: RideFiles | null = deviceFiles): Promise<void> {
-  filling = Promise.all([filling, fill(files, stopper.signal)]).then(() => {})
+  const { signal } = stopper
+  filling = filling.then(() => fill(files, signal))
   return filling
 }
 
@@ -287,21 +392,35 @@ export function stopFillingInPeaks(): Promise<void> {
   return filling
 }
 
+/** Throws if storage stopped answering, which says nothing about the file. */
+async function peaksIn(name: string, files: RideFiles): Promise<Peaks> {
+  if (!(await files.has(name))) return {}
+  let bytes: Uint8Array
+  try {
+    bytes = await files.read(name)
+  } catch {
+    // The file is only given up if storage still answers: a read can also fail because storage is stuck.
+    await files.has(name)
+    return {}
+  }
+  const recording = readRideFit(bytes)
+  return recording ? powerPeaks(rideSeconds({ ...recording, startedAtMs: 0 })) : {}
+}
+
 async function fill(files: RideFiles | null, signal: AbortSignal): Promise<void> {
   if (!files) return
   try {
     for (const { id, fitFile, peaks, trainerActiveSeconds } of await loadRides()) {
       if (signal.aborted) return
       if (typeof trainerActiveSeconds !== 'number' || !fitFile || peaks) continue
-      const recording = (await files.has(fitFile)) ? readRideFit(await files.read(fitFile)) : null
-      const found = recording ? powerPeaks(rideSeconds({ ...recording, startedAtMs: 0 })) : {}
+      const found = await peaksIn(fitFile, files)
       // Read again just before writing: the Ride may have been deleted meanwhile.
       const raw = await AsyncStorage.getItem(keyPrefix + id)
       if (signal.aborted) return
       if (raw !== null) await AsyncStorage.setItem(keyPrefix + id, JSON.stringify({ ...JSON.parse(raw), peaks: found }))
     }
   } catch {
-    // Storage failed, which says nothing about the files. Stuck storage takes seconds to fail each time, so the next launch tries again.
+    // Storage failed. Stuck storage takes seconds to fail each time, so the next launch tries again.
   }
 }
 

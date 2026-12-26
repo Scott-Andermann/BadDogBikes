@@ -60,10 +60,11 @@ export function RideHistoryScreen({ initialRide, pendingRideSaves, onBack }: { i
     setDeleting(true)
     // A Ride still being saved could write its files after they were removed.
     await pendingRideSaves
-    const deleted = await deleteRide(entry)
+    const result = await deleteRide(entry)
     setDeleting(false)
     setConfirming(false)
-    if (!deleted) { tellRider('Ride not deleted', 'This Ride is still in your Ride history. Try again.'); return }
+    if (result === 'failed') { tellRider('Ride not deleted', 'This Ride is still in your Ride history. Try again.'); return }
+    if (result === 'filesLeft') tellRider('Ride deleted', "Its files couldn't be removed yet. The app tries again the next time it starts.")
     if (initialRide) { onBack(); return }
     setRides((all) => all && all.filter((ride) => ride.id !== entry.id))
     setSelected(null)
