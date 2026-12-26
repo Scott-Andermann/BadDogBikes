@@ -31,6 +31,7 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
   let raceWins = 0
   let racePodiums = 0
   let raceFinishes = 0
+  // Pad watts are made up, so a time set on the pads is no best. Wins and podiums still count.
   const raceBests = new Map<string, Race>()
   const courses = new Set<RaceTrackId>()
   const routeBests = new Map<string, Route>()
@@ -53,11 +54,11 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
       raceFinishes++
       if (ride.place === 1) raceWins++
       if (ride.place >= 1 && ride.place <= 3) racePodiums++
-      keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
+      if (isMeasurement(ride.trainerActiveSeconds)) keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
     }
     if (ride.kind === 'race') courses.add(ride.course)
     if (ride.kind === 'route') courses.add(ride.routeId as RaceTrackId)
-    if (ride.kind === 'route' && ride.finishSeconds !== null) {
+    if (ride.kind === 'route' && ride.finishSeconds !== null && isMeasurement(ride.trainerActiveSeconds)) {
       keepBest(routeBests, routeBestKey(ride.routeId, ride.laps), { ...ride, finishSeconds: ride.finishSeconds }, (route) => route.finishSeconds)
     }
     if (ride.kind === 'training' && ride.bossWon && !ride.forfeited) {

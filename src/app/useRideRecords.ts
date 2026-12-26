@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Peaks } from '../core/ride-metrics'
 import type { RaceTrackId } from '../race/protocol'
 import { fastestLap } from './bestLap'
-import { hasPowerHistory, onTrainer, peaksKnown, withinNinetyDays } from './milestones'
+import { onTrainer, recentBestsKnown } from './milestones'
 import { powerBests } from './progress'
 import { loadRides, type RideEntry } from './rideHistory'
 
@@ -12,7 +12,7 @@ export type RideRecords = { peaks: Peaks; bestLapSeconds: number | null }
 export function rideRecords(rides: readonly RideEntry[], now: Date, course?: RaceTrackId): RideRecords {
   const ridden = rides.filter(onTrainer)
   const peaks: Peaks = {}
-  if (hasPowerHistory(ridden) && peaksKnown(withinNinetyDays(ridden, now.getTime())))
+  if (recentBestsKnown(ridden, now.getTime()))
     for (const { seconds, days90 } of powerBests(ridden, now)) if (days90) peaks[seconds] = days90.watts
   return { peaks, bestLapSeconds: course ? (fastestLap(rides, course)?.seconds ?? null) : null }
 }

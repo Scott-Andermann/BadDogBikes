@@ -45,7 +45,7 @@ it('keeps the deepest boss clear and fastest completed route per lap count acros
     challenges: 5, passes: 5, forfeited: false,
   })
   const route = (id: number, laps: number, finishSeconds: number | null): RideEntry => ({
-    ...common(id), kind: 'route', routeId: 'road', laps, finishSeconds, isBest: false,
+    ...common(id), trainerActiveSeconds: 80, kind: 'route', routeId: 'road', laps, finishSeconds, isBest: false,
   })
   const records = recordsFromRides([
     boss(7, 1, true), boss(6, 6, false), boss(5, 3, true), boss(4, 1, true),
@@ -54,6 +54,17 @@ it('keeps the deepest boss clear and fastest completed route per lap count acros
   expect(records.trainerDistanceMeters).toBeNull()
   expect(records.bosses.get('Threshold')).toMatchObject({ clears: 3, first: { id: 4 }, deepest: { id: 5 } })
   expect(records.routeBests.map((ride) => ride.id)).toEqual([1, 0])
+})
+
+it('gives a Ride on the pads no Race or Route best, though its win and podium count', () => {
+  const race = (id: number, seconds: number, trainerActiveSeconds: number | null): RideEntry =>
+    ({ ...common(id), trainerActiveSeconds, kind: 'race', course: 'furnace', laps: 1, finished: true, seconds, place: 1, fieldSize: 5 })
+  const route = (id: number, finishSeconds: number, trainerActiveSeconds: number | null): RideEntry =>
+    ({ ...common(id), trainerActiveSeconds, kind: 'route', routeId: 'road', laps: 1, finishSeconds, isBest: true })
+  const records = recordsFromRides([race(1, 20, null), race(2, 45, 45), route(3, 30, null), route(4, 80, 80)])
+  expect(records.raceBests.map((ride) => ride.id)).toEqual([2])
+  expect(records.routeBests.map((ride) => ride.id)).toEqual([4])
+  expect(records).toMatchObject({ raceWins: 2, racePodiums: 2, raceFinishes: 2 })
 })
 
 it('compares lap records across route rides and races on the same course', () => {

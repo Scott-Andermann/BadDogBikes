@@ -61,6 +61,10 @@ export const peaksKnown = (rides: readonly RideEntry[]) => !rides.some((ride) =>
 export const withinNinetyDays = (rides: readonly RideEntry[], nowMs: number) =>
   rides.filter((ride) => ride.finishedAtMs >= nowMs - ninetyDaysMs)
 
+/** Whether past trainer Rides can say what a 90-day power best is at `nowMs`. Until then, nothing is called a new one. */
+export const recentBestsKnown = (ridden: readonly RideEntry[], nowMs: number) =>
+  hasPowerHistory(ridden) && peaksKnown(withinNinetyDays(ridden, nowMs))
+
 /** The bests this Ride set, the biggest gain of each kind first. */
 function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
   const allTime: Milestone[] = []
@@ -68,7 +72,7 @@ function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
   if (hasPowerHistory(past)) {
     const lately = withinNinetyDays(past, entry.finishedAtMs)
     const allKnown = peaksKnown(past)
-    const latelyKnown = peaksKnown(lately)
+    const latelyKnown = recentBestsKnown(past, entry.finishedAtMs)
     for (const seconds of peakSeconds) {
       const value = entry.peaks?.[seconds]
       if (value === undefined) continue
