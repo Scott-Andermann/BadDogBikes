@@ -12,8 +12,9 @@ import { ConnectScreen } from './ConnectScreen'
 import { RaceSetup, type RacePick } from './RaceSetup'
 import { raceCourse } from './raceCourse'
 import { RoutesPanel } from './RoutesPanel'
+import { PlanPreview } from './PlanPreview'
 import { ftpNote, type Profile } from './profile'
-import { rideDurations, rideTypes, type RideType } from './ridePlan'
+import { buildRide, rideDurations, rideTypes, type RideType } from './ridePlan'
 import { Button, H, P, Panel, ScreenHeader, s } from './ui'
 
 export type RideStart =
@@ -128,6 +129,8 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart, onDifficult
               </View>
               <P dim>{rideTypes[type].hint}</P>
             </Panel>
+            {/* The same inputs App starts the Ride with, so this is what gets ridden. */}
+            <PlanPreview plan={buildRide({ type, minutes: rideDurations[type][length]!, depth: profile.depths[type], ftp: profile.ftp, seed: profile.rideCount, demo: false }).credited} />
           </>
         )}
       </ScrollView>

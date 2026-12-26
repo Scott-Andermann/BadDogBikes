@@ -70,6 +70,12 @@
         "projectId": "1306bb74-056c-4863-91df-438174256979"
       }
     },
-    "owner": "sandermann7"
+    "owner": "sandermann7",
+    "updates": {
+      "url": "https://u.expo.dev/1306bb74-056c-4863-91df-438174256979"
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }

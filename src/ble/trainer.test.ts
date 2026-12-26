@@ -197,7 +197,7 @@ test('a Ride pauses on a real-link drop and waits for the rider after reconnecti
   const clock = createSimulatedClock()
   link.useClock(clock.nowMs)
   const ride = startRide(
-    buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200 }),
+    buildPlan({ levelType: 'threshold', durationMinutes: 30, depth: 1, ftpWatts: 200, seed: 0 }),
     link,
     clock,
   )
