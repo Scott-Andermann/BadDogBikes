@@ -4,6 +4,7 @@ import {
   bestLapView,
   compareLaps,
   fastestLap,
+  lapOutcome,
   lapTrace,
   roadOf,
   type BestLap,
@@ -184,6 +185,26 @@ describe('two laps compared', () => {
     expect(lost).toMatchObject({ fromMeters: 200, seconds: -5, watts: [200, 300] })
   })
 
+  it('never gains and loses time on the same road', () => {
+    // Seconds behind at each 100 m. The most won back is over 400 to 600 m, but the loss runs to 500 m.
+    const behindBy = [0, 0, 0, -4, 4, 3.5, -1.7, -1.7, -1.7, -1.7, -1.7]
+    const steady = trace(false)
+    const uneven = {
+      ...steady,
+      seconds: 98.3,
+      points: steady.points.map((p, i) => ({ ...p, t: p.t + behindBy[i]! })),
+    }
+    const { gained, lost } = compareLaps(uneven, steady)
+    expect(lost).toMatchObject({ fromMeters: 300, toMeters: 500 })
+    expect(lost!.seconds).toBeCloseTo(-7.5)
+    expect(gained).toMatchObject({ fromMeters: 500, toMeters: 700 })
+    expect(gained!.seconds).toBeCloseTo(5.2)
+    // The other way round, it is the gain that keeps its place.
+    const other = compareLaps(steady, uneven)
+    expect(other.gained).toMatchObject({ fromMeters: 300, toMeters: 500 })
+    expect(other.lost).toMatchObject({ fromMeters: 500, toMeters: 700 })
+  })
+
   it('names no stretch for a difference under 0.2 s', () => {
     const close = { ...trace(false), seconds: 99.9 }
     close.points = close.points.map((p) => (p.meters === 1000 ? { ...p, t: 99.9 } : p))
@@ -237,6 +258,20 @@ describe('the best lap on a course', () => {
       })
     expect(fastestLap([old(length + 0.5)], 'furnace')).toMatchObject({ seconds: 42, lap: null })
     expect(fastestLap([old(length + 2)], 'furnace')).toBeNull()
+  })
+})
+
+describe('how a lap stands against the best before it', () => {
+  it('is a record only for a Ride that counts', () => {
+    expect(lapOutcome(race(2, 45), 45, 50)).toBe('record')
+    expect(lapOutcome(race(2, 90, { finished: false }), 45, 50)).toBe('uncounted')
+    expect(lapOutcome(route(2, 45, { finishSeconds: null }), 45, 50)).toBe('uncounted')
+    expect(lapOutcome(race(2, 55), 55, 50)).toBe('slower')
+  })
+
+  it('goes by the times as they are shown', () => {
+    expect(lapOutcome(race(2, 49.996), 49.996, 50.004)).toBe('level')
+    expect(lapOutcome(race(2, 49.99), 49.99, 50)).toBe('record')
   })
 })
 
@@ -313,6 +348,10 @@ describe('the best lap after a Ride', () => {
       now: { seconds: 45, averageWatts: null },
       comparison: null,
     })
+  })
+
+  it('shows nothing when the past Rides could not be read', async () => {
+    expect(await bestLapView({ ...saved(second, [], null), past: null }, noChart)).toBeNull()
   })
 
   it('shows nothing for a pad Ride or a course that has been removed', async () => {

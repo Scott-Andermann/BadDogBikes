@@ -27,9 +27,9 @@ export const formatGap = (seconds: number): string => {
 }
 
 /** How a finish compares with the best time, or null for a Forfeit. */
-export function bestLine(finishSeconds: number | null, previousBest: number | null, isBest: boolean): string | null {
+export function bestLine(finishSeconds: number | null, previousBest: number | null, isBest: boolean, laps: number): string | null {
   if (finishSeconds === null) return null
-  if (previousBest === null) return 'First finish · now your best'
+  if (previousBest === null) return `First finish over ${formatLaps(laps)}`
   if (isBest) return `New best · ${formatDiff(finishSeconds - previousBest)} on ${formatTime(previousBest)}`
   return `Best stays ${formatTime(previousBest)} · ${formatDiff(finishSeconds - previousBest)}`
 }

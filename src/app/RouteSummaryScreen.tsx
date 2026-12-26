@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { color, space } from '../design/theme'
 import type { RouteLayout } from '../race/routes'
@@ -27,7 +28,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
   const next = repForRank(rank + 1)
   // Only Rides saved before Spills have penalties; their finish time includes them.
   const penalty = traps.reduce((sum, t) => sum + (t.penaltySeconds ?? 0), 0)
-  const best = bestLine(result.finishSeconds, report.previousBest, report.isBest)
+  const best = bestLine(result.finishSeconds, report.previousBest, report.isBest, result.laps)
   const row = (label: string, value: number, note?: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
       <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>  {note}</Text> : null}</P>
@@ -35,7 +36,9 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
     </View>
   )
 
-  const laps = lapRows(saved?.chart ?? noChart, result.lapTimes ?? [], result.runUpSeconds)
+  const laps = useMemo(() => lapRows(saved?.chart ?? noChart, result.lapTimes ?? [], result.runUpSeconds), [saved, result])
+  // The best lap panel has the time of a lone lap, but it is left out on the pads and when past Rides can't be read.
+  const showLaps = trial || result.laps > 1 || result.trainerActiveSeconds === undefined || saved?.past === null
   // The key numbers have the riding time when there are any.
   const ridingTime = saved?.entry.numbers ? undefined : ridingSeconds
 
@@ -46,7 +49,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
         <Button label={report.newOffers.length > 0 ? 'Decide later · Home' : 'Home'} kind={report.newOffers.length > 0 ? 'secondary' : 'primary'} onPress={onHome} />
       </>
     )}>
-      <H size="title">{finished ? (trial ? 'Time Trial finished' : report.isBest ? 'New best!' : 'Route finished') : 'Ride forfeited'}</H>
+      <H size="title">{finished ? (trial ? 'Time Trial finished' : !report.isBest ? 'Route finished' : report.previousBest === null ? 'Finished!' : 'New best time!') : 'Ride forfeited'}</H>
       <P dim>{layout.name}{result.laps > 1 ? ` · ${formatLaps(result.laps)}` : ''} · {formatKm(result.lengthMeters)} · {Math.round(result.climbMeters)} m climb{trial ? ` · ${trial.attempts} attempt${trial.attempts === 1 ? '' : 's'}` : ''}{finished ? '' : trial ? ' · Rep for the riding kept' : ' · no finish time, Rep for the riding kept'}</P>
       {finished && !trial && <P style={{ color: report.isBest ? color.warning : color.text, fontWeight: '700' }}>{formatTime(result.finishSeconds ?? 0)}{best ? ` · ${best}` : ''}</P>}
 
@@ -61,8 +64,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
           </Panel>
         )}
       >
-        {/* Over one lap, the lap is the Route. */}
-        {(trial || result.laps > 1) && laps.length > 0 && <LapTable rows={laps} />}
+        {showLaps && laps.length > 0 && <LapTable rows={laps} />}
         {finished && (ridingTime !== undefined || layout.traps.length > 0) && (
           <Panel>
             {ridingTime !== undefined && (

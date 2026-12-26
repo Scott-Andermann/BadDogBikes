@@ -27,8 +27,8 @@ function steps(rows: RideChart['rows']): Point[] {
   return out
 }
 
-/** `plan` names the target line, for a Ride that has one. */
-export function PowerPanel({ data, plan }: { data: RideChart; plan?: string }) {
+/** `plan` names the target line, for a Ride that has one. `warmup` shades what came before the Race. */
+export function PowerPanel({ data, plan, warmup = false }: { data: RideChart; plan?: string; warmup?: boolean }) {
   const { rows } = data
   const drawn = useMemo(() => {
     const watts = rows.map(({ t, watts: y }) => ({ x: t, y }))
@@ -37,7 +37,7 @@ export function PowerPanel({ data, plan }: { data: RideChart; plan?: string }) {
     const planned = plan !== undefined && target.some(({ y }) => y !== null)
     const challenges = challengeSpans(data)
     // A Race's warm-up isn't on its clock.
-    const start = rows.findIndex((row) => row.rideSeconds !== undefined)
+    const start = !warmup ? 0 : rows.findIndex((row) => row.rideSeconds !== undefined)
     const beats = pulse.flatMap(({ y }) => (y === null ? [] : [y]))
     const key: KeyItem[] = [
       ...(planned ? [{ label: 'You', tint: chart.rider, shape: 'line' } as const, { label: plan!, tint: chart.reference, shape: 'dashes' } as const] : []),
@@ -62,7 +62,7 @@ export function PowerPanel({ data, plan }: { data: RideChart; plan?: string }) {
         ].filter(Boolean).join(' · ')
       },
     }
-  }, [data, rows, plan])
+  }, [data, rows, plan, warmup])
   if (!drawn.hasWatts && !drawn.pulse) return null
   const length = formatTime(rows.length)
   // The last row is the second before the end.

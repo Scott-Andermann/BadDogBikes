@@ -15,10 +15,11 @@ describe('route text', () => {
   })
 
   it('compares a finish with the best time, and says nothing after a Forfeit', () => {
-    expect(bestLine(null, 700, false)).toBeNull()
-    expect(bestLine(700, null, true)).toBe('First finish · now your best')
-    expect(bestLine(688, 700, true)).toBe('New best · −0:12 on 11:40')
-    expect(bestLine(721, 700, false)).toBe('Best stays 11:40 · +0:21')
+    expect(bestLine(null, 700, false, 1)).toBeNull()
+    expect(bestLine(700, null, true, 1)).toBe('First finish over 1 lap')
+    expect(bestLine(700, null, true, 3)).toBe('First finish over 3 laps')
+    expect(bestLine(688, 700, true, 1)).toBe('New best · −0:12 on 11:40')
+    expect(bestLine(721, 700, false, 1)).toBe('Best stays 11:40 · +0:21')
   })
 })
 

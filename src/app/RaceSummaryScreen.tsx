@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { View } from 'react-native'
 import { color, space } from '../design/theme'
 import { clock, ordinal } from '../racing/raceDisplay'
@@ -21,9 +22,11 @@ export function RaceSummaryScreen({ race, report, saved, onKennel, onHome, onAga
     x === best && x.seconds !== null ? clock(x.seconds)
     : x.seconds !== null && best.seconds !== null ? `+${(x.seconds - best.seconds).toFixed(1)} s`
     : `${Math.abs(Math.round(x.meters - me.meters))} m ${x.meters >= me.meters ? 'ahead' : 'behind'}`
-  const laps = lapRows(saved?.chart ?? noChart, race.lapTimes ?? [])
+  const laps = useMemo(() => lapRows(saved?.chart ?? noChart, race.lapTimes ?? [])
     // The last second recorded can be just short of the line.
-    .map((lap, i) => (race.finished && lap.place !== null && i === race.laps - 1 ? { ...lap, place: race.place } : lap))
+    .map((lap, i) => (race.finished && lap.place !== null && i === race.laps - 1 ? { ...lap, place: race.place } : lap)), [saved, race])
+  // The best lap panel has the time of a lone lap, but it is left out on the pads and when past Rides can't be read.
+  const showLaps = race.laps > 1 || race.trainerActiveSeconds === undefined || saved?.past === null
   return (
     <SummaryPage actions={onHome && (
       <>
@@ -48,8 +51,7 @@ export function RaceSummaryScreen({ race, report, saved, onKennel, onHome, onAga
           ))}
         </Panel>
       )}
-      {/* Over one lap, the lap is the Race. */}
-      <RideDetail saved={saved}>{race.laps > 1 && laps.length > 0 && <LapTable rows={laps} />}</RideDetail>
+      <RideDetail saved={saved}>{showLaps && laps.length > 0 && <LapTable rows={laps} />}</RideDetail>
       <RepRow report={report}>
         <RepPanel report={report} />
         <ChainPanel report={report} />

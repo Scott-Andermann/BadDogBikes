@@ -122,6 +122,23 @@ export function fastestLap(
   return best
 }
 
+/** Hundredths, as a lap time is shown. */
+const shown = (seconds: number) => Math.round(seconds * 100)
+
+export type LapOutcome = 'record' | 'uncounted' | 'level' | 'slower'
+
+/** How a Ride's lap stands against the best before it. A Ride that can't hold a best lap sets no record. */
+export function lapOutcome(entry: RideEntry, seconds: number, best: number): LapOutcome {
+  if (shown(seconds) === shown(best)) return 'level'
+  if (seconds > best) return 'slower'
+  const course = entry.kind === 'race' || entry.kind === 'route' ? courseOf(entry) : null
+  return course && fastestLap([entry], course) ? 'record' : 'uncounted'
+}
+
+/** The difference between two lap times as they are shown, so it always adds up. */
+export const lapsApart = (a: number, b: number): string =>
+  (Math.abs(shown(a) - shown(b)) / 100).toFixed(2)
+
 type Point = {
   t: number
   meters: number
@@ -253,11 +270,17 @@ export function compareLaps(now: LapTrace, best: LapTrace): LapComparison {
     return 'flat'
   }
 
-  /** The stretch with the biggest change one way: 1 for time gained, -1 for time lost. */
-  const stretch = (way: 1 | -1): Stretch | null => {
+  /** The stretch with the biggest change one way: 1 for time gained, -1 for time lost. It keeps off the road of `other`. */
+  const stretch = (way: 1 | -1, other?: Stretch | null): Stretch | null => {
     let start = -1
     let most = minStretchSeconds - rounding
     for (let i = 0; i + stretchSteps <= steps; i++) {
+      if (
+        other &&
+        gaps[i]!.meters < other.toMeters &&
+        gaps[i + stretchSteps]!.meters > other.fromMeters
+      )
+        continue
       const change = way * (gaps[i + stretchSteps]!.seconds - gaps[i]!.seconds)
       if (change > most + (start < 0 ? 0 : rounding)) {
         start = i
@@ -275,7 +298,12 @@ export function compareLaps(now: LapTrace, best: LapTrace): LapComparison {
     }
   }
 
-  return { gaps, gained: stretch(1), lost: stretch(-1) }
+  const gained = stretch(1)
+  const lost = stretch(-1)
+  // The bigger change keeps its place.
+  return gained && lost && -lost.seconds > gained.seconds
+    ? { gaps, gained: stretch(1, lost), lost }
+    : { gaps, gained, lost: stretch(-1, gained) }
 }
 
 type Averages = { averageWatts: number | null; averageHeartRate: number | null }
@@ -339,6 +367,8 @@ export async function bestLapView(
   const course = courseOf(entry)
   const road = roadOf(course)
   if (!road) return null
+  // Not knowing the past is not the same as a first time here.
+  if (!past) return null
   // A quit Ride saved no best lap, but the laps it completed still compare.
   const lap = entry.bestLap ?? lapFromEntry(entry, road)
   if (!lap || lap.road !== road) return null

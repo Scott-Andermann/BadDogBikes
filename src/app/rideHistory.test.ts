@@ -185,12 +185,13 @@ describe('keepRide', () => {
     await saveRide(buildRoute(route, later.finishedAtMs + 60_000), undefined, null)
     const first = keepRide(entry, undefined, { pending })
     const second = keepRide(later, undefined, { pending: first.then(() => {}) })
-    expect((await second).past.map((ride) => ride.id)).toEqual([entry.id])
+    expect((await second).past?.map((ride) => ride.id)).toEqual([entry.id])
   })
 
   it('saves the Ride when past Rides cannot be loaded', async () => {
     jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error('broken'))
-    expect((await keepRide(entry, undefined, { pending })).past).toEqual([])
+    // Not an empty list, which would make this look like the first Ride.
+    expect((await keepRide(entry, undefined, { pending })).past).toBeNull()
     expect(await loadRides()).toHaveLength(1)
   })
 })

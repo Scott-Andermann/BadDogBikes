@@ -37,7 +37,7 @@ export function RampSummaryScreen({ ride, earnings, saved, currentFtp, onAccept,
     )}>
       <H size="title">{ride.demo ? 'Ramp Test demo' : ftp === null ? 'Ramp Test stopped' : 'Ramp Test done'}</H>
 
-      <Rewards saved={saved}><RankUp report={earnings} /></Rewards>
+      <Rewards saved={saved}><RankUp report={earnings} fresh={onKeep !== undefined} /></Rewards>
 
       <Panel>
         {ftp === null ? (

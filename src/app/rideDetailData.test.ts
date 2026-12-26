@@ -3,7 +3,7 @@ import { climbsOf } from './climbs'
 import { roadOf } from './bestLap'
 import { raceCourses } from './raceCourse'
 import type { ChartMoment, RideChart } from './rideChart'
-import { bestCurve, challengeRows, climbRows, lapRows, riderAttacks } from './rideDetailData'
+import { bestCurve, challengeRows, climbRows, finishGap, lapRows, riderAttacks } from './rideDetailData'
 import type { RideEntry } from './rideHistory'
 
 const row = (t: number, more: Partial<RideSecond> = {}): RideSecond => ({ t, watts: 200, cadenceRpm: 90, heartRateBpm: null, ...more })
@@ -83,6 +83,21 @@ describe('riderAttacks', () => {
     chart.rows[56]!.broken = true
     for (const r of chart.rows.slice(90, 130)) delete r.rideSeconds
     expect(riderAttacks(chart, 250)).toEqual([])
+  })
+})
+
+describe('finishGap', () => {
+  const finish = (place: number, you: number | null, first: number | null = 60) =>
+    ({ kind: 'race', finished: true, place, summary: { race: { standings: [{ name: 'Rocket', seconds: first }, { name: 'You', you: true, seconds: you }] } } }) as unknown as Extract<RideEntry, { kind: 'race' }>
+
+  it('is the gap in the result, and none for the winner', () => {
+    expect(finishGap(finish(2, 65.5))).toBe(5.5)
+    expect(finishGap(finish(1, 60))).toBe(0)
+  })
+
+  it('is unknown without both times', () => {
+    expect(finishGap(finish(2, null))).toBeNull()
+    expect(finishGap({ ...finish(2, 65.5), summary: undefined })).toBeNull()
   })
 })
 

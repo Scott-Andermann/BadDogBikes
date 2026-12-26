@@ -5,7 +5,7 @@ import { chart, color, space } from '../../design/theme'
 import { LineChart, type Mark } from '../charts/LineChart'
 import { nearest, ticks, type Point } from '../charts/geometry'
 import type { RideChart } from '../rideChart'
-import { riderAttacks } from '../rideDetailData'
+import { finishGap, riderAttacks } from '../rideDetailData'
 import type { RideEntry } from '../rideHistory'
 import { formatKm, formatTime } from '../routeFormat'
 import { H, Panel } from '../ui'
@@ -46,9 +46,10 @@ export function GapPanel({ data, entry }: { data: RideChart; entry: Race }) {
     })
     const named = events.filter(({ look }) => look === 'attack').length <= mostNamedAttacks
     const last = points.at(-1)
+    const behind = finishGap(entry) ?? -(last?.y ?? 0)
     const marks: Mark[] = [
       ...events.map(({ look, x, y }) => ({ x, y, tint: looks[look].tint, cross: looks[look].shape === 'cross', label: look === 'attack' && named ? 'Your Attack' : '' })),
-      ...(last && entry.finished ? [{ x: last.x, y: last.y!, label: last.y === 0 ? 'First' : `+${(-last.y!).toFixed(1)} s` }] : []),
+      ...(last && entry.finished ? [{ x: last.x, y: last.y!, label: entry.place === 1 ? 'First' : `+${behind.toFixed(1)} s` }] : []),
     ]
     const most = points.reduce((sum, { y }) => Math.max(sum, -y!), 0)
     const lapTimes = entry.summary?.race.lapTimes ?? []

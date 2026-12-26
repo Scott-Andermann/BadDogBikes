@@ -5,7 +5,7 @@ import { chart, color, space } from '../../design/theme'
 import type { RaceTrackId } from '../../race/protocol'
 import { lapClock } from '../../racing/raceDisplay'
 import { routeElevation } from '../../route/slope'
-import { bestLapView, type BestLapView, type LapComparison, type Stretch } from '../bestLap'
+import { bestLapView, lapOutcome, lapsApart, type BestLapView, type LapComparison, type Stretch } from '../bestLap'
 import { LineChart } from '../charts/LineChart'
 import { nearest } from '../charts/geometry'
 import { shortDate } from '../milestones'
@@ -32,8 +32,28 @@ export function BestLapPanel({ saved, instead }: { saved: SavedRide | null; inst
 
   const { now, best, bestSolo, comparison } = view
   const { entry } = saved
-  const won = best !== null && now.seconds < best.seconds
-  const apart = best && Math.abs(now.seconds - best.seconds).toFixed(2)
+  const outcome = best && lapOutcome(entry, now.seconds, best.seconds)
+  const won = outcome === 'record'
+  const verdict = () => {
+    if (!best || !outcome) return 'First time here'
+    const apart = `${lapsApart(now.seconds, best.seconds)} s`
+    return {
+      record: `New best, ${apart} faster`,
+      uncounted: `${apart} faster than your best, but this Ride wasn't finished`,
+      level: 'Level with your best ever',
+      slower: `${apart} off your best ever`,
+    }[outcome]
+  }
+  const soloVerdict = () => {
+    if (!bestSolo) return ''
+    const apart = `${lapsApart(now.seconds, bestSolo.seconds)} s`
+    return {
+      record: `you beat it by ${apart}`,
+      uncounted: `you were ${apart} faster`,
+      level: 'you were level with it',
+      slower: `you were ${apart} off it`,
+    }[lapOutcome(entry, now.seconds, bestSolo.seconds)]
+  }
   // Only a Race has a Draft, so it matters when this lap was ridden alone.
   const drafted = best !== null && !best.solo && entry.kind === 'route'
   return (
@@ -45,10 +65,10 @@ export function BestLapPanel({ saved, instead }: { saved: SavedRide | null; inst
         </View>
         <Text style={{ color: color.text, fontSize: 32, fontWeight: '800', letterSpacing: -1 }}>{lapClock(now.seconds)}</Text>
         <P style={{ fontWeight: '700', color: won ? color.warning : color.text }}>
-          {!best ? 'First time here' : won ? `New best, ${apart} s faster` : now.seconds === best.seconds ? 'Level with your best ever' : `${apart} s off your best ever`}
+          {verdict()}
         </P>
         {best && <Small>{won ? 'Old best' : 'Best'} {lapClock(best.seconds)}, in a {kindOf(best.ride)} on {shortDate(best.ride.finishedAtMs)}{drafted ? ', with a Draft' : ''}</Small>}
-        {bestSolo && <Small style={{ color: color.text, marginTop: space.xs }}>Best solo lap {lapClock(bestSolo.seconds)}: {now.seconds < bestSolo.seconds ? 'you beat it by' : 'you were'} {Math.abs(now.seconds - bestSolo.seconds).toFixed(2)} s{now.seconds < bestSolo.seconds ? '' : ' off it'}</Small>}
+        {bestSolo && <Small style={{ color: color.text, marginTop: space.xs }}>Best solo lap {lapClock(bestSolo.seconds)}: {soloVerdict()}</Small>}
       </View>
       {comparison && <Comparison comparison={comparison} course={entry.kind === 'race' ? entry.course : entry.kind === 'route' ? entry.routeId as RaceTrackId : null} noDraft={drafted} />}
       {best && <Averages now={now} best={best} won={won} />}

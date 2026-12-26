@@ -87,8 +87,8 @@ function KeyNumbers({ numbers }: { numbers: RideNumbers }) {
 export function RideDetail({ saved, lap, children }: { saved: SavedRide | null; lap?: ReactNode; children?: ReactNode }) {
   const entry = saved?.entry
   const data = saved?.chart ?? null
-  const climbs = useMemo(() => (saved ? climbRows(saved.entry, saved.past) : []), [saved])
-  const best = useMemo(() => (saved ? bestCurve(saved.past, saved.entry.finishedAtMs) : {}), [saved])
+  const climbs = useMemo(() => (saved ? climbRows(saved.entry, saved.past ?? []) : []), [saved])
+  const best = useMemo(() => (saved ? bestCurve(saved.past ?? [], saved.entry.finishedAtMs) : {}), [saved])
   return (
     <>
       <BestLapPanel saved={saved} instead={lap} />
@@ -96,9 +96,9 @@ export function RideDetail({ saved, lap, children }: { saved: SavedRide | null; 
       {entry?.numbers && !data && <P dim>The charts for this Ride aren't on this device.</P>}
       {data && entry?.kind === 'race' && <GapPanel data={data} entry={entry} />}
       {data && entry?.kind === 'route' && <ElevationSpeedPanel data={data} entry={entry} />}
-      {data && <PowerPanel data={data} plan={entry?.kind === 'training' ? 'Plan' : entry?.kind === 'ramp' ? 'Step' : undefined} />}
+      {data && <PowerPanel data={data} plan={entry?.kind === 'training' ? 'Plan' : entry?.kind === 'ramp' ? 'Step' : undefined} warmup={entry?.kind === 'race' && (entry.summary?.race.warmupSeconds ?? 0) > 0} />}
       {children}
-      {climbs.length > 0 && <ClimbTable climbs={climbs} />}
+      {climbs.length > 0 && <ClimbTable climbs={climbs} compared={saved?.past != null} />}
       {data && entry?.numbers && <ZonesPanel zoneSeconds={entry.numbers.zoneSeconds} />}
       {data && entry?.peaks && <CurvePanel peaks={entry.peaks} best={best} />}
     </>

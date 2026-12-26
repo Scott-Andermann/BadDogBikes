@@ -2,7 +2,7 @@
 import { peakSeconds, type PeakSeconds } from '../core/ride-metrics'
 import type { RaceTrackId } from '../race/protocol'
 import { lapClock } from '../racing/raceDisplay'
-import { fastestLap } from './bestLap'
+import { fastestLap, lapOutcome } from './bestLap'
 import { routeBestKey } from './profile'
 import { raceCourse } from './raceCourse'
 import { recordsFromRides } from './recordsHall'
@@ -85,7 +85,7 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
     const course = entry.kind === 'race' ? entry.course : (entry.routeId as RaceTrackId)
     const lap = fastestLap([entry], course)
     const best = lap && fastestLap(ridden, course)
-    if (lap && best && lap.seconds < best.seconds)
+    if (lap && best && lapOutcome(entry, lap.seconds, best.seconds) === 'record')
       found.push({ kind: 'bestLap', value: lap.seconds, name: raceCourse(course).name, previous: best.seconds, previousAtMs: best.ride.finishedAtMs })
   }
 

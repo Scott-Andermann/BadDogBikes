@@ -73,6 +73,14 @@ export function riderAttacks({ rows }: RideChart, ftp: number): { t: number }[] 
   return found
 }
 
+/** Seconds behind the winner, as the result has it. A chart's last second can be just short of the line. Null if it isn't known. */
+export function finishGap({ place, summary }: Extract<RideEntry, { kind: 'race' }>): number | null {
+  if (place === 1) return 0
+  const standings = summary?.race.standings
+  const [first, me] = [standings?.[0]?.seconds, standings?.find(({ you }) => you)?.seconds]
+  return typeof first === 'number' && typeof me === 'number' ? me - first : null
+}
+
 /** Each climb with its slope and the best earlier time up it. A climb the road no longer has is left out. */
 export function climbRows(entry: RideEntry, past: readonly RideEntry[]): (ClimbTime & { slope: number; best: number | null })[] {
   if (entry.kind !== 'route' || !entry.climbs) return []

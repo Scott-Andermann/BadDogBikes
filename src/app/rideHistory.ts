@@ -65,7 +65,8 @@ const average = (recording?: RideRecording): number | null =>
     ? Math.round(recording.samples.filter((sample) => !sample.distanceOnly).reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.filter((sample) => !sample.distanceOnly).length)
     : null
 
-export type SavedRide = { entry: RideEntry; chart: RideChart | null; past: RideEntry[] }
+/** `past` is null when the Rides before this one could not be read. */
+export type SavedRide = { entry: RideEntry; chart: RideChart | null; past: RideEntry[] | null }
 export type RiderNow = Pick<Profile, 'ftp' | 'riderKg'>
 
 /** The most a Backup accepts: a sensor gone wrong over a long Ride could pass it. */
@@ -246,7 +247,7 @@ export async function keepRide(
   // Without the past Rides, everything would look like a first.
   const { saved, ...ride } = await store(past ? withMilestones(entry, past) : entry, recording, deviceFiles, ghostBefore)
   if (!saved) tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
-  return { ...ride, past: past ?? [] }
+  return { ...ride, past }
 }
 
 /** Removes as many as will go. Names can come from storage, so only the ones the app makes are touched. Never rejects. */

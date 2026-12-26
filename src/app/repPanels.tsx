@@ -8,15 +8,15 @@ import { tuning } from '../progression/tuning'
 import type { Earnings } from './profile'
 import { Bar, Button, H, IconRow, P, Panel } from './ui'
 
-/** Shows only when the Rep crossed a Club Rank. */
-export function RankUp({ report, onKennel }: { report: Earnings; onKennel?: () => void }) {
+/** Shows only when the Rep crossed a Club Rank. `fresh` points to the Garage from a summary with no button to it. */
+export function RankUp({ report, onKennel, fresh = onKennel !== undefined }: { report: Earnings; onKennel?: () => void; fresh?: boolean }) {
   const rank = rankForRep(report.repAfter)
   const offers = report.newOffers.filter((o) => !o.bonus).length
   if (rank <= rankForRep(report.repBefore)) return null
   return (
     <Panel style={{ borderWidth: 2, borderColor: color.warning }}>
       <H>{'⬆\uFE0E'} Rank {rank} · {rankName(rank)}</H>
-      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: ${onKennel ? 'pick your new gear in the Garage.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
+      <P>{offers > 0 ? `${offers} new Offer${offers > 1 ? 's' : ''}: ${fresh ? 'pick your new gear in the Garage.' : 'unlocked on this Ride.'}` : 'Nothing left to unlock. Legend status!'}</P>
       {onKennel && offers > 0 && <Button label="Choose now" onPress={onKennel} />}
     </Panel>
   )

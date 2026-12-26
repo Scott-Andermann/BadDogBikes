@@ -44,7 +44,8 @@ export function LapTable({ rows }: { rows: SplitRow[] }) {
   )
 }
 
-export function ClimbTable({ climbs }: { climbs: (ClimbTime & { slope: number; best: number | null })[] }) {
+/** `compared` is false when the Rides before this one aren't known. */
+export function ClimbTable({ climbs, compared }: { compared: boolean; climbs: (ClimbTime & { slope: number; best: number | null })[] }) {
   return (
     <Panel>
       <H size="sub">Climbs</H>
@@ -52,7 +53,7 @@ export function ClimbTable({ climbs }: { climbs: (ClimbTime & { slope: number; b
         { head: 'Climb', flex: 1.6, cells: climbs.map(({ startMeters, endMeters, slope }) => `${((endMeters - startMeters) / 1000).toFixed(1)} km at ${Math.round(slope * 100)}%`) },
         { head: 'Time', cells: climbs.map(({ seconds }) => formatTime(seconds)) },
         ...(anyOf(climbs.map((climb) => climb.averageWatts)) ? [{ head: 'Avg W', cells: climbs.map(({ averageWatts }) => (averageWatts === null ? missing : Math.round(averageWatts))) }] : []),
-        { head: 'vs best', cells: climbs.map(({ seconds, best }) => (best === null ? missing : formatGap(seconds - best))) },
+        ...(compared ? [{ head: 'vs best', cells: climbs.map(({ seconds, best }) => (best === null ? missing : formatGap(seconds - best))) }] : []),
       ]} />
     </Panel>
   )

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { icons } from '../design/art'
 import { color, space } from '../design/theme'
@@ -19,7 +20,7 @@ type Props = { ride: RideResult; report: RideReport; saved: SavedRide | null; te
 
 export function SummaryScreen({ ride, report, saved, testDue, onRampTest, onKennel, onHome }: Props) {
   const passes = ride.records.filter((r) => r.passed).length
-  const rows = saved?.chart ? challengeRows(saved.chart) : []
+  const rows = useMemo(() => (saved?.chart ? challengeRows(saved.chart) : []), [saved])
   const outcomes = (
     <Panel>
       <H size="sub">Challenges</H>
