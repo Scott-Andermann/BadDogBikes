@@ -142,12 +142,39 @@ Set up once:
 2. Create a Team API key with the Admin role. Keep the `.p8` file outside the repo.
 3. Put the app's Apple ID number in `submit.preview.ios.ascAppId` in `eas.json`.
 
-For each build:
+#### Build on this Mac
 
-1. Run `npm ci` and `npm run unity:ios`. EAS uploads `unity/builds/ios` from this checkout, so an old framework gives an old race scene.
-2. Set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`) in the shell. The build and the upload both read them, so EAS does not ask for an Apple ID login.
-3. Run `eas build --platform ios --profile preview --auto-submit`. EAS keeps the build number and raises it each time.
-4. When Apple finishes processing the build, install it from the TestFlight app.
+A local build does not count against the EAS build quota. Run:
+
+```sh
+npm run testflight
+```
+
+The script installs packages, rebuilds the Unity framework if the Unity sources changed since the last build, builds the app with `eas build --local`, and uploads it with `eas submit`. EAS still supplies the signing credentials and build number, so you need to be online and logged in (`eas login`). The Mac also needs Xcode, CocoaPods, fastlane and at least 12 GB of free disk space.
+
+The upload reads `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID` and `EXPO_ASC_ISSUER_ID`. Keep them in `~/.appstoreconnect/env`, which the script loads:
+
+```sh
+export EXPO_ASC_API_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_<key id>.p8"
+export EXPO_ASC_KEY_ID="<key id>"
+export EXPO_ASC_ISSUER_ID="<issuer id>"
+```
+
+When Apple finishes processing the build, install it from the TestFlight app.
+
+To build on EAS servers instead, run `npm ci` and `npm run unity:ios`, set the variables above plus `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`), then run `eas build --platform ios --profile preview --auto-submit`.
+
+#### Send a JavaScript change without a build
+
+EAS Update sends JavaScript and asset changes to the installed TestFlight build:
+
+```sh
+npm run testflight:update -- --message "What changed"
+```
+
+The app downloads the update on one launch and runs it on the next, so close and reopen it twice.
+
+An update only reaches builds with the same runtime version, which is a fingerprint of the native code, the app config and the Unity sources (`fingerprint.config.js`). After a change to any of those, the update is not delivered to older builds: run `npm run testflight` instead.
 
 ## Imported Routes
 
