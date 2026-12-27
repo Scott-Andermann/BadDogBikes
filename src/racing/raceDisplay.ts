@@ -17,14 +17,9 @@ const said: Record<Deal['state'], string> = {
 
 /** Who is going with the rider's Attack, once every NPC asked has decided. */
 function answered(r: RaceState, dog: Racer): { at: number; text: string }[] {
-  const { answers = [], endedAt = null, unanswered = false } = dog.attack ?? {}
+  const { answers = [], unanswered = false } = dog.attack ?? {}
   if (answers.length === 0 || answers.some((a) => a.going === null)) return []
-  const names = answers.flatMap((a) => {
-    const npc = r.racers.find((x) => x.id === a.id)!
-    // Once it is over, only those still after the rider are news.
-    const still = endedAt === null || (npc.move.kind === 'cover' && npc.move.target === dog.id)
-    return a.going && still ? [npc.name] : []
-  })
+  const names = answers.flatMap((a) => (a.going ? [r.racers.find((x) => x.id === a.id)!.name] : []))
   const text =
     names.length === 1
       ? `${names[0]} goes with you`
@@ -32,7 +27,7 @@ function answered(r: RaceState, dog: Racer): { at: number; text: string }[] {
         ? `${names[0]} and ${names[1]} go with you`
         : names.length > 2
           ? `${names.length} rivals go with you`
-          : !unanswered && answers.every((a) => !a.going)
+          : !unanswered
             ? 'Nobody goes with you'
             : null
   return text === null ? [] : [{ at: Math.max(...answers.map((a) => a.at)), text }]

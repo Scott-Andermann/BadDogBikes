@@ -72,11 +72,8 @@ describe('the answer to the rider’s Attack', () => {
   const race = createRace(1e5, 1)
   const npcs = race.racers.slice(1, 4)
   const names = npcs.map((x) => x.name)
-  type Told = { t?: number; endedAt?: number; unanswered?: boolean; covering?: number[] }
-  const say = (
-    going: (boolean | null)[],
-    { t = 104, endedAt, unanswered, covering = [] }: Told = {},
-  ) =>
+  type Told = { t?: number; endedAt?: number; unanswered?: boolean }
+  const say = (going: (boolean | null)[], { t = 104, endedAt, unanswered }: Told = {}) =>
     callout({
       ...race,
       t,
@@ -91,11 +88,7 @@ describe('the answer to the rider’s Attack', () => {
             answers: going.map((g, i) => ({ id: npcs[i]!.id, at: 101 + i, going: g })),
           },
         },
-        ...npcs.map((x, i) =>
-          covering.includes(i)
-            ? { ...x, move: { ...x.move, kind: 'cover' as const, target: 'dog' } }
-            : x,
-        ),
+        ...npcs,
       ],
     })
 
@@ -109,10 +102,12 @@ describe('the answer to the rider’s Attack', () => {
     expect(say([false, false, false], { t: 108 })).toBeNull()
   })
 
-  it('names only those still covering once the Attack has ended', () => {
+  it('still says who went once the Attack has ended and their covers are over', () => {
+    const [a, b] = names
     const endedAt = 103
-    expect(say([true, true, false], { endedAt, covering: [1] })).toBe(`${names[1]} goes with you`)
-    expect(say([true, true, false], { endedAt })).toBeNull()
+    expect(say([true, true, false], { endedAt })).toBe(`${a} and ${b} go with you`)
+    // Pending answers were dropped at the end: the settled ones are still news.
+    expect(say([true, false], { endedAt, unanswered: true })).toBe(`${a} goes with you`)
     expect(say([false, false, false], { endedAt })).toBe('Nobody goes with you')
   })
 
