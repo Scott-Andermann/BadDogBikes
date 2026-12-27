@@ -1,6 +1,6 @@
 # Race pause menu
 
-Verifies #119 and #118. The web build and the on-screen pads are enough. The trainer rows need a person and real hardware.
+Verifies #119 and #118. A web export with the on-screen pads (`npm run web:harness -- --pads`) is enough. The trainer rows need a person and real hardware.
 
 Ride → Race → Sizzle, 2 laps, warm-up on, Race cards on.
 

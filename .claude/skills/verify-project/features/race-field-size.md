@@ -1,6 +1,6 @@
 # Race field size
 
-Verifies #78. Runs in the web build with the on-screen pads. Start the server with `EXPO_PUBLIC_RACE_LAB=1` to get the rider and seed controls in Race setup. Frame rate is a separate check on physical phones: [race-field-size.md](../../../../docs/race-field-size.md).
+Verifies #78. Runs in the web build with the on-screen pads, which the development server has. Start the server with `EXPO_PUBLIC_RACE_LAB=1` to get the rider and seed controls in Race setup. Frame rate is a separate check on physical phones: [race-field-size.md](../../../../docs/race-field-size.md).
 
 Run each with 4 and with 10 riders on the same seed, on Furnace District and on Crit, in 3D. Then run Crit in 2D: rename `public/unity/race.json` and reload.
 

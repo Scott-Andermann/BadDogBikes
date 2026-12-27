@@ -35,7 +35,7 @@ Stop the Metro process you started when the session ends, and restore any settin
 
 ## Riding without hardware
 
-Settings → Demo controls → **Who pedals a Training Ride** picks a simulated rider, and **Short Training Ride** makes each Challenge 60 s. Development builds have no accelerated clock yet ([#17](https://github.com/Scott-Andermann/BadDogBikes/issues/17)): run at normal speed, apart from **Race at ×3 speed** under Demo controls. Never accelerate physical hardware.
+Only a development build has Demo controls and the on-screen pads. Settings → Demo controls → **Who pedals a Training Ride** picks a simulated rider, and **Short Training Ride** makes each Challenge 60 s. Development builds have no accelerated clock yet ([#17](https://github.com/Scott-Andermann/BadDogBikes/issues/17)): run at normal speed, apart from **Race at ×3 speed** under Demo controls. Never accelerate physical hardware.
 
 ## Evidence
 
