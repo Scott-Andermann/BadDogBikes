@@ -76,7 +76,7 @@ async function enter(page, ride) {
 /** The screen that asks for a trainer, with no way to ride without one. */
 async function expectPairing(page) {
   const asked = page.getByText('Connect trainer', { exact: true })
-  const riding = button(page, /^Pause|PEDAL/)
+  const riding = button(page, /^Pause|^Hold to pedal/)
   await asked.or(riding).first().waitFor()
   expect(await asked.isVisible(), 'the Ride started without a trainer')
   await expectNoPads(page, 'the connect screen')
