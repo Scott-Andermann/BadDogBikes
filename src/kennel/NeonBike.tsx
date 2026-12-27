@@ -26,7 +26,8 @@ export function NeonBike({ loading, leaving, onGone }: {
   const glow = useRef(new Animated.Value(1)).current
   const curtain = useRef(new Animated.Value(1)).current
   const [complete, setComplete] = useState(false)
-  const { to, ms } = drawTarget(Platform.OS === 'web', loading)
+  // A scene that is ready finishes the drawing as it fades: it no longer reports a download to follow.
+  const { to, ms } = leaving ? { to: 1, ms: 400 } : drawTarget(Platform.OS === 'web', loading)
 
   useEffect(() => {
     if (still === null) return
@@ -64,6 +65,10 @@ export function NeonBike({ loading, leaving, onGone }: {
       accessibilityRole="progressbar"
       accessibilityLabel="Loading the 3D scene"
       accessibilityValue={percent === undefined ? undefined : { min: 0, max: 100, now: percent }}
+      // react-native-web does not pass accessibilityValue on.
+      aria-valuemin={percent === undefined ? undefined : 0}
+      aria-valuemax={percent === undefined ? undefined : 100}
+      aria-valuenow={percent}
       onLayout={(e) => setSize(e.nativeEvent.layout)}
       style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: space.md, backgroundColor: '#231733', opacity: curtain }]}
     >
@@ -75,7 +80,7 @@ export function NeonBike({ loading, leaving, onGone }: {
           </Animated.View>
         </View>
       )}
-      <Text style={{ color: color.text, fontSize: 15, fontWeight: '700' }}>Warming up…</Text>
+      <Text style={{ color: color.text, fontSize: 15, fontWeight: '700' }}>Warming up…{still && percent !== undefined ? ` ${percent}%` : ''}</Text>
     </Animated.View>
   )
 }

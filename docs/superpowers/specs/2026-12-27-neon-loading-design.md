@@ -9,7 +9,7 @@ While the 3D stage loads on Home and Garage, the stand-in (a dog portrait with a
 - Web: the drawing follows the download share; complete when the download is.
 - Phone (no share reported): draws over 3 s. A web download of unknown size draws over 8 s.
 - Once drawn, the sign pulses until the scene is ready, then fades out over 0.4 s.
-- Reduced motion: the finished bike, no drawing, pulse or fade.
+- Reduced motion: the finished bike, no drawing, pulse or fade; a known download share is written beside "Warming up…".
 - Home and Garage hide the top "Loading the 3D scene…" line; the drawing is the progress bar, also for screen readers. Failure notices stay.
 - When 3D fails or is unavailable, the dog-and-bike picture shows, unchanged.
 
