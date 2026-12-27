@@ -209,3 +209,85 @@ describe('an NPC coming out of a corner', () => {
     expect(out({ entered: 40 })).toBeCloseTo(tactics.cornerKick)
   })
 })
+
+describe('a line of riders braking for a slow corner', () => {
+  // Sizzle's first corner is 12 km/h. Ten riders in one file used to concertina almost to a stop behind it (#122).
+  it('keeps every NPC rolling, without the line riding into itself', () => {
+    // Seconds that two riders in the line spent closer than a bike's length.
+    let overlapped = 0
+    for (const seed of [31676, 31677]) {
+      let r = createRouteRace(sizzle, 3, { ftp: 270, riderKg: 75 }, seed, false, {}, 10)
+      // The Dog is taken out of the way.
+      r = { ...r, racers: r.racers.map((x, i) => (i ? x : { ...x, meters: -1e5 })) }
+      const crawling = r.racers.map(() => 0)
+      for (let i = 0; i < 1500; i++) {
+        r = stepRace(r, 0.1, 0)
+        r.racers.forEach((x, n) => {
+          if (!n) return
+          crawling[n] = x.speed < 1.5 ? crawling[n]! + 0.1 : 0
+          expect(crawling[n]).toBeLessThan(5)
+        })
+        const line = r.racers.slice(1).filter((x) => !x.wide && !x.aside && !x.traps.spill)
+        for (const [n, x] of line.entries())
+          for (const o of line.slice(n + 1))
+            if (Math.abs(x.meters - o.meters) < 1.7) overlapped += 0.1
+      }
+    }
+    // What these two Races came to before the fix, rounded up. Without any holding back it is over 90.
+    expect(overlapped).toBeLessThan(10)
+  }, 60_000)
+
+  // At the corner's own speed, and crawling under it.
+  it.each([12 / 3.6, 1.5])('lets a rider who is too close drop back at %f m/s', (speed) => {
+    const r = createRouteRace(sizzle, 1, rider, 1, false, {}, 10)
+    const meters = sizzle.traps[0]!.cornerMeters - 20
+    const [dog, rival, ...rest] = r.racers as [Racer, Racer, ...Racer[]]
+    // Both are braking, so the rider behind has no call to swing out and pass.
+    const braking = { ...dog.traps, brakingSince: 0 }
+    let s: RaceState = {
+      ...r,
+      racers: [
+        { ...dog, meters: meters + 1, speed, traps: braking },
+        { ...rival, meters, speed, traps: braking },
+        ...rest.map((x) => ({ ...x, meters: -1e5 })),
+      ],
+    }
+    // Just enough watts to hold the wheel ahead at that speed.
+    for (let i = 0; i < 20; i++) s = stepRace(s, 0.1, speed > 2 ? 0.1 : 0.03)
+    expect(s.racers[0]!.meters - s.racers[1]!.meters).toBeGreaterThan(speed > 2 ? 2 : 1.5)
+  })
+})
+
+describe('a line of riders behind a Dog that slows to a crawl', () => {
+  it.each([0.03, 0.04])(
+    'does not park a rider inside a Dog riding at %f of FTP',
+    (creep) => {
+      let r = createRouteRace(sizzle, 3, { ftp: 270, riderKg: 75 }, 31678, false, {}, 10)
+      for (let i = 0; i < 2500; i++) {
+        const { brakingSince, slowed } = dogOf(r).traps
+        const effort = brakingSince !== null && !slowed ? 0 : r.t < 40 ? 1 : creep
+        r = stepRace(r, 0.1, effort)
+      }
+      const dog = dogOf(r)
+      const inside = r.racers.filter(
+        (x) => x !== dog && !x.wide && Math.abs(x.meters - dog.meters) < 1.7,
+      )
+      expect(inside).toHaveLength(0)
+    },
+    60_000,
+  )
+})
+
+describe('a field leaving the grid', () => {
+  // Sizzle's first brake point is behind the line, so the corner is being braked for from the grid on.
+  it('does not ride into each other on the way to the first corner', () => {
+    let r = createRouteRace(sizzle, 1, { ftp: 270, riderKg: 75 }, 31686, false, {}, 10)
+    for (let i = 0; i < 200; i++) {
+      r = stepRace(r, 0.1, 0)
+      const line = r.racers.slice(1).filter((x) => !x.wide && !x.aside && !x.traps.spill)
+      for (const [n, x] of line.entries())
+        for (const o of line.slice(n + 1))
+          expect(Math.abs(x.meters - o.meters)).toBeGreaterThan(1.7)
+    }
+  }, 60_000)
+})
