@@ -238,7 +238,7 @@ export type View = {
 
 export const coverTuning = {
   /** Chance of going with an Attack on fresh legs. */
-  odds: { attacker: 0.65, engine: 0.5, sitter: 0.25 },
+  odds: { attacker: 0.85, engine: 0.7, sitter: 0.4 },
   /** Legs that count as fresh, and legs too spent to go at all. */
   fresh: 0.7,
   spent: 0.3,

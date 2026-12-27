@@ -487,15 +487,15 @@ const goes = (r: RaceState, seconds: number, watch: (s: RaceState) => void = () 
 
 describe('answering an Attack', () => {
   const ten = Array.from({ length: 10 }, (_, i) => i + 1)
-  const covered = (legs: number) =>
-    ten.filter((seed) => {
-      let went = false
-      goes(pack(seed, legs), 6, (s) => (went ||= covering(s).length > 0))
-      return went
-    }).length
-
-  it('brings fresh NPCs after a rider who attacks, sooner than a gap would', () => {
-    expect(covered(1)).toBeGreaterThanOrEqual(7)
+  it('has a fresh NPC on the rider’s wheel 10 seconds into most Attacks', () => {
+    const followed = ten.filter((seed) => {
+      const after = goes(pack(seed, 1), 10)
+      return after.racers.some(
+        (x) => x.style && Math.abs(x.meters - dogOf(after).meters) <= drafting.reach,
+      )
+    })
+    // With nobody answering it is 4 of 10: the Attacks where the rider can't get clear.
+    expect(followed.length).toBeGreaterThanOrEqual(8)
   })
 
   it('lets a rider go when the field is spent', () => {

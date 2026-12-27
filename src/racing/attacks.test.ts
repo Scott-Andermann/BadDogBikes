@@ -143,6 +143,34 @@ describe('spotting an Attack', () => {
   })
 })
 
+describe('an Attack that ends with an answer still pending', () => {
+  const offRoad = (x: Racer): Racer => ({ ...x, finishedAt: 3 })
+  const eased = (x: Racer): Racer => ({ ...x, speed: easy })
+
+  it.each([
+    ['the attacker eases', eased],
+    ['the attacker finishes', offRoad],
+  ])('drops it and dates the rest then, when %s', (_, stop) => {
+    const under = run(bunch(1.1, 1, 1, 1), 0, 3)
+    const [decided, pending] = under[0]!.attack!.answers
+    const answers = [{ ...decided!, at: 2.5, going: true }, pending!]
+    const waiting = under.map((x, i) =>
+      i === 0 ? stop({ ...x, attack: { ...x.attack!, answers } }) : x,
+    )
+    const attack = run(waiting, 3, 7)[0]!.attack!
+    expect(attack.answers).toEqual([{ id: decided!.id, at: attack.endedAt, going: true }])
+  })
+
+  it('leaves the answers’ dates alone when none was pending', () => {
+    const under = run(bunch(1.1, 1, 1, 1), 0, 3)
+    const answers = under[0]!.attack!.answers.map((a) => ({ ...a, at: 2.5, going: false }))
+    const settled = under.map((x, i) =>
+      i === 0 ? { ...x, speed: easy, attack: { ...x.attack!, answers } } : x,
+    )
+    expect(run(settled, 3, 7)[0]!.attack!.answers).toEqual(answers)
+  })
+})
+
 describe('answering an Attack', () => {
   /** The rider at `attacker` is attacking, and the NPC at index 2 owes an answer at 10 s. */
   const owing = (attacker: number, npc: Partial<Racer> = {}): Racer[] =>
@@ -160,11 +188,11 @@ describe('answering an Attack', () => {
     expect(coverOdds('attacker', 1, true)).toBe(0)
     expect(coverOdds('attacker', 0.3, false)).toBe(0)
     expect(coverOdds('attacker', 0.1, false)).toBe(0)
-    expect(coverOdds('attacker', 0.5, false)).toBeCloseTo(0.325)
+    expect(coverOdds('attacker', 0.5, false)).toBeCloseTo(0.425)
     for (const legs of [0.7, 1]) {
-      expect(coverOdds('attacker', legs, false)).toBe(0.65)
-      expect(coverOdds('engine', legs, false)).toBe(0.5)
-      expect(coverOdds('sitter', legs, false)).toBe(0.25)
+      expect(coverOdds('attacker', legs, false)).toBe(0.85)
+      expect(coverOdds('engine', legs, false)).toBe(0.7)
+      expect(coverOdds('sitter', legs, false)).toBe(0.4)
     }
   })
 

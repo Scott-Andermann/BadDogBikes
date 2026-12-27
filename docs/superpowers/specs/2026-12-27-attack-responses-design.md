@@ -81,3 +81,12 @@ No new input, storage, network use or dependency.
 - Exact numbers and how pulling away is measured.
 - Call-out wording and how names are listed when several go.
 - Adding the response to the Attack entry in the glossary.
+
+## Found while building
+
+- **Odds are higher than designed.** An NPC that goes almost always gets on the wheel, so the odds alone set how often someone is there. With fresh Legs they are now attacker 85%, engine 70%, sitter 40% (were 65, 50, 25). Timing and spotting are unchanged.
+- **How the target is measured.** In about 4 of 10 simulated Attacks someone is still within draft reach (13.2 m) after 10 seconds even if nobody answers, mostly because the rider is boxed in. Over 200 seeds, someone is there in 85% of all Attacks with everyone fresh and 50% with Legs at 40%. Counting only the Attacks that can get clear, it is 74% and 15%.
+- **A looser trigger was rejected.** 5% faster for 1 second spotted sooner, but marked a steady rider as attacking 109 times in 50 Route Races, against 23 as designed (nearly all on steep climbs, where the rider really is riding away).
+- An NPC still ahead of the attacker decides once it has been passed. If the Attack ends first, it is never asked.
+- Declining also ends a chase already running.
+- A rider following an attacker's line is not attacking.

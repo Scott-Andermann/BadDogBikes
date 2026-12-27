@@ -6,7 +6,10 @@ import { sharesFile } from './raceFiles'
 import { raceTuning, type Racer } from './raceSim'
 import { coverOdds, coverTuning, tactics } from './tactics'
 
-/** `at` is when the answer is due, then, once `going` is settled, when it was decided. */
+/**
+ * `at` is when the answer is due, then, once `going` is settled, when it was decided, or when the Attack
+ * ended if that left others undecided.
+ */
 export type Answer = { id: string; at: number; going: boolean | null }
 export type Attack = {
   since: number
@@ -45,6 +48,17 @@ const median = (values: number[]): number => {
 }
 
 const moving = (x: Racer) => x.speed > raceTuning.stoppedSpeed
+
+/** Nobody still pending will be asked, so what was decided becomes news now. */
+function ended(attack: Attack, t: number): Attack {
+  const { answers } = attack
+  const decided = answers.filter((a) => a.going !== null)
+  return {
+    ...attack,
+    endedAt: t,
+    answers: decided.length === answers.length ? answers : decided.map((a) => ({ ...a, at: t })),
+  }
+}
 
 /** Starts and ends Attacks, leaving each new one with an answer owed by every NPC who was with the attacker. */
 export function markAttacks(
@@ -88,7 +102,8 @@ export function markAttacks(
       !moving(x) ||
       lasted(attack.since, t, attackTuning.longest) ||
       (easedSince !== null && lasted(easedSince, t, attackTuning.eased))
-    return { ...x, burst: null, attack: { ...attack, easedSince, endedAt: over ? t : null } }
+    const next = { ...attack, easedSince }
+    return { ...x, burst: null, attack: over ? ended(next, t) : next }
   }
 
   const watch = (x: Racer, group: Racer[]): Racer => {
@@ -121,7 +136,7 @@ export function markAttacks(
       marked.get(x.id) ?? {
         ...x,
         burst: null,
-        attack: attacking(x) ? { ...x.attack!, endedAt: t } : x.attack,
+        attack: attacking(x) ? ended(x.attack!, t) : x.attack,
       },
   )
 }
