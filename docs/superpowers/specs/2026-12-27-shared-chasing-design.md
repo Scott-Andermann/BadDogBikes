@@ -62,7 +62,7 @@ The chance falls as Legs do, to nothing at 30%. A tired NPC never works. An NPC 
 
 **Attacks.** Answering an Attack comes first. An NPC covering one joins the chase when the cover ends, and one that let an Attack go does not work for those 15 seconds.
 
-**Telling the rider** (my call). Only when you are in the chasing group, and once per change, for the group and not each NPC: "Pepper and Tread are chasing", "Nobody will pull", "The chase has given up".
+**Telling the rider** (my call). Only when you are in the chasing group, and once per change, for the group and not each NPC: "Pepper and Tread are chasing", "Nobody will pull", "The chase has given up". When you are the one clear there is no call-out: the course map shows whether they are closing (decided by the rider).
 
 ## Targets
 
