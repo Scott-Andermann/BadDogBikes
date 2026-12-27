@@ -450,6 +450,29 @@ function takeTurns<T>(work: () => Promise<T>): Promise<T> {
   return mine
 }
 
+/** The browser's Web Locks; a phone has none, and runs only one of the app anyway. */
+type Locks = { request(name: string, work: () => Promise<void>): Promise<void> }
+
+/**
+ * Keeps other tabs off the Ride files until `work`'s removals are done, not just until it answers. Always call it inside a
+ * turn, never the other way round, so a turn and the lock cannot wait for each other.
+ */
+export function lockingFiles<T extends { done: Promise<unknown> }>(
+  work: () => Promise<T>,
+): Promise<T> {
+  const locks = (globalThis.navigator as { locks?: Locks } | undefined)?.locks
+  if (!locks) return work()
+  return new Promise((resolve, reject) => {
+    locks
+      .request('badDogBikes.rideFiles', async () => {
+        const result = await work()
+        resolve(result)
+        await result.done
+      })
+      .catch(reject)
+  })
+}
+
 /** For work that deletes or replaces stored Rides. No peaks are written meanwhile, as that could bring a Ride back; filling them in starts again after it. */
 export function changeRides<T>(files: RideFiles | null, work: () => Promise<T>): Promise<T> {
   return takeTurns(async () => {
@@ -542,7 +565,9 @@ export async function removeFiles(
 /** Once at launch: tries again to remove the files that would not go. Never rejects. */
 export async function retryFileRemovals(files: RideFiles | null = deviceFiles): Promise<void> {
   try {
-    const { done } = await takeTurns(async () => removeFiles(await listedRemovals(), files))
+    const { done } = await takeTurns(() =>
+      lockingFiles(async () => removeFiles(await listedRemovals(), files)),
+    )
     await done
   } catch {
     // The list could not be read; the next launch tries again.
