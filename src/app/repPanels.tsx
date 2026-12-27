@@ -24,7 +24,7 @@ export function RankUp({ report, onKennel, fresh = onKennel !== undefined }: { r
 
 const row = (label: string, value: number, note?: string) => (
   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-    <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>  {note}</Text> : null}</P>
+    <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>{'  '}{note}</Text> : null}</P>
     <P style={{ fontWeight: '700' }}>+{value.toLocaleString()}</P>
   </View>
 )

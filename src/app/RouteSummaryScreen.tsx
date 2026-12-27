@@ -32,7 +32,7 @@ export function RouteSummaryScreen({ layout, end, report, saved, onKennel, onHom
   const best = bestLine(result.finishSeconds, report.previousBest, report.isBest, result.laps, result.laps > 1 || routeById(result.routeId)?.loop === true)
   const row = (label: string, value: number, note?: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>  {note}</Text> : null}</P>
+      <P dim>{label}{note ? <Text style={{ fontSize: 13 }}>{'  '}{note}</Text> : null}</P>
       <P style={{ fontWeight: '700' }}>+{value.toLocaleString()}</P>
     </View>
   )
