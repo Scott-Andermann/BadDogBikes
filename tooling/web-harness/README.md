@@ -42,6 +42,8 @@ In any browser on the harness's address, `window.harness` has:
 | `rides()`, `profile()`, `files()`             | What the app has saved: Rides newest first, and the FIT and chart files.            |
 | `reseed()`                                    | Throws away what was ridden and reloads the sample Rides.                           |
 
+The app forgets a strap it loses: after `strap.reconnect()`, scan for it again in Settings to get heart rate back.
+
 A browser tool that stops a script after 15 s cannot wait for a Ride: call `setSpeed`, return, and poll `rides()` or `text()`.
 
 ## Sample Rides

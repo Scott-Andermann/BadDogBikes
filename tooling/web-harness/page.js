@@ -284,6 +284,7 @@ void (() => {
 
   // Before the app starts, so it never sees the browser without the sample Rides.
   const seed = window.__harnessSeed
+  const ours = localStorage.getItem(seedStorage.marker) !== null
   harness.seeded = seed ? seedStorage(localStorage, seed) : 'off'
   if (harness.seeded === 'refused')
     console.error('Harness: this site already has data of its own, so no sample Rides were loaded.')
@@ -291,6 +292,8 @@ void (() => {
     void openFiles().then((db) => {
       // Opened before the app's own request, so these writes come before any read of its.
       const files = db.transaction('files', 'readwrite').objectStore('files')
+      // Files from Rides on the harness's earlier samples.
+      if (ours) files.clear()
       for (const [name, base64] of seed.files)
         files.put(
           Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)),

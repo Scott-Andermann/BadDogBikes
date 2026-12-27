@@ -25,7 +25,14 @@ function serve(dist, { port = 0, routes = {}, index } = {}) {
       res.setHeader('Cache-Control', 'no-store')
       return res.end(routes[url].body)
     }
-    const file = path.join(root, path.normalize(decodeURIComponent(url)))
+    let name
+    try {
+      name = decodeURIComponent(url)
+    } catch {
+      res.statusCode = 400
+      return res.end()
+    }
+    const file = path.join(root, path.normalize(name))
     const found =
       file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()
         ? file
