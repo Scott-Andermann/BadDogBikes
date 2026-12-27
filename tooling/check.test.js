@@ -50,10 +50,36 @@ test.each(names)(
     const result = check()
     expect(result.status).toBe(1)
     expect(result.stdout).toContain(`broke ${name}`)
-    expect(result.stdout.match(/^FAIL /gm)).toHaveLength(1)
+    // The one test script is run once per time zone.
+    expect(result.stdout.match(/^FAIL /gm)).toHaveLength(name === 'test' ? 2 : 1)
   },
   30_000,
 )
+
+test('runs every test where the clocks change, and the date folders again in UTC', () => {
+  project()
+  const pkg = JSON.parse(fs.readFileSync(path.join(repo, 'package.json')))
+  pkg.scripts.test = 'node zone.js'
+  fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify(pkg))
+  // Records each run's offsets from UTC in January and July, and the folders it was given.
+  fs.writeFileSync(
+    path.join(repo, 'zone.js'),
+    `const offsets = [0, 6].map((month) => new Date(2026, month, 1).getTimezoneOffset())
+    const folders = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
+    require('fs').appendFileSync('runs', JSON.stringify({ offsets, folders }) + '\\n')`,
+  )
+
+  // A developer's own zone makes no difference.
+  spawnSync(process.execPath, ['tooling/check.js'], {
+    cwd: repo,
+    env: { ...env, TZ: 'Asia/Tokyo' },
+  })
+
+  const runs = fs.readFileSync(path.join(repo, 'runs'), 'utf8').trim().split('\n').map(JSON.parse)
+  expect(runs).toHaveLength(2)
+  expect(runs).toContainEqual({ offsets: [300, 240], folders: [] }) // New York
+  expect(runs).toContainEqual({ offsets: [0, 0], folders: ['src/app/', 'src/progression/'] })
+}, 30_000)
 
 /** Gives the project an origin/master, so the screenshot check runs. */
 const track = () => {
