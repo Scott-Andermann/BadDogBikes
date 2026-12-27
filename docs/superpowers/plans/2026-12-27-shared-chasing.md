@@ -114,3 +114,14 @@ Today's values, for comparison (caught in 2 min, n4/n10): fresh mixed 60 m 86/91
 
 - [ ] Write failing tests for the five texts, no call-out when the rider is in the breakaway, and one call-out while workers rotate.
 - [ ] Implement, add **Chase** to the glossary, run `npm run check`, commit.
+
+## Security review: handling its concerns
+
+No new input, storage, network use or dependency. These robustness rules are part of the tasks above, each with a test.
+
+1. **Coasting is not a turn (Task 2).** A non-worker at the head must never count as having a turn, at any Difficulty. In a chasing group, count turns only for a rider on a `work` move, and for the Dog by part 1's effort rule. `easy` alone is not enough.
+2. **A Spill does not end the breakaway's chase (Task 1).** Keep `chase` for `breakawayTuning.rejoinSeconds` after the breakaway disappears, so choices and `gaveUp` are not redrawn.
+3. **One gap for a group (Task 1).** A chasing group's gap and `gaveUp` come from its head; every member holds the same `gap`, `since` and `gaveUp`, including after a split or merge. Reset the baseline when the breakaway's last rider changes. Keep tracking after giving up.
+4. **Looped courses (Task 1).** The gap is the difference of cumulative `meters`, never `roadGap`. Test a gap near one lap.
+5. **Turn history (Tasks 1 and 2).** Clear `pulls` when a rider goes from the breakaway to a chasing group. `unhelped` with no others is false.
+6. **`inChase` cannot stick (Task 2).** Clear it wherever a move is ended early in `stepRace`.
