@@ -51,11 +51,11 @@ export function partnersOf(racers: Racer[], self: Racer): Racer[] {
   return group ? group.filter((x) => x !== self) : []
 }
 
-/** Whether a rider has taken `unanswered` turns with none back from any partner still racing. */
+/** Whether some partner still racing has had no turn since the rider's `unanswered`th-last one. */
 export function freeloaded(self: Racer, partners: Racer[], unanswered: number): boolean {
   const since = self.pulls[self.pulls.length - unanswered]
   const racing = partners.filter((x) => x.finishedAt === null)
-  return since !== undefined && racing.length > 0 && racing.every((x) => x.turnAt < since)
+  return since !== undefined && racing.some((x) => x.turnAt < since)
 }
 
 /** The deal to show, which keeps its time until its state changes. A deal never struck cannot be done. */

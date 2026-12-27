@@ -58,6 +58,15 @@ describe('sitting on', () => {
     expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 3)).toBe(false)
   })
 
+  it('is spotted in one partner even while another works', () => {
+    const self = { ...me!, pulls: [20] }
+    const partners = [
+      { ...partner!, turnAt: 30 },
+      { ...partner!, turnAt: 10 },
+    ]
+    expect(freeloaded(self, partners, 1)).toBe(true)
+  })
+
   it('ignores a partner who has finished', () => {
     const self = { ...me!, pulls: [20] }
     expect(freeloaded(self, [{ ...partner!, turnAt: 10, finishedAt: 100 }], 1)).toBe(false)
