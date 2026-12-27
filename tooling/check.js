@@ -7,11 +7,21 @@ const path = require('node:path')
 // Jest and the race sweep would each take every core, so each gets half.
 const workers = Math.max(1, Math.floor(os.availableParallelism() / 2))
 
+// Every test runs where the clocks change, so a week or a day taken to be 24-hour spans fails.
+// The folders with date code run again in UTC, which is quick enough for one worker in four.
+const tests = (zone, share, ...folders) => [
+  `test (${zone})`,
+  'npm',
+  ['run', 'test', '--', '--ci', `--maxWorkers=${share}`, ...folders],
+  { TZ: zone },
+]
+
 const checks = [
   ['typecheck', 'npm', ['run', 'typecheck']],
   ['lint', 'npm', ['run', 'lint']],
   ['format:check', 'npm', ['run', 'format:check']],
-  ['test', 'npm', ['run', 'test', '--', '--ci', `--maxWorkers=${workers}`]],
+  tests('America/New_York', workers),
+  tests('UTC', Math.max(1, Math.floor(workers / 2)), 'src/app/', 'src/progression/'),
   ['race:sweep', 'npm', ['run', 'race:sweep', '--', '--workers', String(workers)]],
 ]
 
@@ -23,9 +33,12 @@ try {
   console.log('skip pr-evidence (no origin/master)')
 }
 
-function run([name, command, args]) {
+function run([name, command, args, env]) {
   const started = Date.now()
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(command, args, {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
   const output = []
   child.stdout.on('data', (chunk) => output.push(chunk))
   child.stderr.on('data', (chunk) => output.push(chunk))
