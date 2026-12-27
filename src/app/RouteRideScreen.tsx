@@ -13,7 +13,7 @@ import { useReducedMotion } from '../kennel/useReducedMotion'
 import { useRaceHost } from '../race/RaceHost'
 import { RaceView } from '../race/RaceView'
 import { rigMessage, routeFrame, type RaceTrackId } from '../race/protocol'
-import type { RouteLayout } from '../race/routes'
+import { riddenMeters, type RouteLayout } from '../race/routes'
 import { createLapChase, type GhostView } from '../route/lapChase'
 import type { GhostLap } from '../route/ghost'
 import { currentLap, rideMeters, routeSlope, startMeters, startRoute, type RouteState } from '../route/routeSim'
@@ -155,7 +155,7 @@ export function RouteRideScreen({ profile, layout, laps, timeTrial = false, trai
       chase.step(previous, next)
       sim.current = next
       hearTraps(next)
-      recorder.current?.setDistance(next.meters - startMeters(next))
+      recorder.current?.setDistance(riddenMeters(layout, next.meters - startMeters(next)))
       recorder.current?.setContext({ rideSeconds: next.seconds, courseMeters: next.meters, speedKmh: next.speed * 3.6, elevationMeters: routeElevation(layout, next.meters) })
       if (next.traps.results.length > previous.traps.results.length) {
         recorder.current?.mark('trap')

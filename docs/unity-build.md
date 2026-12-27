@@ -64,6 +64,8 @@ On a `woods`, `rainforest`, `drive-in`, `low-tide` or `hothouse` Route over 4 km
 
 Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12, Rattlesnake, Dog Bone and Lighthouse Road with 10, and Caldera with 9.
 
+A settings file can also set `"travelScale"` (1 to 4): the Dog covers that many meters of road for each meter ridden, while speed, watts and recorded distance stay what was ridden. It changes the painted Braking Zone, so a change needs a re-import. Overdrive uses 2; it is drawn by `make_concept_routes.py` and imported with the default width.
+
 Overgrowth's paving joints are 4 m apart, with roadside posts at every other joint. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
 the canopy (1150 m) and the crowd before the finish line (1450 m).

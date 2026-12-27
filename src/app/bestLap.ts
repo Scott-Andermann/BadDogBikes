@@ -1,4 +1,5 @@
 import type { RaceTrackId } from '../race/protocol'
+import { riddenMeters } from '../race/routes'
 import { layoutRevision } from '../route/ghost'
 import { raceCourses } from './raceCourse'
 import type { RideChart } from './rideChart'
@@ -392,7 +393,8 @@ export async function bestLapView(
       seconds: lap.seconds,
       averageWatts: own.averageWatts,
       averageHeartRate: own.averageHeartRate,
-      averageKmh: (lap.lapMeters / lap.seconds) * 3.6,
+      // The speed ridden, which is less than the road's on a fast track.
+      averageKmh: (riddenMeters(raceCourses.find((c) => c.id === course)!.route, lap.lapMeters) / lap.seconds) * 3.6,
     },
     best: best && {
       ...best,

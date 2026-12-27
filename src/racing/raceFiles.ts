@@ -143,7 +143,10 @@ export function fileSteps(
   brakingAt: (rider: Racer) => number,
   lap?: number,
   stopped: (rider: Racer) => boolean = () => false,
+  scale = 1,
 ) {
+  // Everything here is road: how fast a rider moves along it, not how fast they pedal.
+  const pace = (rider: Racer) => rider.speed * scale
   const positions = roadPositions(racers, lap)
   const at = (rider: Racer) => positions.get(rider)!
   const order = [...racers].sort(
@@ -166,7 +169,7 @@ export function fileSteps(
     const pinch = fileEnd(layout, rider.meters, twoFileWidth, finish)
     const merging = Math.min(pinch, brakingAt(rider))
     const outsideEnd = fileEnd(layout, rider.meters, passingWidth, finish)
-    const lookahead = Math.max(mergeLookahead, rider.speed * mergeSeconds)
+    const lookahead = Math.max(mergeLookahead, pace(rider) * mergeSeconds)
     const joining = merging - rider.meters <= lookahead
     const nextOf = (other: Racer) => moved.get(other) ?? other
     const returning = (x: Racer) =>
@@ -178,7 +181,7 @@ export function fileSteps(
     })
     const projected = (other: Racer) => {
       const next = moved.get(other)
-      return at(other) + (next ? next.meters - other.meters : other.speed * dt)
+      return at(other) + (next ? next.meters - other.meters : pace(other) * dt)
     }
     /** Room to move to `target` without making anyone brake harder than traffic allows. */
     const canEnter = (target: number, ahead = clearance) =>
@@ -190,10 +193,10 @@ export function fileSteps(
         if (!aside && inTheWay(lateral, current, next) && !inTheWay(target, target, next))
           return true
         const gap = at(other) - at(rider)
-        const projectedGap = projected(other) - (at(rider) + rider.speed * dt)
+        const projectedGap = projected(other) - (at(rider) + pace(rider) * dt)
         return gap > 0
-          ? gap >= ahead + braking(rider.speed - next.speed) && projectedGap >= clearance
-          : gap <= -clearance - braking(next.speed - rider.speed) && projectedGap <= -clearance
+          ? gap >= ahead + braking(pace(rider) - pace(next)) && projectedGap >= clearance
+          : gap <= -clearance - braking(pace(next) - pace(rider)) && projectedGap <= -clearance
       })
     /** The nearest rider close enough ahead in `file` to draft. */
     const wheelIn = (file: number) =>
@@ -238,12 +241,12 @@ export function fileSteps(
         (!joining && current !== 0 && dropTo() !== null),
       aside: (file) => aside && file === edge,
       canRejoin(speed) {
-        const meters = at(rider) + speed * dt
+        const meters = at(rider) + speed * scale * dt
         return neighbors.every((other) => {
           const next = nextOf(other)
           if (!inTheWay(lateral, current, next)) return true
           const gap = projected(other) - meters
-          return gap >= clearance || gap <= -clearance - braking(next.speed - speed)
+          return gap >= clearance || gap <= -clearance - braking(pace(next) - speed * scale)
         })
       },
       choose(passing, outpaces, dropping = false) {
@@ -251,7 +254,7 @@ export function fileSteps(
           const file = joining ? 0 : own
           // Too close to the line to get across first: stay out until past it.
           const road = pinch - rider.meters
-          const late = road > 0 && road < 1 + rider.speed * 1.5 * crossing
+          const late = road > 0 && road < 1 + pace(rider) * 1.5 * crossing
           return !stopped(rider) && !late && canEnter(file) ? file : edge
         }
         if (joining) {
@@ -291,9 +294,10 @@ export function fileSteps(
         const wheel = !wheelIn(current) && wheelIn(-own)
         return wheel && !outpaces(wheel) && canEnter(-own) ? -own : current
       },
-      limit(file, speed) {
+      limit(file, ridden) {
+        const speed = ridden * scale
         if (aside && file === edge) {
-          if (stopped(rider)) return speed
+          if (stopped(rider)) return ridden
           // Rolling again, it lets those ahead go, and any behind who are much faster, and gets in behind.
           const target = joining ? 0 : own
           const road = Math.max(1, merging - rider.meters - drafting.wheel)
@@ -306,9 +310,9 @@ export function fileSteps(
             const short = drafting.wheel + queueMargin - gap
             if (short <= 0) continue
             const share = Math.max(leastEaseShare, Math.min(easeShare, 1 - (1.5 * short) / road))
-            soft = Math.min(soft, other.speed * share)
+            soft = Math.min(soft, pace(other) * share)
           }
-          return Math.min(speed, Math.max(soft, rider.speed - traffic * dt))
+          return Math.min(speed, Math.max(soft, pace(rider) - traffic * dt)) / scale
         }
         // The far end of the road this file runs on. A rider still out of the centre holds short of it.
         const close = outsideFile(file) ? outsideEnd : pinch
@@ -337,9 +341,9 @@ export function fileSteps(
           if (next.aside && !zipsIn(next, rider)) continue
           const gap = projected(other) - at(rider) - drafting.wheel
           // The gap as it will be if this rider matches the other's speed.
-          const spare = gap - next.speed * dt
+          const spare = gap - pace(next) * dt
           const behind = (room: number) =>
-            next.speed + Math.min(room * 0.6, Math.sqrt(2 * easyBraking * Math.max(0, room)))
+            pace(next) + Math.min(room * 0.6, Math.sqrt(2 * easyBraking * Math.max(0, room)))
           if (!next.aside && inTheWay(lateral, file, next)) {
             soft = Math.min(soft, behind(spare))
             hard = Math.min(hard, Math.max(0, gap / dt))
@@ -357,11 +361,11 @@ export function fileSteps(
             const needed = 1 - (1.5 * (queueMargin - spare)) / road
             const share = Math.max(leastEaseShare, Math.min(easeShare, needed))
             // Leave a little over a wheel, or the other rider never quite fits.
-            soft = Math.min(soft, Math.max(behind(spare - queueMargin), next.speed * share))
+            soft = Math.min(soft, Math.max(behind(spare - queueMargin), pace(next) * share))
           }
         }
-        const gently = Math.max(soft, rider.speed - traffic * dt)
-        return Math.max(0, Math.min(speed, gently, hard))
+        const gently = Math.max(soft, pace(rider) - traffic * dt)
+        return Math.max(0, Math.min(speed, gently, hard)) / scale
       },
     }
   }

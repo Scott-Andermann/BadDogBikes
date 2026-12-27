@@ -1,0 +1,18 @@
+{
+  "id": "route-overdrive",
+  "loop": true,
+  "revision": "v1",
+  "role": "race environment",
+  "theme": "race-night",
+  "triangles": 20864,
+  "tiles": 27,
+  "skyTriangles": 2754,
+  "lengthMeters": 1613.6782067052413,
+  "climbMeters": 0,
+  "traps": 1,
+  "shortcuts": 0,
+  "materials": [
+    "Base",
+    "Emissive"
+  ]
+}

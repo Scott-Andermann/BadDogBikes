@@ -3,6 +3,7 @@ import type { createRideRecorder } from '../core/ride-recorder'
 import { payLevel } from '../racing/difficulty'
 import type { RampView } from '../game/rampSession'
 import { dogOf, placeOf, raceOver, standings, type RaceState } from '../racing/raceSim'
+import { riddenMeters } from '../race/routes'
 import { rideMeters, startMeters, type RouteState } from '../route/routeSim'
 import type { RampRide, RaceResult } from './profile'
 import type { RouteRideEnd } from './RouteRideScreen'
@@ -62,7 +63,7 @@ export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainer
       climbMeters: s.layout.climbMeters * laps,
       trainerActiveSeconds: onTrainer ? s.seconds : undefined,
       trainerDistanceMeters,
-      virtualDistanceMeters: s.meters - startMeters(s),
+      virtualDistanceMeters: riddenMeters(s.layout, s.meters - startMeters(s)),
       ...(trial && { timeTrial: { finished, ...record } }),
       // lapTimes leaves the run-up out, so its time goes on its own: the best lap starts after it.
       ...(trial && lapTimes.length > 0 && { runUpSeconds: lapTimes[0] }),

@@ -75,7 +75,7 @@ An opt-in route that forks off the side of the track and cuts a corner during a 
 _Avoid_: Boost, sprint; Surge and Attack (those belong to a Race)
 
 **Route**:
-An imported GPS road with hills and a finish line. A Route that ends within 40 m of its start is a loop: the rider chooses how many Laps to ride.
+An imported GPS road with hills and a finish line. A Route that ends within 40 m of its start is a loop: the rider chooses how many Laps to ride. On a fast Route (Overdrive, shown as "Overdrive 2×") the Dog covers twice the road the rider rides; recorded distance is what was ridden.
 
 **Lap**:
 Once around a Route that is a loop, from the finish line banner back to it. Each number of Laps has its own best time.
