@@ -11,6 +11,8 @@ Load before simulator or emulator work. Use T3 device tools and an installed dev
 
 Before writing, changing, or reviewing verification tests, read `~/.agents/skills/write-good-tests/SKILL.md`.
 
+When reviewing a change, read [CODING_STANDARDS.md](../../../CODING_STANDARDS.md).
+
 ---
 
 ## 1. Prerequisites
