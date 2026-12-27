@@ -2,8 +2,17 @@ name: CI
 
 on:
   push:
-    branches: ['**'] # not the testflight/* tags
+    branches: [master] # not the testflight/* tags
   pull_request:
+
+permissions:
+  contents: read
+
+# One group per PR, so a new push cancels the old run. Master runs each get their
+# own group: a shared one would drop a queued run, whatever cancel-in-progress says.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check:
