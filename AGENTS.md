@@ -16,7 +16,7 @@ Every change passes four stages in order. Each stage is a separate agent, and no
 - [App design spec](docs/superpowers/specs/2026-12-17-design-system-design.md): read before changing a screen. [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) covers illustrations and print.
 - [CODING_STANDARDS.md](CODING_STANDARDS.md): read when reviewing a change.
 - [verify-project](.claude/skills/verify-project/SKILL.md): how to run the app and check its journeys.
-- [ci.yml](.github/workflows/ci.yml): the checks CI runs. Pass them before opening a PR.
+- `npm run check`: the checks CI runs, from [check.js](tooling/check.js). Pass it before opening a PR. `npm ci` installs a pre-push hook that runs it.
 - [PR screenshots](.github/pr-evidence/README.md): read before adding an image to a PR.
 
 ## Conventions

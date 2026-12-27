@@ -28,11 +28,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test -- --ci
-      - run: npm run race:sweep
+      - run: npm run check
 
   web-export:
     runs-on: ubuntu-latest

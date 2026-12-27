@@ -17,7 +17,8 @@
     "format:check": "prettier --check .",
     "web:smoke": "node tooling/web-journey/smoke.js",
     "web:harness": "node tooling/web-harness/run.js",
-    "web:harness:rides": "node tooling/web-harness/rides.js"
+    "web:harness:rides": "node tooling/web-harness/rides.js",
+    "check": "node tooling/check.js"
   },
   "dependencies": {
     "@azesmway/react-native-unity": "^1.1.1",
