@@ -9,6 +9,7 @@ import {
   type RivalProfile,
   type View,
 } from './tactics'
+import { drafting } from './physics'
 
 const nova = field.sitter[1]
 const move = (kind: MoveKind, until = 0): Move => ({
@@ -107,10 +108,13 @@ describe('a breakaway', () => {
     for (let i = 0; i < 1800; i++) {
       const was = s.racers.map((x) => x.move.kind)
       s = stepRace(s, 0.1, 0.5)
-      swaps += s.racers.filter((x, j) => x.move.kind === 'swap' && was[j] !== 'swap').length
+      swaps += s.racers
+        .slice(1, 3)
+        .filter((x, j) => x.move.kind === 'swap' && was[j + 1] !== 'swap').length
     }
     expect(swaps).toBeGreaterThanOrEqual(2)
     for (const x of s.racers.slice(1, 3)) expect(x.move.inBreak).toBe(true)
+    expect(Math.abs(s.racers[1]!.meters - s.racers[2]!.meters)).toBeLessThanOrEqual(drafting.reach)
   })
 
   it('stays away when nobody chases', () => {

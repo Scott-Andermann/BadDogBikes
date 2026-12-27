@@ -61,8 +61,11 @@ export function markBreakaway(
       head && (x.effort >= breakawayTuning.turnEffort || slopeAt(x) < breakawayTuning.coastingSlope)
     const workSince = working ? (x.workSince ?? t) : null
     const turned = workSince !== null && t - workSince >= breakawayTuning.turnSeconds
+    // It goes back to work too: what it did while dropped would read as giving up. A sprint is for itself.
+    const resumes = back?.deal && back.deal.state !== 'done' && x.move.kind !== 'sprint'
     return {
       ...x,
+      move: resumes ? { ...x.move, inBreak: true, least: t } : x.move,
       inBreakaway,
       paired,
       apart: paired ? null : apart,

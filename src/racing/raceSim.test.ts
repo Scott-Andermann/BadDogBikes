@@ -1,4 +1,5 @@
 import { cardTuning, earn, type CardId } from './cards'
+import { callout } from './raceDisplay'
 import { routes } from '../race/routes'
 import { drafting, speedAt } from './physics'
 import {
@@ -287,6 +288,62 @@ describe('riding away with an NPC', () => {
     expect(npc.meters).toBeGreaterThan(s.raceMeters - tactics.truce)
     expect(npc.move.inBreak).toBeFalsy()
     expect(npc.lastAttackEnd).toBe(-999)
+  })
+
+  /** Seeded Races where the NPC is dropped 45 m for `seconds` mid-partnership, then put back on the wheel. */
+  const regroups = [1, 2, 3, 4, 5].flatMap((seed) =>
+    [2, 5, 9].map((seconds) => ({ seed, seconds })),
+  )
+  const place = (s: RaceState, behind: number): RaceState => ({
+    ...s,
+    racers: s.racers.map((x, i) => (i === 1 ? { ...x, meters: dogOf(s).meters - behind } : x)),
+  })
+  const regrouped = (seed: number, seconds: number) => {
+    let s = ride(away(seed), 30, 1)
+    expect(s.racers[1]!.deal?.state).toBe('working')
+    for (let i = 0; i < seconds * 10; i++) s = stepRace(place(s, 45), 0.1, 1)
+    return place(s, drafting.wheel)
+  }
+  /** Each call-out as it first comes up over the next `seconds`. */
+  const heard = (s: RaceState, seconds: number) => {
+    const said: string[] = []
+    let last: string | null = null
+    for (let i = 0; i < seconds * 10; i++) {
+      s = stepRace(s, 0.1, 1)
+      const now = callout(s)
+      if (now && now !== last) said.push(now)
+      last = now
+    }
+    return said
+  }
+
+  it('says nothing when a partner is back after a short gap', () => {
+    for (const { seed, seconds } of regroups)
+      expect({ seed, seconds, said: heard(regrouped(seed, seconds), 30) }).toEqual({
+        seed,
+        seconds,
+        said: [],
+      })
+  })
+
+  it.each([
+    [
+      'spent Legs',
+      (s: RaceState) => ({
+        ...s,
+        racers: s.racers.map((x, i) => (i === 1 ? { ...x, legs: 0.1 } : x)),
+      }),
+    ],
+    [
+      'the finish coming up',
+      (s: RaceState) => ({ ...s, raceMeters: dogOf(s).meters + tactics.truce }),
+    ],
+  ])('still says once that a partner back from a gap stops helping for %s', (_, end) => {
+    for (const { seed, seconds } of regroups) {
+      const said = heard(end(regrouped(seed, seconds)), 30)
+      expect(said.filter((x) => x.endsWith('stops helping'))).toHaveLength(1)
+      expect(said.filter((x) => x.endsWith('is working with you'))).toHaveLength(0)
+    }
   })
 
   it('rides on without a rider who stops', () => {

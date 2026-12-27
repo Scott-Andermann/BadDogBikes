@@ -47,4 +47,23 @@ describe('what a partner says', () => {
     expect(say('working', 105)).toBeNull()
     expect(say('working', 101, 40)).toBeNull()
   })
+
+  it('gives way only to a newer move', () => {
+    const attacked = (from: number) =>
+      callout({
+        ...race,
+        t: 101,
+        racers: [
+          { ...race.racers[0]!, meters: 1000 },
+          {
+            ...npc,
+            meters: 996.6,
+            deal: { state: 'working', at: 100 },
+            move: { kind: 'attack', from, least: from, until: 130, effort: 1.5 },
+          },
+        ],
+      })
+    expect(attacked(99)).toBe(`${npc.name} is working with you`)
+    expect(attacked(100.5)).toBe(`${npc.name} attacks!`)
+  })
 })
