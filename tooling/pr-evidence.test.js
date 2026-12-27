@@ -53,6 +53,7 @@ test.each([
   ['an image at the limit', 'big.jpg', jpeg(100_000)],
   ['a small PNG', 'small.png', png],
   ['a PNG renamed to .jpg', 'renamed.jpg', png],
+  ['a PNG renamed to .webp', 'renamed.webp', png],
   ['a video', 'clip.mp4', Buffer.from('mp4')],
   ['a README in a subfolder', '152/README.md', 'notes'],
   ['a file name with a newline', 'a\nb.png', png],
