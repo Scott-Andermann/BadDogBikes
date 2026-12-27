@@ -15,20 +15,27 @@ const said: Record<Deal['state'], string> = {
   done: 'stops helping',
 }
 
-/** Who went with the rider's Attack, once every NPC asked has decided. */
+/** Who is going with the rider's Attack, once every NPC asked has decided. */
 function answered(r: RaceState, dog: Racer): { at: number; text: string }[] {
-  const answers = dog.attack?.answers ?? []
+  const { answers = [], endedAt = null, unanswered = false } = dog.attack ?? {}
   if (answers.length === 0 || answers.some((a) => a.going === null)) return []
-  const names = answers.flatMap((a) => (a.going ? [r.racers.find((x) => x.id === a.id)!.name] : []))
+  const names = answers.flatMap((a) => {
+    const npc = r.racers.find((x) => x.id === a.id)!
+    // Once it is over, only those still after the rider are news.
+    const still = endedAt === null || (npc.move.kind === 'cover' && npc.move.target === dog.id)
+    return a.going && still ? [npc.name] : []
+  })
   const text =
-    names.length === 0
-      ? 'Nobody goes with you'
-      : names.length === 1
-        ? `${names[0]} is on your wheel`
-        : names.length === 2
-          ? `${names[0]} and ${names[1]} are on your wheel`
-          : `${names.length} rivals are on your wheel`
-  return [{ at: Math.max(...answers.map((a) => a.at)), text }]
+    names.length === 1
+      ? `${names[0]} goes with you`
+      : names.length === 2
+        ? `${names[0]} and ${names[1]} go with you`
+        : names.length > 2
+          ? `${names.length} rivals go with you`
+          : !unanswered && answers.every((a) => !a.going)
+            ? 'Nobody goes with you'
+            : null
+  return text === null ? [] : [{ at: Math.max(...answers.map((a) => a.at)), text }]
 }
 
 /** The newest move or change in a partnership worth shouting about, for a few seconds after it starts. */

@@ -488,14 +488,23 @@ const goes = (r: RaceState, seconds: number, watch: (s: RaceState) => void = () 
 describe('answering an Attack', () => {
   const ten = Array.from({ length: 10 }, (_, i) => i + 1)
   it('has a fresh NPC on the rider’s wheel 10 seconds into most Attacks', () => {
-    const followed = ten.filter((seed) => {
-      const after = goes(pack(seed, 1), 10)
-      return after.racers.some(
-        (x) => x.style && Math.abs(x.meters - dogOf(after).meters) <= drafting.reach,
+    let followed = 0
+    let covered = 0
+    for (const seed of ten) {
+      let cover = false
+      const after = goes(pack(seed, 1), 10, (s) => (cover ||= covering(s).length > 0))
+      if (cover) covered++
+      if (
+        after.racers.some(
+          (x) => x.style && Math.abs(x.meters - dogOf(after).meters) <= drafting.reach,
+        )
       )
-    })
-    // With nobody answering it is 4 of 10: the Attacks where the rider can't get clear.
-    expect(followed.length).toBeGreaterThanOrEqual(8)
+        followed++
+    }
+    // With nobody answering about half still have someone there, where the rider can't get clear.
+    expect(followed).toBeGreaterThanOrEqual(8)
+    // That is what answering adds: nobody covers without it.
+    expect(covered).toBeGreaterThanOrEqual(6)
   })
 
   it('lets a rider go when the field is spent', () => {

@@ -16,6 +16,8 @@ export type Attack = {
   easedSince: number | null
   endedAt: number | null
   answers: Answer[]
+  /** Someone asked may yet be going but has no answer here: it was sprinting, or the Attack ended first. */
+  unanswered?: boolean
 }
 
 export const attackTuning = {
@@ -26,6 +28,8 @@ export const attackTuning = {
   longest: 30,
   /** Seconds below the race-pace margin that end it. */
   eased: 3,
+  /** Share of its speed a rider can lose while pulling away. More is momentum running out, on a climb say. */
+  slowing: 0.02,
   /** Seconds after one ends before the same rider can start another. */
   rest: 10,
   /** Meters either side that count as nearby. */
@@ -53,11 +57,8 @@ const moving = (x: Racer) => x.speed > raceTuning.stoppedSpeed
 function ended(attack: Attack, t: number): Attack {
   const { answers } = attack
   const decided = answers.filter((a) => a.going !== null)
-  return {
-    ...attack,
-    endedAt: t,
-    answers: decided.length === answers.length ? answers : decided.map((a) => ({ ...a, at: t })),
-  }
+  if (decided.length === answers.length) return { ...attack, endedAt: t }
+  return { ...attack, endedAt: t, unanswered: true, answers: decided.map((a) => ({ ...a, at: t })) }
 }
 
 /** Starts and ends Attacks, leaving each new one with an answer owed by every NPC who was with the attacker. */
@@ -116,8 +117,10 @@ export function markAttacks(
       next && next.meters - x.meters <= drafting.wheel * 1.6 ? marked.get(next.id)! : null
     const following = wheel !== null && towing(wheel)
     if (following) followers.add(x.id)
-    if (following || resting(x) || !pullingAway(x)) return x.burst ? { ...x, burst: null } : x
-    const burst = x.burst ?? { since: t, group: group.map((o) => o.id) }
+    const slowed = x.burst && x.speed < (1 - attackTuning.slowing) * x.burst.speed
+    if (following || slowed || resting(x) || !pullingAway(x))
+      return x.burst ? { ...x, burst: null } : x
+    const burst = x.burst ?? { since: t, speed: x.speed, group: group.map((o) => o.id) }
     // The wheel ahead may yet prove to be the attacker, so wait for it.
     if (wheel?.burst || !lasted(burst.since, t, attackTuning.spot)) return { ...x, burst }
     const [least, most] = attackTuning.react
@@ -147,6 +150,7 @@ export function answerAttacks(racers: Racer[], t: number, random: () => number):
   for (const { id } of racers) {
     const attacker = now.get(id)!
     if (!attacking(attacker)) continue
+    let { unanswered } = attacker.attack!
     const answers = attacker.attack!.answers.flatMap((answer): Answer[] => {
       if (answer.going !== null || answer.at > t) return [answer]
       const npc = now.get(answer.id)!
@@ -158,8 +162,10 @@ export function answerAttacks(racers: Racer[], t: number, random: () => number):
         kind === 'attack' ||
         kind === 'sprint' ||
         kind === 'cover'
-      )
+      ) {
+        if (kind === 'sprint') unanswered = true
         return []
+      }
       // Still up the road: it can only answer once the attacker has come past.
       if (npc.meters > attacker.meters + 1) return [answer]
       const going = random() < coverOdds(npc.style!, npc.legs, npc.tired)
@@ -183,7 +189,7 @@ export function answerAttacks(racers: Racer[], t: number, random: () => number):
       )
       return [{ ...answer, at: t, going }]
     })
-    now.set(id, { ...now.get(id)!, attack: { ...attacker.attack!, answers } })
+    now.set(id, { ...now.get(id)!, attack: { ...attacker.attack!, answers, unanswered } })
   }
   return racers.map((x) => now.get(x.id)!)
 }

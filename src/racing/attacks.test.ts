@@ -41,6 +41,30 @@ describe('spotting an Attack', () => {
     expect(attacks(racers)).toEqual([true, false, false, false])
   })
 
+  it('does not spot a rider whose speed is falling, as momentum runs out up a ramp', () => {
+    // The Route's ramp makes the rider's pace high while its speed on the road drops.
+    const ramp: Sense = { ...open, pace: (x) => (x.style ? x.speed : x.speed * 1.5) }
+    let racers = bunch(1.3, 1, 1, 1)
+    for (let i = 1; i <= 50; i++) {
+      const speed = (1.3 - 0.004 * i) * easy
+      racers = markAttacks(
+        racers.map((x) => (x.style ? x : { ...x, speed })),
+        i / 10,
+        ramp,
+        () => 0.5,
+      )
+      expect(attacks(racers)).toEqual(nobody)
+    }
+  })
+
+  it('counts the 2 seconds afresh after a rider slows by more than 2%', () => {
+    const start = run(bunch(1.2, 1, 1, 1), 0, 1)
+    expect(attacking(run(paced(start, 1.19, 1, 1, 1), 1, 2.2)[0]!)).toBe(true)
+    const slowed = run(paced(start, 1.15, 1, 1, 1), 1, 2.2)
+    expect(attacking(slowed[0]!)).toBe(false)
+    expect(attacking(run(slowed, 2.2, 3.5)[0]!)).toBe(true)
+  })
+
   it('asks those who were with the attacker when it first pulled away', () => {
     const start = run(bunch(1.1, 1, 1, 1), 0, 1)
     const gone = start.map((x, i) => (i === 0 ? { ...x, meters: x.meters + 20 } : x))
@@ -159,6 +183,7 @@ describe('an Attack that ends with an answer still pending', () => {
     )
     const attack = run(waiting, 3, 7)[0]!.attack!
     expect(attack.answers).toEqual([{ id: decided!.id, at: attack.endedAt, going: true }])
+    expect(attack.unanswered).toBe(true)
   })
 
   it('leaves the answers’ dates alone when none was pending', () => {
@@ -167,7 +192,9 @@ describe('an Attack that ends with an answer still pending', () => {
     const settled = under.map((x, i) =>
       i === 0 ? { ...x, speed: easy, attack: { ...x.attack!, answers } } : x,
     )
-    expect(run(settled, 3, 7)[0]!.attack!.answers).toEqual(answers)
+    const attack = run(settled, 3, 7)[0]!.attack!
+    expect(attack.answers).toEqual(answers)
+    expect(attack.unanswered).toBeUndefined()
   })
 })
 
@@ -254,6 +281,11 @@ describe('answering an Attack', () => {
       expect(after[0]!.attack!.answers).toEqual([])
       expect(after[2]).toEqual(before[2])
     }
+  })
+
+  it('records that a sprinting NPC never answered, as it may well be going', () => {
+    const after = answerAttacks(owing(0, { move: on('sprint') }), 10, declines)
+    expect(after[0]!.attack!.unanswered).toBe(true)
   })
 
   it('holds the answer of an NPC still ahead until the attacker has passed it', () => {

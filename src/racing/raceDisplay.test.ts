@@ -71,7 +71,12 @@ describe('what a partner says', () => {
 describe('the answer to the rider’s Attack', () => {
   const race = createRace(1e5, 1)
   const npcs = race.racers.slice(1, 4)
-  const say = (going: (boolean | null)[], t = 104) =>
+  const names = npcs.map((x) => x.name)
+  type Told = { t?: number; endedAt?: number; unanswered?: boolean; covering?: number[] }
+  const say = (
+    going: (boolean | null)[],
+    { t = 104, endedAt, unanswered, covering = [] }: Told = {},
+  ) =>
     callout({
       ...race,
       t,
@@ -81,21 +86,38 @@ describe('the answer to the rider’s Attack', () => {
           attack: {
             since: 100,
             easedSince: null,
-            endedAt: null,
+            endedAt: endedAt ?? null,
+            unanswered,
             answers: going.map((g, i) => ({ id: npcs[i]!.id, at: 101 + i, going: g })),
           },
         },
-        ...npcs,
+        ...npcs.map((x, i) =>
+          covering.includes(i)
+            ? { ...x, move: { ...x.move, kind: 'cover' as const, target: 'dog' } }
+            : x,
+        ),
       ],
     })
 
-  it('says who went with the rider’s Attack, once everyone has decided', () => {
-    const [a, b] = npcs.map((x) => x.name)
+  it('says who goes with the rider’s Attack, once everyone has decided', () => {
+    const [a, b] = names
     expect(say([true, false, null])).toBeNull()
-    expect(say([false, true, false])).toBe(`${b} is on your wheel`)
-    expect(say([true, true, false])).toBe(`${a} and ${b} are on your wheel`)
-    expect(say([true, true, true])).toBe('3 rivals are on your wheel')
+    expect(say([false, true, false])).toBe(`${b} goes with you`)
+    expect(say([true, true, false])).toBe(`${a} and ${b} go with you`)
+    expect(say([true, true, true])).toBe('3 rivals go with you')
     expect(say([false, false, false])).toBe('Nobody goes with you')
-    expect(say([false, false, false], 108)).toBeNull()
+    expect(say([false, false, false], { t: 108 })).toBeNull()
+  })
+
+  it('names only those still covering once the Attack has ended', () => {
+    const endedAt = 103
+    expect(say([true, true, false], { endedAt, covering: [1] })).toBe(`${names[1]} goes with you`)
+    expect(say([true, true, false], { endedAt })).toBeNull()
+    expect(say([false, false, false], { endedAt })).toBe('Nobody goes with you')
+  })
+
+  it('does not say nobody goes when someone asked never answered', () => {
+    expect(say([false, false], { unanswered: true })).toBeNull()
+    expect(say([false, false], { unanswered: true, endedAt: 103 })).toBeNull()
   })
 })

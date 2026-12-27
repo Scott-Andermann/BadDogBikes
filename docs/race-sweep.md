@@ -21,6 +21,10 @@ Each Race is also ridden in single file with the same seed. "Held up" is only th
 
 ## Known failures
 
-- With the default seeds, none fails. None holds the Dog up more than 21 s longer than single file.
-- With `--seeds 15`, three fail, all ten riders, easy then hard: flat 6 m seed 4 holds the Dog up for 73 s and seed 10 for 69 s, and Rattlesnake seed 3 for 93 s. In each there are wheels ahead of the Dog in the files it could use.
-- Over `--seeds 40` (5,280 Races), this kind of hold-up also shows at flat 6 m seed 39, Rattlesnake seed 35 and Lighthouse Road seed 38. It is older than NPCs answering Attacks, which moved which seeds hit it and raised the Races held up over 30 s from 10 to 18.
+All are ten riders, and each is the Dog held up, with wheels ahead of it in the files it could use.
+
+- With the default seeds, none fails. None holds the Dog up more than 24 s longer than single file.
+- With `--seeds 15`, four fail, all easy then hard: flat 6 m seed 4 holds the Dog up for 73 s and seed 10 for 69 s, and Rattlesnake seed 4 for 75 s and seed 6 for 72 s.
+- Over `--seeds 40` (5,280 Races), eleven fail: those four, flat 6 m seed 39 (69 s), Rattlesnake seed 17 (90 s) and seed 36 (64 s), and Lighthouse Road seed 21 (103 s, easy then hard), seed 23 (100 s, steady), seeds 27 and 37 (70 and 77 s, late start). 21 Races are held up over 30 s.
+- On the climbs, part of the cause is NPCs answering Attacks: several covering around the Dog can push it to the outer line, where it sticks behind pulling NPCs. That took the Races held up over 30 s from 10 to 18.
+- Ignoring a rider who is slowing as an Attacker (momentum at the foot of a climb) changes which Races hit it. Without that rule, `--seeds 40` has six failures and 18 Races held up over 30 s.

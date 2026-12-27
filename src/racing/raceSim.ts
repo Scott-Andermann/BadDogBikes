@@ -115,7 +115,7 @@ export type Racer = {
   /** What this rider had when its last partnership split. */
   apart: { since: number; deal: Deal | null; pulls: number[]; turnAt: number } | null
   /** Pulling away since this time, from these riders, but not yet for long enough to be an Attack. */
-  burst: { since: number; group: string[] } | null
+  burst: { since: number; speed: number; group: string[] } | null
   /** This rider's latest Attack. */
   attack: Attack | null
   /** Race time until which this NPC lets an Attack go rather than chase it. */

@@ -41,7 +41,7 @@ Shared chasing by the riders left behind (part 3). New NPCs, team play, memory b
 
 The numbers are starting points, to be tuned in simulation.
 
-**Spotting an Attack.** NPCs don't see watts, so they go by what's on the road: a rider in their group who moves away from them at least 8% faster for 2 seconds. Cards that make you fast count. Braking and accelerating through a corner, a turn on the front, and riding past a Spill don't. The Attack lasts while the rider keeps pulling away, at most 30 seconds.
+**Spotting an Attack.** NPCs don't see watts, so they go by what's on the road: a rider in their group who moves away from them at least 8% faster for 2 seconds. A rider losing speed doesn't count. Cards that make you fast count. Braking and accelerating through a corner, a turn on the front, and riding past a Spill don't. The Attack lasts while the rider keeps pulling away, at most 30 seconds.
 
 **Deciding.** Each NPC in the group behind the attacker decides once per Attack, after 1 to 3 seconds. With fresh Legs (70% or more) the chance of going is:
 
@@ -61,7 +61,7 @@ The chance falls as Legs do, to nothing at 30%. A tired NPC never goes. This app
 
 **The finish.** Once an NPC is sprinting, it ignores Attacks.
 
-**Telling the rider** (my call). After your Attack, one call-out: "Pepper is on your wheel", or "Nobody goes with you".
+**Telling the rider** (my call). After your Attack, one call-out once everyone asked has decided: "Pepper goes with you", "Pepper and Biscuit go with you", "3 rivals go with you" or "Nobody goes with you". Deciding to go is not yet being on the wheel. "Nobody" is only said when everyone asked declined, so not when one was sprinting or the Attack ended first. Once the Attack has ended, only NPCs still covering it are named.
 
 ## Testing
 
@@ -86,7 +86,9 @@ No new input, storage, network use or dependency.
 
 - **Odds are higher than designed.** An NPC that goes almost always gets on the wheel, so the odds alone set how often someone is there. With fresh Legs they are now attacker 85%, engine 70%, sitter 40% (were 65, 50, 25). Timing and spotting are unchanged.
 - **How the target is measured.** In about 4 of 10 simulated Attacks someone is still within draft reach (13.2 m) after 10 seconds even if nobody answers, mostly because the rider is boxed in. Over 200 seeds, someone is there in 85% of all Attacks with everyone fresh and 50% with Legs at 40%. Counting only the Attacks that can get clear, it is 74% and 15%.
-- **A looser trigger was rejected.** 5% faster for 1 second spotted sooner, but marked a steady rider as attacking 109 times in 50 Route Races, against 23 as designed (nearly all on steep climbs, where the rider really is riding away).
+- **A looser trigger was rejected.** 5% faster for 1 second spotted sooner, but marked a steady rider as attacking 109 times in 50 Route Races, against 23 as designed (nearly all on climbs; see momentum below).
+- **Momentum is not an Attack.** A steady rider carries flat speed into the foot of a climb, which reads as pulling away though nobody has pushed harder. So a rider who has lost more than 2% of its speed since it started to pull away starts its 2 seconds again. Steady at 95% FTP, the rider is marked in 2 of 50 Races on the first Route (24 without the rule). This does not end all false marks: on Dog Bone, Lighthouse Road and Barricade there are still about 30 in 50 Races. A mark up a climb does not show that the rider is really riding away.
+- Covering ends in the same step as the Attack, so a call-out after it has ended names nobody.
 - An NPC still ahead of the attacker decides once it has been passed. If the Attack ends first, it is never asked.
 - Declining also ends a chase already running.
 - A rider following an attacker's line is not attacking.
