@@ -1,6 +1,7 @@
 // A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
+import type { Attack } from './attacks'
 import { freeloaded, markBreakaway, nextDeal, partnersOf, roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
@@ -112,6 +113,12 @@ export type Racer = {
   paired: boolean
   /** What this rider had when its last partnership split. */
   apart: { since: number; deal: Deal | null; pulls: number[]; turnAt: number } | null
+  /** Pulling away since this time, from these riders, but not yet for long enough to be an Attack. */
+  burst: { since: number; group: string[] } | null
+  /** This rider's latest Attack. */
+  attack: Attack | null
+  /** Race time until which this NPC lets an Attack go rather than chase it. */
+  letGoUntil: number
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -302,6 +309,9 @@ export function createRace(
     deal: null,
     paired: false,
     apart: null,
+    burst: null,
+    attack: null,
+    letGoUntil: 0,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),

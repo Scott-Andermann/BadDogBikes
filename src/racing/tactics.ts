@@ -4,7 +4,7 @@ import { drafting, effortFor, speedAt } from './physics'
 
 export type Style = 'attacker' | 'engine' | 'sitter'
 export type MoveKind =
-  'sit' | 'pull' | 'swap' | 'attack' | 'surge' | 'break' | 'chase' | 'recover' | 'sprint'
+  'sit' | 'pull' | 'swap' | 'attack' | 'surge' | 'break' | 'chase' | 'recover' | 'sprint' | 'cover'
 
 export type Move = {
   kind: MoveKind
