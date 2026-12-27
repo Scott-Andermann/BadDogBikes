@@ -33,6 +33,16 @@ it('compares laps as they are shown', () => {
   expect(lapBannerText(2, 212.96, null, 213.04)).toBe('Lap 2 · 3:33.0 · level')
 })
 
+it('names what the difference is from, when asked to', () => {
+  expect(lapBannerText(2, 213, null, 206.4, 'your best')).toBe(
+    'Lap 2 · 3:33.0 · +6.6 s on your best',
+  )
+  expect(lapBannerText(2, 213, null, 213, 'your best')).toBe(
+    'Lap 2 · 3:33.0 · level with your best',
+  )
+  expect(lapBannerText(1, 60, null, null, 'your best')).toBe('Lap 1 · 1:00.0')
+})
+
 describe('notices', () => {
   const shown = (notices: ReturnType<typeof createNotices>, nowMs: number, blocked = false) =>
     notices.view(nowMs, blocked).shown?.text

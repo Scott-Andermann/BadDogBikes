@@ -131,6 +131,8 @@ export function RouteRideScreen({
           seconds,
           averageWatts,
           trainer ? records?.bestLapSeconds : null,
+          // The time beside the distance is the Ghost's, not this one.
+          timeTrial ? 'your best' : undefined,
         ),
         performance.now(),
       )
@@ -423,7 +425,7 @@ export function RouteRideScreen({
               ? timeTrial
                 ? 'No ghost yet'
                 : 'No best yet'
-              : `${timeTrial ? 'Best lap' : 'Best'} ${formatTime(best)}`}
+              : `${timeTrial ? 'Ghost lap' : 'Best'} ${formatTime(best)}`}
           </Chip>
           {chasing && <GapChip chasing={chasing} />}
         </View>
@@ -609,7 +611,7 @@ function RouteProgress({
         ))}
         {ghostMeters !== null && (
           <Image
-            accessibilityLabel="Your best lap"
+            accessibilityLabel="Your Ghost"
             source={art.rider}
             style={[
               riderAt(ghostMeters / layout.lengthMeters),
