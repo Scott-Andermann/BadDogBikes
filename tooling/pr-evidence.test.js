@@ -80,9 +80,9 @@ test('allows deleting an existing image', () => {
   expect(check().status).toBe(0)
 })
 
-test('ignores images the base branch gained after the change started', () => {
+test('ignores images the base branch added or changed after the change started', () => {
   git('checkout', '-q', 'base')
-  commit({ [evidence('theirs.png')]: png })
+  commit({ [evidence('theirs.png')]: png, [evidence('old.png')]: png })
   git('checkout', '-q', '-')
   commit({ [evidence('ours.jpg')]: jpeg(10) })
   expect(check().status).toBe(0)
