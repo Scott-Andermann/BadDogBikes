@@ -138,6 +138,8 @@ export function RaceScreen({
   const gaps = useRef(createRaceGaps()).current
   const [lapTimer] = useState(() => createLapTimer(course.lapMeters, choice.laps))
   const [notices] = useState(createNotices)
+  /** A best that only the end of the Race freed. The final lap's banner has most of the roll-out, so it has its own place. */
+  const [endBest, setEndBest] = useState<string>()
   const { popups } = useContext(AchievementPopupsContext)
   const [peakBests] = useState<Peaks>({})
   const [liveWatts] = useState(() => createLiveWatts(peakBests))
@@ -334,9 +336,10 @@ export function RaceScreen({
     if (trainer) {
       trainer.link.useClock(raceClock.nowMs)
       legs.current = createTrainerRider(trainer.link, profile.ftp, raceClock.nowMs)
-      recorder.current = recordLive(createRideRecorder(Date.now), liveWatts, Date.now, (best) =>
-        notices.offer('best', calloutText(best), performance.now()),
-      )
+      recorder.current = recordLive(createRideRecorder(Date.now), liveWatts, Date.now, (best) => {
+        if (raceOver(raceRef.current!)) setEndBest(calloutText(best))
+        else notices.offer('best', calloutText(best), performance.now())
+      })
       recorder.current.setDistance(0)
       stopHearing = trainer.link.subscribeTelemetry((heard) => {
         const { phase } = startRef.current
@@ -639,6 +642,7 @@ export function RaceScreen({
       </View>
 
       <NoticeVoice said={notice.said} />
+      <NoticeVoice said={endBest ?? ''} />
       {meter && racing && (
         <LabReadout meter={meter} riders={race.racers.length} seed={choice.seed} />
       )}
@@ -711,6 +715,7 @@ export function RaceScreen({
           <AchievementPopup id={popup} chime={chime} still={reduceMotion} />
           {notice.shown && <Notice notice={notice.shown} />}
           <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
+            {over && endBest && <Notice notice={{ kind: 'best', text: endBest }} />}
             {over ? (
               <Banner tint={place === 1 ? color.connected : color.warning}>
                 {place === 1 ? 'You win the Race!' : `You finish ${ordinal(place)}`}

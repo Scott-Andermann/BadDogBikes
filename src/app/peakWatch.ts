@@ -82,6 +82,11 @@ export function createPeakWatch(bests: Peaks) {
     },
     /** A pause or lost connection. It ends every effort; a best among them comes with the next second ridden. */
     break: stop,
+    /** The end of the Ride: there is no next second, so a best that was waiting comes now. */
+    finish(): PeakCallout | null {
+      stop()
+      return release()
+    },
   }
 }
 
@@ -130,6 +135,11 @@ export function createLiveWatts(bests: Peaks) {
     resume() {
       paused = false
     },
+    /** A best still waiting as the Ride ends. */
+    finish(): PeakCallout | null {
+      breakOff()
+      return watch.finish()
+    },
     /** The average since the last lap ended, or null if fewer than half of its `seconds` have a reading. */
     endLap(seconds: number): number | null {
       const average = lapCount > 0 && lapCount >= seconds / 2 ? Math.round(lapSum / lapCount) : null
@@ -170,6 +180,8 @@ export function recordLive(
       recorder.stop()
       stopped = true
       live.pause()
+      const best = live.finish()
+      if (best) onBest(best)
     },
   }
 }
