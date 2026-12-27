@@ -13,32 +13,42 @@ const types = {
 }
 const encodings = { '.br': 'br', '.gz': 'gzip' }
 
-function serve(dist) {
+// `routes` answers extra paths, and `index` rewrites index.html; the web harness uses both.
+function serve(dist, { port = 0, routes = {}, index } = {}) {
   const root = path.resolve(dist)
   if (!fs.existsSync(path.join(root, 'index.html')))
     throw new Error(`No index.html in ${root}. Run: npx expo export --platform web`)
   const server = http.createServer((req, res) => {
-    const file = path.join(root, path.normalize(decodeURIComponent(req.url.split('?')[0])))
+    const url = req.url.split('?')[0]
+    if (Object.hasOwn(routes, url)) {
+      res.setHeader('Content-Type', routes[url].type)
+      res.setHeader('Cache-Control', 'no-store')
+      return res.end(routes[url].body)
+    }
+    const file = path.join(root, path.normalize(decodeURIComponent(url)))
     const found =
       file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()
         ? file
         : path.join(root, 'index.html')
+    if (index && found === path.join(root, 'index.html')) {
+      res.setHeader('Content-Type', 'text/html')
+      res.setHeader('Cache-Control', 'no-store')
+      return res.end(index(fs.readFileSync(found, 'utf8')))
+    }
     const encoding = encodings[path.extname(found)]
     const type = types[path.extname(encoding ? found.slice(0, -3) : found)]
     if (type) res.setHeader('Content-Type', type)
     if (encoding) res.setHeader('Content-Encoding', encoding)
     fs.createReadStream(found).pipe(res)
   })
-  return new Promise((ready) => server.listen(0, '127.0.0.1', () => ready(server)))
+  return new Promise((ready, fail) => {
+    server.once('error', fail)
+    server.listen(port, '127.0.0.1', () => ready(server))
+  })
 }
 
-// A new temporary profile, past the FTP screen, on Home. `dist` may be any export, such as the base branch's.
-async function openGame({
-  dist = 'dist',
-  viewport = { width: 1440, height: 900 },
-  ftp = 200,
-} = {}) {
-  const server = await serve(dist)
+// Chrome with a new temporary profile.
+async function launch(viewport = { width: 1440, height: 900 }) {
   const browser = await chromium.launch({
     channel: 'chrome',
     args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
@@ -47,6 +57,13 @@ async function openGame({
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  return { browser, page, errors }
+}
+
+// A new temporary profile, past the FTP screen, on Home. `dist` may be any export, such as the base branch's.
+async function openGame({ dist = 'dist', viewport, ftp = 200 } = {}) {
+  const server = await serve(dist)
+  const { browser, page, errors } = await launch(viewport)
   await page.goto(`http://localhost:${server.address().port}/`)
   await page.getByLabel('FTP in W').fill(String(ftp))
   await page.getByRole('button', { name: 'Save and look around' }).click()
@@ -92,4 +109,14 @@ async function screenshot(page, name) {
   return file
 }
 
-module.exports = { openGame, back, savedProfile, text, tripleSpeed, startRace, screenshot }
+module.exports = {
+  serve,
+  launch,
+  openGame,
+  back,
+  savedProfile,
+  text,
+  tripleSpeed,
+  startRace,
+  screenshot,
+}
