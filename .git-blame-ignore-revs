@@ -1,0 +1,4 @@
+# Commits git blame should skip. Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the source folders the format check skipped
+b9376b6fc8cddcd399f406a5f8c67aab5c6d0caf
