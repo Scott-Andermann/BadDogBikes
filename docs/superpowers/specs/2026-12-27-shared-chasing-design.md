@@ -44,7 +44,7 @@ The numbers are starting points, to be tuned in simulation.
 
 **The front.** In a chasing group, the head of the group is on the front, however far up the road the breakaway is. This is the change that makes turns possible.
 
-**Who works.** Each NPC decides once per chase, by its own draw. With fresh Legs (70% or more):
+**Who works.** Each NPC decides once per breakaway, by its own draw, and keeps that answer if its group splits or merges. With fresh Legs (70% or more):
 
 | Engine | Attacker | Sitter |
 |---|---|---|
