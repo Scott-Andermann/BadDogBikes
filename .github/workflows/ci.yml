@@ -2,11 +2,35 @@ name: CI
 
 on:
   push:
-    branches: ['**'] # not the testflight/* tags
+    branches: [master] # not the testflight/* tags
   pull_request:
+
+permissions:
+  contents: read
+
+# One group per PR, so a new push cancels the old run. Master runs each get their
+# own group: a shared one would drop a queued run, whatever cancel-in-progress says.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit and its base
+      - if: github.event_name == 'pull_request'
+        run: node tooling/pr-evidence.js HEAD^1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  web-export:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,11 +39,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test -- --ci
-      - run: npm run race:sweep
+      - run: npx expo export --platform web
+      - run: node tooling/web-harness/check-absent.js dist
 
   route-kit:
     runs-on: ubuntu-latest

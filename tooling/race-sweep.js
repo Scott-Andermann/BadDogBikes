@@ -10,6 +10,7 @@ const args = process.argv.slice(2)
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 const root = path.resolve(option('--root') ?? path.join(__dirname, '..'))
 const seeds = Number(option('--seeds') ?? 3)
+const workers = Number(option('--workers') ?? Math.min(6, os.availableParallelism()))
 
 const dt = 0.1
 const rider = { ftp: 250, riderKg: 75 }
@@ -225,7 +226,7 @@ async function main() {
       child.on('exit', (code) => (code ? reject(new Error(`worker exited ${code}`)) : resolve()))
       next()
     })
-  await Promise.all(Array.from({ length: Math.min(6, os.availableParallelism()) }, worker))
+  await Promise.all(Array.from({ length: workers }, worker))
 
   const share = (100 * total.heldLonger) / total.races
   if (share > heldShare)

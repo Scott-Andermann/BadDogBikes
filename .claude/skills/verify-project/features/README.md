@@ -57,6 +57,8 @@ Desktop Chrome is supported ([ADR 0010](../../../../docs/adr/0010-support-deskto
 
 Script these with [`tooling/web-journey/driver.js`](../../../../tooling/web-journey/driver.js), which serves the export, opens the temporary profile and reaches a Race on the pads. `npm run web:smoke` checks that it still matches the app. When a journey needs a new path through the app, add it to the driver.
 
+For a fake trainer and strap, a fast clock or saved Rides, use [`tooling/web-harness`](../../../../tooling/web-harness/README.md): `npm run web:harness`.
+
 | Journey                                 | Issue | What must be true                                                                                                                                                                                                                                                                                     |
 | --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Pairing with a fake Web Bluetooth**   | #93   | One pick connects. Closing the picker changes nothing. "My trainer isn't listed" offers every device. A dropout pauses the Ride, and Resume works once the trainer is back. The last command is a flat road. After a reload it reconnects, or asks to pair again without `getDevices`.                |

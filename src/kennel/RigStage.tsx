@@ -6,6 +6,7 @@ import { item, type Slot } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import { useRaceHost } from '../race/RaceHost'
 import { stageMessage } from '../race/protocol'
+import { NeonBike } from './NeonBike'
 import { useReducedMotion } from './useReducedMotion'
 
 // Shared by every stage, so walking from Home to the Kennel doesn't replay the move. Starts at 1: the Dog greets the rider.
@@ -16,7 +17,7 @@ const tapSlop = 6
 
 /**
  * The Rig, live in 3D on the garage rollers. Drag to turn it, tap for the signature move.
- * Without Unity it shows the item pictures instead. `children` are drawn on top.
+ * A neon bike covers it while Unity loads; without Unity it shows the item pictures instead. `children` are drawn on top.
  */
 export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, children }: {
   rig: Rig
@@ -35,6 +36,10 @@ export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, c
   const [yaw, setYaw] = useState(0)
   const [move, setMove] = useState(moves)
   const turnedFrom = useRef(0)
+  // Up while the scene loads, and until it has faded out after that. A scene already running has none.
+  const loading = host.renderer === 'loading'
+  const [curtain, setCurtain] = useState(loading)
+  if (loading && !curtain) setCurtain(true)
   const yawNow = useRef(0)
   yawNow.current = yaw
 
@@ -70,7 +75,8 @@ export function RigStage({ rig, focus, covered = { top: 0, bottom: 0 }, style, c
 
   return (
     <View ref={box} onLayout={(e) => { setHeight(e.nativeEvent.layout.height); report() }} style={[{ overflow: 'hidden', backgroundColor: host.renderer === 'unity' ? 'transparent' : '#231733' }, style]}>
-      {host.renderer !== 'unity' && <PictureStage rig={rig} focus={focus} move={move} still={reducedMotion} />}
+      {host.renderer === 'fallback' && <PictureStage rig={rig} focus={focus} move={move} still={reducedMotion} />}
+      {(loading || (host.renderer === 'unity' && curtain)) && <NeonBike loading={host.loading} leaving={!loading} onGone={() => setCurtain(false)} />}
       <View
         {...gestures.panHandlers}
         accessible
