@@ -15,7 +15,9 @@
     "testflight:update": "eas update --channel preview --platform ios --environment preview",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "format:check": "prettier --check .",
-    "web:smoke": "node tooling/web-journey/smoke.js"
+    "web:smoke": "node tooling/web-journey/smoke.js",
+    "web:harness": "node tooling/web-harness/run.js",
+    "web:harness:rides": "node tooling/web-harness/rides.js"
   },
   "dependencies": {
     "@azesmway/react-native-unity": "^1.1.1",
