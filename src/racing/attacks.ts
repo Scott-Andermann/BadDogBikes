@@ -6,6 +6,7 @@ import { sharesFile } from './raceFiles'
 import { raceTuning, type Racer } from './raceSim'
 import { coverOdds, coverTuning, tactics } from './tactics'
 
+/** `at` is when the answer is due, then, once `going` is settled, when it was decided. */
 export type Answer = { id: string; at: number; going: boolean | null }
 export type Attack = {
   since: number
@@ -165,7 +166,7 @@ export function answerAttacks(racers: Racer[], t: number, random: () => number):
             }
           : { ...npc, letGoUntil: t + coverTuning.letGoSeconds },
       )
-      return [{ ...answer, going }]
+      return [{ ...answer, at: t, going }]
     })
     now.set(id, { ...now.get(id)!, attack: { ...attacker.attack!, answers } })
   }

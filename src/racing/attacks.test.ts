@@ -235,7 +235,8 @@ describe('answering an Attack', () => {
 
     const passed = waiting.map((x, i) => (i === 2 ? { ...x, meters: 999 } : x))
     const after = answerAttacks(passed, 12, goes)
-    expect(after[0]!.attack!.answers[0]!.going).toBe(true)
+    // Dated when it was decided, not when it came due, so it is still news.
+    expect(after[0]!.attack!.answers[0]).toMatchObject({ going: true, at: 12 })
     expect(after[2]!.move).toMatchObject({ kind: 'cover', target: 'dog', from: 12 })
   })
 
