@@ -15,10 +15,13 @@ Once per session, before the first journey: `npm run check`, which runs what CI'
 
 ## 2. Run the web build
 
-| Need                                                   | Use                                                                                                                                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A trainer and strap, a fast clock or saved Rides       | [`tooling/web-harness`](../../../tooling/web-harness/README.md): `npm run web:harness`, or `openHarness()` in a script                                                                |
-| A new rider on the on-screen pads, or the plain export | [`tooling/web-journey/driver.js`](../../../tooling/web-journey/driver.js): `npx expo export --platform web`, then `openGame()` in a script. `npm run web:smoke` checks it still works |
+| Need                                             | Use                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A trainer and strap, a fast clock or saved Rides | [`tooling/web-harness`](../../../tooling/web-harness/README.md): `npm run web:harness`, or `openHarness()` in a script                                        |
+| A new rider, or the plain export                 | [`tooling/web-journey/driver.js`](../../../tooling/web-journey/driver.js): `npx expo export --platform web --clear`, then `openGame()` in a script            |
+| The on-screen pads or Demo controls              | `npm run web:harness -- --pads`, or `npm run web:pads` then `openGame({ dist: 'build/web-pads' })`. `npm run web:smoke` checks the driver still works on them |
+
+Riders' builds have **no on-screen pads and no Demo controls**: only development builds and web exports made with `EXPO_PUBLIC_PADS=1` do ([pads.ts](../../../src/app/pads.ts)). Never export with the pads to `dist/`. Export with `--clear`, as Metro caches the flag. CI runs `node tooling/web-journey/check-pads.js dist` against the plain export.
 
 - Drive Chrome with a **new temporary profile, never the rider's own**: their progress lives in it. Both tools do this. Use a 1440 × 900 window.
 - Unity draws the Rides only if it was built first ([docs/unity-build.md](../../../docs/unity-build.md), Web). Without it they are drawn in 2D: say which you saw.

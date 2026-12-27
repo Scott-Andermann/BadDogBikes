@@ -2,6 +2,7 @@ import { Text, View } from 'react-native'
 import type { BluetoothIssue } from '../ble/bluetooth-support'
 import type { Sensors } from '../ble/sensors'
 import { color, space } from '../design/theme'
+import { padsAllowed } from './pads'
 import { Button, H, P, Panel } from './ui'
 import { useLiveReadings, useSensors } from './useSensors'
 
@@ -143,19 +144,21 @@ export function SensorsPanel({ sensors, inRace }: { sensors: Sensors; inRace?: b
   )
 }
 
+const onPads = padsAllowed ? ' The on-screen pads work here.' : ''
+
 /** What is wrong and what to do about it. Only a browser reports these. */
 const bluetoothIssues: Record<BluetoothIssue, { title: string; fix: string }> = {
   browser: {
     title: 'This browser can’t connect to trainers or heart rate straps',
-    fix: 'Use Chrome on a computer. The on-screen pads work here.',
+    fix: `Use Chrome on a computer.${onPads}`,
   },
   insecure: {
     title: 'Bluetooth needs a secure page',
-    fix: 'Open the app from its https:// address, or from localhost, in Chrome on a computer. The on-screen pads work here.',
+    fix: `Open the app from its https:// address, or from localhost, in Chrome on a computer.${onPads}`,
   },
   apple: {
     title: 'Trainers connect in the Bad Dog Bikes app on iPhone and iPad',
-    fix: 'The on-screen pads work here.',
+    fix: padsAllowed ? onPads.trim() : 'Open the app there, or use Chrome on a computer.',
   },
   unavailable: {
     title: 'Chrome can’t use Bluetooth right now',

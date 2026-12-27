@@ -4,6 +4,7 @@ import type { Sensors } from '../ble/sensors'
 import { color, space, touch } from '../design/theme'
 import { tuning } from '../progression/tuning'
 import { BackupPanel } from './BackupPanel'
+import { padsAllowed } from './pads'
 import { ftpNote, riderKgRange, type Profile } from './profile'
 import type { Rider } from './RideScreen'
 import { SensorsPanel } from './SensorsPanel'
@@ -143,54 +144,70 @@ export function SettingsScreen({
           <BackupPanel profile={profile} settled={settled} onRestored={onRestored} />
         )}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: demoOpen }}
-          onPress={() => setDemoOpen(!demoOpen)}
-          style={{ minHeight: touch.minimum, justifyContent: 'center' }}
-        >
-          <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>
-            {demoOpen ? '▾' : '▸'} Demo controls
-          </Text>
-        </Pressable>
-        {demoOpen && (
-          <Panel>
-            <P dim>These apply to rides without a trainer.</P>
-            <Toggle
-              label="Short Training Ride"
-              on={demo.short}
-              onPress={() => onDemo({ short: !demo.short })}
-              note="Each Challenge lasts 60 s and earns the Rep of the full Ride."
-            />
-            <Toggle
-              label="Race at ×3 speed"
-              on={demo.fastRace}
-              onPress={() => onDemo({ fastRace: !demo.fastRace })}
-              note="A lap takes about 3 minutes instead of 9. Not on Routes."
-            />
-            <P style={{ fontWeight: '700' }}>Who pedals a Training Ride</P>
-            <View style={wrap}>
-              {(Object.keys(riders) as Rider[]).map((option) => (
-                <Button
-                  key={option}
-                  kind="secondary"
-                  label={`${option === demo.rider ? '✓ ' : ''}${riders[option]}`}
-                  onPress={() => onDemo({ rider: option })}
+        {padsAllowed && (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: demoOpen }}
+              onPress={() => setDemoOpen(!demoOpen)}
+              style={{ minHeight: touch.minimum, justifyContent: 'center' }}
+            >
+              <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>
+                {demoOpen ? '▾' : '▸'} Demo controls
+              </Text>
+            </Pressable>
+            {demoOpen && (
+              <Panel>
+                <P dim>These apply to rides without a trainer.</P>
+                <Toggle
+                  label="Short Training Ride"
+                  on={demo.short}
+                  onPress={() => onDemo({ short: !demo.short })}
+                  note="Each Challenge lasts 60 s and earns the Rep of the full Ride."
                 />
-              ))}
-            </View>
-            <P style={{ fontWeight: '700' }}>Save</P>
-            <View style={wrap}>
-              <Button kind="secondary" label="Next day" onPress={() => onDemoAction('nextDay')} />
-              <Button
-                kind="secondary"
-                label="Skip 2 days"
-                onPress={() => onDemoAction('skipDays')}
-              />
-              <Button kind="secondary" label="+5,000 Rep" onPress={() => onDemoAction('addRep')} />
-              <Button kind="secondary" label="Reset save" onPress={() => onDemoAction('reset')} />
-            </View>
-          </Panel>
+                <Toggle
+                  label="Race at ×3 speed"
+                  on={demo.fastRace}
+                  onPress={() => onDemo({ fastRace: !demo.fastRace })}
+                  note="A lap takes about 3 minutes instead of 9. Not on Routes."
+                />
+                <P style={{ fontWeight: '700' }}>Who pedals a Training Ride</P>
+                <View style={wrap}>
+                  {(Object.keys(riders) as Rider[]).map((option) => (
+                    <Button
+                      key={option}
+                      kind="secondary"
+                      label={`${option === demo.rider ? '✓ ' : ''}${riders[option]}`}
+                      onPress={() => onDemo({ rider: option })}
+                    />
+                  ))}
+                </View>
+                <P style={{ fontWeight: '700' }}>Save</P>
+                <View style={wrap}>
+                  <Button
+                    kind="secondary"
+                    label="Next day"
+                    onPress={() => onDemoAction('nextDay')}
+                  />
+                  <Button
+                    kind="secondary"
+                    label="Skip 2 days"
+                    onPress={() => onDemoAction('skipDays')}
+                  />
+                  <Button
+                    kind="secondary"
+                    label="+5,000 Rep"
+                    onPress={() => onDemoAction('addRep')}
+                  />
+                  <Button
+                    kind="secondary"
+                    label="Reset save"
+                    onPress={() => onDemoAction('reset')}
+                  />
+                </View>
+              </Panel>
+            )}
+          </>
         )}
       </ScrollView>
     </View>

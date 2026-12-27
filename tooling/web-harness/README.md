@@ -6,7 +6,11 @@ The web build in Chrome with a fake trainer and heart rate strap, a fast clock a
 npm run web:harness
 ```
 
-This exports the web app to `build/web-harness/` (not `dist/`), makes the sample Rides, prints a `http://127.0.0.1:<port>/` address and serves until you stop it. Options go after `--`: `--skip-export` serves the last export again, `--dist <folder>` serves another export (such as the base branch's), `--no-seed` starts with no progress and `--port <n>` fixes the port.
+This exports the web app to `build/web-harness/` (not `dist/`), makes the sample Rides, prints a `http://127.0.0.1:<port>/` address and serves until you stop it. Options go after `--`: `--skip-export` serves the last export again, `--dist <folder>` serves another export (such as the base branch's), `--no-seed` starts with no progress, `--pads` adds the on-screen pads and `--port <n>` fixes the port.
+
+### With or without the on-screen pads
+
+The export is what riders get: no on-screen pads and no Demo controls, so a Ride needs the fake trainer. That is the default so that what is tested is what ships. For a journey on the pads, `npm run web:harness -- --pads` exports to its own folder, `build/web-harness/pads`, with `EXPO_PUBLIC_PADS=1`. In a script, `exportWeb({ pads: true })` returns that folder to pass as `openHarness({ dist })`. `--skip-export` serves the last export of the kind asked for.
 
 `npm run web:harness:rides` finishes a Race, a Route Ride, a Training Ride and a Ramp Test with the fake trainer and strap, to check that the harness still matches the app.
 

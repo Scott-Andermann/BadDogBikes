@@ -4,6 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 source scripts/shipped.sh
+unset EXPO_PUBLIC_PADS # the on-screen pads are never shipped
 
 fail() {
   echo "testflight: $*" >&2

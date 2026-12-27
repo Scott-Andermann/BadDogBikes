@@ -38,7 +38,7 @@ export const rideTypes: Record<RideType, RideTypeInfo> = {
       pace: 1.06,
       pacePerDepth: 0.02,
     },
-    hint: 'Hold PEDAL for a Pass. PUSH harder to catch your Rival.',
+    hint: 'Hold your target for a Pass. Ride harder to catch your Rival.',
   },
   Endurance: {
     region: regions.Endurance.name,
@@ -64,7 +64,7 @@ export const rideTypes: Record<RideType, RideTypeInfo> = {
       pace: 1.05,
       pacePerDepth: 0.02,
     },
-    hint: 'Short and savage. Hold PEDAL for a Pass, and save your PUSH for when the Rival fades.',
+    hint: 'Short and savage. Hold your target for a Pass, and save some legs for when the Rival fades.',
   },
 }
 

@@ -4,6 +4,9 @@ dist/
 *.tsbuildinfo
 .DS_Store
 
+# Local settings, which could switch on a build flag unnoticed
+.env*
+
 # Native and Unity builds
 /ios
 /android

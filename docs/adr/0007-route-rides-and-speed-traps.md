@@ -57,6 +57,6 @@ Pedaling can't cancel this brake as it does on the pads, because the wheel slows
 
 ## Braking without a trainer
 
-The rest of this section is about Route Rides and the pads in a Race. Route Rides take their watts from the on-screen PEDAL and PUSH pads, on the iOS Simulator, on the web and on a phone. No trainer is connected to them, so no resistance is felt. The brake slows the Dog only while the pads are released: PEDAL holds 75% FTP, and 50% or more cancels the brake. Keeping PEDAL down through a trap therefore looks as if braking does nothing. Let go at "Stop pedaling" to see it work.
+The rest of this section is about Route Rides and the pads in a Race. Riding without a trainer is for development only ([#179](https://github.com/Scott-Andermann/BadDogBikes/issues/179)): preview and production builds always need one. In a development build, or a web export made with `EXPO_PUBLIC_PADS=1`, Route Rides can take their watts from the on-screen PEDAL and PUSH pads. No trainer is connected to them, so no resistance is felt. The brake slows the Dog only while the pads are released: PEDAL holds 75% FTP, and 50% or more cancels the brake. Keeping PEDAL down through a trap therefore looks as if braking does nothing. Let go at "Stop pedaling" to see it work.
 
 To feel the braking, ride the Route as a Race with a trainer.
