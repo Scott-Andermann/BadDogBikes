@@ -15,11 +15,11 @@ Each Race is also ridden in single file with the same seed. "Held up" is only th
 
 ## When it fails
 
-- Trace the Race it names before touching a limit. The limits sit just above what the sim did on 2026-12-22. `held beside open road` went from 30 to 35 s on 2026-12-26, for the Hairpin Hill Race below.
+- Trace the Race it names before touching a limit. The limits sit just above what the sim did on 2026-12-22. `held beside open road` went from 30 to 35 s on 2026-12-26, for a Hairpin Hill Race (ten riders, easy then hard, seed 0) that held the Dog for 33 s.
 - A new riding pattern or tactic that could strand someone needs its own entry in `pedaling` or `limits`, in `tooling/race-sweep.js`.
 - It checks behaviour on the road, not win rates. Those are in [race-field-size.md](race-field-size.md).
 
 ## Known failures
 
-- With the default seeds, none fails. The closest is Hairpin Hill, ten riders, easy then hard, seed 0: a rival stays in the passing line at the pack's pace and holds the Dog there for 33 s. The file beside them is full, and the empty one is on the far side.
-- With `--seeds 15`, two fail, both flat 6 m, ten riders, easy then hard: seed 4 holds the Dog up for 79 s and seed 10 for 70 s. These two have not been traced.
+- With the default seeds, none fails. None holds the Dog up more than 21 s longer than single file.
+- With `--seeds 15`, two fail, both flat 6 m, ten riders, easy then hard: seed 4 holds the Dog up for 79 s and seed 10 for 70 s. Both files are full of wheels ahead of the Dog.

@@ -1,4 +1,5 @@
 // What the Race screen says about the sim: labels and call-outs. No rules here.
+import { partnersOf, type Deal } from './breakaway'
 import { dogOf, type RaceState } from './raceSim'
 import type { MoveKind } from './tactics'
 
@@ -8,21 +9,32 @@ const shout: Partial<Record<MoveKind, string>> = {
   sprint: 'sprints!',
 }
 
-/** The newest move worth shouting about, for a few seconds after it starts. */
+const said: Record<Deal['state'], string> = {
+  working: 'is working with you',
+  refusing: "won't pull",
+  done: 'stops helping',
+}
+
+/** The newest move or change in a partnership worth shouting about, for a few seconds after it starts. */
 export function callout(r: RaceState, seconds = 4): string | null {
   const dog = dogOf(r)
-  const news = r.racers
+  const moves = r.racers
     .filter(
       (x) =>
         x.style &&
         x.finishedAt === null &&
         !x.traps.spill &&
         shout[x.move.kind] &&
-        r.t - x.move.from < seconds &&
         Math.abs(x.meters - dog.meters) < 150,
     )
-    .sort((a, b) => b.move.from - a.move.from)[0]
-  return news ? `${news.name} ${shout[news.move.kind]}` : null
+    .map((x) => ({ at: x.move.from, text: `${x.name} ${shout[x.move.kind]}` }))
+  const deals = partnersOf(r.racers, dog).flatMap((x) =>
+    x.deal ? [{ at: x.deal.at, text: `${x.name} ${said[x.deal.state]}` }] : [],
+  )
+  const news = [...moves, ...deals]
+    .filter((x) => r.t - x.at < seconds)
+    .sort((a, b) => b.at - a.at)[0]
+  return news?.text ?? null
 }
 
 /** Rows on the leaderboard during a Race. The summary lists everyone. */

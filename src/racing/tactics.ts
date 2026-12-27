@@ -28,6 +28,8 @@ type StyleTraits = {
   sprintFrom: number
   /** Seconds it is happy to spend on the front. */
   turn: number
+  /** Turns it takes without one back from a partner before it stops pulling. */
+  unanswered: number
 }
 
 const styles: Record<Style, StyleTraits> = {
@@ -37,6 +39,7 @@ const styles: Record<Style, StyleTraits> = {
     snap: 1.45,
     sprintFrom: 380,
     turn: 35,
+    unanswered: 2,
   },
   engine: {
     work: 0.75,
@@ -44,6 +47,7 @@ const styles: Record<Style, StyleTraits> = {
     snap: 1.25,
     sprintFrom: 520,
     turn: 80,
+    unanswered: 3,
   },
   sitter: {
     work: 0.05,
@@ -51,8 +55,11 @@ const styles: Record<Style, StyleTraits> = {
     snap: 1.4,
     sprintFrom: 290,
     turn: 15,
+    unanswered: 1,
   },
 }
+
+export const unansweredFor = (style: Style): number => styles[style].unanswered
 
 export type RivalId =
   'sparky' | 'rocket' | 'pepper' | 'tread' | 'biscuit' | 'diesel' | 'moxie' | 'nova' | 'ziggy'
@@ -178,6 +185,10 @@ export const tactics = {
   /** A breakaway is pulled at this share of the NPC's FTP, and given up at this much left in the legs. */
   breakEffort: 1.08,
   breakLegs: 0.15,
+  /** Partners race for themselves with this much of the Race left. */
+  truce: 1000,
+  /** Hardest effort for coming past a partner to take a turn, as a share of the NPC's FTP. */
+  pullThrough: 1.2,
   /** A gap bigger than this is too far to see as a wheel to ride back to. */
   giveUpGap: 170,
   tiredCap: 0.88,
@@ -208,8 +219,13 @@ export type View = {
   lastAttackEnd: number
   /** Its group heads the Race, with someone left behind. */
   clear: boolean
-  /** Someone else in the group is in a breakaway. */
-  company: boolean
+  /** How many others are in the group. */
+  partners: number
+  breakaway: boolean
+  /** Seconds the rider directly ahead has been at the head of the breakaway, or 0. */
+  leaderSeconds: number
+  /** A partner has had no turn for too long. */
+  freeloaded: boolean
   /** Riders behind the NPC's group. */
   dropped: number
 }
@@ -237,18 +253,25 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   // Nobody lets a wheel go in the final stretch, so a gap there starts the sprint early.
   if (v.left <= s.sprintFrom || (dropped && v.left <= tactics.finale))
     return now.kind === 'sprint' ? now : begin('sprint', sprint, 999, 999)
-  if (v.t < now.least && !(v.tired && isHard(now.kind))) return now
+  const neutral = v.meters < tactics.neutralMeters
+  const partnered = !neutral && v.partners > 0 && v.breakaway && v.left > tactics.truce
+  // Nobody sees an attack through against a partner.
+  const turnOnPartner = partnered && (now.kind === 'attack' || now.kind === 'surge')
+  if (v.t < now.least && !(v.tired && isHard(now.kind)) && !turnOnPartner) return now
   if (v.tired) return begin('recover', 0.7, 6, 20)
 
   const front = v.gapAhead === null
   const lost = !front && v.gapAhead! > tactics.giveUpGap
-  const neutral = v.meters < tactics.neutralMeters
   const progress = v.meters / v.raceMeters
-  // An attack that opened a gap becomes a breakaway, and whoever bridges to it works in it too.
+  // Everyone in a breakaway works in it. Alone, an attack that opened a gap becomes one.
   // An attack counts only if it has dropped someone who was still there when it began.
   const escaping = now.inBreak || (now.kind === 'attack' && v.dropped > (now.dropped ?? 0))
-  if (!neutral && v.clear && (escaping || v.company) && v.legs > tactics.breakLegs) {
+  const solo = v.partners === 0 && !neutral && v.clear && escaping
+  // A spent partner waits until it has recovered, or it would quit and rejoin on the same legs.
+  const fit = partnered && !now.inBreak ? v.legs >= legTuning.recovered : v.legs > tactics.breakLegs
+  if (fit && (partnered || solo)) {
     if (now.kind === 'swap' && v.t < now.until) return now
+    if (v.freeloaded) return { ...begin('sit', 0.92, 6, 12), inBreak: true }
     const turnDone =
       now.kind === 'break' &&
       front &&
@@ -267,7 +290,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   // Bold styles attack on tired legs and sometimes pay for it, but far from the finish everyone keeps some back.
   const bold =
     0.45 - aggression * 0.5 + tactics.reserve * Math.min(1, v.left / tactics.reserveUntil)
-  const canAttack = !neutral && !dropped && rested && !away && v.legs > bold
+  const canAttack = !neutral && !partnered && !dropped && rested && !away && v.legs > bold
 
   const options: { score: number; make: () => Move }[] = [
     // Riding on a wheel costs a quarter less, so it is the default unless something better comes up.
@@ -365,8 +388,13 @@ export function rideMove(
       return out(v.gapAhead === null ? 0.65 : move.effort, true)
     case 'swap':
       return out(move.effort, true)
-    case 'break':
-      return out(move.effort, v.gapAhead !== null)
+    case 'break': {
+      // A rider can't swing off, so a partner who has had its turn is passed.
+      if (v.gapAhead === null || v.leaderSeconds <= s.turn)
+        return out(move.effort, v.gapAhead !== null)
+      const needed = effortFor(v.speedAhead * 1.04 + 0.2, 1) / profile.ftp
+      return out(Math.min(tactics.pullThrough, Math.max(move.effort, needed)), false)
+    }
     case 'chase': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp
       return out(Math.min(s.snap, Math.max(1.02, needed)), true)

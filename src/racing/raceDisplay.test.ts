@@ -1,4 +1,5 @@
-import { leaderboard } from './raceDisplay'
+import { callout, leaderboard } from './raceDisplay'
+import { createRace } from './raceSim'
 
 const order = Array.from({ length: 10 }, (_, i) => ({ id: `rider-${i + 1}` }))
 const places = (id: string, field = order) => leaderboard(field, id).map((x) => x.place)
@@ -23,5 +24,46 @@ describe('leaderboard', () => {
       'rider-7',
       'rider-8',
     ])
+  })
+})
+
+describe('what a partner says', () => {
+  const race = createRace(1e5, 1)
+  const npc = race.racers[1]!
+  const say = (state: 'working' | 'refusing' | 'done', t = 101, gap = 3.4) =>
+    callout({
+      ...race,
+      t,
+      racers: [
+        { ...race.racers[0]!, meters: 1000 },
+        { ...npc, meters: 1000 - gap, deal: { state, at: 100 } },
+      ],
+    })
+
+  it('names each change, for a few seconds, to a rider who is with them', () => {
+    expect(say('working')).toBe(`${npc.name} is working with you`)
+    expect(say('refusing')).toBe(`${npc.name} won't pull`)
+    expect(say('done')).toBe(`${npc.name} stops helping`)
+    expect(say('working', 105)).toBeNull()
+    expect(say('working', 101, 40)).toBeNull()
+  })
+
+  it('gives way only to a newer move', () => {
+    const attacked = (from: number) =>
+      callout({
+        ...race,
+        t: 101,
+        racers: [
+          { ...race.racers[0]!, meters: 1000 },
+          {
+            ...npc,
+            meters: 996.6,
+            deal: { state: 'working', at: 100 },
+            move: { kind: 'attack', from, least: from, until: 130, effort: 1.5 },
+          },
+        ],
+      })
+    expect(attacked(99)).toBe(`${npc.name} is working with you`)
+    expect(attacked(100.5)).toBe(`${npc.name} attacks!`)
   })
 })

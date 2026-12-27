@@ -1,6 +1,7 @@
 // A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
+import { freeloaded, markBreakaway, nextDeal, partnersOf, roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import { travelScale, type RouteLayout } from '../race/routes'
@@ -49,6 +50,7 @@ import {
   tire,
   legTuning,
   tactics,
+  unansweredFor,
   type Move,
   type RivalId,
   type RivalProfile,
@@ -94,6 +96,22 @@ export type Racer = {
   late: number
   /** What this racer's gear changes. */
   traits: RaceTraits
+  /** In the group that has got away from the head of the Race. */
+  inBreakaway: boolean
+  /** Race time this rider got to the head of the breakaway, or null anywhere else. */
+  headSince: number | null
+  /** Race time this rider started pedaling a turn at the head of the breakaway, or null. */
+  workSince: number | null
+  /** Race time this rider last had a turn at the head of the breakaway, or joined it. */
+  turnAt: number
+  /** Race times of this NPC's last turns. */
+  pulls: number[]
+  /** How this NPC stands with its partners. */
+  deal: Deal | null
+  /** In a breakaway with someone. */
+  paired: boolean
+  /** What this rider had when its last partnership split. */
+  apart: { since: number; deal: Deal | null; pulls: number[]; turnAt: number } | null
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -254,6 +272,14 @@ export function createRace(
     traps: startTraps((seed + Math.imul(row + 1, 0x9e3779b1)) >>> 0),
     late: 0,
     traits: traits[profile?.id ?? 'rider'] ?? standardRider,
+    inBreakaway: false,
+    headSince: null,
+    workSince: null,
+    turnAt: 0,
+    pulls: [],
+    deal: null,
+    paired: false,
+    apart: null,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
@@ -424,27 +450,15 @@ function around(racers: Racer[], self: Racer, lap?: number, anyFile = false): Ar
   return { ahead, gap: gapAhead, behind, gapBehind, wheels: ahead ? (secondWheel ? 2 : 1) : 0 }
 }
 
-/** Where a rider's group stands: whether it leads the Race with someone left behind, and who in it is breaking away. */
-function groupOf(
-  racers: Racer[],
-  self: Racer,
-): { clear: boolean; company: boolean; dropped: number } {
-  const road = racers
-    .filter((x) => x.finishedAt === null && !x.traps.spill && !x.aside)
-    .sort((a, b) => b.meters - a.meters)
-  let start = 0
-  for (let i = 1; i <= road.length; i++) {
-    if (i < road.length && road[i - 1]!.meters - road[i]!.meters <= drafting.reach) continue
-    const group = road.slice(start, i)
-    if (group.includes(self))
-      return {
-        clear: start === 0 && i < road.length,
-        company: group.some((x) => x !== self && x.move.inBreak),
-        dropped: road.length - i,
-      }
-    start = i
+/** Where a rider's group stands: whether it leads the Race with someone left behind. */
+function groupOf(racers: Racer[], self: Racer): { clear: boolean; dropped: number } {
+  const groups = roadGroups(racers)
+  const i = groups.findIndex((g) => g.includes(self))
+  if (i < 0) return { clear: false, dropped: 0 }
+  return {
+    clear: i === 0 && groups.length > 1,
+    dropped: groups.slice(i + 1).flat().length,
   }
-  return { clear: false, company: false, dropped: 0 }
 }
 
 function stoppedDog(ahead: Racer | null): boolean {
@@ -637,6 +651,8 @@ function rivalLegs(x: Racer, effort: number, dt: number) {
 
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number, cadence?: number): RaceState {
+  const slopeAt = (x: Racer) => (r.road ? routeSlope(r.road.layout, x.meters) : 0)
+  r = { ...r, racers: markBreakaway(r.racers, r.t, slopeAt) }
   const random = draws(r.seed)
   const t = r.t + dt
   const aero = activeCard(r, 'aero'),
@@ -677,15 +693,18 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     // What this rider wants to do.
     const road = r.road
     const turning = road !== null && (x.traps.brakingSince !== null || !!x.traps.spill)
-    // Out in the passing line, the front is ahead of the whole pack, not just of that line.
-    const seen = file && x.wide ? around(r.racers, x, lap, true) : near
+    // Out in the passing line, the front is ahead of the whole pack, not just of that line. A partner
+    // coming past has to keep sight of the wheel it is passing, or it gives up and drops back.
+    const seen = file && (x.wide || x.move.kind === 'break') ? around(r.racers, x, lap, true) : near
     const frontSince = seen.ahead === null ? (x.frontSince ?? r.t) : null
-    let { move, nextThink, lastAttackEnd } = x
+    let { move, nextThink, lastAttackEnd, pulls, deal } = x
     let want = effort,
       follow = false
     const dropping = () =>
       !!file && !isDog && move.kind === 'swap' && (x.wide || near.ahead === null)
     if (x.profile) {
+      const partners = partnersOf(r.racers, x)
+      const headSince = seen.ahead?.headSince ?? null
       const flat: View = {
         t: r.t,
         meters: x.meters,
@@ -700,6 +719,10 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         speed: x.speed,
         lastAttackEnd,
         ...groupOf(r.racers, x),
+        partners: partners.length,
+        breakaway: x.inBreakaway,
+        leaderSeconds: headSince === null ? 0 : r.t - headSince,
+        freeloaded: freeloaded(x, partners, unansweredFor(x.profile.style), r.t),
       }
       const view = road ? flatView(road, flat) : flat
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
@@ -719,7 +742,15 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           (move.kind === 'attack' || move.kind === 'surge' || move.kind === 'break')
         )
           lastAttackEnd = r.t
+        if (partners.length > 0) {
+          if (next.kind === 'swap' && next.inBreak && move.kind !== 'swap')
+            pulls = [...pulls, r.t].slice(-3)
+          // The end of a partnership is not an attack to recover from.
+          if (move.inBreak && !next.inBreak && view.left <= tactics.truce) lastAttackEnd = -999
+        }
         move = next
+        if (partners.length > 0 && x.inBreakaway && view.meters >= tactics.neutralMeters)
+          deal = nextDeal(deal, !!move.inBreak, view.freeloaded, r.t)
         nextThink =
           r.t +
           raceTuning.thinkLeast +
@@ -728,8 +759,17 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       const ridden = rideMove(x.profile, view, move, drag)
       want = ridden.effort
       follow = ridden.follow && !stoppedDog(near.ahead)
-      // Nobody eases off in front of a rider who can't get by.
-      if (dropping() && !file!.canDrop()) want = Math.max(want, tactics.racePace * x.profile.ftp)
+      // Nobody eases off in front of a rider who can't get by, or holds back the Dog pushing on their
+      // wheel: they ride on at its effort, as hard as a turn taken past a partner, until there is room.
+      if (dropping() && !file!.canDrop()) {
+        const onWheel = near.gapBehind < drafting.wheel * 1.6 && near.behind!.style === null
+        const pushed = onWheel && !x.tired ? near.behind!.effort : 0
+        want = Math.max(
+          want,
+          x.profile.ftp * tactics.racePace,
+          Math.min(pushed, x.profile.ftp * tactics.pullThrough),
+        )
+      }
     }
 
     if (road) {
@@ -758,6 +798,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         nextThink,
         frontSince,
         lastAttackEnd,
+        pulls,
+        deal,
       }
     }
 
@@ -827,6 +869,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       nextThink,
       frontSince,
       lastAttackEnd,
+      pulls,
+      deal,
       finishedAt,
     }
   }

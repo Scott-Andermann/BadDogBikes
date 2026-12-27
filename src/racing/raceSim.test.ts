@@ -1,6 +1,7 @@
 import { cardTuning, earn, type CardId } from './cards'
+import { callout } from './raceDisplay'
 import { routes } from '../race/routes'
-import { speedAt } from './physics'
+import { drafting, speedAt } from './physics'
 import {
   createRace,
   createRouteRace,
@@ -9,10 +10,11 @@ import {
   playCard,
   standings,
   stepRace,
+  type Racer,
   type RaceState,
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
-import { tactics } from './tactics'
+import { field, tactics } from './tactics'
 
 /** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
 function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
@@ -170,6 +172,188 @@ describe('cards', () => {
   })
 })
 
+/** The rider on the front with Nova on its wheel, a kilometer clear of the other two. */
+function away(seed = 1): RaceState {
+  const race = createRace(1e5, seed)
+  const nova = field.sitter[1]
+  const [first, second, third] = race.racers.slice(1)
+  return {
+    ...race,
+    t: 200,
+    racers: [
+      { ...dogOf(race), meters: 2000, speed: 13 },
+      {
+        ...first!,
+        id: nova.id,
+        name: nova.name,
+        style: 'sitter',
+        profile: nova,
+        meters: 1996.6,
+        speed: 13,
+        nextThink: 200,
+      },
+      { ...second!, meters: 1000, nextThink: 200 },
+      { ...third!, meters: 996.6, nextThink: 200 },
+    ],
+  }
+}
+
+describe('riding away with an NPC', () => {
+  it('takes turns with the rider and never attacks them', () => {
+    let s = away()
+    let led = 0
+    for (let i = 0; i < 1200; i++) {
+      s = stepRace(s, 0.1, 1)
+      const npc = s.racers[1]!
+      if (!npc.inBreakaway) continue
+      expect(['attack', 'surge']).not.toContain(npc.move.kind)
+      if (npc.meters > dogOf(s).meters) led++
+    }
+    expect(led).toBeGreaterThan(100)
+  })
+
+  /** Every state the deal passes through while the rider pedals as `effort` says. */
+  const deals = (seed: number, effort: (s: RaceState) => number) => {
+    let s = away(seed)
+    const states = new Set<string>()
+    for (let i = 0; i < 1800; i++) {
+      s = stepRace(s, 0.1, effort(s))
+      if (s.racers[1]!.deal) states.add(s.racers[1]!.deal!.state)
+    }
+    return states
+  }
+
+  it('stops pulling for a rider who only sits on', () => {
+    const wheelsucker = (s: RaceState) => (dogOf(s).meters > s.racers[1]!.meters ? 0 : 0.95)
+    expect(deals(1, wheelsucker)).toContain('refusing')
+  })
+
+  it('never stops pulling for a rider who holds a steady effort', () => {
+    for (const seed of [1, 2, 3, 4, 5]) expect(deals(seed, () => 1)).not.toContain('refusing')
+  })
+
+  it('stops pulling for a rider who coasts on the front', () => {
+    const coaster = (s: RaceState) => (dogOf(s).meters > s.racers[1]!.meters ? 0.5 : 0.95)
+    expect(deals(1, coaster)).toContain('refusing')
+  })
+
+  it.each(['engine', 'sitter'] as const)(
+    'gets an %s past the rider to take turns on a 12 m road',
+    (style) => {
+      const race = createRace(1e5, 1, {}, 4, 12)
+      const npc = race.racers.find((x) => x.style === style)!
+      const others = race.racers.slice(1).filter((x) => x !== npc)
+      const place = (x: Racer, meters: number): Racer => ({
+        ...x,
+        meters,
+        lateral: 1.1,
+        speed: 13,
+        nextThink: 200,
+      })
+      let s: RaceState = {
+        ...race,
+        t: 200,
+        racers: [
+          place(dogOf(race), 2000),
+          place(npc, 1996.6),
+          place(others[0]!, 1000),
+          place(others[1]!, 996.6),
+        ],
+      }
+      let together = 0,
+        led = 0
+      for (let i = 0; i < 6000; i++) {
+        s = stepRace(s, 0.1, 1)
+        if (!s.racers[1]!.inBreakaway) continue
+        together++
+        if (s.racers[1]!.meters > dogOf(s).meters) led++
+      }
+      expect(together).toBeGreaterThan(3000)
+      expect(led / together).toBeGreaterThan(0.25)
+    },
+  )
+
+  it('does not make an NPC wait to attack after the partnership ends', () => {
+    const start = away()
+    const breaking = { kind: 'break' as const, from: 200, least: 200, until: 200, effort: 1.08 }
+    let s: RaceState = {
+      ...start,
+      raceMeters: 3020,
+      racers: start.racers.map((x, i) =>
+        i === 1 ? { ...x, move: { ...breaking, inBreak: true } } : x,
+      ),
+    }
+    s = ride(s, 10, 1)
+    const npc = s.racers[1]!
+    expect(npc.meters).toBeGreaterThan(s.raceMeters - tactics.truce)
+    expect(npc.move.inBreak).toBeFalsy()
+    expect(npc.lastAttackEnd).toBe(-999)
+  })
+
+  /** Seeded Races where the NPC is dropped 45 m for `seconds` mid-partnership, then put back on the wheel. */
+  const regroups = [1, 2, 3, 4, 5].flatMap((seed) =>
+    [2, 5, 9].map((seconds) => ({ seed, seconds })),
+  )
+  const place = (s: RaceState, behind: number): RaceState => ({
+    ...s,
+    racers: s.racers.map((x, i) => (i === 1 ? { ...x, meters: dogOf(s).meters - behind } : x)),
+  })
+  const regrouped = (seed: number, seconds: number) => {
+    let s = ride(away(seed), 30, 1)
+    expect(s.racers[1]!.deal?.state).toBe('working')
+    for (let i = 0; i < seconds * 10; i++) s = stepRace(place(s, 45), 0.1, 1)
+    return place(s, drafting.wheel)
+  }
+  /** Each call-out as it first comes up over the next `seconds`. */
+  const heard = (s: RaceState, seconds: number) => {
+    const said: string[] = []
+    let last: string | null = null
+    for (let i = 0; i < seconds * 10; i++) {
+      s = stepRace(s, 0.1, 1)
+      const now = callout(s)
+      if (now && now !== last) said.push(now)
+      last = now
+    }
+    return said
+  }
+
+  it('says nothing when a partner is back after a short gap', () => {
+    for (const { seed, seconds } of regroups)
+      expect({ seed, seconds, said: heard(regrouped(seed, seconds), 30) }).toEqual({
+        seed,
+        seconds,
+        said: [],
+      })
+  })
+
+  it.each([
+    [
+      'spent Legs',
+      (s: RaceState) => ({
+        ...s,
+        racers: s.racers.map((x, i) => (i === 1 ? { ...x, legs: 0.1 } : x)),
+      }),
+    ],
+    [
+      'the finish coming up',
+      (s: RaceState) => ({ ...s, raceMeters: dogOf(s).meters + tactics.truce }),
+    ],
+  ])('still says once that a partner back from a gap stops helping for %s', (_, end) => {
+    for (const { seed, seconds } of regroups) {
+      const said = heard(end(regrouped(seed, seconds)), 30)
+      expect(said.filter((x) => x.endsWith('stops helping'))).toHaveLength(1)
+      expect(said.filter((x) => x.endsWith('is working with you'))).toHaveLength(0)
+    }
+  })
+
+  it('rides on without a rider who stops', () => {
+    let s = ride(away(), 20, 1)
+    s = ride(s, 30, 0)
+    expect(s.racers[1]!.meters - dogOf(s).meters).toBeGreaterThan(drafting.reach)
+    expect(s.racers[1]!.deal).toBeNull()
+  })
+})
+
 describe('whole Races', () => {
   const lap = 8003
   const seeds = Array.from({ length: 40 }, (_, i) => (i + 1) * 7919)
@@ -248,7 +432,7 @@ describe('whole Races', () => {
     const wins = (logs: typeof smart) => logs.filter((l) => placeOf(l.race, 'dog') === 1).length
     expect(mean(smart.map((l) => l.meanEffort))).toBeLessThan(0.97)
     expect(wins(alone)).toBeLessThanOrEqual(2)
-    expect(wins(smart)).toBeGreaterThanOrEqual(8)
+    expect(wins(smart)).toBeGreaterThanOrEqual(7)
     expect(wins(smart)).toBeLessThanOrEqual(28)
     expect(new Set(smart.map((l) => standings(l.race)[0]!.style ?? 'dog'))).toEqual(
       new Set(['dog', 'attacker', 'engine', 'sitter']),

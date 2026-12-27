@@ -557,6 +557,34 @@ test('a rival with nowhere to drop off keeps the pace up for the riders behind',
   expect(Math.abs(swapper!.meters - beside!.meters)).toBeLessThan(3.4)
 })
 
+test('a rival with nowhere to drop off does not hold back a Dog pushing on its wheel', () => {
+  let race = rolling(6, [
+    { meters: 1000, lateral: 1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.4, lateral: 1.1, kind: 'swap', effort: 0.6 },
+    { meters: 900, lateral: -1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.4, lateral: -1.1, kind: 'pull', effort: 0.9 },
+  ])
+  const past = () => race.racers[0]!.meters > race.racers[1]!.meters
+  for (let i = 0; i < 300 && !past(); i++) race = stepRace(race, 0.1, 1.1)
+  expect(past()).toBe(true)
+})
+
+test('a spent rival with nowhere to drop off rides no harder for a Dog pushing on its wheel', () => {
+  const start = rolling(6, [
+    { meters: 1000, lateral: 1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.4, lateral: 1.1, kind: 'swap', effort: 0.6 },
+    { meters: 900, lateral: -1.1, kind: 'pull', effort: 0.9 },
+    { meters: 1003.4, lateral: -1.1, kind: 'pull', effort: 0.9 },
+  ])
+  let race = {
+    ...start,
+    racers: start.racers.map((x, i) => (i === 1 ? { ...x, legs: 0, tired: true } : x)),
+  }
+  for (let i = 0; i < 50; i++) race = stepRace(race, 0.1, 1.1)
+  const swapper = race.racers[1]!
+  expect(swapper.effort).toBeLessThanOrEqual(0.9 * swapper.profile!.ftp)
+})
+
 test('someone passing does not pull in behind a rival dropping back', () => {
   let race = rolling(12, [
     { meters: 1000, lateral: 1.1, kind: 'pull', effort: 0.9 },

@@ -134,7 +134,7 @@ A longer rise in pace from the front that makes the others work to stay on.
 _Avoid_: Attack
 
 **Breakaway**:
-NPCs that stay clear of the others after an Attack and share the work.
+Riders, no more than half of those racing, who get clear at the front. NPCs in one share the work with each other and the rider until near the finish. An NPC that Attacks and gets away alone is also in one.
 _Avoid_: Break (in prose), escape
 
 **Difficulty**:
