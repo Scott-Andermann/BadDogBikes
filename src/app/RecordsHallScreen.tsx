@@ -89,7 +89,12 @@ function BestCell({
   const value = { color: color.text, fontSize: 15, fontVariant: ['tabular-nums' as const] }
   if (!best)
     return (
-      <View style={cell}>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`${what}: none yet`}
+        style={cell}
+      >
         <Text style={value}>{missing}</Text>
       </View>
     )
