@@ -1,0 +1,76 @@
+import { freeloaded, markBreakaway, nextDeal } from './breakaway'
+import { createRace, type Racer } from './raceSim'
+
+/** Four riders at these distances, in order. */
+const at = (...meters: number[]): Racer[] =>
+  createRace(1e5, 1).racers.map((x, i) => ({ ...x, meters: meters[i]! }))
+const flags = (racers: Racer[]) => racers.map((x) => x.inBreakaway)
+
+describe('who is in a breakaway', () => {
+  it('needs 25 m to form, and lasts until the others are back in draft range', () => {
+    expect(flags(markBreakaway(at(1020, 1017, 996, 993), 10))).toEqual([false, false, false, false])
+    const formed = markBreakaway(at(1030, 1027, 1000, 997), 10)
+    expect(flags(formed)).toEqual([true, true, false, false])
+    const closing = formed.map((x, i) => (i < 2 ? x : { ...x, meters: x.meters + 13 }))
+    expect(flags(markBreakaway(closing, 11))).toEqual([true, true, false, false])
+    const caught = formed.map((x, i) => (i < 2 ? x : { ...x, meters: x.meters + 15 }))
+    expect(flags(markBreakaway(caught, 11))).toEqual([false, false, false, false])
+  })
+
+  it('is at most half of those still racing', () => {
+    expect(flags(markBreakaway(at(1030, 1027, 1024, 900), 10))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('survives a Spill behind', () => {
+    const racers = at(1030, 1027, 900, 800)
+    racers[3] = { ...racers[3]!, aside: true }
+    expect(flags(markBreakaway(racers, 10))).toEqual([true, true, false, false])
+  })
+
+  it('counts 5 seconds at the head as a turn, for the head only', () => {
+    let racers = markBreakaway(at(1030, 1027, 900, 897), 10)
+    racers = markBreakaway(racers, 14.9)
+    expect(racers.map((x) => x.turnAt).slice(0, 2)).toEqual([10, 10])
+    racers = markBreakaway(racers, 15)
+    expect(racers.map((x) => x.turnAt).slice(0, 2)).toEqual([15, 10])
+  })
+
+  it('clears the records of a rider who drops out', () => {
+    const formed = markBreakaway(at(1030, 1027, 900, 897), 10)
+    formed[1] = { ...formed[1]!, pulls: [11], deal: { state: 'working', at: 10 } }
+    const split = formed.map((x, i) => (i === 1 ? { ...x, meters: 950 } : x))
+    const gone = markBreakaway(split, 20)[1]!
+    expect([gone.pulls, gone.deal]).toEqual([[], null])
+  })
+})
+
+describe('sitting on', () => {
+  const [me, partner] = at(1030, 1027, 900, 897)
+  it('is spotted after that many turns with none back, and forgiven after one', () => {
+    const self = { ...me!, pulls: [20, 60] }
+    expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 2)).toBe(true)
+    expect(freeloaded(self, [{ ...partner!, turnAt: 30 }], 2)).toBe(false)
+    expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 3)).toBe(false)
+  })
+
+  it('ignores a partner who has finished', () => {
+    const self = { ...me!, pulls: [20] }
+    expect(freeloaded(self, [{ ...partner!, turnAt: 10, finishedAt: 100 }], 1)).toBe(false)
+  })
+})
+
+describe('a deal', () => {
+  it('changes only when its state does', () => {
+    const working = nextDeal(null, true, false, 10)
+    expect(working).toEqual({ state: 'working', at: 10 })
+    expect(nextDeal(working, true, false, 12)).toBe(working)
+    expect(nextDeal(working, true, true, 14)).toEqual({ state: 'refusing', at: 14 })
+    expect(nextDeal(working, false, false, 16)).toEqual({ state: 'done', at: 16 })
+    expect(nextDeal(null, false, false, 16)).toBeNull()
+  })
+})

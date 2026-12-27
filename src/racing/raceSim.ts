@@ -1,6 +1,7 @@
 // A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
+import { roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import type { RouteLayout } from '../race/routes'
@@ -94,6 +95,16 @@ export type Racer = {
   late: number
   /** What this racer's gear changes. */
   traits: RaceTraits
+  /** In the group that has got away from the head of the Race. */
+  inBreakaway: boolean
+  /** Race time this rider got to the head of the breakaway, or null anywhere else. */
+  headSince: number | null
+  /** Race time this rider last had a turn at the head of the breakaway, or joined it. */
+  turnAt: number
+  /** Race times of this NPC's last turns. */
+  pulls: number[]
+  /** How this NPC stands with its partners. */
+  deal: Deal | null
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -254,6 +265,11 @@ export function createRace(
     traps: startTraps((seed + Math.imul(row + 1, 0x9e3779b1)) >>> 0),
     late: 0,
     traits: traits[profile?.id ?? 'rider'] ?? standardRider,
+    inBreakaway: false,
+    headSince: null,
+    turnAt: 0,
+    pulls: [],
+    deal: null,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
@@ -429,22 +445,14 @@ function groupOf(
   racers: Racer[],
   self: Racer,
 ): { clear: boolean; company: boolean; dropped: number } {
-  const road = racers
-    .filter((x) => x.finishedAt === null && !x.traps.spill && !x.aside)
-    .sort((a, b) => b.meters - a.meters)
-  let start = 0
-  for (let i = 1; i <= road.length; i++) {
-    if (i < road.length && road[i - 1]!.meters - road[i]!.meters <= drafting.reach) continue
-    const group = road.slice(start, i)
-    if (group.includes(self))
-      return {
-        clear: start === 0 && i < road.length,
-        company: group.some((x) => x !== self && x.move.inBreak),
-        dropped: road.length - i,
-      }
-    start = i
+  const groups = roadGroups(racers)
+  const i = groups.findIndex((g) => g.includes(self))
+  if (i < 0) return { clear: false, company: false, dropped: 0 }
+  return {
+    clear: i === 0 && groups.length > 1,
+    company: groups[i]!.some((x) => x !== self && x.move.inBreak),
+    dropped: groups.slice(i + 1).flat().length,
   }
-  return { clear: false, company: false, dropped: 0 }
 }
 
 function stoppedDog(ahead: Racer | null): boolean {
