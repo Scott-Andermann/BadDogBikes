@@ -1,6 +1,8 @@
 import { askBrowserToKeepStorage } from './storage'
 
-jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+)
 
 describe('asking the browser to keep this site’s storage', () => {
   it('asks once, however often it is called', () => {
@@ -21,8 +23,24 @@ describe('asking the browser to keep this site’s storage', () => {
     const unhandled = jest.fn()
     process.on('unhandledRejection', unhandled)
     expect(() => askBrowserToKeepStorage({ storage: { persist: async () => false } })).not.toThrow()
-    expect(() => askBrowserToKeepStorage({ storage: { persist: async () => { throw new Error('denied') } } })).not.toThrow()
-    expect(() => askBrowserToKeepStorage({ storage: { persist: () => { throw new Error('denied') } } })).not.toThrow()
+    expect(() =>
+      askBrowserToKeepStorage({
+        storage: {
+          persist: async () => {
+            throw new Error('denied')
+          },
+        },
+      }),
+    ).not.toThrow()
+    expect(() =>
+      askBrowserToKeepStorage({
+        storage: {
+          persist: () => {
+            throw new Error('denied')
+          },
+        },
+      }),
+    ).not.toThrow()
     await new Promise((resolve) => setTimeout(resolve, 10))
     process.off('unhandledRejection', unhandled)
     expect(unhandled).not.toHaveBeenCalled()

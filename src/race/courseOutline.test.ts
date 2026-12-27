@@ -5,10 +5,13 @@ import { routes } from './routes'
 it('draws a track the same way round as the map in the Ride HUD', () => {
   const { points } = courseOutline('violet-heights')
   const hud = buildCourseMap('violet-heights', false, 400, 400, 44)!
-  const turning = (p: { x: number; y: number }[]) => Math.sign(p.reduce((sum, a, i) => {
-    const b = p[(i + 1) % p.length]!
-    return sum + a.x * b.y - b.x * a.y
-  }, 0))
+  const turning = (p: { x: number; y: number }[]) =>
+    Math.sign(
+      p.reduce((sum, a, i) => {
+        const b = p[(i + 1) % p.length]!
+        return sum + a.x * b.y - b.x * a.y
+      }, 0),
+    )
   expect(turning(points)).toBe(turning(hud.segments.map(({ from }) => from)))
   const [a, b] = [points[0]!, points[1]!]
   const ahead = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2

@@ -7,7 +7,10 @@ import type { TrackLayout } from '../race/trackProgress'
 
 export const demo = {
   /** A demo Ride's phases. Recovery is long enough to read three Upgrades. */
-  phaseSeconds: { warmUp: 4, challenge: 60, recovery: 15, coolDown: 3 } satisfies Record<PlanPhase['kind'], number>,
+  phaseSeconds: { warmUp: 4, challenge: 60, recovery: 15, coolDown: 3 } satisfies Record<
+    PlanPhase['kind'],
+    number
+  >,
   /** The simulated rider's real FTP, for the Ramp Test to find. */
   riderFtp: 265,
 } as const
@@ -25,18 +28,42 @@ type RideTypeInfo = {
 
 export const rideTypes: Record<RideType, RideTypeInfo> = {
   Threshold: {
-    region: regions.Threshold.name, track: 'furnace', layout: layouts.furnace,
-    boss: { name: 'Big Ember', quirk: 'closer', quirkText: 'Furnace District Boss: a brutal last third', pace: 1.06, pacePerDepth: 0.02 },
+    region: regions.Threshold.name,
+    track: 'furnace',
+    layout: layouts.furnace,
+    boss: {
+      name: 'Big Ember',
+      quirk: 'closer',
+      quirkText: 'Furnace District Boss: a brutal last third',
+      pace: 1.06,
+      pacePerDepth: 0.02,
+    },
     hint: 'Hold PEDAL for a Pass. PUSH harder to catch your Rival.',
   },
   Endurance: {
-    region: regions.Endurance.name, track: 'blue-hour', layout: layouts['blue-hour'],
-    boss: { name: 'Harbor Mistress', quirk: 'steady', quirkText: 'Blue Hour Boss: never slows down', pace: 1.04, pacePerDepth: 0.015 },
+    region: regions.Endurance.name,
+    track: 'blue-hour',
+    layout: layouts['blue-hour'],
+    boss: {
+      name: 'Harbor Mistress',
+      quirk: 'steady',
+      quirkText: 'Blue Hour Boss: never slows down',
+      pace: 1.04,
+      pacePerDepth: 0.015,
+    },
     hint: 'Easy watts, all race long. Ride a little harder to catch your Rival.',
   },
   'VO2 Max': {
-    region: regions['VO2 Max'].name, track: 'violet-heights', layout: layouts['violet-heights'],
-    boss: { name: 'Duchess Volt', quirk: 'starter', quirkText: 'Violet Heights Boss: attacks from the gun', pace: 1.05, pacePerDepth: 0.02 },
+    region: regions['VO2 Max'].name,
+    track: 'violet-heights',
+    layout: layouts['violet-heights'],
+    boss: {
+      name: 'Duchess Volt',
+      quirk: 'starter',
+      quirkText: 'Violet Heights Boss: attacks from the gun',
+      pace: 1.05,
+      pacePerDepth: 0.02,
+    },
     hint: 'Short and savage. Hold PEDAL for a Pass, and save your PUSH for when the Rival fades.',
   },
 }
@@ -48,7 +75,11 @@ export const rideDurations: Record<RideType, readonly number[]> = {
   'VO2 Max': [30, 45, 60, 75],
 }
 
-const planTypes: Record<RideType, PlanType> = { Endurance: 'endurance', Threshold: 'threshold', 'VO2 Max': 'vo2Max' }
+const planTypes: Record<RideType, PlanType> = {
+  Endurance: 'endurance',
+  Threshold: 'threshold',
+  'VO2 Max': 'vo2Max',
+}
 
 export type PlannedRival = {
   name: string
@@ -83,15 +114,48 @@ const rivals: { name: string; quirk: RivalQuirk; quirkText: string }[] = [
   { name: 'Nova', quirk: 'closer', quirkText: 'Saves it for the finish' },
 ]
 
-export function buildRide({ type, minutes, depth, ftp, seed, demo: short }: {
-  type: RideType; minutes: number; depth: number; ftp: number; seed: number; demo: boolean
+export function buildRide({
+  type,
+  minutes,
+  depth,
+  ftp,
+  seed,
+  demo: short,
+}: {
+  type: RideType
+  minutes: number
+  depth: number
+  ftp: number
+  seed: number
+  demo: boolean
 }): BuiltRide {
-  const credited = buildPlan({ levelType: planTypes[type], durationMinutes: minutes, depth, ftpWatts: ftp, seed })
+  const credited = buildPlan({
+    levelType: planTypes[type],
+    durationMinutes: minutes,
+    depth,
+    ftpWatts: ftp,
+    seed,
+  })
   const plan = short
-    ? { ...credited, drills: [], phases: credited.phases.map((p) => ({ ...p, durationMs: demo.phaseSeconds[p.kind] * 1000 })) }
+    ? {
+        ...credited,
+        drills: [],
+        phases: credited.phases.map((p) => ({
+          ...p,
+          durationMs: demo.phaseSeconds[p.kind] * 1000,
+        })),
+      }
     : credited
   const count = credited.phases.filter((p) => p.kind === 'challenge').length
-  return { type, depth, plan, credited, repScale: rideRepScale(count, minutes), rivals: planRivals(type, count, depth, seed), choiceLeadMs: short ? 0 : 30_000 }
+  return {
+    type,
+    depth,
+    plan,
+    credited,
+    repScale: rideRepScale(count, minutes),
+    rivals: planRivals(type, count, depth, seed),
+    choiceLeadMs: short ? 0 : 30_000,
+  }
 }
 
 function planRivals(type: RideType, count: number, depth: number, seed: number): PlannedRival[] {
@@ -103,9 +167,12 @@ function planRivals(type: RideType, count: number, depth: number, seed: number):
     tint: '#AC8AFF',
   }))
   list.push({
-    name: boss.name, quirk: boss.quirk, quirkText: boss.quirkText,
+    name: boss.name,
+    quirk: boss.quirk,
+    quirkText: boss.quirkText,
     rivalPace: boss.pace + boss.pacePerDepth * depth,
-    isBoss: true, bossType: type,
+    isBoss: true,
+    bossType: type,
     tint: regions[type].accent,
   })
   return list

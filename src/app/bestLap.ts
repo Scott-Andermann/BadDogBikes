@@ -58,9 +58,7 @@ const courseOf = (ride: CourseRide): RaceTrackId =>
 /** The laps a Ride completed, from what its entry holds. A Time Trial's run-up is not one of them. */
 export function lapTimesOf(ride: CourseRide): readonly number[] {
   if (ride.kind === 'race')
-    return (
-      ride.summary?.race.lapTimes ?? (ride.laps === 1 && ride.finished ? [ride.seconds] : [])
-    )
+    return ride.summary?.race.lapTimes ?? (ride.laps === 1 && ride.finished ? [ride.seconds] : [])
   return (
     ride.summary?.end.result.lapTimes ??
     (ride.laps === 1 && ride.finishSeconds !== null ? [ride.finishSeconds] : [])
@@ -72,9 +70,7 @@ function lapFromEntry(ride: CourseRide, road: string): BestLap | null {
   const lapTimes = lapTimesOf(ride)
   const result = ride.kind === 'route' ? ride.summary?.end.result : undefined
   const lapMeters =
-    ride.kind === 'race'
-      ? ride.summary?.race.lapMeters
-      : result && result.lengthMeters / ride.laps
+    ride.kind === 'race' ? ride.summary?.race.lapMeters : result && result.lengthMeters / ride.laps
   const today = raceCourses.find((c) => c.id === courseOf(ride))!.lapMeters
   if (lapMeters === undefined || !(Math.abs(lapMeters - today) <= 1)) return null
   if (!lapTimes.every((seconds) => Number.isFinite(seconds) && seconds > 0)) return null
@@ -377,7 +373,8 @@ export async function bestLapView(
 
   const earlier = past.filter((ride) => ride.finishedAtMs < entry.finishedAtMs)
   const best = fastestLap(earlier, course)
-  const bestSolo = lap.solo && best && !best.solo ? fastestLap(earlier, course, { solo: true }) : null
+  const bestSolo =
+    lap.solo && best && !best.solo ? fastestLap(earlier, course, { solo: true }) : null
   const own = tracedIn(chart, lap)
 
   let other = untraced
@@ -394,7 +391,10 @@ export async function bestLapView(
       averageWatts: own.averageWatts,
       averageHeartRate: own.averageHeartRate,
       // The speed ridden, which is less than the road's on a fast track.
-      averageKmh: (riddenMeters(raceCourses.find((c) => c.id === course)!.route, lap.lapMeters) / lap.seconds) * 3.6,
+      averageKmh:
+        (riddenMeters(raceCourses.find((c) => c.id === course)!.route, lap.lapMeters) /
+          lap.seconds) *
+        3.6,
     },
     best: best && {
       ...best,

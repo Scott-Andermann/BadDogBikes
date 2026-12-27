@@ -12,8 +12,18 @@ import type { UpgradeId } from './upgrades'
 const { rig } = newProfile()
 const startedAtMs = Date.UTC(2026, 11, 19, 8)
 
-async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn = rig, even = true, asleepMs = () => 0 }: {
-  rider?: SimulatedTrainerProfile; demo?: boolean; trainer?: TrainerLink; rig?: typeof rig
+async function start({
+  rider = 'perfect',
+  demo = true,
+  trainer: given,
+  rig: worn = rig,
+  even = true,
+  asleepMs = () => 0,
+}: {
+  rider?: SimulatedTrainerProfile
+  demo?: boolean
+  trainer?: TrainerLink
+  rig?: typeof rig
   /** False keeps the Workout Shape, so each Challenge has its own target. */
   even?: boolean
   /** How long the phone has been suspended: real time that the Ride's clock never saw. */
@@ -25,22 +35,38 @@ async function start({ rider = 'perfect', demo = true, trainer: given, rig: worn
   await trainer.connect(device!.id)
   const controls: TrainerControl[] = []
   const send = trainer.setControl
-  trainer.setControl = (c) => { controls.push(c); send(c) }
+  trainer.setControl = (c) => {
+    controls.push(c)
+    send(c)
+  }
   const built = buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo })
   const session = createRideSession({
     ride: even ? { ...built, plan: evenChallenges(built.plan, 190) } : built,
-    rig: worn, ftp: 200, trainer, clock, random: () => 0.99, now: () => startedAtMs + clock.nowMs() + asleepMs(),
+    rig: worn,
+    ftp: 200,
+    trainer,
+    clock,
+    random: () => 0.99,
+    now: () => startedAtMs + clock.nowMs() + asleepMs(),
   })
   return {
-    session, controls, trainer,
-    ride: (seconds: number) => { clock.advanceBy(Math.round(seconds * 1000)); return session.view() },
+    session,
+    controls,
+    trainer,
+    ride: (seconds: number) => {
+      clock.advanceBy(Math.round(seconds * 1000))
+      return session.view()
+    },
   }
 }
 type Ride = Awaited<ReturnType<typeof start>>
 
 /** Rides on, a tenth of a second at a time, until `done`. */
 function rideUntil({ ride }: Ride, done: (view: ReturnType<Ride['ride']>) => boolean) {
-  for (let i = 0; i < 3000; i++) { const view = ride(0.1); if (done(view)) return view }
+  for (let i = 0; i < 3000; i++) {
+    const view = ride(0.1)
+    if (done(view)) return view
+  }
   throw new Error('Never happened')
 }
 
@@ -55,20 +81,31 @@ async function startWithAutopilot(trainer?: TrainerLink) {
   return s
 }
 
-it('rides a demo to the end: both Passes, the second against the Boss, and the full Ride\'s minutes', async () => {
+it("rides a demo to the end: both Passes, the second against the Boss, and the full Ride's minutes", async () => {
   const { ride } = await start()
   expect(ride(141).result).toBeNull()
   const { result, status } = ride(1)
   expect(status).toBe('completed')
-  expect(result).toMatchObject({ type: 'Threshold', minutesRidden: 30, forfeited: false, recording: { startedAtMs } })
-  expect(result!.records).toMatchObject([{ passed: true, isBoss: false, streak: 1 }, { passed: true, isBoss: true, streak: 2 }])
+  expect(result).toMatchObject({
+    type: 'Threshold',
+    minutesRidden: 30,
+    forfeited: false,
+    recording: { startedAtMs },
+  })
+  expect(result!.records).toMatchObject([
+    { passed: true, isBoss: false, streak: 1 },
+    { passed: true, isBoss: true, streak: 2 },
+  ])
 })
 
 it('a rider who fades loses both Challenges of a full Ride', async () => {
   const { ride } = await start({ rider: 'fading', demo: false })
   const { result } = ride(30 * 60)
   expect(result!.minutesRidden).toBe(30)
-  expect(result!.records).toMatchObject([{ passed: false, streak: 0 }, { passed: false, streak: 0 }])
+  expect(result!.records).toMatchObject([
+    { passed: false, streak: 0 },
+    { passed: false, streak: 0 },
+  ])
 })
 
 describe('a pause freezes what the rider was doing', () => {
@@ -144,7 +181,7 @@ it('time on Autopilot is not judged, so Compliance stays perfect', async () => {
   expect(s.ride(20).compliance).toEqual({ outcome: 'pass', compliance: 1 })
 })
 
-it('tilts the trainer on a Shortcut\'s hills', async () => {
+it("tilts the trainer on a Shortcut's hills", async () => {
   const s = await start()
   rideUntil(s, (v) => v.race !== null && v.race.shortcuts.length > 0)
   s.session.takeShortcut()
@@ -158,9 +195,16 @@ describe('a trainer that is connected but silent', () => {
   const silent = () => {
     const listeners = new Set<(s: TrainerTelemetry) => void>()
     const trainer: TrainerLink = {
-      scan: async () => [{ id: 'x', name: 'x' }], connect: async () => {}, disconnect: async () => {},
-      getConnectionState: () => 'connected', subscribeConnectionState: () => () => {},
-      subscribeTelemetry: (l) => { listeners.add(l); return () => listeners.delete(l) }, setControl: () => {},
+      scan: async () => [{ id: 'x', name: 'x' }],
+      connect: async () => {},
+      disconnect: async () => {},
+      getConnectionState: () => 'connected',
+      subscribeConnectionState: () => () => {},
+      subscribeTelemetry: (l) => {
+        listeners.add(l)
+        return () => listeners.delete(l)
+      },
+      setControl: () => {},
     }
     return { trainer, send: (s: TrainerTelemetry) => listeners.forEach((listen) => listen(s)) }
   }
@@ -170,7 +214,9 @@ describe('a trainer that is connected but silent', () => {
     const distance = new Set<(meters: number) => void>()
     trainer.subscribeDistance = (listener) => {
       distance.add(listener)
-      return () => { distance.delete(listener) }
+      return () => {
+        distance.delete(listener)
+      }
     }
     const send = (meters: number) => distance.forEach((listener) => listener(meters))
     const { session, ride } = await start({ trainer, demo: false })
@@ -186,10 +232,14 @@ describe('a trainer that is connected but silent', () => {
     send(1205)
     session.forfeit()
     expect(session.view().result).toMatchObject({
-      forfeited: true, trainerActiveSeconds: 3.75, trainerDistanceMeters: 12,
+      forfeited: true,
+      trainerActiveSeconds: 3.75,
+      trainerDistanceMeters: 12,
       recording: { distanceMeters: expect.any(Number), samples: [] },
     })
-    expect(session.view().result!.recording!.distanceMeters).toBeCloseTo(session.view().result!.virtualDistanceMeters!)
+    expect(session.view().result!.recording!.distanceMeters).toBeCloseTo(
+      session.view().result!.virtualDistanceMeters!,
+    )
     expect(distance.size).toBe(0)
   })
 
@@ -235,7 +285,10 @@ describe('a trainer that is connected but silent', () => {
     const { trainer, send } = silent()
     const s = await start({ trainer })
     const pedalTo = (end: number) => {
-      for (let at = end - 60; at < end; at++) { s.ride(1); send({ timestampMs: at * 1000 + 500, powerWatts: 200, cadenceRpm: 90 }) }
+      for (let at = end - 60; at < end; at++) {
+        s.ride(1)
+        send({ timestampMs: at * 1000 + 500, powerWatts: 200, cadenceRpm: 90 })
+      }
     }
     s.ride(4)
     pedalTo(64) // all of Challenge 1
@@ -257,21 +310,35 @@ describe('a trainer that is connected but silent', () => {
   })
 })
 
-it('records the Plan\'s watts with every sample, and where each Challenge starts and ends', async () => {
+it("records the Plan's watts with every sample, and where each Challenge starts and ends", async () => {
   const s = await start({ even: false })
   rideUntil(s, (v) => v.race !== null && v.race.shortcuts.length > 0)
   s.session.takeShortcut()
   const { recording } = s.ride(150).result!
-  const planned = buildRide({ type: 'Threshold', minutes: 30, depth: 1, ftp: 200, seed: 0, demo: true })
-    .plan.phases.filter((phase) => phase.kind === 'challenge')
+  const planned = buildRide({
+    type: 'Threshold',
+    minutes: 30,
+    depth: 1,
+    ftp: 200,
+    seed: 0,
+    demo: true,
+  }).plan.phases.filter((phase) => phase.kind === 'challenge')
   expect(planned[0]!.targetWatts).not.toBe(planned[1]!.targetWatts)
   const moments = recording!.moments!
-  expect(moments.map((m) => m.kind)).toEqual(['challenge', 'shortcut', 'recovery', 'challenge', 'recovery'])
+  expect(moments.map((m) => m.kind)).toEqual([
+    'challenge',
+    'shortcut',
+    'recovery',
+    'challenge',
+    'recovery',
+  ])
   const starts = moments.filter((m) => m.kind === 'challenge')
   const ends = moments.filter((m) => m.kind === 'recovery')
   planned.forEach((phase, i) => {
     // A sample covers the second before it, so one on the boundary belongs to what just ended.
-    const during = recording!.samples.filter((x) => x.timestampMs > starts[i]!.atMs && x.timestampMs <= ends[i]!.atMs)
+    const during = recording!.samples.filter(
+      (x) => x.timestampMs > starts[i]!.atMs && x.timestampMs <= ends[i]!.atMs,
+    )
     expect(during.length).toBeGreaterThanOrEqual(phase.durationMs / 1000 - 1)
     expect(new Set(during.map((x) => x.targetWatts))).toEqual(new Set([phase.targetWatts]))
   })
@@ -332,9 +399,13 @@ it('a Forfeited Ride exports to a FIT file in real time, with the pause left out
   const { startedAtMs: from, samples, pauses } = s.session.view().result!.recording!
 
   const { bytes } = buildRideFit(from, samples, pauses)
-  const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(Uint8Array.from(bytes).buffer)
+  const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(
+    Uint8Array.from(bytes).buffer,
+  )
   const records = fit.records ?? []
-  expect(records.map((r) => r.power)).toEqual(samples.map((sample) => Math.round(sample.powerWatts)))
+  expect(records.map((r) => r.power)).toEqual(
+    samples.map((sample) => Math.round(sample.powerWatts)),
+  )
   const seconds = records.map((r) => (new Date(r.timestamp!).getTime() - startedAtMs) / 1000)
   expect(seconds[0]).toBe(0)
   expect(seconds.filter((at) => at > 11 && at < 608)).toEqual([])

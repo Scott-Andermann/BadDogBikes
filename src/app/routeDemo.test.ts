@@ -5,10 +5,19 @@ import { demoStep, demoTick, fastFactor } from './routeDemo'
 const pedal = { pedaling: true, push: false }
 
 const layout: RouteLayout = {
-  id: 'route-test', name: 'Test', lengthMeters: 900, climbMeters: 0, stepMeters: 10, slopes: Array(90).fill(0),
+  id: 'route-test',
+  name: 'Test',
+  lengthMeters: 900,
+  climbMeters: 0,
+  stepMeters: 10,
+  slopes: Array(90).fill(0),
   traps: [{ id: 'trap-1', brakeMeters: 300, cornerMeters: 380, exitMeters: 400, targetKmh: 28 }],
 }
-const start = (): RouteState => ({ ...startRoute(layout, { ftp: 250, riderKg: 75 }), speed: 45 / 3.6, power: 187 })
+const start = (): RouteState => ({
+  ...startRoute(layout, { ftp: 250, riderKg: 75 }),
+  speed: 45 / 3.6,
+  power: 187,
+})
 
 describe('demo clock', () => {
   it('runs five steps per tick at ×5 on open road, one at ×1', () => {

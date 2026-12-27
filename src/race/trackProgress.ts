@@ -3,7 +3,10 @@
 import { onShortcut, openShortcut, sim, type ChallengeState } from '../game/challengeSim'
 
 export type ShortcutCorner = {
-  id: string; entryMeters: number; exitMeters: number; lengthMeters: number
+  id: string
+  entryMeters: number
+  exitMeters: number
+  lengthMeters: number
   /** Rise over run in equal steps along the Shortcut. The main roads are flat. */
   slopes: number[]
 }
@@ -34,12 +37,19 @@ export const startTrack = (): TrackState => ({ dogMeters: 0, speed: 0, lane: nul
 
 /** Advances the Dog. A Shortcut ends when the Dog reaches its exit, whatever the Challenge is doing. */
 export function advanceTrack(prev: TrackState, seconds: number, targetSpeed: number): TrackState {
-  const speed = prev.speed + (Math.max(0, targetSpeed) - prev.speed) * Math.min(1, seconds / track.easeSeconds)
+  const speed =
+    prev.speed + (Math.max(0, targetSpeed) - prev.speed) * Math.min(1, seconds / track.easeSeconds)
   const dogMeters = prev.dogMeters + speed * track.metersPerSecond * seconds
-  return { ...prev, speed, dogMeters, lane: prev.lane && dogMeters < prev.lane.exitAbs ? prev.lane : null }
+  return {
+    ...prev,
+    speed,
+    dogMeters,
+    lane: prev.lane && dogMeters < prev.lane.exitAbs ? prev.lane : null,
+  }
 }
 
-export const lapOf = (dogMeters: number, layout: TrackLayout): number => Math.floor(dogMeters / layout.lapMeters) + 1
+export const lapOf = (dogMeters: number, layout: TrackLayout): number =>
+  Math.floor(dogMeters / layout.lapMeters) + 1
 
 export const rivalMeters = (state: TrackState, s: ChallengeState): number =>
   state.dogMeters + (s.rivalDist - s.dogDist) * track.gapScale
@@ -55,7 +65,8 @@ function nextCorner(layout: TrackLayout, dogMeters: number): Corner | null {
     for (const [index, c] of layout.shortcuts.entries()) {
       const entryAbs = base + c.entryMeters
       if (entryAbs <= dogMeters || (best && best.entryAbs <= entryAbs)) continue
-      const exitAbs = base + (c.exitMeters >= c.entryMeters ? c.exitMeters : c.exitMeters + layout.lapMeters)
+      const exitAbs =
+        base + (c.exitMeters >= c.entryMeters ? c.exitMeters : c.exitMeters + layout.lapMeters)
       best = { index, entryAbs, exitAbs }
     }
   }
@@ -70,7 +81,10 @@ const shortcutPace = 1 + sim.shortcutRaise + sim.shortcutSpeed
  * The window closes when the Dog reaches the entry, or after the sim's usual window.
  */
 export function offerShortcut(
-  s: ChallengeState, state: TrackState, layout: TrackLayout, budget: number,
+  s: ChallengeState,
+  state: TrackState,
+  layout: TrackLayout,
+  budget: number,
 ): { s: ChallengeState; state: TrackState } {
   const open = openShortcut(s)
   if (open !== null && state.offered && !state.lane && state.dogMeters >= state.offered.entryAbs) {
@@ -78,7 +92,8 @@ export function offerShortcut(
     const shortcuts = s.shortcuts.map((spot, i) => (i === open ? { ...spot, closesAt: s.t } : spot))
     return { s: { ...s, shortcuts }, state }
   }
-  if (s.shortcuts.length >= budget || state.lane || onShortcut(s) || openShortcut(s) !== null) return { s, state }
+  if (s.shortcuts.length >= budget || state.lane || onShortcut(s) || openShortcut(s) !== null)
+    return { s, state }
   const corner = nextCorner(layout, state.dogMeters)
   if (!corner || s.durationS - s.t < sim.shortcutMin) return { s, state }
   const metersPerSecond = track.metersPerSecond * Math.max(state.speed, 0.5)
@@ -90,7 +105,13 @@ export function offerShortcut(
     opensAt: s.t,
     closesAt: s.t + Math.min(sim.shortcutWindow, distance / metersPerSecond),
     // Long enough to reach the far end at Shortcut pace, within the 20–30 s rule.
-    duration: Math.min(sim.shortcutMax, Math.max(sim.shortcutMin, (corner.exitAbs - state.dogMeters) / (track.metersPerSecond * shortcutPace))),
+    duration: Math.min(
+      sim.shortcutMax,
+      Math.max(
+        sim.shortcutMin,
+        (corner.exitAbs - state.dogMeters) / (track.metersPerSecond * shortcutPace),
+      ),
+    ),
   }
   return { s: { ...s, shortcuts: [...s.shortcuts, spot] }, state: { ...state, offered: corner } }
 }
@@ -99,7 +120,11 @@ export function offerShortcut(
 export function slopeAt({ lane, dogMeters }: TrackState, layout: TrackLayout): number {
   if (!lane || dogMeters < lane.entryAbs) return 0
   const { slopes } = layout.shortcuts[lane.index]!
-  return slopes[Math.floor(((dogMeters - lane.entryAbs) / (lane.exitAbs - lane.entryAbs)) * slopes.length)] ?? 0
+  return (
+    slopes[
+      Math.floor(((dogMeters - lane.entryAbs) / (lane.exitAbs - lane.entryAbs)) * slopes.length)
+    ] ?? 0
+  )
 }
 
 /** Commits the Dog to the Shortcut on offer. It keeps to the main road until the fork. */
@@ -110,6 +135,7 @@ export type ShortcutView = { shortcut: 'none' | 'open' | 'riding'; index: number
 /** What the race view should show for Shortcuts right now. `index` is the Shortcut corner, or -1. */
 export function shortcutView(s: ChallengeState | null, state: TrackState): ShortcutView {
   if (state.lane) return { shortcut: 'riding', index: state.lane.index }
-  if (s && openShortcut(s) !== null && state.offered) return { shortcut: 'open', index: state.offered.index }
+  if (s && openShortcut(s) !== null && state.offered)
+    return { shortcut: 'open', index: state.offered.index }
   return { shortcut: 'none', index: -1 }
 }

@@ -9,24 +9,36 @@ import { loadRides, type RideEntry } from './rideHistory'
 export type RideRecords = { peaks: Peaks; bestLapSeconds: number | null }
 
 /** What a Ride starting `now` has to beat. No `peaks` until past Rides can say what a best is, as in milestones. */
-export function rideRecords(rides: readonly RideEntry[], now: Date, course?: RaceTrackId): RideRecords {
+export function rideRecords(
+  rides: readonly RideEntry[],
+  now: Date,
+  course?: RaceTrackId,
+): RideRecords {
   const ridden = rides.filter(onTrainer)
   const peaks: Peaks = {}
   if (recentBestsKnown(ridden, now.getTime()))
-    for (const { seconds, days90 } of powerBests(ridden, now)) if (days90) peaks[seconds] = days90.watts
+    for (const { seconds, days90 } of powerBests(ridden, now))
+      if (days90) peaks[seconds] = days90.watts
   return { peaks, bestLapSeconds: course ? (fastestLap(rides, course)?.seconds ?? null) : null }
 }
 
 /** Undefined while loading, or if the past Rides can't be read: nothing is called out then, and the Ride goes on without. */
-export function useRideRecords(pending: Promise<void>, course?: RaceTrackId): RideRecords | undefined {
+export function useRideRecords(
+  pending: Promise<void>,
+  course?: RaceTrackId,
+): RideRecords | undefined {
   const [records, setRecords] = useState<RideRecords>()
   useEffect(() => {
     let active = true
     pending.then(loadRides).then(
-      (rides) => { if (active) setRecords(rideRecords(rides, new Date(), course)) },
+      (rides) => {
+        if (active) setRecords(rideRecords(rides, new Date(), course))
+      },
       () => {},
     )
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [pending, course])
   return records
 }

@@ -13,10 +13,18 @@ type BossRecord = { clears: number; first: Training; deepest: Training }
 const isMeasurement = (value: number | null): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
 
-function keepBest<T extends RideEntry>(records: Map<string, T>, key: string, ride: T, score: (entry: T) => number) {
+function keepBest<T extends RideEntry>(
+  records: Map<string, T>,
+  key: string,
+  ride: T,
+  score: (entry: T) => number,
+) {
   const previous = records.get(key)
-  if (!previous || score(ride) < score(previous) ||
-      (score(ride) === score(previous) && ride.finishedAtMs < previous.finishedAtMs)) {
+  if (
+    !previous ||
+    score(ride) < score(previous) ||
+    (score(ride) === score(previous) && ride.finishedAtMs < previous.finishedAtMs)
+  ) {
     records.set(key, ride)
   }
 }
@@ -38,7 +46,10 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
   const bosses = new Map<RideType, BossRecord>()
 
   for (const ride of rides) {
-    if (isMeasurement(ride.trainerActiveSeconds) && isMeasurement(ride.virtualDistanceMeters ?? null)) {
+    if (
+      isMeasurement(ride.trainerActiveSeconds) &&
+      isMeasurement(ride.virtualDistanceMeters ?? null)
+    ) {
       virtualDistanceMeters += ride.virtualDistanceMeters!
       virtualDistanceRides++
     }
@@ -54,18 +65,33 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
       raceFinishes++
       if (ride.place === 1) raceWins++
       if (ride.place >= 1 && ride.place <= 3) racePodiums++
-      if (isMeasurement(ride.trainerActiveSeconds)) keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
+      if (isMeasurement(ride.trainerActiveSeconds))
+        keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
     }
     if (ride.kind === 'race') courses.add(ride.course)
     if (ride.kind === 'route') courses.add(ride.routeId as RaceTrackId)
-    if (ride.kind === 'route' && ride.finishSeconds !== null && isMeasurement(ride.trainerActiveSeconds)) {
-      keepBest(routeBests, routeBestKey(ride.routeId, ride.laps), { ...ride, finishSeconds: ride.finishSeconds }, (route) => route.finishSeconds)
+    if (
+      ride.kind === 'route' &&
+      ride.finishSeconds !== null &&
+      isMeasurement(ride.trainerActiveSeconds)
+    ) {
+      keepBest(
+        routeBests,
+        routeBestKey(ride.routeId, ride.laps),
+        { ...ride, finishSeconds: ride.finishSeconds },
+        (route) => route.finishSeconds,
+      )
     }
     if (ride.kind === 'training' && ride.bossWon && !ride.forfeited) {
       const previous = bosses.get(ride.rideType)
-      const first = !previous || ride.finishedAtMs < previous.first.finishedAtMs ? ride : previous.first
-      const deepest = !previous || ride.depth > previous.deepest.depth ||
-        (ride.depth === previous.deepest.depth && ride.finishedAtMs < previous.deepest.finishedAtMs) ? ride : previous.deepest
+      const first =
+        !previous || ride.finishedAtMs < previous.first.finishedAtMs ? ride : previous.first
+      const deepest =
+        !previous ||
+        ride.depth > previous.deepest.depth ||
+        (ride.depth === previous.deepest.depth && ride.finishedAtMs < previous.deepest.finishedAtMs)
+          ? ride
+          : previous.deepest
       bosses.set(ride.rideType, { clears: (previous?.clears ?? 0) + 1, first, deepest })
     }
   }
@@ -85,7 +111,9 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
     trainerDistanceRides,
     trainerActiveSeconds: trainerRides > 0 ? trainerActiveSeconds : null,
     trainerRides,
-    raceWins, racePodiums, raceFinishes,
+    raceWins,
+    racePodiums,
+    raceFinishes,
     raceLapBests,
     raceBests: [...raceBests.values()],
     routeBests: [...routeBests.values()],

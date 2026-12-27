@@ -7,7 +7,14 @@ import { scoreBonus, upgrade, type ScoreBonus, type UpgradeId } from './upgrades
 const gradeOrder: Grade[] = ['Grey', 'Cyan', 'Magenta', 'Gold']
 const raise = (grade: Grade): Grade => gradeOrder[Math.min(3, gradeOrder.indexOf(grade) + 1)]!
 
-export type Outcome = { passed: boolean; raceWon: boolean; tookShortcut: boolean; isBoss: boolean; shortcutsTaken?: number; comeback?: boolean }
+export type Outcome = {
+  passed: boolean
+  raceWon: boolean
+  tookShortcut: boolean
+  isBoss: boolean
+  shortcutsTaken?: number
+  comeback?: boolean
+}
 
 export type ChallengeResult = {
   grade: Grade
@@ -45,7 +52,8 @@ export const newLedger = (perk?: Perk): Ledger => ({
   streak: 0,
   shieldsLeft: perk === 'extraShield' ? 1 : 0,
   passBumps: perk === 'firstPassBump' ? 1 : 0,
-  streakCap: perk === 'streakCapRaised' ? tuning.streakMultiplierCapRaised : tuning.streakMultiplierCap,
+  streakCap:
+    perk === 'streakCapRaised' ? tuning.streakMultiplierCapRaised : tuning.streakMultiplierCap,
   lossMultiplier: perk === 'lossRepDouble' ? tuning.lossRepPerk : 1,
   offerSize: perk === 'fourthUpgrade' ? 4 : 3,
   redrawsLeft: perk === 'upgradeRedraw' ? 1 : 0,
@@ -74,28 +82,63 @@ export function activeBonuses(ledger: Ledger): Bonus[] {
 
 export function resolveChallenge(ledger: Ledger, outcome: Outcome): Ledger {
   const raceWon = outcome.passed && outcome.raceWon
-  const bonus = (streak: number) => scoreBonus(ledger.upgrades, {
-    passed: outcome.passed, raceWon, streak, shortcutsTaken: outcome.shortcutsTaken ?? 0, comeback: outcome.comeback ?? false,
-  })
+  const bonus = (streak: number) =>
+    scoreBonus(ledger.upgrades, {
+      passed: outcome.passed,
+      raceWon,
+      streak,
+      shortcutsTaken: outcome.shortcutsTaken ?? 0,
+      comeback: outcome.comeback ?? false,
+    })
 
   if (!outcome.passed) {
     const shieldUsed = ledger.shieldsLeft > 0 && ledger.streak > 0
     const streak = shieldUsed ? ledger.streak : 0
     const extra = bonus(streak)
     const record: ChallengeResult = {
-      grade: 'Grey', streak, passed: false, raceWon, isBoss: outcome.isBoss, shieldUsed, bumped: false, streakCap: ledger.streakCap,
-      bonusRep: extra.bonusRep, repMultiplier: extra.repMultiplier * ledger.lossMultiplier,
+      grade: 'Grey',
+      streak,
+      passed: false,
+      raceWon,
+      isBoss: outcome.isBoss,
+      shieldUsed,
+      bumped: false,
+      streakCap: ledger.streakCap,
+      bonusRep: extra.bonusRep,
+      repMultiplier: extra.repMultiplier * ledger.lossMultiplier,
     }
-    return { ...ledger, streak, shieldsLeft: ledger.shieldsLeft - (shieldUsed ? 1 : 0), records: [...ledger.records, record] }
+    return {
+      ...ledger,
+      streak,
+      shieldsLeft: ledger.shieldsLeft - (shieldUsed ? 1 : 0),
+      records: [...ledger.records, record],
+    }
   }
 
   const streak = ledger.streak + 1
   const bossWon = outcome.isBoss && raceWon
   const fromStreak = streakGrade(streak)
-  const earned: Grade = fromStreak === 'Cyan' && outcome.tookShortcut && raceWon ? 'Magenta' : fromStreak
+  const earned: Grade =
+    fromStreak === 'Cyan' && outcome.tookShortcut && raceWon ? 'Magenta' : fromStreak
   let grade: Grade = bossWon ? 'Gold' : earned
   const bumped = grade !== 'Gold' && ledger.passBumps > 0
   if (bumped) grade = raise(grade)
-  const record: ChallengeResult = { grade, streak, passed: true, raceWon, isBoss: outcome.isBoss, shieldUsed: false, bumped, streakCap: ledger.streakCap, ...(bossWon ? { paidGrade: earned } : {}), ...bonus(streak) }
-  return { ...ledger, streak, passBumps: ledger.passBumps - (bumped ? 1 : 0), records: [...ledger.records, record] }
+  const record: ChallengeResult = {
+    grade,
+    streak,
+    passed: true,
+    raceWon,
+    isBoss: outcome.isBoss,
+    shieldUsed: false,
+    bumped,
+    streakCap: ledger.streakCap,
+    ...(bossWon ? { paidGrade: earned } : {}),
+    ...bonus(streak),
+  }
+  return {
+    ...ledger,
+    streak,
+    passBumps: ledger.passBumps - (bumped ? 1 : 0),
+    records: [...ledger.records, record],
+  }
 }

@@ -8,7 +8,14 @@ import { raceCourses } from './raceCourse'
 import type { RideChart } from './rideChart'
 import type { RideEntry } from './rideHistory'
 
-export type SplitRow = { label: string; planWatts: number | null; seconds: number; averageWatts: number | null; averageHeartRate: number | null; place: number | null }
+export type SplitRow = {
+  label: string
+  planWatts: number | null
+  seconds: number
+  averageWatts: number | null
+  averageHeartRate: number | null
+  place: number | null
+}
 
 /** Where each Challenge starts and ends. A Forfeited one has no closing moment, so it runs to the end of the data. */
 export function challengeSpans({ rows, moments }: RideChart): { from: number; to: number }[] {
@@ -38,12 +45,18 @@ export const challengeRows = (chart: RideChart): SplitRow[] =>
 export const noChart: RideChart = { rideId: 0, rows: [], moments: [] }
 
 /** One row a lap. `runUpSeconds` is a Time Trial's way to the first line, which `lapTimes` leaves out. */
-export function lapRows({ rows }: RideChart, lapTimes: readonly number[], runUpSeconds = 0): SplitRow[] {
+export function lapRows(
+  { rows }: RideChart,
+  lapTimes: readonly number[],
+  runUpSeconds = 0,
+): SplitRow[] {
   let from = runUpSeconds
   return lapTimes.map((seconds, i) => {
     const to = from + seconds
     // Laps are on the Ride or Race clock, which a warm-up isn't on.
-    const inside = rows.filter(({ rideSeconds }) => rideSeconds !== undefined && rideSeconds > from && rideSeconds <= to)
+    const inside = rows.filter(
+      ({ rideSeconds }) => rideSeconds !== undefined && rideSeconds > from && rideSeconds <= to,
+    )
     from = to
     return {
       label: String(i + 1),
@@ -82,24 +95,37 @@ export function finishGap({ place, summary }: Extract<RideEntry, { kind: 'race' 
 }
 
 /** Each climb with its slope and the best earlier time up it. A climb the road no longer has is left out. */
-export function climbRows(entry: RideEntry, past: readonly RideEntry[]): (ClimbTime & { slope: number; best: number | null })[] {
+export function climbRows(
+  entry: RideEntry,
+  past: readonly RideEntry[],
+): (ClimbTime & { slope: number; best: number | null })[] {
   if (entry.kind !== 'route' || !entry.climbs) return []
   const layout = raceCourses.find((course) => course.id === entry.routeId)?.route
   if (!layout) return []
   // A quit Ride saved no road, so it is taken to be today's.
   const road = entry.bestLap?.road ?? roadOf(entry.routeId as RaceTrackId)
-  const same = past.filter((ride) => ride.kind === 'route' && ride.routeId === entry.routeId && ride.bestLap?.road === road && ride.finishedAtMs < entry.finishedAtMs)
+  const same = past.filter(
+    (ride) =>
+      ride.kind === 'route' &&
+      ride.routeId === entry.routeId &&
+      ride.bestLap?.road === road &&
+      ride.finishedAtMs < entry.finishedAtMs,
+  )
   const slopes = climbsOf(layout)
   return entry.climbs.flatMap((climb) => {
-    const isIt = (other: { startMeters: number; endMeters: number }) => other.startMeters === climb.startMeters && other.endMeters === climb.endMeters
+    const isIt = (other: { startMeters: number; endMeters: number }) =>
+      other.startMeters === climb.startMeters && other.endMeters === climb.endMeters
     const slope = slopes.find(isIt)?.slope
     if (slope === undefined) return []
-    const times = same.flatMap((ride) => ride.climbs?.filter(isIt).map(({ seconds }) => seconds) ?? [])
+    const times = same.flatMap(
+      (ride) => ride.climbs?.filter(isIt).map(({ seconds }) => seconds) ?? [],
+    )
     return [{ ...climb, slope, best: times.length ? Math.min(...times) : null }]
   })
 }
 
-const riddenBefore = (past: readonly RideEntry[], finishedAtMs: number) => past.filter((ride) => onTrainer(ride) && ride.finishedAtMs < finishedAtMs)
+const riddenBefore = (past: readonly RideEntry[], finishedAtMs: number) =>
+  past.filter((ride) => onTrainer(ride) && ride.finishedAtMs < finishedAtMs)
 
 /** The best power at each duration in the 90 days before a Ride. */
 export function bestCurve(past: readonly RideEntry[], finishedAtMs: number): Peaks {
@@ -114,7 +140,10 @@ export function bestCurve(past: readonly RideEntry[], finishedAtMs: number): Pea
 }
 
 /** The duration with the biggest gain on the curve before, to call a new best. Null when Milestones wouldn't claim one either. */
-export function curveBest({ peaks, finishedAtMs }: RideEntry, past: readonly RideEntry[]): PeakSeconds | null {
+export function curveBest(
+  { peaks, finishedAtMs }: RideEntry,
+  past: readonly RideEntry[],
+): PeakSeconds | null {
   if (!recentBestsKnown(riddenBefore(past, finishedAtMs), finishedAtMs)) return null
   const best = bestCurve(past, finishedAtMs)
   const gain = (seconds: PeakSeconds) => (peaks?.[seconds] ?? 0) / (best[seconds] ?? Infinity)

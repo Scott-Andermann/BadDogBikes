@@ -8,7 +8,8 @@
  * Web only: `stalled` (the download stopped moving), `files` (the 3D files could not be loaded) and
  * `webgl2` (the browser has no WebGL 2).
  */
-export type FallbackCause = 'mismatch' | 'error' | 'timeout' | 'unavailable' | 'stalled' | 'files' | 'webgl2'
+export type FallbackCause =
+  'mismatch' | 'error' | 'timeout' | 'unavailable' | 'stalled' | 'files' | 'webgl2'
 
 /** The download of the web build. `progress` is null until the frame has said anything, and while the total is unknown. */
 export type Download = { progress: number | null; bytes?: number; movedAt: number; doneAt?: number }
@@ -45,10 +46,12 @@ export const startRenderer = (now: number, web: boolean): Renderer => ({
 })
 
 /** Only these two codes from the frame name a cause; anything else it writes is not used or shown. */
-const webCause = (code: string | undefined): FallbackCause => (code === 'webgl2' || code === 'files' ? code : 'error')
+const webCause = (code: string | undefined): FallbackCause =>
+  code === 'webgl2' || code === 'files' ? code : 'error'
 
 /** A failed web scene can be loaded again, unless there is no 3D build to load. */
-export const canRetry = (r: Renderer) => r.mode === 'fallback' && r.download !== undefined && r.cause !== 'unavailable'
+export const canRetry = (r: Renderer) =>
+  r.mode === 'fallback' && r.download !== undefined && r.cause !== 'unavailable'
 
 export function nextRenderer(r: Renderer, e: RendererEvent): Renderer {
   if (e.type === 'retry') {
@@ -57,29 +60,50 @@ export function nextRenderer(r: Renderer, e: RendererEvent): Renderer {
   if (r.mode === 'fallback') return r
   if ('attempt' in e && e.attempt !== undefined && e.attempt !== r.attempt) return r
   switch (e.type) {
-    case 'ready': return { ...r, mode: 'unity' }
-    case 'error': return { ...r, mode: 'fallback', cause: r.download ? webCause(e.code) : 'error' }
-    case 'mismatch': return { ...r, mode: 'fallback', cause: 'mismatch' }
-    case 'unavailable': return { ...r, mode: 'fallback', cause: e.blocked && r.download ? 'files' : 'unavailable' }
+    case 'ready':
+      return { ...r, mode: 'unity' }
+    case 'error':
+      return { ...r, mode: 'fallback', cause: r.download ? webCause(e.code) : 'error' }
+    case 'mismatch':
+      return { ...r, mode: 'fallback', cause: 'mismatch' }
+    case 'unavailable':
+      return { ...r, mode: 'fallback', cause: e.blocked && r.download ? 'files' : 'unavailable' }
     case 'progress': {
       const { download } = r
       if (!download || r.mode !== 'loading' || download.doneAt !== undefined) return r
       // The frame is only trusted for a number from 0 to 1, or null when it does not know the total.
-      if (e.value !== null && (typeof e.value !== 'number' || !Number.isFinite(e.value) || e.value < 0 || e.value > 1)) return r
+      if (
+        e.value !== null &&
+        (typeof e.value !== 'number' || !Number.isFinite(e.value) || e.value < 0 || e.value > 1)
+      )
+        return r
       // The share is Unity's estimate and can stop rising while data still arrives, so arriving bytes count too.
-      const further = e.value !== null && (download.progress === null || e.value > download.progress)
-      const more = typeof e.bytes === 'number' && Number.isFinite(e.bytes) && e.bytes > (download.bytes ?? 0)
+      const further =
+        e.value !== null && (download.progress === null || e.value > download.progress)
+      const more =
+        typeof e.bytes === 'number' && Number.isFinite(e.bytes) && e.bytes > (download.bytes ?? 0)
       if (!further && !more) return r
       const progress = e.value === null ? null : further ? e.value : download.progress
       const bytes = more ? e.bytes : download.bytes
-      return { ...r, download: { progress, bytes, movedAt: e.now, ...(e.value === 1 && { doneAt: e.now }) } }
+      return {
+        ...r,
+        download: { progress, bytes, movedAt: e.now, ...(e.value === 1 && { doneAt: e.now }) },
+      }
     }
     case 'tick': {
       if (r.mode !== 'loading') return r
       const { download } = r
-      if (!download) return e.now - r.startedAt > readyTimeoutMs ? { ...r, mode: 'fallback', cause: 'timeout' } : r
-      if (download.doneAt !== undefined) return e.now - download.doneAt > readyTimeoutMs ? { ...r, mode: 'fallback', cause: 'timeout' } : r
-      return e.now - download.movedAt > downloadStallMs ? { ...r, mode: 'fallback', cause: 'stalled' } : r
+      if (!download)
+        return e.now - r.startedAt > readyTimeoutMs
+          ? { ...r, mode: 'fallback', cause: 'timeout' }
+          : r
+      if (download.doneAt !== undefined)
+        return e.now - download.doneAt > readyTimeoutMs
+          ? { ...r, mode: 'fallback', cause: 'timeout' }
+          : r
+      return e.now - download.movedAt > downloadStallMs
+        ? { ...r, mode: 'fallback', cause: 'stalled' }
+        : r
     }
   }
 }

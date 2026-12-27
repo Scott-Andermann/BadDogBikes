@@ -5,9 +5,12 @@ export function observeReducedMotion(onChange: (reduced: boolean) => void): () =
   let revision = 0
   const refresh = () => {
     const requested = ++revision
-    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (requested === revision) onChange(reduced)
-    }, () => {})
+    AccessibilityInfo.isReduceMotionEnabled().then(
+      (reduced) => {
+        if (requested === revision) onChange(reduced)
+      },
+      () => {},
+    )
   }
   const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduced) => {
     revision++

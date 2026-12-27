@@ -35,7 +35,8 @@ export function createPeakWatch(bests: Peaks) {
   function end(effort: (typeof efforts)[number]) {
     effort.beaten = Math.round(effort.top! / effort.seconds)
     effort.top = null
-    if (heard - effort.calledAt >= quietSeconds && effort.seconds >= (held?.seconds ?? 0)) held = effort
+    if (heard - effort.calledAt >= quietSeconds && effort.seconds >= (held?.seconds ?? 0))
+      held = effort
   }
 
   function stop() {
@@ -48,7 +49,8 @@ export function createPeakWatch(bests: Peaks) {
 
   function release(): PeakCallout | null {
     const effort = held
-    if (!effort || efforts.some((other) => other.seconds > effort.seconds && other.top !== null)) return null
+    if (!effort || efforts.some((other) => other.seconds > effort.seconds && other.top !== null))
+      return null
     held = null
     effort.calledAt = heard
     return { seconds: effort.seconds, watts: effort.beaten }
@@ -68,7 +70,8 @@ export function createPeakWatch(bests: Peaks) {
           if (length + 1 < seconds || best === undefined) continue
           // Rounded as the saved peak is, so the two always agree.
           if (effort.top === null) {
-            if (Math.round(effort.sum / seconds) > Math.max(best, effort.beaten)) effort.top = effort.sum
+            if (Math.round(effort.sum / seconds) > Math.max(best, effort.beaten))
+              effort.top = effort.sum
           } else if (effort.sum > effort.top) effort.top = effort.sum
           else if (effort.sum < overShare * effort.top) end(effort)
         }
@@ -141,7 +144,12 @@ export type LiveWatts = ReturnType<typeof createLiveWatts>
 type Recorder = ReturnType<typeof createRideRecorder>
 
 /** The recorder, with `live` hearing just what it records. `now` is the recorder's own clock. */
-export function recordLive(recorder: Recorder, live: LiveWatts, now: () => number, onBest: (best: PeakCallout) => void): Recorder {
+export function recordLive(
+  recorder: Recorder,
+  live: LiveWatts,
+  now: () => number,
+  onBest: (best: PeakCallout) => void,
+): Recorder {
   let stopped = false
   return {
     ...recorder,
@@ -166,4 +174,5 @@ export function recordLive(recorder: Recorder, live: LiveWatts, now: () => numbe
   }
 }
 
-export const calloutText = ({ seconds, watts }: PeakCallout) => `★ Best ${durations[seconds]} in 90 days · ${watts} W`
+export const calloutText = ({ seconds, watts }: PeakCallout) =>
+  `★ Best ${durations[seconds]} in 90 days · ${watts} W`

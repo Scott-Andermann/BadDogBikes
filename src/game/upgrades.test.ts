@@ -1,8 +1,6 @@
 import type { Perk } from '../progression/catalog'
 import { challengeRep } from '../progression/rep'
-import {
-  createChallenge, startAutopilot, takeShortcut, targetWatts,
-} from './challengeSim'
+import { createChallenge, startAutopilot, takeShortcut, targetWatts } from './challengeSim'
 import { activeBonuses, newLedger, pickUpgrade, resolveChallenge, type Outcome } from './ledger'
 import { offerUpgrades, raceBoosts, upgrade, upgrades, type UpgradeId } from './upgrades'
 import { pedalStep, type Ridden } from './testRide'
@@ -14,7 +12,7 @@ const holding = (...ids: UpgradeId[]) => ids.reduce(pickUpgrade, newLedger())
 describe('Upgrade offers', () => {
   it('always shows three different Upgrades, mixing points and race help', () => {
     let seed = 7
-    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     for (let i = 0; i < 200; i++) {
       const offer = offerUpgrades([], random)
       expect(new Set(offer).size).toBe(3)
@@ -23,7 +21,9 @@ describe('Upgrade offers', () => {
   })
 
   it('stops offering an Upgrade at its limit', () => {
-    const maxed = upgrades.filter((x) => x.id !== 'aero' && x.id !== 'biscuit').flatMap((x) => Array<UpgradeId>(x.max).fill(x.id))
+    const maxed = upgrades
+      .filter((x) => x.id !== 'aero' && x.id !== 'biscuit')
+      .flatMap((x) => Array<UpgradeId>(x.max).fill(x.id))
     expect(offerUpgrades(maxed, () => 0.5).sort()).toEqual(['aero', 'biscuit'])
   })
 })
@@ -32,7 +32,9 @@ describe('Dog perks in a Run', () => {
   const ledgerFor = (perk: Perk) => newLedger(perk)
 
   it('the Border Collie sees four different Upgrades', () => {
-    expect(new Set(offerUpgrades([], () => 0.5, { size: ledgerFor('fourthUpgrade').offerSize })).size).toBe(4)
+    expect(
+      new Set(offerUpgrades([], () => 0.5, { size: ledgerFor('fourthUpgrade').offerSize })).size,
+    ).toBe(4)
   })
 
   it('a redraw shows none of the refused cards, unless too few others are left', () => {
@@ -41,7 +43,9 @@ describe('Dog perks in a Run', () => {
     expect(next).toHaveLength(3)
     expect(next.filter((id) => refused.includes(id))).toEqual([])
 
-    const nearlyMaxed = upgrades.filter((x) => !['aero', 'biscuit', 'bounty', 'polish'].includes(x.id)).flatMap((x) => Array<UpgradeId>(x.max).fill(x.id))
+    const nearlyMaxed = upgrades
+      .filter((x) => !['aero', 'biscuit', 'bounty', 'polish'].includes(x.id))
+      .flatMap((x) => Array<UpgradeId>(x.max).fill(x.id))
     const tight = offerUpgrades(nearlyMaxed, () => 0.1, { refused: ['aero', 'biscuit', 'bounty'] })
     expect(tight).toHaveLength(3)
     expect(tight).toContain('polish')
@@ -54,7 +58,11 @@ describe('Dog perks in a Run', () => {
   })
 
   it('the Shiba keeps raising the Streak multiplier to ×2.5; other Dogs stop at ×2', () => {
-    const rideOn = (perk?: Perk) => Array.from({ length: 20 }).reduce<ReturnType<typeof newLedger>>((l) => resolveChallenge(l, pass), newLedger(perk))
+    const rideOn = (perk?: Perk) =>
+      Array.from({ length: 20 }).reduce<ReturnType<typeof newLedger>>(
+        (l) => resolveChallenge(l, pass),
+        newLedger(perk),
+      )
     expect(challengeRep(rideOn('streakCapRaised').records[19]!)).toBe(250) // Gold 100
     expect(challengeRep(rideOn().records[19]!)).toBe(200)
   })
@@ -101,7 +109,10 @@ describe('active bonuses shown in Recovery', () => {
   const texts = (ledger: ReturnType<typeof holding>) => activeBonuses(ledger).map((b) => b.text)
 
   it('adds up copies of the same Upgrade', () => {
-    expect(texts(holding('biscuit', 'aero', 'biscuit', 'biscuit'))).toEqual(['+30 Rep every Challenge', '+4% speed'])
+    expect(texts(holding('biscuit', 'aero', 'biscuit', 'biscuit'))).toEqual([
+      '+30 Rep every Challenge',
+      '+4% speed',
+    ])
   })
 
   it('drops one-time bonuses once they are used', () => {
@@ -119,10 +130,18 @@ describe('active bonuses shown in Recovery', () => {
 })
 
 describe('race Upgrades', () => {
-  const start = (...ids: UpgradeId[]) => createChallenge({
-    planWatts: 250, ftp: 250, durationS: 60, shortcuts: [{ opensAt: 5, closesAt: 13, duration: 20 }], burstMultiplier: 1,
-    firstShortcutDouble: false, rivalPace: 1, rivalQuirk: 'steady', boosts: raceBoosts(ids),
-  })
+  const start = (...ids: UpgradeId[]) =>
+    createChallenge({
+      planWatts: 250,
+      ftp: 250,
+      durationS: 60,
+      shortcuts: [{ opensAt: 5, closesAt: 13, duration: 20 }],
+      burstMultiplier: 1,
+      firstShortcutDouble: false,
+      rivalPace: 1,
+      rivalQuirk: 'steady',
+      boosts: raceBoosts(ids),
+    })
   const ride = (s: Ridden, seconds: number, pedaling = true) => {
     for (let i = 0; i < Math.round(seconds * 10); i++) s = pedalStep(s, 0.1, { pedaling })
     return s

@@ -1,4 +1,13 @@
-import { createRamp, estimateFtp, ftpLimits, rampResult, rampTarget, stepRamp, validFtp, type RampState } from './rampTest'
+import {
+  createRamp,
+  estimateFtp,
+  ftpLimits,
+  rampResult,
+  rampTarget,
+  stepRamp,
+  validFtp,
+  type RampState,
+} from './rampTest'
 
 /** Rides the ramp with the exact watts a rider makes at each moment, until it ends or `minutes` pass. */
 const ride = (watts: (t: number) => number, minutes = 40) => {
@@ -67,7 +76,8 @@ describe('FTP entry', () => {
   })
 
   it('refuses values that would break every Plan', () => {
-    for (const bad of [NaN, Infinity, 0, -200, ftpLimits.min - 1, ftpLimits.max + 1]) expect(validFtp(bad)).toBe(false)
+    for (const bad of [NaN, Infinity, 0, -200, ftpLimits.min - 1, ftpLimits.max + 1])
+      expect(validFtp(bad)).toBe(false)
     expect(validFtp(250)).toBe(true)
   })
 })

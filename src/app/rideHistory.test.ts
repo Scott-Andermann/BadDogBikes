@@ -1,34 +1,78 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import FitParser from 'fit-file-parser'
-import type { Earnings, RaceResult, RideReport, RideResult, RouteReport, RouteResult } from './profile'
-import { deleteRide, fillInPeaks, fitFileName, keepRide, keyPrefix, loadRides, raceEntry, retryFileRemovals, routeEntry, saveRide, stopFillingInPeaks, trainingEntry, type RideFiles } from './rideHistory'
+import type {
+  Earnings,
+  RaceResult,
+  RideReport,
+  RideResult,
+  RouteReport,
+  RouteResult,
+} from './profile'
+import {
+  deleteRide,
+  fillInPeaks,
+  fitFileName,
+  keepRide,
+  keyPrefix,
+  loadRides,
+  raceEntry,
+  retryFileRemovals,
+  routeEntry,
+  saveRide,
+  stopFillingInPeaks,
+  trainingEntry,
+  type RideFiles,
+} from './rideHistory'
 import { recordsFromRides } from './recordsHall'
 import { chartFileName, loadChart } from './rideChart'
 import { buildRideFit } from '../core/ride-fit'
 import { routes } from '../race/routes'
 
-jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+)
 
 const earnings = (total: number) => ({ rep: { total } }) as Earnings
 const recording = (watts: number[]) => ({
   startedAtMs: Date.UTC(2026, 11, 19, 8),
-  samples: watts.map((powerWatts, i) => ({ timestampMs: Date.UTC(2026, 11, 19, 8) + i * 1000, powerWatts, cadenceRpm: 90 })),
+  samples: watts.map((powerWatts, i) => ({
+    timestampMs: Date.UTC(2026, 11, 19, 8) + i * 1000,
+    powerWatts,
+    cadenceRpm: 90,
+  })),
   pauses: [],
 })
-const route = { routeId: 'gone', laps: 1, minutesRidden: 12, finishSeconds: 700, lengthMeters: 5000, climbMeters: 50 }
+const route = {
+  routeId: 'gone',
+  laps: 1,
+  minutesRidden: 12,
+  finishSeconds: 700,
+  lengthMeters: 5000,
+  climbMeters: 50,
+}
 const routeReport = { ...earnings(40), isBest: false } as RouteReport
 
 const buildRoute = (result: RouteResult, finishedAtMs: number) =>
-  routeEntry({ name: 'Old Road', traps: [] }, { result, traps: [], ridingSeconds: 700 }, routeReport, finishedAtMs)
+  routeEntry(
+    { name: 'Old Road', traps: [] },
+    { result, traps: [], ridingSeconds: 700 },
+    routeReport,
+    finishedAtMs,
+  )
 
 function fakeFiles(failWrites = false) {
   const written = new Map<string, Uint8Array>()
   const files: RideFiles = {
-    write: async (name, bytes) => { if (failWrites) throw new Error('disk full'); written.set(name, bytes) },
+    write: async (name, bytes) => {
+      if (failWrites) throw new Error('disk full')
+      written.set(name, bytes)
+    },
     uri: async (name) => `file:///rides/${name}`,
     read: async (name) => written.get(name)!,
     has: async (name) => written.has(name),
-    remove: async (name) => { written.delete(name) },
+    remove: async (name) => {
+      written.delete(name)
+    },
   }
   return { files, written }
 }
@@ -47,16 +91,55 @@ async function until(done: () => Promise<boolean>) {
 
 describe('entry builders', () => {
   it('keeps a Forfeited Ride Forfeited, with the Rep it kept', () => {
-    const ride = { type: 'Threshold', records: [{ passed: true }, { passed: false }], minutesRidden: 20, repScale: 1, forfeited: true } as RideResult
-    expect(trainingEntry(ride, { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: false } as RideReport, 5)).toMatchObject({
-      kind: 'training', forfeited: true, passes: 1, challenges: 2, depth: 4, rep: 300, minutesRidden: 20, averageWatts: null, fitFile: null,
+    const ride = {
+      type: 'Threshold',
+      records: [{ passed: true }, { passed: false }],
+      minutesRidden: 20,
+      repScale: 1,
+      forfeited: true,
+    } as RideResult
+    expect(
+      trainingEntry(
+        ride,
+        { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: false } as RideReport,
+        5,
+      ),
+    ).toMatchObject({
+      kind: 'training',
+      forfeited: true,
+      passes: 1,
+      challenges: 2,
+      depth: 4,
+      rep: 300,
+      minutesRidden: 20,
+      averageWatts: null,
+      fitFile: null,
     })
-    expect(buildRoute({ ...route, finishSeconds: null }, 5)).toMatchObject({ kind: 'route', finishSeconds: null })
+    expect(buildRoute({ ...route, finishSeconds: null }, 5)).toMatchObject({
+      kind: 'route',
+      finishSeconds: null,
+    })
   })
 
   it('records a Race left early as unfinished, with riding time including its warm-up, with the recorded average', () => {
-    const race = { track: 'furnace', laps: 2, finished: false, place: 3, seconds: 90, warmupSeconds: 30, standings: [{}, {}, {}, {}], recording: recording([100, 200, 300]) } as unknown as RaceResult
-    expect(raceEntry(race, earnings(10), 5)).toMatchObject({ kind: 'race', finished: false, place: 3, fieldSize: 4, minutesRidden: 2, averageWatts: 200 })
+    const race = {
+      track: 'furnace',
+      laps: 2,
+      finished: false,
+      place: 3,
+      seconds: 90,
+      warmupSeconds: 30,
+      standings: [{}, {}, {}, {}],
+      recording: recording([100, 200, 300]),
+    } as unknown as RaceResult
+    expect(raceEntry(race, earnings(10), 5)).toMatchObject({
+      kind: 'race',
+      finished: false,
+      place: 3,
+      fieldSize: 4,
+      minutesRidden: 2,
+      averageWatts: 200,
+    })
   })
 })
 
@@ -64,14 +147,26 @@ describe('saveRide and loadRides', () => {
   it('lists Rides newest first and writes the FIT file the entry names', async () => {
     const { files, written } = fakeFiles()
     const older = buildRoute(route, Date.UTC(2026, 11, 18, 9))
-    const newer = trainingEntry({ type: 'Endurance', records: [], minutesRidden: 30, repScale: 1, forfeited: false } as RideResult, { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport, Date.UTC(2026, 11, 19, 9))
+    const newer = trainingEntry(
+      {
+        type: 'Endurance',
+        records: [],
+        minutesRidden: 30,
+        repScale: 1,
+        forfeited: false,
+      } as RideResult,
+      { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport,
+      Date.UTC(2026, 11, 19, 9),
+    )
     await saveRide(newer, recording([150, 160]), files)
     await saveRide(older, undefined, files)
     const rides = await loadRides()
     expect(rides.map((r) => r.id)).toEqual([newer.id, older.id])
     expect(rides[0]!.fitFile).not.toBeNull()
     expect(rides[1]!.fitFile).toBeNull()
-    const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(Uint8Array.from(written.get(rides[0]!.fitFile!)!).buffer)
+    const fit = await new FitParser({ force: false, strict: true, mode: 'list' }).parseAsync(
+      Uint8Array.from(written.get(rides[0]!.fitFile!)!).buffer,
+    )
     expect(fit.records).toHaveLength(2)
   })
 
@@ -79,9 +174,18 @@ describe('saveRide and loadRides', () => {
     const { files, written } = fakeFiles()
     const data = recording([150, 160])
     const ride: RideResult = {
-      type: 'Endurance', records: [], minutesRidden: 1, repScale: 1, forfeited: true,
-      trainerActiveSeconds: 2.25, trainerDistanceMeters: 21,
-      recording: { ...data, distanceMeters: 21, samples: data.samples.map((s, i) => ({ ...s, distanceMeters: i * 12 })) },
+      type: 'Endurance',
+      records: [],
+      minutesRidden: 1,
+      repScale: 1,
+      forfeited: true,
+      trainerActiveSeconds: 2.25,
+      trainerDistanceMeters: 21,
+      recording: {
+        ...data,
+        distanceMeters: 21,
+        samples: data.samples.map((s, i) => ({ ...s, distanceMeters: i * 12 })),
+      },
     }
     const report = { ...earnings(5), depthBefore: 1, depthAfter: 1, bossWon: false } as RideReport
     await saveRide(trainingEntry(ride, report, 1_000), ride.recording, files)
@@ -97,25 +201,56 @@ describe('saveRide and loadRides', () => {
   })
 
   it('reopens the saved training summary without duplicating its FIT recording', async () => {
-    const common = { shieldUsed: false, bumped: false, isBoss: false, raceWon: false, bonusRep: 0, repMultiplier: 1 }
+    const common = {
+      shieldUsed: false,
+      bumped: false,
+      isBoss: false,
+      raceWon: false,
+      bonusRep: 0,
+      repMultiplier: 1,
+    }
     const records: RideResult['records'] = [
       { ...common, passed: true, grade: 'Cyan', streak: 1 },
       { ...common, passed: false, grade: 'Grey', streak: 0 },
     ]
-    const ride = { type: 'Threshold', records, minutesRidden: 30, repScale: 1, forfeited: false, recording: recording([120, 180]) } as RideResult
-    const report = { ...earnings(300), depthBefore: 4, depthAfter: 5, bossWon: true, chainAfter: 3 } as RideReport
+    const ride = {
+      type: 'Threshold',
+      records,
+      minutesRidden: 30,
+      repScale: 1,
+      forfeited: false,
+      recording: recording([120, 180]),
+    } as RideResult
+    const report = {
+      ...earnings(300),
+      depthBefore: 4,
+      depthAfter: 5,
+      bossWon: true,
+      chainAfter: 3,
+    } as RideReport
 
     await saveRide(trainingEntry(ride, report, 1_000), ride.recording, fakeFiles().files)
 
     const [saved] = await loadRides()
-    expect(saved).toMatchObject({ kind: 'training', averageWatts: 150, summary: { ride: { records }, report: { depthAfter: 5, chainAfter: 3 } } })
+    expect(saved).toMatchObject({
+      kind: 'training',
+      averageWatts: 150,
+      summary: { ride: { records }, report: { depthAfter: 5, chainAfter: 3 } },
+    })
     expect(saved).not.toHaveProperty('summary.ride.recording')
   })
 
   it('still opens a row saved before summaries were stored', async () => {
     const legacy = {
-      version: 1, id: 1_000, finishedAtMs: 1_000, kind: 'ramp',
-      ftp: 250, minutesRidden: 20, rep: 40, averageWatts: null, fitFile: null,
+      version: 1,
+      id: 1_000,
+      finishedAtMs: 1_000,
+      kind: 'ramp',
+      ftp: 250,
+      minutesRidden: 20,
+      rep: 40,
+      averageWatts: null,
+      fitFile: null,
     }
     await AsyncStorage.setItem('badDogBikes.ride.v1.1000', JSON.stringify(legacy))
     expect(await loadRides()).toEqual([legacy])
@@ -124,7 +259,10 @@ describe('saveRide and loadRides', () => {
   it('skips an entry it cannot read without hiding the others', async () => {
     await saveRide(buildRoute(route, 1_000), undefined, null)
     await AsyncStorage.setItem('badDogBikes.ride.v1.2000', '{not json')
-    await AsyncStorage.setItem('badDogBikes.ride.v1.3000', JSON.stringify({ version: 1, id: 3000, kind: 'unicycle' }))
+    await AsyncStorage.setItem(
+      'badDogBikes.ride.v1.3000',
+      JSON.stringify({ version: 1, id: 3000, kind: 'unicycle' }),
+    )
     expect((await loadRides()).map((r) => r.id)).toEqual([1_000])
   })
 
@@ -164,15 +302,36 @@ describe('saveRide and loadRides', () => {
 })
 
 it('keeps player splits in saved races and ranks the fastest lap independently of total time', async () => {
-  const race = { track: 'furnace', laps: 2, lapMeters: 1000, finished: true, place: 2, seconds: 90, warmupSeconds: 0, trainerActiveSeconds: 90, cardsPlayed: 0, standings: [] } satisfies RaceResult
+  const race = {
+    track: 'furnace',
+    laps: 2,
+    lapMeters: 1000,
+    finished: true,
+    place: 2,
+    seconds: 90,
+    warmupSeconds: 0,
+    trainerActiveSeconds: 90,
+    cardsPlayed: 0,
+    standings: [],
+  } satisfies RaceResult
   const fastestRace = raceEntry({ ...race, lapTimes: [44, 46] }, earnings(40), 1700000010000)
-  const fastestLap = raceEntry({ ...race, laps: 3, seconds: 145, lapTimes: [57, 39, 49] }, earnings(40), 1700000020000)
-  const unfinished = raceEntry({ ...race, finished: false, lapTimes: [20] }, earnings(40), 1700000030000)
+  const fastestLap = raceEntry(
+    { ...race, laps: 3, seconds: 145, lapTimes: [57, 39, 49] },
+    earnings(40),
+    1700000020000,
+  )
+  const unfinished = raceEntry(
+    { ...race, finished: false, lapTimes: [20] },
+    earnings(40),
+    1700000030000,
+  )
   await saveRide(fastestRace)
   await saveRide(fastestLap)
   await saveRide(unfinished)
 
-  const rides = (await loadRides()).filter((ride) => [fastestRace.id, fastestLap.id, unfinished.id].includes(ride.id))
+  const rides = (await loadRides()).filter((ride) =>
+    [fastestRace.id, fastestLap.id, unfinished.id].includes(ride.id),
+  )
   expect(rides.find((ride) => ride.id === fastestLap.id)).toMatchObject({
     summary: { race: { lapTimes: [57, 39, 49] } },
   })
@@ -186,7 +345,11 @@ describe('keepRide', () => {
   it('tells the rider when the entry cannot be saved, keeps nothing, and still hands the Ride back', async () => {
     const tell = jest.fn()
     ;(AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('quota'))
-    await expect(keepRide(entry, undefined, { pending, tell })).resolves.toMatchObject({ entry: { id: entry.id }, chart: null, past: [] })
+    await expect(keepRide(entry, undefined, { pending, tell })).resolves.toMatchObject({
+      entry: { id: entry.id },
+      chart: null,
+      past: [],
+    })
     expect(tell).toHaveBeenCalledTimes(1)
     expect(tell.mock.calls[0]![0]).toBe('Ride not saved')
     expect(await loadRides()).toEqual([])
@@ -220,10 +383,16 @@ describe('fillInPeaks', () => {
   async function oldRide(files: RideFiles, id: number, watts: number, change: object = {}) {
     const data = recording(Array.from({ length: 70 }, () => watts))
     await files.write(`${id}.fit`, buildRideFit(data.startedAtMs, data.samples).bytes)
-    const entry = { ...buildRoute(route, id), trainerActiveSeconds: 70, fitFile: `${id}.fit`, ...change }
+    const entry = {
+      ...buildRoute(route, id),
+      trainerActiveSeconds: 70,
+      fitFile: `${id}.fit`,
+      ...change,
+    }
     await AsyncStorage.setItem(keyPrefix + id, JSON.stringify(entry))
   }
-  const peaksById = async () => Object.fromEntries((await loadRides()).map((ride) => [ride.id, ride.peaks]))
+  const peaksById = async () =>
+    Object.fromEntries((await loadRides()).map((ride) => [ride.id, ride.peaks]))
 
   it('works out the peaks, marks a damaged file, and reads nothing the second time', async () => {
     const { files, written } = fakeFiles()
@@ -256,7 +425,10 @@ describe('fillInPeaks', () => {
     const { files } = fakeFiles()
     for (const id of [1, 2, 3]) await oldRide(files, id, 150)
     const read = files.read
-    files.read = async (name) => { if (name === '2.fit') throw new Error('IndexedDB did not answer.'); return read(name) }
+    files.read = async (name) => {
+      if (name === '2.fit') throw new Error('IndexedDB did not answer.')
+      return read(name)
+    }
     return files
   }
 
@@ -271,10 +443,20 @@ describe('fillInPeaks', () => {
     const files = await middleFileFails()
     const { has, read } = files
     let stuck = false
-    files.read = async (name) => { stuck = name === '2.fit'; return read(name) }
-    files.has = async (name) => { if (stuck) throw new Error('IndexedDB did not answer.'); return has(name) }
+    files.read = async (name) => {
+      stuck = name === '2.fit'
+      return read(name)
+    }
+    files.has = async (name) => {
+      if (stuck) throw new Error('IndexedDB did not answer.')
+      return has(name)
+    }
     await fillInPeaks(files)
-    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined, 3: expect.objectContaining({ 60: 150 }) })
+    expect(await peaksById()).toEqual({
+      1: undefined,
+      2: undefined,
+      3: expect.objectContaining({ 60: 150 }),
+    })
   })
 
   it('writes nothing for a file that turns out unreadable after the run was stopped', async () => {
@@ -283,11 +465,18 @@ describe('fillInPeaks', () => {
     let stopped: Promise<void> | undefined
     let looks = 0
     // The second look at Ride 2 is the check after its failed read.
-    files.has = async (name) => { if (name === '2.fit' && ++looks === 2) stopped = stopFillingInPeaks(); return has(name) }
+    files.has = async (name) => {
+      if (name === '2.fit' && ++looks === 2) stopped = stopFillingInPeaks()
+      return has(name)
+    }
     await fillInPeaks(files)
     await stopped
     expect(looks).toBe(2)
-    expect(await peaksById()).toEqual({ 1: undefined, 2: undefined, 3: expect.objectContaining({ 60: 150 }) })
+    expect(await peaksById()).toEqual({
+      1: undefined,
+      2: undefined,
+      3: expect.objectContaining({ 60: 150 }),
+    })
   })
 
   /** Holds every file read until `release`; `reading` settles when the first one starts. */
@@ -295,9 +484,17 @@ describe('fillInPeaks', () => {
     const read = files.read
     let started = () => {}
     let release = () => {}
-    const reading = new Promise<void>((resolve) => { started = resolve })
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    const held = jest.spyOn(files, 'read').mockImplementation(async (name) => { started(); await gate; return read(name) })
+    const reading = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const held = jest.spyOn(files, 'read').mockImplementation(async (name) => {
+      started()
+      await gate
+      return read(name)
+    })
     return { held, reading, release }
   }
 
@@ -338,7 +535,10 @@ describe('fillInPeaks', () => {
     const { files } = fakeFiles()
     await oldRide(files, 1, 150)
     const read = files.read
-    files.read = async (name) => { await AsyncStorage.removeItem(keyPrefix + 1); return read(name) }
+    files.read = async (name) => {
+      await AsyncStorage.removeItem(keyPrefix + 1)
+      return read(name)
+    }
     await fillInPeaks(files)
     expect(await loadRides()).toEqual([])
   })
@@ -363,8 +563,14 @@ describe('fillInPeaks', () => {
     // The second Ride goes between the check that it is still there and the write of its peaks.
     const setItem = jest.mocked(AsyncStorage.setItem)
     const write = setItem.getMockImplementation()!
-    setItem.mockImplementation(async (key, value) => { await new Promise((resolve) => setTimeout(resolve, 20)); await write(key, value) })
-    removeItem.mockImplementation(async (key) => { if (key === keyPrefix + second!.id) await new Promise((resolve) => setTimeout(resolve, 10)); await really(key) })
+    setItem.mockImplementation(async (key, value) => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await write(key, value)
+    })
+    removeItem.mockImplementation(async (key) => {
+      if (key === keyPrefix + second!.id) await new Promise((resolve) => setTimeout(resolve, 10))
+      await really(key)
+    })
     await Promise.all([deleteRide(first!, files), deleteRide(second!, files)])
     await until(async () => (await peaksById())[3] !== undefined)
     await stopFillingInPeaks()
@@ -375,7 +581,8 @@ describe('fillInPeaks', () => {
 })
 
 describe('deleteRide', () => {
-  const onTrainer = (hour: number) => buildRoute({ ...route, trainerActiveSeconds: 2 }, new Date(2026, 11, 19, hour).getTime())
+  const onTrainer = (hour: number) =>
+    buildRoute({ ...route, trainerActiveSeconds: 2 }, new Date(2026, 11, 19, hour).getTime())
   const filesOf = (id: number) => [fitFileName(id), chartFileName(id)]
   async function twoRides() {
     const { files, written } = fakeFiles()
@@ -398,7 +605,10 @@ describe('deleteRide', () => {
     const rides = await twoRides()
     const { files, gone } = rides
     const remove = files.remove
-    files.remove = async (name) => { if (name === gone.fitFile) throw new Error('blocked'); await remove(name) }
+    files.remove = async (name) => {
+      if (name === gone.fitFile) throw new Error('blocked')
+      await remove(name)
+    }
     expect(await deleteRide(gone, files)).toBe('filesLeft')
     files.remove = remove
     await stopFillingInPeaks()
@@ -424,7 +634,7 @@ describe('deleteRide', () => {
     const really = removeItem.getMockImplementation()!
     removeItem.mockImplementationOnce(async (key) => {
       await really(key)
-      midway = [...await AsyncStorage.multiGet(await AsyncStorage.getAllKeys())]
+      midway = [...(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()))]
     })
     const before = new Map(written)
     await deleteRide(gone, files)
@@ -486,9 +696,17 @@ describe('deleteRide', () => {
     const write = setItem.getMockImplementation()!
     let started = () => {}
     let release = () => {}
-    const writing = new Promise<void>((resolve) => { started = resolve })
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    setItem.mockImplementationOnce(async (key, value) => { started(); await gate; await write(key, value) })
+    const writing = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    setItem.mockImplementationOnce(async (key, value) => {
+      started()
+      await gate
+      await write(key, value)
+    })
 
     const filling = fillInPeaks(files)
     await writing
@@ -509,18 +727,46 @@ describe('what a trainer Ride adds to its entry', () => {
   const data = {
     ...recording([]),
     samples: Array.from({ length: seconds }, (_, i) => ({
-      timestampMs: Date.UTC(2026, 11, 19, 8) + i * 1000, powerWatts: 200, cadenceRpm: 90, heartRateBpm: 150,
-      rideSeconds: i + 1, courseMeters: (i + 1) * 10,
+      timestampMs: Date.UTC(2026, 11, 19, 8) + i * 1000,
+      powerWatts: 200,
+      cadenceRpm: 90,
+      heartRateBpm: 150,
+      rideSeconds: i + 1,
+      courseMeters: (i + 1) * 10,
     })),
   }
-  const result: RouteResult = { routeId: layout.id, laps: 1, minutesRidden: 5, finishSeconds: seconds, lengthMeters: layout.lengthMeters, climbMeters: layout.climbMeters, lapTimes: [seconds], trainerActiveSeconds: seconds }
+  const result: RouteResult = {
+    routeId: layout.id,
+    laps: 1,
+    minutesRidden: 5,
+    finishSeconds: seconds,
+    lengthMeters: layout.lengthMeters,
+    climbMeters: layout.climbMeters,
+    lapTimes: [seconds],
+    trainerActiveSeconds: seconds,
+  }
   const entryOf = (change: Partial<RouteResult>) =>
-    routeEntry(layout, { result: { ...result, ...change }, traps: [], recording: data, courseEnd: { rideSeconds: seconds, courseMeters: layout.lengthMeters } }, routeReport, 1_000, rider)
+    routeEntry(
+      layout,
+      {
+        result: { ...result, ...change },
+        traps: [],
+        recording: data,
+        courseEnd: { rideSeconds: seconds, courseMeters: layout.lengthMeters },
+      },
+      routeReport,
+      1_000,
+      rider,
+    )
 
   it('keeps the rider as they were, the numbers, the best lap and the climbs, but no heart rate', () => {
     const entry = entryOf({})
     expect(entry).toMatchObject({
-      riderFtp: 200, riderKg: 70, hasHeartRate: true, numbers: { averageWatts: 200 }, peaks: { 5: 200 },
+      riderFtp: 200,
+      riderKg: 70,
+      hasHeartRate: true,
+      numbers: { averageWatts: 200 },
+      peaks: { 5: 200 },
       bestLap: { seconds, solo: true, lapMeters: layout.lengthMeters, startSeconds: 0 },
     })
     expect(entry.climbs!.length).toBeGreaterThan(0)
@@ -528,8 +774,16 @@ describe('what a trainer Ride adds to its entry', () => {
   })
 
   it('shows one average everywhere: a spike the key numbers leave out is not in the history list either', () => {
-    const samples = data.samples.map((sample, i) => (i === 10 ? { ...sample, powerWatts: 30_000 } : sample))
-    const entry = routeEntry(layout, { result, traps: [], recording: { ...data, samples } }, routeReport, 1_000, rider)
+    const samples = data.samples.map((sample, i) =>
+      i === 10 ? { ...sample, powerWatts: 30_000 } : sample,
+    )
+    const entry = routeEntry(
+      layout,
+      { result, traps: [], recording: { ...data, samples } },
+      routeReport,
+      1_000,
+      rider,
+    )
     expect(entry.averageWatts).toBe(200)
   })
 
@@ -540,14 +794,32 @@ describe('what a trainer Ride adds to its entry', () => {
   })
 
   it('counts a finished Time Trial, starting after its run-up', () => {
-    const trial = { finishSeconds: null, timeTrial: { finished: true, bestLapSeconds: 90, attempts: 1 }, runUpSeconds: 20, lapTimes: [90] }
-    expect(entryOf(trial).bestLap).toMatchObject({ seconds: 90, startSeconds: 20, startMeters: layout.lengthMeters })
+    const trial = {
+      finishSeconds: null,
+      timeTrial: { finished: true, bestLapSeconds: 90, attempts: 1 },
+      runUpSeconds: 20,
+      lapTimes: [90],
+    }
+    expect(entryOf(trial).bestLap).toMatchObject({
+      seconds: 90,
+      startSeconds: 20,
+      startMeters: layout.lengthMeters,
+    })
   })
 
   it('adds nothing, and writes no chart, for a Ride on the pads', async () => {
     const { files, written } = fakeFiles()
     const entry = entryOf({ trainerActiveSeconds: undefined })
-    for (const field of ['riderFtp', 'riderKg', 'numbers', 'peaks', 'bestLap', 'climbs', 'hasHeartRate']) expect(entry).not.toHaveProperty(field)
+    for (const field of [
+      'riderFtp',
+      'riderKg',
+      'numbers',
+      'peaks',
+      'bestLap',
+      'climbs',
+      'hasHeartRate',
+    ])
+      expect(entry).not.toHaveProperty(field)
     await saveRide(entry, data, files)
     expect([...written.keys()]).toEqual([(await loadRides())[0]!.fitFile])
   })
@@ -562,13 +834,19 @@ describe('what a trainer Ride adds to its entry', () => {
     const { files } = fakeFiles()
     const ghost = { seconds: 80, samples: [{ t: 0, meters: 0, power: 200, speed: 10 }] }
     await saveRide(entryOf({}), data, files, ghost)
-    expect(await loadChart(1_000, files)).toMatchObject({ rideId: 1_000, ghostBefore: { seconds: 80 } })
+    expect(await loadChart(1_000, files)).toMatchObject({
+      rideId: 1_000,
+      ghostBefore: { seconds: 80 },
+    })
   })
 
   it('keeps the entry and its FIT file when the chart cannot be written', async () => {
     const { files, written } = fakeFiles()
     const write = files.write
-    files.write = async (name, bytes) => { if (name.endsWith('.json')) throw new Error('disk full'); await write(name, bytes) }
+    files.write = async (name, bytes) => {
+      if (name.endsWith('.json')) throw new Error('disk full')
+      await write(name, bytes)
+    }
     expect(await saveRide(entryOf({}), data, files)).toBe(true)
     const [saved] = await loadRides()
     expect(written.has(saved!.fitFile!)).toBe(true)

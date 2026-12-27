@@ -16,13 +16,26 @@ import { formatTime } from './routeFormat'
 import { P, Panel } from './ui'
 
 /** Hands on the Ride once it is saved, and null until then or if that fails. */
-export function WhenSaved({ saved, children }: { saved: Promise<SavedRide>; children: (ride: SavedRide | null) => ReactNode }) {
+export function WhenSaved({
+  saved,
+  children,
+}: {
+  saved: Promise<SavedRide>
+  children: (ride: SavedRide | null) => ReactNode
+}) {
   const [ride, setRide] = useState<SavedRide | null>(null)
   useEffect(() => {
     let current = true
     setRide(null)
-    saved.then((done) => { if (current) setRide(done) }, () => {})
-    return () => { current = false }
+    saved.then(
+      (done) => {
+        if (current) setRide(done)
+      },
+      () => {},
+    )
+    return () => {
+      current = false
+    }
   }, [saved])
   return children(ride)
 }
@@ -32,11 +45,29 @@ export function SummaryPage({ children, actions }: { children: ReactNode; action
   const width = { width: '100%', maxWidth: 760, alignSelf: 'center' } as const
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ ...width, padding: space.lg, gap: space.lg, paddingBottom: 40 }}>{children}</ScrollView>
-      {actions && <View><SummaryPopups /></View>}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ ...width, padding: space.lg, gap: space.lg, paddingBottom: 40 }}
+      >
+        {children}
+      </ScrollView>
+      {actions && (
+        <View>
+          <SummaryPopups />
+        </View>
+      )}
       {actions && (
         <View style={{ borderTopWidth: 1, borderTopColor: color.raised }}>
-          <View style={{ ...width, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm }}>{actions}</View>
+          <View
+            style={{
+              ...width,
+              paddingHorizontal: space.lg,
+              paddingVertical: space.md,
+              gap: space.sm,
+            }}
+          >
+            {actions}
+          </View>
         </View>
       )}
     </View>
@@ -57,8 +88,21 @@ export function Rewards({ saved, children }: { saved: SavedRide | null; children
     return () => clearTimeout(timer)
   }, [saved])
   const milestones = saved && <MilestonesPanel milestones={saved.entry.milestones ?? []} />
-  if (late) return <>{children}{milestones}</>
-  return saved && <>{milestones}{children}</>
+  if (late)
+    return (
+      <>
+        {children}
+        {milestones}
+      </>
+    )
+  return (
+    saved && (
+      <>
+        {milestones}
+        {children}
+      </>
+    )
+  )
 }
 
 function KeyNumbers({ numbers }: { numbers: RideNumbers }) {
@@ -73,24 +117,53 @@ function KeyNumbers({ numbers }: { numbers: RideNumbers }) {
   ]
   return (
     <Panel style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 0, rowGap: space.md }}>
-      {tiles.map(([label, value, unit]) => value !== null && (
-        <View key={label} style={{ flexBasis: '33%', flexGrow: 1, minWidth: 136 }}>
-          <Small>{label}</Small>
-          <Text style={{ color: color.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}>
-            {value}{unit && <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600', letterSpacing: 0 }}> {unit}</Text>}
-          </Text>
-        </View>
-      ))}
+      {tiles.map(
+        ([label, value, unit]) =>
+          value !== null && (
+            <View key={label} style={{ flexBasis: '33%', flexGrow: 1, minWidth: 136 }}>
+              <Small>{label}</Small>
+              <Text
+                style={{ color: color.text, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 }}
+              >
+                {value}
+                {unit && (
+                  <Text
+                    style={{
+                      color: color.secondary,
+                      fontSize: 14,
+                      fontWeight: '600',
+                      letterSpacing: 0,
+                    }}
+                  >
+                    {' '}
+                    {unit}
+                  </Text>
+                )}
+              </Text>
+            </View>
+          ),
+      )}
     </Panel>
   )
 }
 
 /** `children` is the Ride's breakdown, which shows with or without the rest. `lap` stands in for a lap comparison. */
-export function RideDetail({ saved, lap, children }: { saved: SavedRide | null; lap?: ReactNode; children?: ReactNode }) {
+export function RideDetail({
+  saved,
+  lap,
+  children,
+}: {
+  saved: SavedRide | null
+  lap?: ReactNode
+  children?: ReactNode
+}) {
   const entry = saved?.entry
   const data = saved?.chart ?? null
   const climbs = useMemo(() => (saved ? climbRows(saved.entry, saved.past ?? []) : []), [saved])
-  const best = useMemo(() => (saved ? bestCurve(saved.past ?? [], saved.entry.finishedAtMs) : {}), [saved])
+  const best = useMemo(
+    () => (saved ? bestCurve(saved.past ?? [], saved.entry.finishedAtMs) : {}),
+    [saved],
+  )
   const newBest = useMemo(() => (saved ? curveBest(saved.entry, saved.past ?? []) : null), [saved])
   return (
     <>
@@ -99,7 +172,13 @@ export function RideDetail({ saved, lap, children }: { saved: SavedRide | null; 
       {entry?.numbers && !data && <P dim>The charts for this Ride aren't on this device.</P>}
       {data && entry?.kind === 'race' && <GapPanel data={data} entry={entry} />}
       {data && entry?.kind === 'route' && <ElevationSpeedPanel data={data} entry={entry} />}
-      {data && <PowerPanel data={data} plan={entry?.kind === 'training' ? 'Plan' : entry?.kind === 'ramp' ? 'Step' : undefined} warmup={entry?.kind === 'race' && (entry.summary?.race.warmupSeconds ?? 0) > 0} />}
+      {data && (
+        <PowerPanel
+          data={data}
+          plan={entry?.kind === 'training' ? 'Plan' : entry?.kind === 'ramp' ? 'Step' : undefined}
+          warmup={entry?.kind === 'race' && (entry.summary?.race.warmupSeconds ?? 0) > 0}
+        />
+      )}
       {children}
       {climbs.length > 0 && <ClimbTable climbs={climbs} compared={saved?.past != null} />}
       {data && entry?.numbers && <ZonesPanel zoneSeconds={entry.numbers.zoneSeconds} />}

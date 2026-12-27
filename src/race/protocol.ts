@@ -38,11 +38,29 @@ export type RigMsg = {
 }
 
 /** A Spill for Unity to draw, with the seconds since it began. Left out while riding. */
-export type SpillFrame = { spill?: SpillKind; spillAge?: number; spillRepair?: number; spillTrap?: number }
+export type SpillFrame = {
+  spill?: SpillKind
+  spillAge?: number
+  spillRepair?: number
+  spillTrap?: number
+}
 // Trap number starts at 1 and counts across laps. Unity reads 0 if an older app omits it.
-export const spillFrame = ({ spill }: TrapState): SpillFrame => (spill ? { spill: spill.kind, spillAge: spill.age, spillRepair: spill.repair, spillTrap: spill.trapIndex + 1 } : {})
+export const spillFrame = ({ spill }: TrapState): SpillFrame =>
+  spill
+    ? {
+        spill: spill.kind,
+        spillAge: spill.age,
+        spillRepair: spill.repair,
+        spillTrap: spill.trapIndex + 1,
+      }
+    : {}
 
-export type RivalFrame = { meters: number; cadence: number; wide: boolean; lateral?: number } & SpillFrame
+export type RivalFrame = {
+  meters: number
+  cadence: number
+  wide: boolean
+  lateral?: number
+} & SpillFrame
 
 export type FrameMsg = {
   v: 2
@@ -101,7 +119,11 @@ export type StageMsg = {
 }
 
 export type ToUnity = RigMsg | FrameMsg | StageMsg
-export type FromUnity = { type: 'ready' } | { type: 'mismatch' } | { type: 'error'; message: string } | ({ type: 'perf' } & FrameWindow)
+export type FromUnity =
+  | { type: 'ready' }
+  | { type: 'mismatch' }
+  | { type: 'error'; message: string }
+  | ({ type: 'perf' } & FrameWindow)
 
 const part = (id: string | null): RigPart => (id === null ? null : { id, color: item(id).color })
 
@@ -117,11 +139,17 @@ export function rivalRig(c: Opponent): RivalRig {
 }
 
 const rigParts = (rig: Rig) => ({
-  dog: part(rig.dog), bike: part(rig.bike), head: part(rig.head), neck: part(rig.neck), trail: part(rig.trail),
+  dog: part(rig.dog),
+  bike: part(rig.bike),
+  head: part(rig.head),
+  neck: part(rig.neck),
+  trail: part(rig.trail),
 })
 
-export const stageMessage = (rig: Rig, view: Pick<StageMsg, 'focus' | 'yaw' | 'top' | 'bottom' | 'move' | 'reducedMotion'>): StageMsg =>
-  ({ v: 2, type: 'stage', ...rigParts(rig), signature: rig.move, ...view })
+export const stageMessage = (
+  rig: Rig,
+  view: Pick<StageMsg, 'focus' | 'yaw' | 'top' | 'bottom' | 'move' | 'reducedMotion'>,
+): StageMsg => ({ v: 2, type: 'stage', ...rigParts(rig), signature: rig.move, ...view })
 
 export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[], corner = 1): RigMsg {
   return {
@@ -129,20 +157,44 @@ export function rigMessage(track: RaceTrackId, rig: Rig, rivals: RivalRig[], cor
     type: 'rig',
     track,
     ...rigParts(rig),
-    rivals: rivals.map((r) => ({ dog: part(r.dog), bike: part(r.bike), head: part(r.head), tint: r.tint })),
+    rivals: rivals.map((r) => ({
+      dog: part(r.dog),
+      bike: part(r.bike),
+      head: part(r.head),
+      tint: r.tint,
+    })),
     corner,
   }
 }
 
 /** The one Rival beside the Dog in a Ride, or nobody. */
-export const besideRival = (meters: number | null): Pick<FrameMsg, 'rivals' | 'inLine' | 'wide'> =>
-  ({ rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }], inLine: false, wide: false })
+export const besideRival = (
+  meters: number | null,
+): Pick<FrameMsg, 'rivals' | 'inLine' | 'wide'> => ({
+  rivals: meters === null ? [] : [{ meters, cadence: 88, wide: false }],
+  inLine: false,
+  wide: false,
+})
 
 /** What Unity draws on a Route Ride: the simulated distance, with no rival, Plan or Shortcuts. */
-export const routeFrame = (s: RouteState, reducedMotion: boolean, paused = false, ghostMeters: number | null = null): FrameMsg => ({
-  v: 2, type: 'frame', phase: 'challenge',
-  dogMeters: s.meters, ...besideRival(null), cadence: paused ? 0 : s.cadence, effort: paused ? 0 : s.power / s.ftp,
-  shortcut: 'none', shortcutIndex: -1, traps: trapSigns(s), ...spillFrame(s.traps), reducedMotion,
+export const routeFrame = (
+  s: RouteState,
+  reducedMotion: boolean,
+  paused = false,
+  ghostMeters: number | null = null,
+): FrameMsg => ({
+  v: 2,
+  type: 'frame',
+  phase: 'challenge',
+  dogMeters: s.meters,
+  ...besideRival(null),
+  cadence: paused ? 0 : s.cadence,
+  effort: paused ? 0 : s.power / s.ftp,
+  shortcut: 'none',
+  shortcutIndex: -1,
+  traps: trapSigns(s),
+  ...spillFrame(s.traps),
+  reducedMotion,
   ...(ghostMeters !== null && { hasGhost: true as const, ghostMeters }),
 })
 
@@ -155,7 +207,15 @@ export function decode(raw: string): FromUnity | null {
     if (m.v !== 2) return { type: 'mismatch' }
     if (m.type === 'ready') return { type: 'ready' }
     if (m.type === 'error') return { type: 'error', message: String(m.message ?? '') }
-    if (m.type === 'perf') return { type: 'perf', frames: m.frames, seconds: m.seconds, late: m.late, slow: m.slow, worstMs: m.worstMs }
+    if (m.type === 'perf')
+      return {
+        type: 'perf',
+        frames: m.frames,
+        seconds: m.seconds,
+        late: m.late,
+        slow: m.slow,
+        worstMs: m.worstMs,
+      }
     return null
   } catch {
     return null

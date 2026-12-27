@@ -10,9 +10,26 @@ import type { RideEntry } from './rideHistory'
 import { rideTypes } from './ridePlan'
 import { formatLaps } from './routeFormat'
 
-export type MilestoneKind = 'bestLap' | 'routeBest' | 'powerAllTime' | 'bossDepth' | 'courseWin' | 'power90Days' | 'longestRide' | 'rideCount' | 'distance' | 'chainGoal'
+export type MilestoneKind =
+  | 'bestLap'
+  | 'routeBest'
+  | 'powerAllTime'
+  | 'bossDepth'
+  | 'courseWin'
+  | 'power90Days'
+  | 'longestRide'
+  | 'rideCount'
+  | 'distance'
+  | 'chainGoal'
 /** Seconds, watts and meters, or a count. `previous` is what `value` beat, set at `previousAtMs`. */
-export type Milestone = { kind: MilestoneKind; value: number; seconds?: PeakSeconds; name?: string; previous?: number; previousAtMs?: number }
+export type Milestone = {
+  kind: MilestoneKind
+  value: number
+  seconds?: PeakSeconds
+  name?: string
+  previous?: number
+  previousAtMs?: number
+}
 
 /** The totals worth marking: these, then every `every`. */
 export const rideCountMarks = { first: [10, 25, 50, 100], every: 50 }
@@ -23,9 +40,16 @@ const ridesBeforeRecords = 3
 export const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000
 
 /** The highest mark that going from `before` to `after` passes. */
-function markPassed({ first, every }: typeof rideCountMarks, before: number, after: number): number | null {
+function markPassed(
+  { first, every }: typeof rideCountMarks,
+  before: number,
+  after: number,
+): number | null {
   const last = first.at(-1)!
-  const mark = after >= last + every ? Math.floor(after / every) * every : first.filter((m) => m <= after).at(-1)
+  const mark =
+    after >= last + every
+      ? Math.floor(after / every) * every
+      : first.filter((m) => m <= after).at(-1)
   return mark !== undefined && mark > before ? mark : null
 }
 
@@ -49,14 +73,18 @@ export function mostIn(rides: readonly RideEntry[], of: (ride: RideEntry) => num
   return best
 }
 
-const beat = (previous: { value: number; atMs: number }) => ({ previous: previous.value, previousAtMs: previous.atMs })
+const beat = (previous: { value: number; atMs: number }) => ({
+  previous: previous.value,
+  previousAtMs: previous.atMs,
+})
 
 /** Whether there are enough Rides with power bests for a new one to mean something. */
 export const hasPowerHistory = (rides: readonly RideEntry[]) =>
   rides.filter((ride) => Object.keys(ride.peaks ?? {}).length > 0).length >= ridesBeforeRecords
 
 /** False while a Ride is waiting for its file to be read: it could have beaten anything. */
-export const peaksKnown = (rides: readonly RideEntry[]) => !rides.some((ride) => !ride.peaks && ride.fitFile !== null)
+export const peaksKnown = (rides: readonly RideEntry[]) =>
+  !rides.some((ride) => !ride.peaks && ride.fitFile !== null)
 
 export const withinNinetyDays = (rides: readonly RideEntry[], nowMs: number) =>
   rides.filter((ride) => ride.finishedAtMs >= nowMs - ninetyDaysMs)
@@ -94,7 +122,9 @@ function powerBests(entry: RideEntry, past: readonly RideEntry[]) {
 /** `past` is the Rides finished before this one. Listed in the order they are shown. */
 export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Milestone[] {
   const report = entry.kind === 'ramp' ? entry.summary?.earnings : entry.summary?.report
-  const chainGoal: Milestone[] = report?.chainGoalMet ? [{ kind: 'chainGoal', value: report.chainAfter }] : []
+  const chainGoal: Milestone[] = report?.chainGoalMet
+    ? [{ kind: 'chainGoal', value: report.chainAfter }]
+    : []
   if (!onTrainer(entry)) return chainGoal
   const ridden = past.filter(onTrainer)
   const found: Milestone[] = []
@@ -105,17 +135,32 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
     const lap = fastestLap([entry], course)
     const best = lap && fastestLap(ridden, course)
     if (lap && best && lapOutcome(entry, lap.seconds, best.seconds) === 'record')
-      found.push({ kind: 'bestLap', value: lap.seconds, name: raceCourse(course).name, previous: best.seconds, previousAtMs: best.ride.finishedAtMs })
+      found.push({
+        kind: 'bestLap',
+        value: lap.seconds,
+        name: raceCourse(course).name,
+        previous: best.seconds,
+        previousAtMs: best.ride.finishedAtMs,
+      })
   }
 
   // Over one lap the Route time and the lap are the same ride round, so the best lap says it.
-  const lapSaidIt = entry.kind === 'route' && entry.laps === 1 && found.some((m) => m.kind === 'bestLap')
+  const lapSaidIt =
+    entry.kind === 'route' && entry.laps === 1 && found.some((m) => m.kind === 'bestLap')
   if (entry.kind === 'route' && entry.finishSeconds !== null && !lapSaidIt) {
     const key = routeBestKey(entry.routeId, entry.laps)
-    const best = recordsFromRides(ridden).routeBests.find((ride) => routeBestKey(ride.routeId, ride.laps) === key)
+    const best = recordsFromRides(ridden).routeBests.find(
+      (ride) => routeBestKey(ride.routeId, ride.laps) === key,
+    )
     if (best && entry.finishSeconds < best.finishSeconds) {
       const road = entry.summary?.layout.name ?? entry.routeId
-      found.push({ kind: 'routeBest', value: entry.finishSeconds, name: entry.laps > 1 ? `${road}, ${formatLaps(entry.laps)}` : road, previous: best.finishSeconds, previousAtMs: best.finishedAtMs })
+      found.push({
+        kind: 'routeBest',
+        value: entry.finishSeconds,
+        name: entry.laps > 1 ? `${road}, ${formatLaps(entry.laps)}` : road,
+        previous: best.finishSeconds,
+        previousAtMs: best.finishedAtMs,
+      })
     }
   }
 
@@ -124,17 +169,32 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
   if (entry.kind === 'training' && entry.bossWon && !entry.forfeited) {
     const atDepth = ridden.filter((ride) => ride.kind === 'training' && ride.depth === entry.depth)
     if (!recordsFromRides(atDepth).bosses.has(entry.rideType))
-      found.push({ kind: 'bossDepth', value: entry.depth, name: rideTypes[entry.rideType].boss.name })
+      found.push({
+        kind: 'bossDepth',
+        value: entry.depth,
+        name: rideTypes[entry.rideType].boss.name,
+      })
   }
 
-  if (entry.kind === 'race' && entry.finished && entry.place === 1
-    && !ridden.some((ride) => ride.kind === 'race' && ride.course === entry.course && ride.finished && ride.place === 1))
+  if (
+    entry.kind === 'race' &&
+    entry.finished &&
+    entry.place === 1 &&
+    !ridden.some(
+      (ride) =>
+        ride.kind === 'race' && ride.course === entry.course && ride.finished && ride.place === 1,
+    )
+  )
     found.push({ kind: 'courseWin', value: entry.seconds, name: raceCourse(entry.course).name })
 
   found.push(...recent.slice(0, 1))
 
   const longest = mostIn(ridden, (ride) => ride.trainerActiveSeconds!)
-  if (ridden.length >= ridesBeforeRecords && longest && entry.trainerActiveSeconds! - longest.value >= 60)
+  if (
+    ridden.length >= ridesBeforeRecords &&
+    longest &&
+    entry.trainerActiveSeconds! - longest.value >= 60
+  )
     found.push({ kind: 'longestRide', value: entry.trainerActiveSeconds!, ...beat(longest) })
 
   const count = markPassed(rideCountMarks, ridden.length, ridden.length + 1)
@@ -147,27 +207,60 @@ export function milestonesOf(entry: RideEntry, past: readonly RideEntry[]): Mile
   return [...found, ...chainGoal, ...allTime.slice(1), ...recent.slice(1)]
 }
 
-export const durations: Record<PeakSeconds, string> = { 5: '5 s', 15: '15 s', 60: '1 min', 300: '5 min', 600: '10 min', 1200: '20 min' }
-export const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+export const durations: Record<PeakSeconds, string> = {
+  5: '5 s',
+  15: '15 s',
+  60: '1 min',
+  300: '5 min',
+  600: '10 min',
+  1200: '20 min',
+}
+export const shortDate = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-export function describeMilestone({ kind, value, seconds, name, previous, previousAtMs }: Milestone): { title: string; detail: string | null } {
+export function describeMilestone({
+  kind,
+  value,
+  seconds,
+  name,
+  previous,
+  previousAtMs,
+}: Milestone): { title: string; detail: string | null } {
   /** "7 W more than 21 Nov". Null without the old value, which only a Backup could leave out. */
   const than = (words: (now: number, before: number) => string) =>
-    previous === undefined || previousAtMs === undefined ? null : `${words(value, previous)} than ${shortDate(previousAtMs)}`
+    previous === undefined || previousAtMs === undefined
+      ? null
+      : `${words(value, previous)} than ${shortDate(previousAtMs)}`
   const faster = than((now, before) => `${(before - now).toFixed(2)} s faster`)
   const watts = than((now, before) => `${now - before} W more`)
   const on = name === undefined ? '' : ` on ${name}`
   const duration = seconds === undefined ? 'power' : durations[seconds]
   switch (kind) {
-    case 'bestLap': return { title: `Best lap ever${on}: ${lapClock(value)}`, detail: faster }
-    case 'routeBest': return { title: `Best time${on}: ${lapClock(value)}`, detail: faster }
-    case 'powerAllTime': return { title: `Best ${duration} ever: ${value} W`, detail: watts }
-    case 'bossDepth': return { title: `First win over ${name ?? 'a Boss'} at Depth ${value}`, detail: `Depth ${value + 1} is open` }
-    case 'courseWin': return { title: `First Race win${on}`, detail: null }
-    case 'power90Days': return { title: `Best ${duration} in 90 days: ${value} W`, detail: watts }
-    case 'longestRide': return { title: `Longest Ride: ${Math.floor(value / 60)} min`, detail: than((now, before) => `${Math.floor((now - before) / 60)} min more`) }
-    case 'rideCount': return { title: `${value} Rides`, detail: null }
-    case 'distance': return { title: `${(value / 1000).toLocaleString()} km ridden`, detail: null }
-    case 'chainGoal': return { title: `Chain ${value}`, detail: 'Weekly goal met' }
+    case 'bestLap':
+      return { title: `Best lap ever${on}: ${lapClock(value)}`, detail: faster }
+    case 'routeBest':
+      return { title: `Best time${on}: ${lapClock(value)}`, detail: faster }
+    case 'powerAllTime':
+      return { title: `Best ${duration} ever: ${value} W`, detail: watts }
+    case 'bossDepth':
+      return {
+        title: `First win over ${name ?? 'a Boss'} at Depth ${value}`,
+        detail: `Depth ${value + 1} is open`,
+      }
+    case 'courseWin':
+      return { title: `First Race win${on}`, detail: null }
+    case 'power90Days':
+      return { title: `Best ${duration} in 90 days: ${value} W`, detail: watts }
+    case 'longestRide':
+      return {
+        title: `Longest Ride: ${Math.floor(value / 60)} min`,
+        detail: than((now, before) => `${Math.floor((now - before) / 60)} min more`),
+      }
+    case 'rideCount':
+      return { title: `${value} Rides`, detail: null }
+    case 'distance':
+      return { title: `${(value / 1000).toLocaleString()} km ridden`, detail: null }
+    case 'chainGoal':
+      return { title: `Chain ${value}`, detail: 'Weekly goal met' }
   }
 }

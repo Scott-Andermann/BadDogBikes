@@ -2,7 +2,14 @@ import type { Grade } from '../design/theme'
 import { tuning } from './tuning'
 
 /** `paidGrade` is set when Rep follows a different Grade from the one shown. */
-export type ChallengeRecord = { grade: Grade; paidGrade?: Grade; streak: number; bonusRep?: number; repMultiplier?: number; streakCap?: number }
+export type ChallengeRecord = {
+  grade: Grade
+  paidGrade?: Grade
+  streak: number
+  bonusRep?: number
+  repMultiplier?: number
+  streakCap?: number
+}
 
 export type RepInput = {
   challenges: ChallengeRecord[]
@@ -37,41 +44,71 @@ export type RepBreakdown = {
   total: number
 }
 
-export const streakMultiplier = (streak: number, cap: number = tuning.streakMultiplierCap): number =>
-  Math.min(cap, 1 + tuning.streakMultiplierStep * streak)
+export const streakMultiplier = (
+  streak: number,
+  cap: number = tuning.streakMultiplierCap,
+): number => Math.min(cap, 1 + tuning.streakMultiplierStep * streak)
 
-const baseRep = (c: ChallengeRecord): number => tuning.repByGrade[c.paidGrade ?? c.grade] * streakMultiplier(c.streak, c.streakCap)
+const baseRep = (c: ChallengeRecord): number =>
+  tuning.repByGrade[c.paidGrade ?? c.grade] * streakMultiplier(c.streak, c.streakCap)
 
 /** The Grade a Pass earns from its Streak alone. */
-export const streakGrade = (streak: number): Grade => (streak >= 5 ? 'Gold' : streak >= 3 ? 'Magenta' : 'Cyan')
+export const streakGrade = (streak: number): Grade =>
+  streak >= 5 ? 'Gold' : streak >= 3 ? 'Magenta' : 'Cyan'
 
 /**
  * Evens out Challenge Rep between Regions. A VO2 Max Ride has twice the Challenges of a Threshold Ride, so its
  * Streak climbs further; this makes a Ride with every Challenge passed pay the same for the same minutes.
  */
 export function rideRepScale(challengeCount: number, minutes: number): number {
-  const allPassed = Array.from({ length: challengeCount }, (_, i) => baseRep({ grade: streakGrade(i + 1), streak: i + 1 })).reduce((a, b) => a + b, 0)
+  const allPassed = Array.from({ length: challengeCount }, (_, i) =>
+    baseRep({ grade: streakGrade(i + 1), streak: i + 1 }),
+  ).reduce((a, b) => a + b, 0)
   return allPassed === 0 ? 1 : (minutes * tuning.challengeRepPerMinute) / allPassed
 }
 
-const fullRep = (c: ChallengeRecord): number => (baseRep(c) + (c.bonusRep ?? 0)) * (c.repMultiplier ?? 1)
+const fullRep = (c: ChallengeRecord): number =>
+  (baseRep(c) + (c.bonusRep ?? 0)) * (c.repMultiplier ?? 1)
 
 /** Rep for one Challenge, Upgrades included. */
-export const challengeRep = (c: ChallengeRecord, repScale = 1): number => Math.round(fullRep(c) * repScale)
+export const challengeRep = (c: ChallengeRecord, repScale = 1): number =>
+  Math.round(fullRep(c) * repScale)
 
 export function calculateRep(input: RepInput): RepBreakdown {
-  const sum = (of: (c: ChallengeRecord) => number) => Math.round(input.challenges.map(of).reduce((a, b) => a + b, 0) * (input.repScale ?? 1))
+  const sum = (of: (c: ChallengeRecord) => number) =>
+    Math.round(input.challenges.map(of).reduce((a, b) => a + b, 0) * (input.repScale ?? 1))
   const gradeRep = sum(baseRep)
   const upgradeRep = sum(fullRep) - gradeRep
-  const ridingRep = Math.round(input.minutesRidden * tuning.repPerMinute * (input.ridingMultiplier ?? 1))
-  const bossRep = input.bossDepth === null ? 0 : Math.round(tuning.bossRepPerDepth * input.bossDepth * (input.bossMultiplier ?? 1))
+  const ridingRep = Math.round(
+    input.minutesRidden * tuning.repPerMinute * (input.ridingMultiplier ?? 1),
+  )
+  const bossRep =
+    input.bossDepth === null
+      ? 0
+      : Math.round(tuning.bossRepPerDepth * input.bossDepth * (input.bossMultiplier ?? 1))
   const chainRep = input.chainBonusEligible
-    ? Math.round(Math.min(tuning.chainRepCap, tuning.chainRepPerDay * input.chainLength) * (input.chainMultiplier ?? 1))
+    ? Math.round(
+        Math.min(tuning.chainRepCap, tuning.chainRepPerDay * input.chainLength) *
+          (input.chainMultiplier ?? 1),
+      )
     : 0
   const routeRep = input.route
-    ? Math.round(input.route.km * tuning.routeRepPerKm + input.route.climbMeters * tuning.routeRepPerClimbMeter + (input.route.beatBest ? tuning.routeBestRep : 0))
+    ? Math.round(
+        input.route.km * tuning.routeRepPerKm +
+          input.route.climbMeters * tuning.routeRepPerClimbMeter +
+          (input.route.beatBest ? tuning.routeBestRep : 0),
+      )
     : 0
   const raceRep = input.raceRep ?? 0
   const total = gradeRep + upgradeRep + ridingRep + bossRep + chainRep + routeRep + raceRep
-  return { challengeRep: gradeRep, upgradeRep, ridingRep, bossRep, chainRep, routeRep, raceRep, total }
+  return {
+    challengeRep: gradeRep,
+    upgradeRep,
+    ridingRep,
+    bossRep,
+    chainRep,
+    routeRep,
+    raceRep,
+    total,
+  }
 }

@@ -9,12 +9,26 @@ import type { RouteLayout } from '../race/routes'
 import type { GhostLap } from '../route/ghost'
 import { bestLapOf, roadOf, type BestLap } from './bestLap'
 import { climbTimes, type ClimbTime } from './climbs'
-import type { Earnings, Profile, RaceResult, RampRide, RideReport, RideResult, RouteReport } from './profile'
+import type {
+  Earnings,
+  Profile,
+  RaceResult,
+  RampRide,
+  RideReport,
+  RideResult,
+  RouteReport,
+} from './profile'
 import { fitFilePattern } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
 import { milestonesOf, type Milestone } from './milestones'
 import { raceCourse, raceCourses } from './raceCourse'
-import { buildChart, chartFileName, chartFilePattern, encodeChart, type RideChart } from './rideChart'
+import {
+  buildChart,
+  chartFileName,
+  chartFilePattern,
+  encodeChart,
+  type RideChart,
+} from './rideChart'
 import type { RideType } from './ridePlan'
 import { tellRider } from './tellRider'
 import type { RouteRideEnd } from './RouteRideScreen'
@@ -53,16 +67,51 @@ type Common = {
   milestones?: Milestone[]
 }
 
-export type RideEntry = Common & (
-  | { kind: 'training'; rideType: RideType; /** The Depth ridden, not the one a Boss win opened. */ depth: number; passes: number; challenges: number; bossWon: boolean; forfeited: boolean; summary?: { ride: Omit<RideResult, 'recording'>; report: RideReport } }
-  | { kind: 'race'; course: RaceTrackId; laps: number; finished: boolean; place: number; fieldSize: number; seconds: number; summary?: { race: Omit<RaceResult, 'recording'>; report: Earnings; courseName: string } }
-  | { kind: 'route'; routeId: string; laps: number; finishSeconds: number | null; isBest: boolean; summary?: { layout: SummaryRoute; end: RouteRideEnd; report: RouteReport } }
-  | { kind: 'ramp'; ftp: number | null; summary?: { ride: Omit<RampRide, 'recording'>; earnings: Earnings; currentFtp: number } }
-)
+export type RideEntry = Common &
+  (
+    | {
+        kind: 'training'
+        rideType: RideType
+        /** The Depth ridden, not the one a Boss win opened. */ depth: number
+        passes: number
+        challenges: number
+        bossWon: boolean
+        forfeited: boolean
+        summary?: { ride: Omit<RideResult, 'recording'>; report: RideReport }
+      }
+    | {
+        kind: 'race'
+        course: RaceTrackId
+        laps: number
+        finished: boolean
+        place: number
+        fieldSize: number
+        seconds: number
+        summary?: { race: Omit<RaceResult, 'recording'>; report: Earnings; courseName: string }
+      }
+    | {
+        kind: 'route'
+        routeId: string
+        laps: number
+        finishSeconds: number | null
+        isBest: boolean
+        summary?: { layout: SummaryRoute; end: RouteRideEnd; report: RouteReport }
+      }
+    | {
+        kind: 'ramp'
+        ftp: number | null
+        summary?: { ride: Omit<RampRide, 'recording'>; earnings: Earnings; currentFtp: number }
+      }
+  )
 
 const average = (recording?: RideRecording): number | null =>
   recording && recording.samples.some((sample) => !sample.distanceOnly)
-    ? Math.round(recording.samples.filter((sample) => !sample.distanceOnly).reduce((sum, x) => sum + x.powerWatts, 0) / recording.samples.filter((sample) => !sample.distanceOnly).length)
+    ? Math.round(
+        recording.samples
+          .filter((sample) => !sample.distanceOnly)
+          .reduce((sum, x) => sum + x.powerWatts, 0) /
+          recording.samples.filter((sample) => !sample.distanceOnly).length,
+      )
     : null
 
 /** `past` is null when the Rides before this one could not be read. */
@@ -73,23 +122,44 @@ export type RiderNow = Pick<Profile, 'ftp' | 'riderKg'>
 const maxLoad = 100_000
 
 /** The totals a trainer Ride keeps. Pad watts are made up, so a Ride on the pads gets none. */
-function totals(trainerActiveSeconds: number | undefined, recording?: RideRecording, rider?: RiderNow): Partial<Common> {
+function totals(
+  trainerActiveSeconds: number | undefined,
+  recording?: RideRecording,
+  rider?: RiderNow,
+): Partial<Common> {
   if (trainerActiveSeconds === undefined) return {}
   const rows = recording ? rideSeconds(recording) : []
   const numbers = rider && rideNumbers(rows, rider.ftp)
   return {
     ...(rider && { riderFtp: rider.ftp, riderKg: rider.riderKg }),
-    ...(numbers && { numbers: { ...numbers, load: numbers.load === null ? null : Math.min(maxLoad, numbers.load) } }),
+    ...(numbers && {
+      numbers: { ...numbers, load: numbers.load === null ? null : Math.min(maxLoad, numbers.load) },
+    }),
     peaks: powerPeaks(rows),
     hasHeartRate: rows.some((row) => row.heartRateBpm !== null),
   }
 }
 
-const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings, recording?: RideRecording, metrics?: Pick<RideResult, 'trainerActiveSeconds' | 'trainerDistanceMeters' | 'virtualDistanceMeters'>, rider?: RiderNow): Common => {
+const common = (
+  finishedAtMs: number,
+  minutesRidden: number,
+  earnings: Earnings,
+  recording?: RideRecording,
+  metrics?: Pick<
+    RideResult,
+    'trainerActiveSeconds' | 'trainerDistanceMeters' | 'virtualDistanceMeters'
+  >,
+  rider?: RiderNow,
+): Common => {
   const kept = totals(metrics?.trainerActiveSeconds, recording, rider)
   return {
     ...kept,
-    version: 1, id: finishedAtMs, finishedAtMs, minutesRidden, rep: earnings.rep.total, fitFile: null,
+    version: 1,
+    id: finishedAtMs,
+    finishedAtMs,
+    minutesRidden,
+    rep: earnings.rep.total,
+    fitFile: null,
     // The key numbers leave out power spikes, and one Ride must not show two averages.
     averageWatts: kept.numbers?.averageWatts ?? average(recording),
     virtualDistanceMeters: metrics?.virtualDistanceMeters ?? null,
@@ -98,56 +168,123 @@ const common = (finishedAtMs: number, minutesRidden: number, earnings: Earnings,
   }
 }
 
-export function trainingEntry({ recording, ...ride }: RideResult, report: RideReport, finishedAtMs: number, rider?: RiderNow): RideEntry {
+export function trainingEntry(
+  { recording, ...ride }: RideResult,
+  report: RideReport,
+  finishedAtMs: number,
+  rider?: RiderNow,
+): RideEntry {
   return {
     ...common(finishedAtMs, ride.minutesRidden, report, recording, ride, rider),
-    kind: 'training', rideType: ride.type, depth: report.depthBefore, passes: ride.records.filter((r) => r.passed).length,
-    challenges: ride.records.length, bossWon: report.bossWon, forfeited: ride.forfeited,
+    kind: 'training',
+    rideType: ride.type,
+    depth: report.depthBefore,
+    passes: ride.records.filter((r) => r.passed).length,
+    challenges: ride.records.length,
+    bossWon: report.bossWon,
+    forfeited: ride.forfeited,
     summary: { ride, report },
   }
 }
 
-export function raceEntry({ recording, ...race }: RaceResult, report: Earnings, finishedAtMs: number, rider?: RiderNow): RideEntry {
+export function raceEntry(
+  { recording, ...race }: RaceResult,
+  report: Earnings,
+  finishedAtMs: number,
+  rider?: RiderNow,
+): RideEntry {
   const road = race.trainerActiveSeconds !== undefined && race.finished ? roadOf(race.track) : null
-  const bestLap = road ? bestLapOf({ lapTimes: race.lapTimes ?? [], lapMeters: race.lapMeters, solo: false, road }) : null
+  const bestLap = road
+    ? bestLapOf({ lapTimes: race.lapTimes ?? [], lapMeters: race.lapMeters, solo: false, road })
+    : null
   return {
-    ...common(finishedAtMs, (race.warmupSeconds + race.seconds) / 60, report, recording, race, rider),
+    ...common(
+      finishedAtMs,
+      (race.warmupSeconds + race.seconds) / 60,
+      report,
+      recording,
+      race,
+      rider,
+    ),
     ...(bestLap && { bestLap }),
-    kind: 'race', course: race.track, laps: race.laps, finished: race.finished, place: race.place, fieldSize: race.standings.length, seconds: race.seconds,
+    kind: 'race',
+    course: race.track,
+    laps: race.laps,
+    finished: race.finished,
+    place: race.place,
+    fieldSize: race.standings.length,
+    seconds: race.seconds,
     summary: { race, report, courseName: raceCourse(race.track).name },
   }
 }
 
 /** A Route Ride's climbs, and its best lap if it got to the line. */
-function onTheRoad({ result: ride, recording, courseEnd }: RouteRideEnd): Pick<Common, 'bestLap' | 'climbs'> {
+function onTheRoad({
+  result: ride,
+  recording,
+  courseEnd,
+}: RouteRideEnd): Pick<Common, 'bestLap' | 'climbs'> {
   const layout = raceCourses.find((course) => course.id === ride.routeId)?.route
   if (ride.trainerActiveSeconds === undefined || !layout) return {}
   const finished = ride.finishSeconds !== null || ride.timeTrial?.finished
   const bestLap = finished
     ? bestLapOf({
-        lapTimes: ride.lapTimes ?? [], lapMeters: layout.lengthMeters, solo: true, road: roadOf(ride.routeId as RaceTrackId)!,
+        lapTimes: ride.lapTimes ?? [],
+        lapMeters: layout.lengthMeters,
+        solo: true,
+        road: roadOf(ride.routeId as RaceTrackId)!,
         // A Time Trial's run-up is a whole lap of the course clock, though only its last stretch is ridden.
-        ...(ride.runUpSeconds !== undefined && { runUp: { seconds: ride.runUpSeconds, meters: layout.lengthMeters } }),
+        ...(ride.runUpSeconds !== undefined && {
+          runUp: { seconds: ride.runUpSeconds, meters: layout.lengthMeters },
+        }),
       })
     : null
-  return { ...(bestLap && { bestLap }), climbs: climbTimes(layout, recording ? rideSeconds(recording) : [], courseEnd) }
+  return {
+    ...(bestLap && { bestLap }),
+    climbs: climbTimes(layout, recording ? rideSeconds(recording) : [], courseEnd),
+  }
 }
 
-export function routeEntry(layout: SummaryRoute, end: RouteRideEnd, report: RouteReport, finishedAtMs: number, rider?: RiderNow): RideEntry {
+export function routeEntry(
+  layout: SummaryRoute,
+  end: RouteRideEnd,
+  report: RouteReport,
+  finishedAtMs: number,
+  rider?: RiderNow,
+): RideEntry {
   // Only what is named here is saved: the recording, the Ghost and the course end stay in memory.
   const { result: ride, recording, traps: trapResults, ridingSeconds } = end
   const { name, traps } = layout
   return {
     ...common(finishedAtMs, ride.minutesRidden, report, recording, ride, rider),
     ...onTheRoad(end),
-    kind: 'route', routeId: ride.routeId, laps: ride.laps, finishSeconds: ride.finishSeconds, isBest: report.isBest,
-    summary: { layout: { name, traps }, end: { result: ride, traps: trapResults, ...(ridingSeconds !== undefined && { ridingSeconds }) }, report },
+    kind: 'route',
+    routeId: ride.routeId,
+    laps: ride.laps,
+    finishSeconds: ride.finishSeconds,
+    isBest: report.isBest,
+    summary: {
+      layout: { name, traps },
+      end: {
+        result: ride,
+        traps: trapResults,
+        ...(ridingSeconds !== undefined && { ridingSeconds }),
+      },
+      report,
+    },
   }
 }
 
-export const rampEntry = ({ recording, ...ride }: RampRide, earnings: Earnings, currentFtp: number, finishedAtMs: number, rider?: RiderNow): RideEntry => ({
+export const rampEntry = (
+  { recording, ...ride }: RampRide,
+  earnings: Earnings,
+  currentFtp: number,
+  finishedAtMs: number,
+  rider?: RiderNow,
+): RideEntry => ({
   ...common(finishedAtMs, ride.minutesRidden, earnings, recording, ride, rider),
-  kind: 'ramp', ftp: ride.demo ? null : ride.ftp,
+  kind: 'ramp',
+  ftp: ride.demo ? null : ride.ftp,
   summary: { ride, earnings, currentFtp },
 })
 
@@ -172,12 +309,25 @@ export function fitFileName(finishedAtMs: number): string {
  * The FIT file first, then the entry, so an entry never points at a missing file. The chart file is last, so full
  * storage costs the charts before the Ride. Never throws; the entry and chart come back even if they were not saved.
  */
-async function store(entry: RideEntry, recording: RideRecording | undefined, files: RideFiles | null, ghostBefore?: GhostLap | null) {
+async function store(
+  entry: RideEntry,
+  recording: RideRecording | undefined,
+  files: RideFiles | null,
+  ghostBefore?: GhostLap | null,
+) {
   let fitFile: string | null = null
   if (recording && files) {
     try {
       const name = fitFileName(entry.finishedAtMs)
-      await files.write(name, buildRideFit(recording.startedAtMs, recording.samples, recording.pauses, recording.distanceMeters).bytes)
+      await files.write(
+        name,
+        buildRideFit(
+          recording.startedAtMs,
+          recording.samples,
+          recording.pauses,
+          recording.distanceMeters,
+        ).bytes,
+      )
       fitFile = name
     } catch {
       // The rider still has the Ride in the list, and the summary can export from memory.
@@ -210,7 +360,12 @@ async function store(entry: RideEntry, recording: RideRecording | undefined, fil
 }
 
 /** Returns false if the entry could not be saved; never throws. */
-export async function saveRide(entry: RideEntry, recording?: RideRecording, files: RideFiles | null = deviceFiles, ghostBefore?: GhostLap | null): Promise<boolean> {
+export async function saveRide(
+  entry: RideEntry,
+  recording?: RideRecording,
+  files: RideFiles | null = deviceFiles,
+  ghostBefore?: GhostLap | null,
+): Promise<boolean> {
   return (await store(entry, recording, files, ghostBefore)).saved
 }
 
@@ -218,8 +373,15 @@ const kinds = ['training', 'race', 'route', 'ramp']
 
 const readable = (value: unknown): value is RideEntry => {
   const entry = value as Partial<RideEntry> | null
-  return typeof entry === 'object' && entry !== null && entry.version === 1 && Number.isFinite(entry.id) && Number.isFinite(entry.finishedAtMs)
-    && kinds.includes(entry.kind as string) && (entry.fitFile === null || typeof entry.fitFile === 'string')
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    entry.version === 1 &&
+    Number.isFinite(entry.id) &&
+    Number.isFinite(entry.finishedAtMs) &&
+    kinds.includes(entry.kind as string) &&
+    (entry.fitFile === null || typeof entry.fitFile === 'string')
+  )
 }
 
 /** Newest first. An entry that cannot be read is left out and does not hide the others. Throws if storage itself fails. */
@@ -228,7 +390,12 @@ export async function loadRides(): Promise<RideEntry[]> {
   const pairs = await AsyncStorage.multiGet(keys)
   return pairs
     .flatMap(([, raw]) => {
-      try { const entry: unknown = JSON.parse(raw ?? 'null'); return readable(entry) ? [entry] : [] } catch { return [] }
+      try {
+        const entry: unknown = JSON.parse(raw ?? 'null')
+        return readable(entry) ? [entry] : []
+      } catch {
+        return []
+      }
     })
     .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
 }
@@ -247,13 +414,30 @@ function withMilestones(entry: RideEntry, past: readonly RideEntry[]): RideEntry
 export async function keepRide(
   entry: RideEntry,
   recording: RideRecording | undefined,
-  { pending, ghostBefore, tell = tellRider }: { pending: Promise<void>; ghostBefore?: GhostLap | null; tell?: (title: string, message: string) => void },
+  {
+    pending,
+    ghostBefore,
+    tell = tellRider,
+  }: {
+    pending: Promise<void>
+    ghostBefore?: GhostLap | null
+    tell?: (title: string, message: string) => void
+  },
 ): Promise<SavedRide> {
   await pending.catch(() => {})
-  const past = await loadRides().then((rides) => rides.filter((ride) => ride.finishedAtMs < entry.finishedAtMs), () => null)
+  const past = await loadRides().then(
+    (rides) => rides.filter((ride) => ride.finishedAtMs < entry.finishedAtMs),
+    () => null,
+  )
   // Without the past Rides, everything would look like a first.
-  const { saved, ...ride } = await store(past ? withMilestones(entry, past) : entry, recording, deviceFiles, ghostBefore)
-  if (!saved) tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
+  const { saved, ...ride } = await store(
+    past ? withMilestones(entry, past) : entry,
+    recording,
+    deviceFiles,
+    ghostBefore,
+  )
+  if (!saved)
+    tell('Ride not saved', 'This Ride could not be added to your Ride history. Your Rep is kept.')
   return { ...ride, past }
 }
 
@@ -281,7 +465,8 @@ export function changeRides<T>(files: RideFiles | null, work: () => Promise<T>):
 /** The names of files still to be removed, for the next launch. It is no part of a Backup, and a restore or reset leaves it alone. */
 const removalsKey = 'badDogBikes.fileRemovals.v1'
 /** Names can come from storage or a Backup, so only the ones the app makes are ever touched. */
-const madeByApp = (name: unknown): name is string => typeof name === 'string' && (fitFilePattern.test(name) || chartFilePattern.test(name))
+const madeByApp = (name: unknown): name is string =>
+  typeof name === 'string' && (fitFilePattern.test(name) || chartFilePattern.test(name))
 
 /** Throws only if storage itself fails. */
 async function listedRemovals(): Promise<string[]> {
@@ -297,12 +482,16 @@ async function listedRemovals(): Promise<string[]> {
 let listing = Promise.resolve()
 /** Takes `off` the list, then puts `on` it. Never rejects: with no room for the list, the removal itself is still tried. */
 function listRemovals({ on = [], off = [] }: { on?: string[]; off?: string[] }): Promise<void> {
-  listing = listing.then(async () => {
-    const before = await listedRemovals()
-    const names = [...new Set([...before.filter((name) => !off.includes(name)), ...on.filter(madeByApp)])]
-    if (names.length > 0) await AsyncStorage.setItem(removalsKey, JSON.stringify(names))
-    else if (before.length > 0) await AsyncStorage.removeItem(removalsKey)
-  }).catch(() => {})
+  listing = listing
+    .then(async () => {
+      const before = await listedRemovals()
+      const names = [
+        ...new Set([...before.filter((name) => !off.includes(name)), ...on.filter(madeByApp)]),
+      ]
+      if (names.length > 0) await AsyncStorage.setItem(removalsKey, JSON.stringify(names))
+      else if (before.length > 0) await AsyncStorage.removeItem(removalsKey)
+    })
+    .catch(() => {})
   return listing
 }
 
@@ -325,14 +514,22 @@ async function filesInUse(): Promise<(name: string) => boolean> {
  * Removes the files no stored Ride names, or none if the Rides can't be read. Call it in a turn: every removal has started when this
  * resolves. `done` says later whether all went; those that did not stay on the list. Neither rejects.
  */
-export async function removeFiles(names: string[], files: RideFiles | null): Promise<{ done: Promise<boolean> }> {
+export async function removeFiles(
+  names: string[],
+  files: RideFiles | null,
+): Promise<{ done: Promise<boolean> }> {
   const ours = names.filter(madeByApp)
   if (!files || ours.length === 0) return { done: Promise.resolve(true) }
   const inUse = await filesInUse().catch(() => null)
   const tries = ours.map(async (name) => {
     if (!inUse) return [name]
     if (inUse(name)) return []
-    try { await files.remove(name); return [] } catch { return [name] }
+    try {
+      await files.remove(name)
+      return []
+    } catch {
+      return [name]
+    }
   })
   const done = Promise.all(tries).then(async (results) => {
     const left = results.flat()
@@ -356,7 +553,10 @@ export async function retryFileRemovals(files: RideFiles | null = deviceFiles): 
 export type Deletion = 'deleted' | 'filesLeft' | 'failed'
 
 /** The entry first, then its files, so an entry never points at a missing file. Never rejects. */
-export async function deleteRide({ id, fitFile }: RideEntry, files: RideFiles | null = deviceFiles): Promise<Deletion> {
+export async function deleteRide(
+  { id, fitFile }: RideEntry,
+  files: RideFiles | null = deviceFiles,
+): Promise<Deletion> {
   const names = [chartFileName(id), ...(fitFile === null ? [] : [fitFile])]
   const removing = await changeRides(files, async () => {
     await expectRemoval(names)
@@ -417,14 +617,44 @@ async function fill(files: RideFiles | null, signal: AbortSignal): Promise<void>
       // Read again just before writing: the Ride may have been deleted meanwhile.
       const raw = await AsyncStorage.getItem(keyPrefix + id)
       if (signal.aborted) return
-      if (raw !== null) await AsyncStorage.setItem(keyPrefix + id, JSON.stringify({ ...JSON.parse(raw), peaks: found }))
+      if (raw !== null)
+        await AsyncStorage.setItem(
+          keyPrefix + id,
+          JSON.stringify({ ...JSON.parse(raw), peaks: found }),
+        )
     }
   } catch {
     // Storage failed. Stuck storage takes seconds to fail each time, so the next launch tries again.
   }
 }
 
-export const recordTraining = (ride: RideResult, report: RideReport, rider: RiderNow, pending: Promise<void>) => keepRide(trainingEntry(ride, report, Date.now(), rider), ride.recording, { pending })
-export const recordRace = (race: RaceResult, report: Earnings, rider: RiderNow, pending: Promise<void>) => keepRide(raceEntry(race, report, Date.now(), rider), race.recording, { pending })
-export const recordRoute = (layout: SummaryRoute, end: RouteRideEnd, report: RouteReport, rider: RiderNow, pending: Promise<void>) => keepRide(routeEntry(layout, end, report, Date.now(), rider), end.recording, { pending, ghostBefore: end.ghostBefore })
-export const recordRamp = (ride: RampRide, earnings: Earnings, currentFtp: number, rider: RiderNow, pending: Promise<void>) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now(), rider), ride.recording, { pending })
+export const recordTraining = (
+  ride: RideResult,
+  report: RideReport,
+  rider: RiderNow,
+  pending: Promise<void>,
+) => keepRide(trainingEntry(ride, report, Date.now(), rider), ride.recording, { pending })
+export const recordRace = (
+  race: RaceResult,
+  report: Earnings,
+  rider: RiderNow,
+  pending: Promise<void>,
+) => keepRide(raceEntry(race, report, Date.now(), rider), race.recording, { pending })
+export const recordRoute = (
+  layout: SummaryRoute,
+  end: RouteRideEnd,
+  report: RouteReport,
+  rider: RiderNow,
+  pending: Promise<void>,
+) =>
+  keepRide(routeEntry(layout, end, report, Date.now(), rider), end.recording, {
+    pending,
+    ghostBefore: end.ghostBefore,
+  })
+export const recordRamp = (
+  ride: RampRide,
+  earnings: Earnings,
+  currentFtp: number,
+  rider: RiderNow,
+  pending: Promise<void>,
+) => keepRide(rampEntry(ride, earnings, currentFtp, Date.now(), rider), ride.recording, { pending })

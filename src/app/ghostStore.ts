@@ -35,7 +35,10 @@ export function openGhost(layout: RouteLayout, source: GhostSource) {
   }
   const write = async () => {
     try {
-      await AsyncStorage.setItem(key(layout.id, source), JSON.stringify({ version: 1, revision: layoutRevision(layout), ...record }))
+      await AsyncStorage.setItem(
+        key(layout.id, source),
+        JSON.stringify({ version: 1, revision: layoutRevision(layout), ...record }),
+      )
     } catch {
       // The Ride goes on with the lap in memory.
     }
@@ -50,7 +53,8 @@ export function openGhost(layout: RouteLayout, source: GhostSource) {
     ready: (): Promise<void> => queue,
     record: (): GhostRecord => record,
     best: (): GhostLap | null => record.best,
-    offer: (lap: GhostLap) => change((r) => (r.best && r.best.seconds <= lap.seconds ? null : { ...r, best: lap })),
+    offer: (lap: GhostLap) =>
+      change((r) => (r.best && r.best.seconds <= lap.seconds ? null : { ...r, best: lap })),
     countAttempt: () => change((r) => ({ ...r, attempts: r.attempts + 1 })),
   }
 }

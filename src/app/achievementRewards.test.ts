@@ -5,21 +5,39 @@ import { parseEntry, parseProfile } from './backupSchema'
 import { applyRace, newProfile, restoreProfile, type Profile, type RaceResult } from './profile'
 import { raceEntry } from './rideHistory'
 
-jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+)
 
 const day = '2026-12-16'
 const noon = new Date(`${day}T12:00`).getTime()
 const race: RaceResult = {
-  track: 'route-crit', laps: 1, lapMeters: 1836, finished: true, place: 1, seconds: 300, warmupSeconds: 0, cardsEnabled: false, cardsPlayed: 0, difficulty: 10,
-  standings: [{ name: 'You', you: true, seconds: 300, meters: 1836 }, { name: 'Rex', you: false, seconds: 310, meters: 1836 }],
-  trainerActiveSeconds: 300, virtualDistanceMeters: 1836,
+  track: 'route-crit',
+  laps: 1,
+  lapMeters: 1836,
+  finished: true,
+  place: 1,
+  seconds: 300,
+  warmupSeconds: 0,
+  cardsEnabled: false,
+  cardsPlayed: 0,
+  difficulty: 10,
+  standings: [
+    { name: 'You', you: true, seconds: 300, meters: 1836 },
+    { name: 'Rex', you: false, seconds: 310, meters: 1836 },
+  ],
+  trainerActiveSeconds: 300,
+  virtualDistanceMeters: 1836,
   traps: [{ index: 0, cleared: false, spill: 'wipeout', speedKmh: 50, at: 9 }],
 }
 // Off the Leash 100, Best in Show 250, Big Bad Wolf 1,000, Turn One Hero 100, Rubber Side Up 100, Falling With Style 250.
 const bonus = 1800
 function finish(profile: Profile) {
   const { profile: next, report } = applyRace(profile, race, day)
-  return { plain: report, ...rewardAchievements(next, report, raceFacts(race, momentOf(next, report, day, noon))) }
+  return {
+    plain: report,
+    ...rewardAchievements(next, report, raceFacts(race, momentOf(next, report, day, noon))),
+  }
 }
 const waiting: Profile = { ...newProfile(), achievements: null }
 const saved = (atMs: number) => raceEntry(race, applyRace(newProfile(), race, day).report, atMs)
@@ -63,7 +81,7 @@ it('starts a reset save from nothing, though its Rides are still there', () => {
 
 describe('in storage and Backups', () => {
   const { profile, report } = finish(newProfile())
-  const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+  const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
   it('comes back as it was, with the Ride that earned it', () => {
     expect(restoreProfile(copy(profile))).toEqual(profile)
@@ -81,8 +99,15 @@ describe('in storage and Backups', () => {
 
   it('leaves out Achievements it does not know, and refuses impossible totals', () => {
     const newer = copy(profile)
-    newer.achievements!.unlocked.push({ id: 'from-the-future' as never, atMs: 1 }, { id: 'flat', atMs: 2 }, { id: 'flat', atMs: 3 })
-    expect(parseProfile(newer, 'profile').achievements!.unlocked).toEqual([...profile.achievements!.unlocked, { id: 'flat', atMs: 2 }])
+    newer.achievements!.unlocked.push(
+      { id: 'from-the-future' as never, atMs: 1 },
+      { id: 'flat', atMs: 2 },
+      { id: 'flat', atMs: 3 },
+    )
+    expect(parseProfile(newer, 'profile').achievements!.unlocked).toEqual([
+      ...profile.achievements!.unlocked,
+      { id: 'flat', atMs: 2 },
+    ])
     const forged = copy(profile)
     forged.achievements!.tally.rides = -1
     expect(() => parseProfile(forged, 'profile')).toThrow('profile.achievements.tally.rides')

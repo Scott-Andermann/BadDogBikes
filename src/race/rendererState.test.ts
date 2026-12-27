@@ -1,4 +1,11 @@
-import { canRetry, downloadStallMs, nextRenderer, readyTimeoutMs, startRenderer, type Renderer } from './rendererState'
+import {
+  canRetry,
+  downloadStallMs,
+  nextRenderer,
+  readyTimeoutMs,
+  startRenderer,
+  type Renderer,
+} from './rendererState'
 
 const loading = startRenderer(1_000, false)
 const web = startRenderer(1_000, true)
@@ -9,8 +16,13 @@ describe('race renderer state', () => {
   })
 
   it('falls back to the 2D strip when Unity never reports ready', () => {
-    expect(nextRenderer(loading, { type: 'tick', now: 1_000 + readyTimeoutMs - 1 }).mode).toBe('loading')
-    expect(nextRenderer(loading, { type: 'tick', now: 1_000 + readyTimeoutMs + 1 })).toMatchObject({ mode: 'fallback', cause: 'timeout' })
+    expect(nextRenderer(loading, { type: 'tick', now: 1_000 + readyTimeoutMs - 1 }).mode).toBe(
+      'loading',
+    )
+    expect(nextRenderer(loading, { type: 'tick', now: 1_000 + readyTimeoutMs + 1 })).toMatchObject({
+      mode: 'fallback',
+      cause: 'timeout',
+    })
   })
 
   it('a mid-Ride Unity error falls back for good, even if Unity later says ready', () => {
@@ -32,24 +44,45 @@ describe('race renderer state', () => {
 })
 
 describe('the web renderer loads 3D over a slow link', () => {
-  const step = (r: Renderer, ...events: Parameters<typeof nextRenderer>[1][]) => events.reduce(nextRenderer, r)
+  const step = (r: Renderer, ...events: Parameters<typeof nextRenderer>[1][]) =>
+    events.reduce(nextRenderer, r)
 
   it('keeps waiting past the phone limit while the download moves, then gives up when it stalls', () => {
     // 20 s of steady progress on a 10 Mbit/s link, first visit.
-    const moving = step(web, { type: 'progress', value: 0.4, now: 15_000 }, { type: 'tick', now: 16_000 })
+    const moving = step(
+      web,
+      { type: 'progress', value: 0.4, now: 15_000 },
+      { type: 'tick', now: 16_000 },
+    )
     expect(moving.mode).toBe('loading')
     expect(step(moving, { type: 'tick', now: 15_000 + downloadStallMs }).mode).toBe('loading')
-    expect(step(moving, { type: 'tick', now: 15_000 + downloadStallMs + 1 })).toMatchObject({ mode: 'fallback', cause: 'stalled' })
+    expect(step(moving, { type: 'tick', now: 15_000 + downloadStallMs + 1 })).toMatchObject({
+      mode: 'fallback',
+      cause: 'stalled',
+    })
   })
 
   it('counts the stall from the last progress, and from the start if there is none', () => {
-    expect(step(web, { type: 'tick', now: 1_000 + downloadStallMs + 1 })).toMatchObject({ mode: 'fallback', cause: 'stalled' })
-    expect(step(web, { type: 'progress', value: 0.1, now: 20_000 }, { type: 'tick', now: 1_000 + downloadStallMs + 1 }).mode).toBe('loading')
+    expect(step(web, { type: 'tick', now: 1_000 + downloadStallMs + 1 })).toMatchObject({
+      mode: 'fallback',
+      cause: 'stalled',
+    })
+    expect(
+      step(
+        web,
+        { type: 'progress', value: 0.1, now: 20_000 },
+        { type: 'tick', now: 1_000 + downloadStallMs + 1 },
+      ).mode,
+    ).toBe('loading')
   })
 
   it('a repeated or lower value is not progress', () => {
     const at = step(web, { type: 'progress', value: 0.5, now: 5_000 })
-    const again = step(at, { type: 'progress', value: 0.5, now: 30_000 }, { type: 'progress', value: 0.2, now: 30_000 })
+    const again = step(
+      at,
+      { type: 'progress', value: 0.5, now: 30_000 },
+      { type: 'progress', value: 0.2, now: 30_000 },
+    )
     expect(step(again, { type: 'tick', now: 5_000 + downloadStallMs + 1 }).cause).toBe('stalled')
   })
 
@@ -69,7 +102,11 @@ describe('the web renderer loads 3D over a slow link', () => {
   })
 
   it('a download of unknown size keeps alive on its bytes and drops any share it had', () => {
-    const at = step(web, { type: 'progress', value: 0, bytes: 100, now: 2_000 }, { type: 'progress', value: null, bytes: 5_000_000, now: 25_000 })
+    const at = step(
+      web,
+      { type: 'progress', value: 0, bytes: 100, now: 2_000 },
+      { type: 'progress', value: null, bytes: 5_000_000, now: 25_000 },
+    )
     expect(at.download).toMatchObject({ progress: null, bytes: 5_000_000 })
     expect(step(at, { type: 'tick', now: 25_000 + downloadStallMs }).mode).toBe('loading')
     const done = step(at, { type: 'progress', value: 1, bytes: 6_000_000, now: 40_000 })
@@ -77,19 +114,38 @@ describe('the web renderer loads 3D over a slow link', () => {
   })
 
   it('nothing after the download is complete restarts the 10 s Unity has to start', () => {
-    const done = step(web, { type: 'progress', value: 1, bytes: 1_000, now: 40_000 }, { type: 'progress', value: 1, bytes: 2_000, now: 48_000 })
+    const done = step(
+      web,
+      { type: 'progress', value: 1, bytes: 1_000, now: 40_000 },
+      { type: 'progress', value: 1, bytes: 2_000, now: 48_000 },
+    )
     expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs + 1 }).cause).toBe('timeout')
   })
 
   it('gives Unity 10 s to start once the download is complete, however long the download took', () => {
-    const done = step(web, { type: 'progress', value: 0.5, now: 20_000 }, { type: 'progress', value: 1, now: 40_000 })
+    const done = step(
+      web,
+      { type: 'progress', value: 0.5, now: 20_000 },
+      { type: 'progress', value: 1, now: 40_000 },
+    )
     expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs }).mode).toBe('loading')
-    expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs + 1 })).toMatchObject({ mode: 'fallback', cause: 'timeout' })
+    expect(step(done, { type: 'tick', now: 40_000 + readyTimeoutMs + 1 })).toMatchObject({
+      mode: 'fallback',
+      cause: 'timeout',
+    })
     expect(step(done, { type: 'ready' }).mode).toBe('unity')
   })
 
   it('ignores progress that is not a number from 0 to 1, so it cannot keep the scene waiting', () => {
-    const junk = [Number.NaN, Infinity, -Infinity, -0.1, 1.5, '0.5' as unknown as number, null as unknown as number]
+    const junk = [
+      Number.NaN,
+      Infinity,
+      -Infinity,
+      -0.1,
+      1.5,
+      '0.5' as unknown as number,
+      null as unknown as number,
+    ]
     for (const value of junk) {
       const r = step(web, { type: 'progress', value, now: 20_000 })
       expect(r).toEqual(web)
@@ -113,7 +169,11 @@ describe('the web renderer loads 3D over a slow link', () => {
   })
 
   it('a retry starts a new attempt: nothing of the old one is left, and late messages from the old frame are ignored', () => {
-    const stalled = step(web, { type: 'progress', value: 0.7, now: 5_000 }, { type: 'tick', now: 100_000 })
+    const stalled = step(
+      web,
+      { type: 'progress', value: 0.7, now: 5_000 },
+      { type: 'tick', now: 100_000 },
+    )
     expect(canRetry(stalled)).toBe(true)
     const again = step(stalled, { type: 'retry', now: 100_000 })
     expect(again).toMatchObject({ mode: 'loading', startedAt: 100_000, attempt: 1 })
@@ -127,7 +187,11 @@ describe('the web renderer loads 3D over a slow link', () => {
     // The new frame is heard.
     expect(step(again, { type: 'ready', attempt: 1 }).mode).toBe('unity')
     // A second failure can be retried again.
-    const second = step(again, { type: 'tick', now: 100_000 + downloadStallMs + 1 }, { type: 'retry', now: 200_000 })
+    const second = step(
+      again,
+      { type: 'tick', now: 100_000 + downloadStallMs + 1 },
+      { type: 'retry', now: 200_000 },
+    )
     expect(second).toMatchObject({ mode: 'loading', attempt: 2 })
   })
 
@@ -153,4 +217,3 @@ describe('the web renderer loads 3D over a slow link', () => {
     expect(step(loading, { type: 'progress', value: 0.5, now: 5_000 })).toEqual(loading)
   })
 })
-

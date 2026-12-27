@@ -1,15 +1,32 @@
 // How the rider is getting on over many Rides, for the Records Hall. Trainer Rides only.
 import { peakSeconds, type PeakSeconds } from '../core/ride-metrics'
 import { dayOf } from '../progression/chain'
-import { distanceMarks, mostIn, nextMark, onTrainer, rideCountMarks, withinNinetyDays } from './milestones'
+import {
+  distanceMarks,
+  mostIn,
+  nextMark,
+  onTrainer,
+  rideCountMarks,
+  withinNinetyDays,
+} from './milestones'
 import type { RideEntry } from './rideHistory'
 
 /** Built from calendar days, not spans of 24 h, so a clock change can't move a week's start. */
 const mondayOf = (date: Date, weeksBack = 0) =>
-  dayOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7) - 7 * weeksBack))
+  dayOf(
+    new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate() - ((date.getDay() + 6) % 7) - 7 * weeksBack,
+    ),
+  )
 
 /** Oldest first, ending with this week. */
-export function weeklyLoad(rides: readonly RideEntry[], now: Date, weeks = 8): { monday: string; load: number }[] {
+export function weeklyLoad(
+  rides: readonly RideEntry[],
+  now: Date,
+  weeks = 8,
+): { monday: string; load: number }[] {
   const loads = new Map<string, number>()
   for (const ride of rides.filter(onTrainer)) {
     const monday = mondayOf(new Date(ride.finishedAtMs))
@@ -53,7 +70,9 @@ export function powerBests(rides: readonly RideEntry[], now: Date): PowerBest[] 
   })
 }
 
-export function nextMilestones(rides: readonly RideEntry[]): { kind: 'distance' | 'rideCount'; value: number; target: number }[] {
+export function nextMilestones(
+  rides: readonly RideEntry[],
+): { kind: 'distance' | 'rideCount'; value: number; target: number }[] {
   const ridden = rides.filter(onTrainer)
   const meters = ridden.reduce((sum, ride) => sum + (ride.virtualDistanceMeters ?? 0), 0)
   return [

@@ -1,17 +1,34 @@
 export const color = {
-  background: '#180F24', panel: '#291B38', raised: '#39294B',
-  text: '#F5F0FA', secondary: '#B9ACC9', outline: '#907FA2',
-  primary: '#FF786A', pressed: '#FF998F', onPrimary: '#180F24',
-  focus: '#F5F0FA', connected: '#75E6BF', warning: '#FFD394', error: '#FFA6B4',
+  background: '#180F24',
+  panel: '#291B38',
+  raised: '#39294B',
+  text: '#F5F0FA',
+  secondary: '#B9ACC9',
+  outline: '#907FA2',
+  primary: '#FF786A',
+  pressed: '#FF998F',
+  onPrimary: '#180F24',
+  focus: '#F5F0FA',
+  connected: '#75E6BF',
+  warning: '#FFD394',
+  error: '#FFA6B4',
   /** A fill for what can't wait, with dark text on it. */
   alarm: '#FF5C73',
 } as const
 
 /** Line and bar colors, checked for color blindness against the panel color. */
-export const chart = { rider: '#EE6557', compare: '#4E9BE8', reference: '#B9ACC9', grid: '#39294B' } as const
+export const chart = {
+  rider: '#EE6557',
+  compare: '#4E9BE8',
+  reference: '#B9ACC9',
+  grid: '#39294B',
+} as const
 
 export const grades = {
-  Grey: '#A5A1B0', Cyan: '#54DDF0', Magenta: '#F477DC', Gold: '#F2CB68',
+  Grey: '#A5A1B0',
+  Cyan: '#54DDF0',
+  Magenta: '#F477DC',
+  Gold: '#F2CB68',
 } as const
 export type Grade = keyof typeof grades
 

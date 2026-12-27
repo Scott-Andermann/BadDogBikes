@@ -15,7 +15,14 @@ describe.each([
   // onto a Shortcut where there is none.
   it('is the same track revision Unity draws', () => {
     expect(layout.lapMeters).toBeCloseTo(unityLine.lengthMeters, 1)
-    expect(unityLine.shortcuts).toMatchObject(layout.shortcuts.map(({ id, entryMeters, exitMeters, lengthMeters }) => ({ id, entryMeters, exitMeters, lengthMeters })))
+    expect(unityLine.shortcuts).toMatchObject(
+      layout.shortcuts.map(({ id, entryMeters, exitMeters, lengthMeters }) => ({
+        id,
+        entryMeters,
+        exitMeters,
+        lengthMeters,
+      })),
+    )
   })
 
   it('has the same hills Unity draws', () => {
@@ -23,7 +30,10 @@ describe.each([
       const heights = unityLine.shortcuts[i]!.points.map((p) => p[2]!)
       let height = 0
       let peak = 0
-      for (const slope of slopes) { height += (slope * lengthMeters) / slopes.length; peak = Math.max(peak, height) }
+      for (const slope of slopes) {
+        height += (slope * lengthMeters) / slopes.length
+        peak = Math.max(peak, height)
+      }
       expect(Math.abs(peak - Math.max(...heights))).toBeLessThan(0.5)
       expect(height).toBeCloseTo(0, 1) // back on the road, so a hill gives back the time it takes
     })
@@ -31,7 +41,15 @@ describe.each([
 
   it('has no hill steeper than the trainer simulates', () => {
     for (const { points } of unityLine.shortcuts) {
-      const steepest = Math.max(...points.slice(1).map((p, i) => Math.abs(p[2]! - points[i]![2]!) / Math.hypot(p[0]! - points[i]![0]!, p[1]! - points[i]![1]!)))
+      const steepest = Math.max(
+        ...points
+          .slice(1)
+          .map(
+            (p, i) =>
+              Math.abs(p[2]! - points[i]![2]!) /
+              Math.hypot(p[0]! - points[i]![0]!, p[1]! - points[i]![1]!),
+          ),
+      )
       expect(steepest).toBeLessThanOrEqual(sim.maxSlope)
     }
   })
@@ -49,13 +67,21 @@ function routeProblems(r: RouteLayout): string[] {
   if (!(r.lengthMeters > 0 && r.lengthMeters <= 20_000)) out.push('length')
   if (r.slopes.length !== Math.ceil(r.lengthMeters / r.stepMeters)) out.push('slope count')
   let climb = 0
-  r.slopes.forEach((slope, i) => { climb += Math.max(0, slope) * Math.min(r.stepMeters, r.lengthMeters - i * r.stepMeters) })
+  r.slopes.forEach((slope, i) => {
+    climb += Math.max(0, slope) * Math.min(r.stepMeters, r.lengthMeters - i * r.stepMeters)
+  })
   if (Math.abs(climb - r.climbMeters) > 0.05 * Math.max(r.climbMeters, 1)) out.push('climb')
   // On a loop, the first zone may reach back to the last corner, and that corner may end past the line.
   const last = r.traps.at(-1)?.exitMeters ?? 0
   let edge = r.loop ? last - r.lengthMeters : 0
   for (const trap of r.traps) {
-    if (!(trap.brakeMeters >= edge && trap.brakeMeters <= trap.cornerMeters && trap.cornerMeters <= trap.exitMeters && trap.targetKmh > 0)) out.push(`trap ${trap.id}`)
+    if (!(
+      trap.brakeMeters >= edge &&
+      trap.brakeMeters <= trap.cornerMeters &&
+      trap.cornerMeters <= trap.exitMeters &&
+      trap.targetKmh > 0
+    ))
+      out.push(`trap ${trap.id}`)
     edge = trap.exitMeters
   }
   if (!r.loop && edge > r.lengthMeters) out.push('trap past the end')
@@ -75,48 +101,95 @@ function trainerProblems(r: RouteLayout): string[] {
   const out: string[] = []
   if (grades.some((grade) => Math.abs(grade) > 0.15)) out.push('steepest')
   let stretch = 0
-  if (road.some((grade) => (stretch = grade > 0.08 ? stretch + r.stepMeters : 0) > 150)) out.push('stretch')
+  if (road.some((grade) => (stretch = grade > 0.08 ? stretch + r.stepMeters : 0) > 150))
+    out.push('stretch')
   const steps = Math.min(300 / r.stepMeters, grades.length)
-  if (road.some((_, i) => i + steps <= road.length && road.slice(i, i + steps).reduce((a, b) => a + b) / steps > 0.08)) out.push('climb')
+  if (
+    road.some(
+      (_, i) =>
+        i + steps <= road.length && road.slice(i, i + steps).reduce((a, b) => a + b) / steps > 0.08,
+    )
+  )
+    out.push('climb')
   return out
 }
 
 describe('imported routes', () => {
-  it.each(routes.filter((r) => !steepOnPurpose.has(r.id)).map((r) => [r.id, r] as const))('%s has hills a trainer can hold', (_, route) => {
-    expect(trainerProblems(route)).toEqual([])
-  })
+  it.each(routes.filter((r) => !steepOnPurpose.has(r.id)).map((r) => [r.id, r] as const))(
+    '%s has hills a trainer can hold',
+    (_, route) => {
+      expect(trainerProblems(route)).toEqual([])
+    },
+  )
 
   it('spots hills that are too steep, or steep for too long', () => {
     const problems = (slopes: number[], loop = false) =>
-      trainerProblems({ id: 'r', name: 'R', loop, lengthMeters: slopes.length * 10, climbMeters: 0, stepMeters: 10, slopes, traps: [] })
+      trainerProblems({
+        id: 'r',
+        name: 'R',
+        loop,
+        lengthMeters: slopes.length * 10,
+        climbMeters: 0,
+        stepMeters: 10,
+        slopes,
+        traps: [],
+      })
     const hill = (meters: number, slope: number) => Array<number>(meters / 10).fill(slope)
     const flat = hill(400, 0)
     expect(problems([...flat, ...hill(130, 0.14), ...flat])).toEqual([])
     expect(problems([...flat, ...hill(30, 0.18), ...flat])).toEqual(['steepest'])
     expect(problems([...flat, ...hill(200, 0.09), ...flat])).toEqual(['stretch'])
-    expect(problems([...flat, ...hill(140, 0.12), ...hill(20, 0.07), ...hill(140, 0.12), ...flat])).toEqual(['climb'])
+    expect(
+      problems([...flat, ...hill(140, 0.12), ...hill(20, 0.07), ...hill(140, 0.12), ...flat]),
+    ).toEqual(['climb'])
     const overTheLine = [...hill(100, 0.09), ...flat, ...hill(100, 0.09)]
     expect(problems(overTheLine)).toEqual([])
     expect(problems(overTheLine, true)).toEqual(['stretch'])
   })
 
-  it.each(routes.map((r) => [r.id, r] as const))('%s has data the Route Ride can trust', (_, route) => {
-    expect(routeProblems(route)).toEqual([])
-  })
+  it.each(routes.map((r) => [r.id, r] as const))(
+    '%s has data the Route Ride can trust',
+    (_, route) => {
+      expect(routeProblems(route)).toEqual([])
+    },
+  )
 
   it('spots a route whose slopes, climb or traps disagree with its length', () => {
     const good: RouteLayout = {
-      id: 'r', name: 'R', lengthMeters: 100, climbMeters: 5, stepMeters: 10, slopes: Array.from({ length: 10 }, (_, i) => (i < 5 ? 0.1 : 0)),
-      traps: [{ id: 'trap-1', brakeMeters: 10, cornerMeters: 30, exitMeters: 40, targetKmh: 28 }, { id: 'trap-2', brakeMeters: 40, cornerMeters: 60, exitMeters: 70, targetKmh: 20 }],
+      id: 'r',
+      name: 'R',
+      lengthMeters: 100,
+      climbMeters: 5,
+      stepMeters: 10,
+      slopes: Array.from({ length: 10 }, (_, i) => (i < 5 ? 0.1 : 0)),
+      traps: [
+        { id: 'trap-1', brakeMeters: 10, cornerMeters: 30, exitMeters: 40, targetKmh: 28 },
+        { id: 'trap-2', brakeMeters: 40, cornerMeters: 60, exitMeters: 70, targetKmh: 20 },
+      ],
     }
     expect(routeProblems(good)).toEqual([])
     expect(routeProblems({ ...good, slopes: good.slopes.slice(1) })).toContain('slope count')
     expect(routeProblems({ ...good, climbMeters: 9 })).toContain('climb')
-    expect(routeProblems({ ...good, traps: [good.traps[1]!, good.traps[0]!] })).toContain('trap trap-1')
+    expect(routeProblems({ ...good, traps: [good.traps[1]!, good.traps[0]!] })).toContain(
+      'trap trap-1',
+    )
     const early = { ...good, traps: [{ ...good.traps[0]!, brakeMeters: -20 }, good.traps[1]!] }
     expect(routeProblems(early)).toContain('trap trap-1')
     expect(routeProblems({ ...early, loop: true })).toEqual([])
-    expect(routeProblems({ ...early, loop: true, traps: [{ ...good.traps[0]!, brakeMeters: -40 }, good.traps[1]!] })).toContain('trap trap-1')
-    expect(routeProblems({ ...good, lengthMeters: 20_001, slopes: Array.from({ length: 2001 }, () => 0), climbMeters: 0 })).toContain('length')
+    expect(
+      routeProblems({
+        ...early,
+        loop: true,
+        traps: [{ ...good.traps[0]!, brakeMeters: -40 }, good.traps[1]!],
+      }),
+    ).toContain('trap trap-1')
+    expect(
+      routeProblems({
+        ...good,
+        lengthMeters: 20_001,
+        slopes: Array.from({ length: 2001 }, () => 0),
+        climbMeters: 0,
+      }),
+    ).toContain('length')
   })
 })

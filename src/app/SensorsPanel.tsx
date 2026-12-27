@@ -22,17 +22,37 @@ export function SensorsPanel({ sensors, inRace }: { sensors: Sensors; inRace?: b
   )
 
   if (!link) {
-    return <Panel><H size="sub">Devices</H>{problem || <P dim>Trainers and heart rate straps connect in the iOS and Android apps.</P>}</Panel>
+    return (
+      <Panel>
+        <H size="sub">Devices</H>
+        {problem || <P dim>Trainers and heart rate straps connect in the iOS and Android apps.</P>}
+      </Panel>
+    )
   }
 
   const connected = connection === 'connected'
   const trainerNote = connected
-    ? sample ? `${sample.powerWatts} W, ${Math.round(sample.cadenceRpm)} rpm` : 'Connected'
-    : connection === 'connecting' ? 'Connecting…'
-      : trainer ? 'Not connected. Wake it up to reconnect.' : 'Not connected'
+    ? sample
+      ? `${sample.powerWatts} W, ${Math.round(sample.cadenceRpm)} rpm`
+      : 'Connected'
+    : connection === 'connecting'
+      ? 'Connecting…'
+      : trainer
+        ? 'Not connected. Wake it up to reconnect.'
+        : 'Not connected'
   const found = devices.length > 0 && (
     <View style={{ gap: space.sm }}>
-      {devices.map((device) => <Button key={device.id} kind="secondary" label={device.name} disabled={busy} onPress={() => { void sensors.choose(device) }} />)}
+      {devices.map((device) => (
+        <Button
+          key={device.id}
+          kind="secondary"
+          label={device.name}
+          disabled={busy}
+          onPress={() => {
+            void sensors.choose(device)
+          }}
+        />
+      ))}
     </View>
   )
   const scanning = busy && <P dim>Waiting for Bluetooth…</P>
@@ -42,35 +62,125 @@ export function SensorsPanel({ sensors, inRace }: { sensors: Sensors; inRace?: b
       <H size="sub">Devices</H>
       {problem}
       <DeviceRow name={trainer?.name ?? 'Trainer'} note={trainerNote} on={connected}>
-        <Button kind="secondary" style={action} disabled={busy} label={trainer ? 'Change' : 'Scan'} accessibilityLabel={trainer ? 'Change trainer' : 'Scan for trainers'} onPress={() => { void sensors.scan('trainer') }} />
+        <Button
+          kind="secondary"
+          style={action}
+          disabled={busy}
+          label={trainer ? 'Change' : 'Scan'}
+          accessibilityLabel={trainer ? 'Change trainer' : 'Scan for trainers'}
+          onPress={() => {
+            void sensors.scan('trainer')
+          }}
+        />
       </DeviceRow>
-      {connected && !inRace && <Button kind="secondary" label="Disconnect trainer" disabled={busy} onPress={() => { void sensors.disconnectTrainer() }} />}
-      {sensors.picker && <Button kind="secondary" label="My trainer isn't listed" disabled={busy} onPress={() => { void sensors.scan('trainer', { all: true }) }} />}
-      {kind === 'trainer' && <>{scanning}{found}</>}
-      <DeviceRow name={strap?.name ?? 'Heart rate strap'} note={strap ? `${heartRate ?? '—'} bpm` : 'Not connected'} on={strap !== null}>
-        {strap
-          ? <Button kind="secondary" style={action} label="Disconnect" accessibilityLabel="Disconnect heart rate strap" disabled={busy} onPress={() => { void sensors.disconnectStrap() }} />
-          : <Button kind="secondary" style={action} label="Scan" accessibilityLabel="Scan for heart rate straps" disabled={busy} onPress={() => { void sensors.scan('heartRate') }} />}
+      {connected && !inRace && (
+        <Button
+          kind="secondary"
+          label="Disconnect trainer"
+          disabled={busy}
+          onPress={() => {
+            void sensors.disconnectTrainer()
+          }}
+        />
+      )}
+      {sensors.picker && (
+        <Button
+          kind="secondary"
+          label="My trainer isn't listed"
+          disabled={busy}
+          onPress={() => {
+            void sensors.scan('trainer', { all: true })
+          }}
+        />
+      )}
+      {kind === 'trainer' && (
+        <>
+          {scanning}
+          {found}
+        </>
+      )}
+      <DeviceRow
+        name={strap?.name ?? 'Heart rate strap'}
+        note={strap ? `${heartRate ?? '—'} bpm` : 'Not connected'}
+        on={strap !== null}
+      >
+        {strap ? (
+          <Button
+            kind="secondary"
+            style={action}
+            label="Disconnect"
+            accessibilityLabel="Disconnect heart rate strap"
+            disabled={busy}
+            onPress={() => {
+              void sensors.disconnectStrap()
+            }}
+          />
+        ) : (
+          <Button
+            kind="secondary"
+            style={action}
+            label="Scan"
+            accessibilityLabel="Scan for heart rate straps"
+            disabled={busy}
+            onPress={() => {
+              void sensors.scan('heartRate')
+            }}
+          />
+        )}
       </DeviceRow>
-      {kind === 'heartRate' && <>{scanning}{found}</>}
-      {error && <View accessibilityLiveRegion="polite"><P style={{ color: color.error }}>{error}</P></View>}
+      {kind === 'heartRate' && (
+        <>
+          {scanning}
+          {found}
+        </>
+      )}
+      {error && (
+        <View accessibilityLiveRegion="polite">
+          <P style={{ color: color.error }}>{error}</P>
+        </View>
+      )}
     </Panel>
   )
 }
 
 /** What is wrong and what to do about it. Only a browser reports these. */
 const bluetoothIssues: Record<BluetoothIssue, { title: string; fix: string }> = {
-  browser: { title: 'This browser can’t connect to trainers or heart rate straps', fix: 'Use Chrome on a computer. The on-screen pads work here.' },
-  insecure: { title: 'Bluetooth needs a secure page', fix: 'Open the app from its https:// address, or from localhost, in Chrome on a computer. The on-screen pads work here.' },
-  apple: { title: 'Trainers connect in the Bad Dog Bikes app on iPhone and iPad', fix: 'The on-screen pads work here.' },
-  unavailable: { title: 'Chrome can’t use Bluetooth right now', fix: 'Turn Bluetooth on. If it is on already, allow Bluetooth for this site (the icon left of the address) and for Chrome in your computer’s privacy settings.' },
+  browser: {
+    title: 'This browser can’t connect to trainers or heart rate straps',
+    fix: 'Use Chrome on a computer. The on-screen pads work here.',
+  },
+  insecure: {
+    title: 'Bluetooth needs a secure page',
+    fix: 'Open the app from its https:// address, or from localhost, in Chrome on a computer. The on-screen pads work here.',
+  },
+  apple: {
+    title: 'Trainers connect in the Bad Dog Bikes app on iPhone and iPad',
+    fix: 'The on-screen pads work here.',
+  },
+  unavailable: {
+    title: 'Chrome can’t use Bluetooth right now',
+    fix: 'Turn Bluetooth on. If it is on already, allow Bluetooth for this site (the icon left of the address) and for Chrome in your computer’s privacy settings.',
+  },
   off: { title: 'Bluetooth is off or missing', fix: 'Turn Bluetooth on, then scan again.' },
-  blocked: { title: 'Bluetooth is blocked', fix: 'Allow Bluetooth for this site (the icon left of the address) and for Chrome in your computer’s privacy settings, then scan again.' },
+  blocked: {
+    title: 'Bluetooth is blocked',
+    fix: 'Allow Bluetooth for this site (the icon left of the address) and for Chrome in your computer’s privacy settings, then scan again.',
+  },
 }
 
 const action = { paddingHorizontal: space.lg }
 
-const DeviceRow = ({ name, note, on, children }: { name: string; note: string; on: boolean; children: React.ReactNode }) => (
+const DeviceRow = ({
+  name,
+  note,
+  on,
+  children,
+}: {
+  name: string
+  note: string
+  on: boolean
+  children: React.ReactNode
+}) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
     <View style={{ flex: 1 }}>
       <P style={{ fontWeight: '700' }}>{name}</P>

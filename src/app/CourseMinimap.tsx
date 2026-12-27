@@ -32,7 +32,15 @@ export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
         onPress={() => setVisible((previous) => !previous)}
         style={{ minHeight: 48, justifyContent: 'center' }}
       >
-        <Text style={{ ...chipText, backgroundColor: glass, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 }}>
+        <Text
+          style={{
+            ...chipText,
+            backgroundColor: glass,
+            borderRadius: 8,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+          }}
+        >
           {visible ? 'Hide map' : 'Show map'}
         </Text>
       </Pressable>
@@ -43,7 +51,10 @@ export function CourseMinimap({ align = 'flex-start', ...course }: Props) {
 
 function CourseMap({ courseId, meters, lane, rivals = [] }: Props) {
   const withShortcuts = lane !== undefined
-  const map = useMemo(() => buildCourseMap(courseId, withShortcuts, width, height, profileHeight), [courseId, withShortcuts])
+  const map = useMemo(
+    () => buildCourseMap(courseId, withShortcuts, width, height, profileHeight),
+    [courseId, withShortcuts],
+  )
   if (!map) return null
   const rider = map.rider({ dogMeters: meters, lane: lane ?? null })
   const markers = rivals.map((rival) => ({
@@ -59,16 +70,33 @@ function CourseMap({ courseId, meters, lane, rivals = [] }: Props) {
     >
       <View style={{ width, height }}>
         <CourseLines map={map} />
-        {markers.map(({ id, point, tint }) => <RiderMarker key={id} point={point} size={8} tint={tint} />)}
+        {markers.map(({ id, point, tint }) => (
+          <RiderMarker key={id} point={point} size={8} tint={tint} />
+        ))}
         <RiderMarker point={rider.map} size={9} />
       </View>
-      <View style={{ marginHorizontal: space.md, borderTopWidth: 1, borderColor: color.raised, paddingTop: space.xs }}>
+      <View
+        style={{
+          marginHorizontal: space.md,
+          borderTopWidth: 1,
+          borderColor: color.raised,
+          paddingTop: space.xs,
+        }}
+      >
         <Text style={{ color: color.secondary, fontSize: 11, fontWeight: '600' }}>Elevation</Text>
       </View>
       <View style={{ width, height: profileHeight }}>
         <GradeLines segments={map.profile.main} thickness={2} />
         {map.profile.shortcuts.map((segments, i) => (
-          <View key={i} style={{ position: 'absolute', width, height: profileHeight, opacity: i === rider.shortcut ? 1 : 0.25 }}>
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              width,
+              height: profileHeight,
+              opacity: i === rider.shortcut ? 1 : 0.25,
+            }}
+          >
             <GradeLines segments={segments} thickness={2} />
           </View>
         ))}
@@ -83,16 +111,27 @@ const CourseLines = memo(function CourseLines({ map }: { map: Map }) {
     <>
       <GradeLines segments={map.segments} thickness={3} />
       {map.checkered.map(({ x, y, angle }, line) => (
-        <View key={line} style={{
-          position: 'absolute', left: x - finishWidth / 2, top: y - square,
-          width: finishWidth, flexDirection: 'row', flexWrap: 'wrap',
-          transform: [{ rotate: `${angle}rad` }],
-        }}>
+        <View
+          key={line}
+          style={{
+            position: 'absolute',
+            left: x - finishWidth / 2,
+            top: y - square,
+            width: finishWidth,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            transform: [{ rotate: `${angle}rad` }],
+          }}
+        >
           {Array.from({ length: 12 }, (_, i) => (
-            <View key={i} style={{
-              width: square, height: square,
-              backgroundColor: (i + Math.floor(i / 6)) % 2 === 0 ? '#FFFFFF' : '#09060D',
-            }} />
+            <View
+              key={i}
+              style={{
+                width: square,
+                height: square,
+                backgroundColor: (i + Math.floor(i / 6)) % 2 === 0 ? '#FFFFFF' : '#09060D',
+              }}
+            />
           ))}
         </View>
       ))}
@@ -100,26 +139,57 @@ const CourseLines = memo(function CourseLines({ map }: { map: Map }) {
   )
 })
 
-const GradeLines = memo(function GradeLines({ segments, thickness }: { segments: MapSegment[]; thickness: number }) {
+const GradeLines = memo(function GradeLines({
+  segments,
+  thickness,
+}: {
+  segments: MapSegment[]
+  thickness: number
+}) {
   return segments.map(({ from, to, tint }, i) => {
     const dx = to.x - from.x
     const dy = to.y - from.y
     const length = Math.hypot(dx, dy) + 1
     return (
-      <View key={i} style={{
-        position: 'absolute', left: (from.x + to.x - length) / 2, top: (from.y + to.y - thickness) / 2,
-        width: length, height: thickness, borderRadius: thickness / 2, backgroundColor: tint,
-        transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
-      }} />
+      <View
+        key={i}
+        style={{
+          position: 'absolute',
+          left: (from.x + to.x - length) / 2,
+          top: (from.y + to.y - thickness) / 2,
+          width: length,
+          height: thickness,
+          borderRadius: thickness / 2,
+          backgroundColor: tint,
+          transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
+        }}
+      />
     )
   })
 })
 
-function RiderMarker({ point, size, tint = color.text }: { point: MapPoint; size: number; tint?: string }) {
+function RiderMarker({
+  point,
+  size,
+  tint = color.text,
+}: {
+  point: MapPoint
+  size: number
+  tint?: string
+}) {
   return (
-    <View style={{
-      position: 'absolute', left: point.x - size / 2, top: point.y - size / 2, width: size, height: size,
-      borderRadius: size / 2, backgroundColor: tint, borderWidth: tint === color.text ? 2 : 1, borderColor: color.background,
-    }} />
+    <View
+      style={{
+        position: 'absolute',
+        left: point.x - size / 2,
+        top: point.y - size / 2,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: tint,
+        borderWidth: tint === color.text ? 2 : 1,
+        borderColor: color.background,
+      }}
+    />
   )
 }

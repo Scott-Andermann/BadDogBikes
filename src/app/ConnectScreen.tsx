@@ -6,7 +6,12 @@ import { Button, ScreenHeader, s } from './ui'
 import { useSensors } from './useSensors'
 
 /** Shown when a ride is about to start without a trainer. */
-export function ConnectScreen({ sensors, startLabel, onBack, onStart }: {
+export function ConnectScreen({
+  sensors,
+  startLabel,
+  onBack,
+  onStart,
+}: {
   sensors: Sensors
   startLabel: string
   onBack: () => void
@@ -22,7 +27,14 @@ export function ConnectScreen({ sensors, startLabel, onBack, onStart }: {
       </ScrollView>
       <View style={[s.page, { gap: space.sm }]}>
         <Button kind="secondary" label="Use on-screen pads" onPress={() => onStart(null)} />
-        <Button label={startLabel} disabled={connection !== 'connected'} onPress={() => { const trainer = sensors.trainer(); if (trainer) onStart(trainer) }} />
+        <Button
+          label={startLabel}
+          disabled={connection !== 'connected'}
+          onPress={() => {
+            const trainer = sensors.trainer()
+            if (trainer) onStart(trainer)
+          }}
+        />
       </View>
     </View>
   )

@@ -40,7 +40,13 @@ export function Columns({ columns, format, height, label }: Props) {
           </View>
         ))}
         <View
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', marginLeft: gutter, gap: 2 }}
+          style={{
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            marginLeft: gutter,
+            gap: 2,
+          }}
         >
           {columns.map(({ value }, i) => {
             // The latest also carries its number, so it doesn't rest on color.
@@ -71,7 +77,12 @@ export function Columns({ columns, format, height, label }: Props) {
         </View>
       </View>
       <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', marginLeft: gutter, marginTop: space.xs }}
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginLeft: gutter,
+          marginTop: space.xs,
+        }}
       >
         <Text style={axisText}>{columns[0]?.label}</Text>
         {columns.length > 1 && <Text style={axisText}>{columns.at(-1)!.label}</Text>}

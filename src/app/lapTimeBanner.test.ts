@@ -34,13 +34,21 @@ it('compares laps as they are shown', () => {
 })
 
 describe('notices', () => {
-  const shown = (notices: ReturnType<typeof createNotices>, nowMs: number, blocked = false) => notices.view(nowMs, blocked).shown?.text
+  const shown = (notices: ReturnType<typeof createNotices>, nowMs: number, blocked = false) =>
+    notices.view(nowMs, blocked).shown?.text
 
   it('shows one at a time: a lap for five seconds, then a best for four', () => {
     const notices = createNotices()
     notices.offer('lap', 'lap', 0)
     notices.offer('best', 'best', 1_000)
-    expect([0, 1_000, 4_999, 5_000, 8_999, 9_000].map((at) => shown(notices, at))).toEqual(['lap', 'lap', 'lap', 'best', 'best', undefined])
+    expect([0, 1_000, 4_999, 5_000, 8_999, 9_000].map((at) => shown(notices, at))).toEqual([
+      'lap',
+      'lap',
+      'lap',
+      'best',
+      'best',
+      undefined,
+    ])
   })
 
   it('waits up to ten seconds for a Speed Trap card or pause menu, then drops it', () => {
@@ -57,7 +65,13 @@ describe('notices', () => {
   it('shows an interrupted notice again if there was no time to read it, but announces it once', () => {
     const notices = createNotices()
     notices.offer('best', 'best', 0)
-    const said = [notices.view(0, false), notices.view(1_000, true), notices.view(5_000, false), notices.view(8_900, true), notices.view(9_000, false)].map((x) => x.said)
+    const said = [
+      notices.view(0, false),
+      notices.view(1_000, true),
+      notices.view(5_000, false),
+      notices.view(8_900, true),
+      notices.view(9_000, false),
+    ].map((x) => x.said)
     // Unchanged text is not read out again; it is empty once the notice is gone.
     expect(said).toEqual(['best', 'best', 'best', '', ''])
   })

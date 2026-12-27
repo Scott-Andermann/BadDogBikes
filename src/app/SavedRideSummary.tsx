@@ -12,10 +12,14 @@ import { H, P, Panel } from './ui'
 export function SavedRideSummary({ entry, saved }: { entry: RideEntry; saved: SavedRide | null }) {
   if (entry.summary) {
     switch (entry.kind) {
-      case 'training': return <SummaryScreen {...entry.summary} saved={saved} />
-      case 'race': return <RaceSummaryScreen {...entry.summary} saved={saved} />
-      case 'route': return <RouteSummaryScreen {...entry.summary} saved={saved} />
-      case 'ramp': return <RampSummaryScreen {...entry.summary} saved={saved} />
+      case 'training':
+        return <SummaryScreen {...entry.summary} saved={saved} />
+      case 'race':
+        return <RaceSummaryScreen {...entry.summary} saved={saved} />
+      case 'route':
+        return <RouteSummaryScreen {...entry.summary} saved={saved} />
+      case 'ramp':
+        return <RampSummaryScreen {...entry.summary} saved={saved} />
     }
   }
 
@@ -24,8 +28,14 @@ export function SavedRideSummary({ entry, saved }: { entry: RideEntry; saved: Sa
     <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }}>
       <Panel>
         <H>{outcome}</H>
-        <P>{entry.kind === 'race' ? clock(entry.seconds) : formatMinutes(entry.minutesRidden)} ridden</P>
-        {entry.kind === 'training' && entry.forfeited && <P>{entry.passes}/{entry.challenges} Passes</P>}
+        <P>
+          {entry.kind === 'race' ? clock(entry.seconds) : formatMinutes(entry.minutesRidden)} ridden
+        </P>
+        {entry.kind === 'training' && entry.forfeited && (
+          <P>
+            {entry.passes}/{entry.challenges} Passes
+          </P>
+        )}
         <P>+{entry.rep.toLocaleString()} Rep</P>
       </Panel>
       <P dim>This Ride was saved before full summaries were available.</P>

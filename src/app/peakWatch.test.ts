@@ -6,7 +6,9 @@ import { createLiveWatts, createPeakWatch, recordLive, type PeakCallout } from '
 type Watch = ReturnType<typeof createPeakWatch>
 /** Rides `seconds` at `watts` and gives the callouts, with the second of this stretch each came in. */
 const ride = (watch: Watch, watts: number | null, seconds: number) =>
-  Array.from({ length: seconds }, (_, i) => ({ at: i + 1, callout: watch.hear(watts) })).filter((x) => x.callout)
+  Array.from({ length: seconds }, (_, i) => ({ at: i + 1, callout: watch.hear(watts) })).filter(
+    (x) => x.callout,
+  )
 
 it('calls a best out once, after the effort', () => {
   const watch = createPeakWatch({ 60: 300 })
@@ -58,50 +60,69 @@ it('counts the five minutes from when a held best was shown', () => {
   watch.break()
   expect(ride(watch, 420, 1)).toEqual([{ at: 1, callout: { seconds: 300, watts: 344 } }])
   // The minute was never shown, so it is free to be.
-  expect([...ride(watch, 420, 60), ...ride(watch, 100, 60)].map((x) => x.callout)).toEqual([{ seconds: 60, watts: 420 }])
+  expect([...ride(watch, 420, 60), ...ride(watch, 100, 60)].map((x) => x.callout)).toEqual([
+    { seconds: 60, watts: 420 },
+  ])
 })
 
 it('shows a duration again only after five minutes, and only for more watts', () => {
   const watch = createPeakWatch({ 60: 300 })
-  const sprint = (watts: number, rest: number) => [...ride(watch, watts, 60), ...ride(watch, 100, rest)].map((x) => x.callout!.watts)
+  const sprint = (watts: number, rest: number) =>
+    [...ride(watch, watts, 60), ...ride(watch, 100, rest)].map((x) => x.callout!.watts)
   expect(sprint(320, 100)).toEqual([320])
   expect(sprint(340, 300)).toEqual([]) // too soon, but it is the one to beat now
   expect(sprint(330, 100)).toEqual([])
   expect(sprint(350, 100)).toEqual([350])
 })
 
-it.each(['late samples', 'short dropout', 'long dropout', 'spike', 'pause'])('agrees to the watt with the peak that is saved: %s', (trouble) => {
-  let nowMs = 1_000_400
-  const called: PeakCallout[] = []
-  const recorder = recordLive(createRideRecorder(() => nowMs), createLiveWatts({ 60: 200 }), () => nowMs, (best) => called.push(best))
-  let random = 7
-  const next = () => (random = (random * 16807) % 2147483647) / 2147483647
-  const hear = (powerWatts: number) => recorder.hear({ timestampMs: 0, powerWatts, cadenceRpm: 90 })
-  /** Some four samples a second, none on the second. */
-  const pedal = (watts: number, seconds: number) => {
-    for (const end = nowMs + seconds * 1000; nowMs < end; nowMs += 180 + Math.round(next() * 140)) hear(Math.round(watts + 40 * next()))
-  }
-  pedal(400, 40)
-  if (trouble === 'short dropout') nowMs += 2_500
-  if (trouble === 'long dropout') nowMs += 6_000
-  if (trouble === 'spike') { nowMs += 1_000; hear(9_000); nowMs += 1_000 }
-  if (trouble === 'pause') {
-    recorder.pause()
-    pedal(900, 2) // not ridden
-    recorder.resume()
-  }
-  pedal(320, 70)
-  pedal(50, 90)
-  recorder.stop()
+it.each(['late samples', 'short dropout', 'long dropout', 'spike', 'pause'])(
+  'agrees to the watt with the peak that is saved: %s',
+  (trouble) => {
+    let nowMs = 1_000_400
+    const called: PeakCallout[] = []
+    const recorder = recordLive(
+      createRideRecorder(() => nowMs),
+      createLiveWatts({ 60: 200 }),
+      () => nowMs,
+      (best) => called.push(best),
+    )
+    let random = 7
+    const next = () => (random = (random * 16807) % 2147483647) / 2147483647
+    const hear = (powerWatts: number) =>
+      recorder.hear({ timestampMs: 0, powerWatts, cadenceRpm: 90 })
+    /** Some four samples a second, none on the second. */
+    const pedal = (watts: number, seconds: number) => {
+      for (const end = nowMs + seconds * 1000; nowMs < end; nowMs += 180 + Math.round(next() * 140))
+        hear(Math.round(watts + 40 * next()))
+    }
+    pedal(400, 40)
+    if (trouble === 'short dropout') nowMs += 2_500
+    if (trouble === 'long dropout') nowMs += 6_000
+    if (trouble === 'spike') {
+      nowMs += 1_000
+      hear(9_000)
+      nowMs += 1_000
+    }
+    if (trouble === 'pause') {
+      recorder.pause()
+      pedal(900, 2) // not ridden
+      recorder.resume()
+    }
+    pedal(320, 70)
+    pedal(50, 90)
+    recorder.stop()
 
-  const saved = powerPeaks(rideSeconds(recorder.recording()!))[60]
-  expect(called).toEqual([{ seconds: 60, watts: saved }])
-})
+    const saved = powerPeaks(rideSeconds(recorder.recording()!))[60]
+    expect(called).toEqual([{ seconds: 60, watts: saved }])
+  },
+)
 
 it('averages a lap over its own seconds, unless fewer than half have a reading', () => {
   const live = createLiveWatts({})
   let atMs = 0
-  const pedal = (watts: number, seconds: number) => { for (let i = 0; i < seconds; i++, atMs += 1000) live.hear(watts, atMs) }
+  const pedal = (watts: number, seconds: number) => {
+    for (let i = 0; i < seconds; i++, atMs += 1000) live.hear(watts, atMs)
+  }
   pedal(500, 20)
   live.endLap(20)
   pedal(200, 30)

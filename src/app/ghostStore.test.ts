@@ -3,12 +3,26 @@ import type { RouteLayout } from '../race/routes'
 import type { GhostLap } from '../route/ghost'
 import { clearGhosts, loadGhost, openGhost } from './ghostStore'
 
-jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+)
 
-const layout: RouteLayout = { id: 'route-test', name: 'Test', loop: true, lengthMeters: 100, climbMeters: 0, stepMeters: 10, slopes: [0], traps: [] }
+const layout: RouteLayout = {
+  id: 'route-test',
+  name: 'Test',
+  loop: true,
+  lengthMeters: 100,
+  climbMeters: 0,
+  stepMeters: 10,
+  slopes: [0],
+  traps: [],
+}
 const lap = (seconds: number): GhostLap => ({
   seconds,
-  samples: [{ t: 0, meters: 0, power: 200, speed: 5 }, { t: seconds, meters: 100, power: 200, speed: 5 }],
+  samples: [
+    { t: 0, meters: 0, power: 200, speed: 5 },
+    { t: seconds, meters: 100, power: 200, speed: 5 },
+  ],
 })
 
 beforeEach(() => AsyncStorage.clear())

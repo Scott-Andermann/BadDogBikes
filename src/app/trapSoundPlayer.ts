@@ -27,7 +27,13 @@ export function createTrapSoundPlayer(sharesMicrophone = false) {
   const players = new Map<RideSound, AudioPlayer>()
   let stops = 0
   // Mixes with the rider's music and follows Silent Mode.
-  const ready = module?.setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {})
+  const ready = module
+    ?.setAudioModeAsync({
+      playsInSilentMode: false,
+      interruptionMode: 'mixWithOthers',
+      shouldPlayInBackground: false,
+    })
+    .catch(() => {})
 
   /** Lets every sound go. A paused one would be played to its end by iOS after a phone call. */
   const stop = () => {
@@ -43,7 +49,8 @@ export function createTrapSoundPlayer(sharesMicrophone = false) {
       await ready
       if (stops !== before) return
       const known = players.get(cue)
-      const player = known ?? module.createAudioPlayer(files[cue], { keepAudioSessionActive: sharesMicrophone })
+      const player =
+        known ?? module.createAudioPlayer(files[cue], { keepAudioSessionActive: sharesMicrophone })
       players.set(cue, player)
       player.volume = volume
       if (known) await known.seekTo(0).catch(() => {})
