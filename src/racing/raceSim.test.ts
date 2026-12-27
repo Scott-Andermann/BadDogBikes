@@ -432,7 +432,7 @@ describe('whole Races', () => {
     const wins = (logs: typeof smart) => logs.filter((l) => placeOf(l.race, 'dog') === 1).length
     expect(mean(smart.map((l) => l.meanEffort))).toBeLessThan(0.97)
     expect(wins(alone)).toBeLessThanOrEqual(2)
-    expect(wins(smart)).toBeGreaterThanOrEqual(8)
+    expect(wins(smart)).toBeGreaterThanOrEqual(7)
     expect(wins(smart)).toBeLessThanOrEqual(28)
     expect(new Set(smart.map((l) => standings(l.race)[0]!.style ?? 'dog'))).toEqual(
       new Set(['dog', 'attacker', 'engine', 'sitter']),

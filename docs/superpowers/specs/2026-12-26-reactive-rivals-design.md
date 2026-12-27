@@ -1,6 +1,6 @@
 # Reactive rivals, part 1: breakaways
 
-Status: draft, waiting for approval. Changes parts of [the Race mode design](2026-12-18-race-mode-design.md) and the breakaway in [the difficulty design](2026-12-22-racer-difficulty-design.md). Bound by ADR 0008.
+Status: approved 2026-12-26. Changes parts of [the Race mode design](2026-12-18-race-mode-design.md) and the breakaway in [the difficulty design](2026-12-22-racer-difficulty-design.md). Bound by ADR 0008.
 
 ## Intent
 
@@ -47,6 +47,14 @@ The numbers are starting points, to be tuned in simulation.
 **The finish.** With 1,000 m left the partnership ends and each NPC races for itself. It may attack its partner straight away: ending the partnership must not start the 75 second wait between Attacks.
 
 **Telling the rider.** The existing call-out, as "Pepper is working with you", "Pepper won't pull" and "Pepper stops helping". One call-out for each change.
+
+## Found while building
+
+- A turn needs at least 70% of the rider's FTP at the head, except on a descent steeper than 2%, so coasting doesn't count.
+- A partner has 15 seconds to take a turn before an NPC's turn counts as unanswered.
+- An NPC that isn't already in a break joins one only with its Legs back to 30%.
+- A partnership that re-forms within 10 seconds is not announced again.
+- Riders in a Spill still count toward the half, so a crash behind doesn't end a break.
 
 ## Testing
 
