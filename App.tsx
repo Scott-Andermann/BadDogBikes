@@ -321,7 +321,8 @@ export default function App() {
         <AchievementPopupsContext.Provider value={{ popups, sounds: profile }}>
         <RaceHostProvider>
           <SafeAreaView style={{ flex: 1 }}>
-            <SceneNotice />
+            {/* Home and the Garage draw the download on their 3D stage. */}
+            <SceneNotice quietLoading={profile.ftpSource !== null && (screen.name === 'home' || screen.name === 'kennel')} />
             <RiderNotice />
             <View style={{ flex: 1 }}>{body}</View>
           </SafeAreaView>
