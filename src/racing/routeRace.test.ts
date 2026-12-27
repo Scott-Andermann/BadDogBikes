@@ -14,7 +14,8 @@ import {
   type Racer,
   type RaceState,
 } from './raceSim'
-import { tactics, type MoveKind } from './tactics'
+import { flatView, raceRoad } from './routeRace'
+import { tactics, type MoveKind, type View } from './tactics'
 
 const sizzle = routes.find((r) => r.id === 'route-sizzle')!
 const rider = { ftp: 250, riderKg: 75 }
@@ -290,4 +291,13 @@ describe('a field leaving the grid', () => {
           expect(Math.abs(x.meters - o.meters)).toBeGreaterThan(1.7)
     }
   }, 60_000)
+})
+
+it('reads the speed of an attacker being covered on the same scale as the wheel ahead', () => {
+  const seen = { meters: 100, left: 900, raceMeters: 1000, speed: 5, speedAhead: 6 }
+  const flat = flatView(raceRoad(sizzle, 1, rider), {
+    ...(seen as View),
+    target: { onWheel: false, speed: 6 },
+  })
+  expect(flat.target).toEqual({ onWheel: false, speed: flat.speedAhead })
 })

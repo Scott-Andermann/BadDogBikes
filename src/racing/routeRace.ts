@@ -102,10 +102,13 @@ export function raceRoad(
   return { layout, laps, ...rider, stretch: speedAt(tactics.racePace) / pace, marks }
 }
 
+/** What turns a speed at `meters` into the one the same riding would hold on a flat track. */
+export const flatPace = (road: RaceRoad, meters: number): number =>
+  speedAt(tactics.racePace) / steadySpeed(road, tactics.racePace, routeSlope(road.layout, meters))
+
 /** What an NPC sees, as if it were on a flat track, so the same tactics fit short and hilly roads. */
 export function flatView(road: RaceRoad, v: View): View {
-  const slope = routeSlope(road.layout, v.meters)
-  const k = speedAt(tactics.racePace) / steadySpeed(road, tactics.racePace, slope)
+  const k = flatPace(road, v.meters)
   return {
     ...v,
     meters: v.meters * road.stretch,
@@ -113,6 +116,7 @@ export function flatView(road: RaceRoad, v: View): View {
     raceMeters: v.raceMeters * road.stretch,
     speed: v.speed * k,
     speedAhead: v.speedAhead * k,
+    target: v.target && { ...v.target, speed: v.target.speed * k },
   }
 }
 

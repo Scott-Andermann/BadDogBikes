@@ -1,7 +1,7 @@
 // A Race: the rider and a field of NPCs over a set distance. Pure and seeded, so the same inputs give the same Race.
 // There is no Plan here (ADR 0008), so drafting and cards may ease the load.
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
-import type { Attack } from './attacks'
+import { answerAttacks, attacking, markAttacks, type Attack, type Sense } from './attacks'
 import { freeloaded, markBreakaway, nextDeal, partnersOf, roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
@@ -34,6 +34,7 @@ import {
 } from './raceFiles'
 import {
   effortToGain,
+  flatPace,
   flatView,
   lapSeconds,
   lateBrake,
@@ -703,11 +704,27 @@ function rivalLegs(x: Racer, effort: number, dt: number) {
   return { legs, tired: x.tired ? legs < legTuning.recovered : legs <= 0 }
 }
 
+/** What the road shows of each rider, for spotting an Attack. */
+function sense(r: RaceState): Sense {
+  const road = r.road
+  if (!road) return { pace: (x) => x.speed, cornering: () => false }
+  return {
+    pace: (x) => x.speed * flatPace(road, x.meters),
+    cornering: (x) => {
+      if (x.traps.brakingSince !== null) return true
+      const exit = lastCornerExit(trapRider(r, x)!)
+      return exit !== undefined && x.meters >= exit && x.meters - exit <= tactics.cornerRun
+    },
+  }
+}
+
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number, cadence?: number): RaceState {
   const slopeAt = (x: Racer) => (r.road ? routeSlope(r.road.layout, x.meters) : 0)
   r = { ...r, racers: markBreakaway(r.racers, r.t, slopeAt) }
   const random = draws(r.seed)
+  const marked = markAttacks(r.racers, r.t, sense(r), random.next)
+  r = { ...r, racers: answerAttacks(marked, r.t, random.next) }
   const t = r.t + dt
   const aero = activeCard(r, 'aero'),
     slip = activeCard(r, 'slipstream'),
@@ -749,7 +766,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     const turning = road !== null && (x.traps.brakingSince !== null || !!x.traps.spill)
     // Out in the passing line, the front is ahead of the whole pack, not just of that line. A partner
     // coming past has to keep sight of the wheel it is passing, or it gives up and drops back.
-    const seen = file && (x.wide || x.move.kind === 'break') ? around(r.racers, x, lap, true) : near
+    const wholePack = x.wide || x.move.kind === 'break' || x.move.kind === 'cover'
+    const seen = file && wholePack ? around(r.racers, x, lap, true) : near
     const frontSince = seen.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd, pulls, deal } = x
     let want = effort,
@@ -759,6 +777,12 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     if (x.profile) {
       const partners = partnersOf(r.racers, x)
       const headSince = seen.ahead?.headSince ?? null
+      const target = move.kind === 'cover' ? r.racers.find((o) => o.id === move.target) : undefined
+      // Someone else going after the same attacker is as good a wheel as the attacker's.
+      const onWheel =
+        !!target &&
+        (seen.ahead === target ||
+          (seen.ahead?.move.kind === 'cover' && seen.ahead.move.target === move.target))
       const flat: View = {
         t: r.t,
         meters: x.meters,
@@ -778,16 +802,23 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         leaderSeconds: headSince === null ? 0 : r.t - headSince,
         freeloaded: freeloaded(x, partners, unansweredFor(x.profile.style), r.t),
         letGo: r.t < x.letGoUntil,
-        target: null,
+        target: target ? { onWheel, speed: target.speed } : null,
       }
       const view = road ? flatView(road, flat) : flat
-      // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.
+      // A move that has done its job ends early: the chaser is back on, the swapped rider is at the back,
+      // or there is no longer an Attack to cover. A chase also ends when its rider declines to go with one.
       const done =
-        (move.kind === 'chase' && seen.gap < drafting.wheel + 1.5) ||
+        (move.kind === 'chase' && (seen.gap < drafting.wheel + 1.5 || r.t < x.letGoUntil)) ||
         (move.kind === 'swap' &&
           near.gapBehind > drafting.wheel * 1.2 &&
           near.ahead !== null &&
-          r.t > move.from + 2)
+          r.t > move.from + 2) ||
+        (move.kind === 'cover' &&
+          (!target ||
+            !attacking(target) ||
+            x.legs <= tactics.breakLegs ||
+            x.tired ||
+            target.meters - x.meters > tactics.giveUpGap))
       if (done) {
         move = { ...move, kind: 'sit', effort: 0.92, least: r.t, until: r.t }
         nextThink = Math.max(nextThink, r.t + 1)
