@@ -20,7 +20,7 @@ import type {
 } from './profile'
 import { fitFilePattern } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
-import { milestonesOf, type Milestone } from './milestones'
+import { milestonesOf, onTrainer, peaksKnown, type Milestone } from './milestones'
 import { raceCourse, raceCourses } from './raceCourse'
 import {
   buildChart,
@@ -398,6 +398,21 @@ export async function loadRides(): Promise<RideEntry[]> {
       }
     })
     .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
+}
+
+/**
+ * Gives `show` the Rides, and gives it them again if some were still waiting for their peaks, once those are filled in.
+ * Throws only if the Rides could not be shown at all.
+ */
+export async function followRides(
+  show: (rides: RideEntry[]) => void,
+  files: RideFiles | null = deviceFiles,
+): Promise<void> {
+  const rides = await loadRides()
+  show(rides)
+  if (peaksKnown(rides.filter(onTrainer))) return
+  await fillInPeaks(files)
+  await loadRides().then(show, () => {})
 }
 
 /** A mistake here must not cost the rider the Ride. */

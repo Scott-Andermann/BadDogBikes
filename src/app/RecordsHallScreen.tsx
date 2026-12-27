@@ -13,7 +13,7 @@ import type { Profile } from './profile'
 import { nextMilestones, powerBests, totals, weeklyLoad, type PowerBest } from './progress'
 import { raceCourse } from './raceCourse'
 import { recordsFromRides } from './recordsHall'
-import { loadRides, type RideEntry } from './rideHistory'
+import { followRides, type RideEntry } from './rideHistory'
 import { rideTypes, type RideType } from './ridePlan'
 import { formatKm, formatLaps, formatTime } from './routeFormat'
 import { Bar, Button, H, Icon, P, Panel, ScreenHeader, s } from './ui'
@@ -211,7 +211,7 @@ export function RecordsHallScreen({ profile, pendingRideSaves, onBack, onHistory
   const [rides, setRides] = useState<RideEntry[] | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    pendingRideSaves.then(loadRides).then(setRides, () => setFailed(true))
+    pendingRideSaves.then(() => followRides(setRides)).catch(() => setFailed(true))
   }, [pendingRideSaves])
   const rank = rankForRep(profile.rep)
   const stats = rides && recordsFromRides(rides)

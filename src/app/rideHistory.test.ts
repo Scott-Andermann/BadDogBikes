@@ -11,6 +11,7 @@ import type {
 import {
   deleteRide,
   fillInPeaks,
+  followRides,
   fitFileName,
   keepRide,
   keyPrefix,
@@ -393,6 +394,14 @@ describe('fillInPeaks', () => {
   }
   const peaksById = async () =>
     Object.fromEntries((await loadRides()).map((ride) => [ride.id, ride.peaks]))
+
+  it('shows the Rides at once, then again once the older ones have been read', async () => {
+    const { files } = fakeFiles()
+    await oldRide(files, 1, 150)
+    const shown: unknown[] = []
+    await followRides((rides) => shown.push(rides[0]!.peaks?.[60]), files)
+    expect(shown).toEqual([undefined, 150])
+  })
 
   it('works out the peaks, marks a damaged file, and reads nothing the second time', async () => {
     const { files, written } = fakeFiles()
