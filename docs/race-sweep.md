@@ -30,4 +30,13 @@ All are ten riders, and each is the Dog held up, with wheels ahead of it in the 
 
 ## The chase
 
-`npm run race:chase` checks how often a chase catches a rider who is clear, against the targets in [the shared-chasing spec](superpowers/specs/2026-12-27-shared-chasing-design.md). It takes about a minute, and is not part of `npm run check`. It fails on the two misses the spec records.
+`npm run race:chase` checks how often a chase catches a rider who is clear, against the targets in [the shared-chasing spec](superpowers/specs/2026-12-27-shared-chasing-design.md). It is not part of `npm run check`, and fails on any target missed, including those the spec records. By default it rides the whole table over 200 seeds. While tuning, ride less:
+
+```sh
+npm run race:chase -- --quick --seeds 50   # the four catch cases, chase on: about 5 seconds
+npm run race:chase -- --case sitters       # only the cases whose name holds this, without the long Races
+npm run race:chase -- --skip-no-chase      # without the runs that switch chasing off
+npm run race:chase -- --skip-breakaways    # without the long Races that measure time with a breakaway
+```
+
+`--quick` skips both the no-chase runs and the long Races. Confirm any result with the full run.
