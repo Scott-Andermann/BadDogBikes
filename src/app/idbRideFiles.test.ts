@@ -9,7 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 )
 
 /** Just enough of IndexedDB for one object store, with the three ways a browser can refuse. */
-type Behaviour = 'works' | 'open-error' | 'blocked' | 'never-opens' | 'full'
+type Behaviour = 'works' | 'open-error' | 'blocked' | 'never-opens' | 'full' | 'slow-write'
 
 type Loose = {
   result?: unknown
@@ -25,6 +25,8 @@ type Loose = {
 
 function fakeIndexedDb(behaviour: Behaviour) {
   const stored = new Map<string, unknown>()
+  /** A slow browser's writes, held until the test lets them land. An aborted one never does. */
+  const waiting: (() => void)[] = []
   const later = (fn: () => void) => void Promise.resolve().then(fn)
   const factory = {
     open() {
@@ -45,6 +47,12 @@ function fakeIndexedDb(behaviour: Behaviour) {
           close() {},
           transaction() {
             const t: Loose = {}
+            let over = false
+            t.abort = () => {
+              if (over) throw new Error('InvalidStateError')
+              over = true
+              t.onabort?.()
+            }
             t.objectStore = () => ({
               put(value: unknown, key: string) {
                 const req: Loose = {}
@@ -54,8 +62,14 @@ function fakeIndexedDb(behaviour: Behaviour) {
                     t.onabort?.()
                     return
                   }
-                  stored.set(key, value)
-                  t.oncomplete?.()
+                  const land = () => {
+                    if (over) return
+                    over = true
+                    stored.set(key, value)
+                    t.oncomplete?.()
+                  }
+                  if (behaviour === 'slow-write') waiting.push(land)
+                  else land()
                 })
                 return req
               },
@@ -93,7 +107,11 @@ function fakeIndexedDb(behaviour: Behaviour) {
       return request
     },
   }
-  return { factory: factory as unknown as IDBFactory, stored }
+  return {
+    factory: factory as unknown as IDBFactory,
+    stored,
+    land: () => waiting.splice(0).forEach((write) => write()),
+  }
 }
 
 const bytes = Uint8Array.from([14, 16, 1, 2, 3])
@@ -149,6 +167,41 @@ describe('IndexedDB ride files', () => {
       jest.useRealTimers()
     }
   })
+
+  it.each<Behaviour>(['slow-write', 'works'])(
+    'never stores a file it has reported as failed (%s, after a slow start)',
+    async (behaviour) => {
+      jest.useFakeTimers()
+      try {
+        const db = fakeIndexedDb(behaviour)
+        // A browser that takes its time to open, then answers after the app has given up.
+        const slowToOpen = behaviour === 'works'
+        const factory = {
+          open() {
+            const request = db.factory.open('any') as unknown as Loose
+            if (!slowToOpen) return request
+            const late: Loose = {}
+            request.onsuccess = () => {
+              setTimeout(() => {
+                late.result = request.result
+                late.onsuccess?.()
+              }, 2000)
+            }
+            return late
+          },
+        } as unknown as IDBFactory
+        const files = createIdbRideFiles(() => factory, 1000)
+        const outcome = expect(files.write('a.fit', bytes)).rejects.toThrow()
+        await jest.advanceTimersByTimeAsync(1000)
+        await outcome
+        db.land()
+        await jest.advanceTimersByTimeAsync(2000)
+        expect([...db.stored.keys()]).toEqual([])
+      } finally {
+        jest.useRealTimers()
+      }
+    },
+  )
 })
 
 describe('saving a Ride to the browser', () => {

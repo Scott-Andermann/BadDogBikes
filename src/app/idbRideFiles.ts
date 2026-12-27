@@ -44,10 +44,14 @@ export function createIdbRideFiles(
     mode: IDBTransactionMode,
     use: (store: IDBObjectStore) => IDBRequest<T>,
   ): Promise<T> => {
+    // Once a call is reported as failed, it must not go on to change anything.
+    let gaveUp = false
+    let running: IDBTransaction | undefined
     const work = open().then(
       (db) =>
         new Promise<T>((resolve, reject) => {
-          const transaction = db.transaction(storeName, mode)
+          if (gaveUp) return reject(new Error('IndexedDB did not answer.'))
+          const transaction = (running = db.transaction(storeName, mode))
           const request = use(transaction.objectStore(storeName))
           transaction.oncomplete = () => resolve(request.result)
           transaction.onerror = () =>
@@ -58,6 +62,12 @@ export function createIdbRideFiles(
     )
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
+        gaveUp = true
+        try {
+          running?.abort()
+        } catch {
+          // It finished just now, and there is nothing to stop.
+        }
         forget()
         reject(new Error('IndexedDB did not answer.'))
       }, timeoutMs)
