@@ -1,6 +1,6 @@
 // Item pictures, rendered from the same Blender models the race uses (assets/source/riders/kit.py).
 export const itemArt: Record<string, number> = {
-  terrier: require('../../assets/runtime/dog-terrier/v4/thumb.png'),
+  terrier: require('../../assets/runtime/dog-terrier/v11/thumb.png'),
   greyhound: require('../../assets/runtime/dog-greyhound/v4/thumb.png'),
   corgi: require('../../assets/runtime/dog-corgi/v2/thumb.png'),
   husky: require('../../assets/runtime/dog-husky/v3/thumb.png'),

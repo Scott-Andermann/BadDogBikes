@@ -96,7 +96,7 @@ def _bounds(objs):
     return [V([fn(p[j] for p in pts) for j in range(3)]) for fn in (min, max)]
 
 
-def _studio(path, center, size, res, transparent, direction=(5, 3.4, 1.38), samples=16):
+def _studio(path, center, size, res, transparent, direction=(5, 3.4, 1.38), samples=16, rim_tint=(.33, .87, .94)):
     sc = m.sc
     sc.render.engine = 'CYCLES'
     sc.cycles.samples, sc.cycles.use_denoising = samples, True
@@ -107,7 +107,7 @@ def _studio(path, center, size, res, transparent, direction=(5, 3.4, 1.38), samp
     sc.world = b.data.worlds.new('Studio')
     sc.world.use_nodes = True
     sc.world.node_tree.nodes.get('Background').inputs[0].default_value = (.72, .69, .84, 1)
-    for place, energy, tint in (((3, 4, 6), 1.6, (1, 1, 1)), ((-4, -5, 3), 2.2, (.33, .87, .94))):
+    for place, energy, tint in (((3, 4, 6), 1.6, (1, 1, 1)), ((-4, -5, 3), 2.2, rim_tint)):
         b.ops.object.light_add(type='SUN', location=place)
         sun = b.context.object
         sun.data.energy, sun.data.use_shadow, sun.data.color = energy, False, tint
@@ -125,20 +125,25 @@ def _frame(asset_id, objs):
     """Center and size of the picture: Dogs are cropped to a portrait, everything else fits whole."""
     lo, hi = _bounds(objs)
     if role_of(asset_id) == 'dog':
+        socket = next((o for o in objs if o.name.split('.')[0] == 'socket_head'), None)
+        if socket:
+            size = socket.matrix_world.to_scale().x
+            return socket.matrix_world.translation + V((0, -.04, .05)) * size, 1.15 * size
         return V((0, .12, 1.62)), 1.15
     return (lo + hi) / 2, max(hi - lo) * 1.16
 
 
-def thumb(asset_id, objs=None):
+def thumb(asset_id, objs=None, *, rim_tint=(.33, .87, .94)):
     """Transparent 320 px picture used by the app for item tiles."""
     if objs is None:
         m.clear()
         objs = make(asset_id)
     center, size = _frame(asset_id, objs)
-    _studio(RUNTIME / asset_id / latest(asset_id).parent.name / 'thumb.png', center, size, (320, 320), True)
+    _studio(RUNTIME / asset_id / latest(asset_id).parent.name / 'thumb.png', center, size, (320, 320), True, rim_tint=rim_tint)
 
 
-def single(file, build, changes, paletteRoles=None):
+def single(file, build, changes, paletteRoles=None, *, rim_tint=(.33, .87, .94),
+           provenance='Blender script by GPT 6.3 Astra'):
     """Builds, exports and photographs the part whose build.py is `file`."""
     src = Path(file).resolve().parent
     asset_id, revision = src.parent.name, src.name
@@ -157,13 +162,13 @@ def single(file, build, changes, paletteRoles=None):
                     triangles=triangles, sockets=sorted(o.name for o in objs if o.type == 'EMPTY'),
                     nodes=sorted(o.name for o in meshes), actions=[m.action.name] if anim else [],
                     paletteRoles=paletteRoles or {}, colors=sorted('#' + c for c in m.palette),
-                    fitConvention='See assets/source/riders/README.md', provenance='Blender script by GPT 6.3 Astra')
+                    fitConvention='See assets/source/riders/README.md', provenance=provenance)
         (src / 'meta.json').write_text(json.dumps(meta, indent=2) + '\n')
         b.ops.export_scene.fbx(filepath=str(out / (asset_id + '.fbx')), axis_forward='-Z', axis_up='Y', apply_unit_scale=True,
                                apply_scale_options='FBX_SCALE_UNITS', bake_anim=anim, bake_anim_use_all_actions=False,
                                bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.01 if role == 'dog' else 0, colors_type='SRGB')
     print('BUILT', asset_id, revision, triangles, 'triangles', flush=True)
-    thumb(asset_id, objs)
+    thumb(asset_id, objs, rim_tint=rim_tint)
 
 
 def fit(out, rigs):
@@ -175,12 +180,22 @@ def fit(out, rigs):
     for n, rig in enumerate(rigs):
         col, row = n % columns, n // columns
         offset = across * (col - (columns - 1) / 2) * 2.35 + V((0, 0, 2.4 * ((rows - 1) / 2 - row)))
-        for asset_id in rig.split(','):
-            at = {'head': HEAD, 'neck': NECK}.get(role_of(asset_id), (0, 0, 0))
-            for o in make(asset_id):
+        sockets = {'head': (HEAD, 1), 'neck': (NECK, 1)}
+        for asset_id in sorted(rig.split(','), key=lambda item: role_of(item) != 'dog'):
+            role = role_of(asset_id)
+            at, scale = sockets.get(role, ((0, 0, 0), 1))
+            parts = make(asset_id)
+            if role == 'dog':
+                b.context.view_layer.update()
+                for obj in parts:
+                    slot = obj.name.split('.')[0].removeprefix('socket_')
+                    if slot in sockets:
+                        sockets[slot] = (obj.matrix_world.translation.copy(), obj.matrix_world.to_scale().x)
+            for o in parts:
                 o.animation_data_clear()
                 if o.parent is None:
-                    o.location += offset + V(at)
+                    o.location = offset + V(at) + o.location * scale
+                    o.scale *= scale
     unit = 360 if len(rigs) > 1 else 1000
     _studio(Path(out), (0, 0, 1.05), max(columns * 2.35, rows * 2.4), (unit * columns, unit * rows), False)
 

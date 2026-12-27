@@ -1,0 +1,59 @@
+{
+  "id": "dog-terrier",
+  "revision": "v10",
+  "changes": [
+    "Smaller Terrier with fixed grip, saddle and pedal contacts"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.728,
+    1.8205,
+    1.2436
+  ],
+  "triangles": 13853,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#100915",
+    "#170E1C",
+    "#180F24",
+    "#3D2E40",
+    "#4E3A4C",
+    "#50313D",
+    "#8C7187",
+    "#A27865",
+    "#E3BC98",
+    "#EF9284",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFE3BB",
+    "#FFF7E7"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender size adjustment of Terrier v9"
+}
