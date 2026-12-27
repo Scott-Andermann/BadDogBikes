@@ -4,7 +4,7 @@ import { roadGroups } from './breakaway'
 import { drafting, speedAt } from './physics'
 import { sharesFile } from './raceFiles'
 import { raceTuning, type Racer } from './raceSim'
-import { tactics } from './tactics'
+import { coverOdds, coverTuning, tactics } from './tactics'
 
 export type Answer = { id: string; at: number; going: boolean | null }
 export type Attack = {
@@ -123,4 +123,50 @@ export function markAttacks(
         attack: attacking(x) ? { ...x.attack!, endedAt: t } : x.attack,
       },
   )
+}
+
+/** Settles each answer that has come due: the NPC goes with the attacker, or lets it go. */
+export function answerAttacks(racers: Racer[], t: number, random: () => number): Racer[] {
+  const now = new Map(racers.map((x) => [x.id, x]))
+  for (const { id } of racers) {
+    const attacker = now.get(id)!
+    if (!attacking(attacker)) continue
+    const answers = attacker.attack!.answers.flatMap((answer): Answer[] => {
+      if (answer.going !== null || answer.at > t) return [answer]
+      const npc = now.get(answer.id)!
+      const { kind, inBreak } = npc.move
+      // Out of the running, already past, or busy with a move of its own: it is never asked.
+      if (
+        npc.finishedAt !== null ||
+        npc.traps.spill ||
+        npc.meters > attacker.meters + 1 ||
+        kind === 'attack' ||
+        kind === 'sprint' ||
+        kind === 'cover'
+      )
+        return []
+      const going = random() < coverOdds(npc.style!, npc.legs, npc.tired)
+      now.set(
+        npc.id,
+        going
+          ? {
+              ...npc,
+              move: {
+                kind: 'cover',
+                target: id,
+                effort: 1.4,
+                from: t,
+                least: t,
+                until: t + attackTuning.longest,
+                inBreak,
+              },
+              lastAttackEnd: kind === 'surge' ? t : npc.lastAttackEnd,
+            }
+          : { ...npc, letGoUntil: t + coverTuning.letGoSeconds },
+      )
+      return [{ ...answer, going }]
+    })
+    now.set(id, { ...now.get(id)!, attack: { ...attacker.attack!, answers } })
+  }
+  return racers.map((x) => now.get(x.id)!)
 }

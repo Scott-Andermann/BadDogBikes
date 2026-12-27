@@ -18,6 +18,8 @@ export type Move = {
   inBreak?: boolean
   /** On an attack: how many riders were already dropped when it began. */
   dropped?: number
+  /** On a cover: the attacker's id. */
+  target?: string
 }
 
 type StyleTraits = {
@@ -228,14 +230,33 @@ export type View = {
   freeloaded: boolean
   /** Riders behind the NPC's group. */
   dropped: number
+  /** It chose to let an Attack go, and is not chasing yet. */
+  letGo: boolean
+  /** The attacker being covered, or null unless covering. */
+  target: { onWheel: boolean; speed: number } | null
+}
+
+export const coverTuning = {
+  /** Chance of going with an Attack on fresh legs. */
+  odds: { attacker: 0.65, engine: 0.5, sitter: 0.25 },
+  /** Legs that count as fresh, and legs too spent to go at all. */
+  fresh: 0.7,
+  spent: 0.3,
+  letGoSeconds: 15,
+} as const
+
+export const coverOdds = (style: Style, legs: number, tired: boolean): number => {
+  const { odds, fresh, spent } = coverTuning
+  if (tired) return 0
+  return odds[style] * Math.min(1, Math.max(0, (legs - spent) / (fresh - spent)))
 }
 
 const sustained = (kind: MoveKind) => kind === 'attack' || kind === 'surge' || kind === 'break'
 export const isHard = (kind: MoveKind): boolean =>
-  sustained(kind) || kind === 'chase' || kind === 'sprint'
+  sustained(kind) || kind === 'chase' || kind === 'sprint' || kind === 'cover'
 /** The moves ridden flat out from a corner's exit, not just back up to speed. */
 export const sprintsOut = (kind: MoveKind): boolean =>
-  kind === 'attack' || kind === 'chase' || kind === 'sprint'
+  kind === 'attack' || kind === 'chase' || kind === 'sprint' || kind === 'cover'
 
 /** The best move for now. `random` returns 0–1. */
 export function chooseMove(profile: RivalProfile, v: View, now: Move, random: () => number): Move {
@@ -259,6 +280,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   const turnOnPartner = partnered && (now.kind === 'attack' || now.kind === 'surge')
   if (v.t < now.least && !(v.tired && isHard(now.kind)) && !turnOnPartner) return now
   if (v.tired) return begin('recover', 0.7, 6, 20)
+  if (now.kind === 'cover' && v.t < now.until && v.legs > tactics.breakLegs) return now
 
   const front = v.gapAhead === null
   const lost = !front && v.gapAhead! > tactics.giveUpGap
@@ -334,7 +356,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
     {
       // Patient riders let the others close it first; nobody waits for long near the finish.
       score:
-        dropped && !lost && v.legs > 0.15
+        dropped && !lost && !v.letGo && v.legs > 0.15
           ? 0.72 +
             v.legs * 0.5 +
             progress * 0.3 +
@@ -369,21 +391,32 @@ export function rideMove(
 ): { effort: number; follow: boolean } {
   const s = styles[profile.style]
   const cap = v.tired ? tactics.tiredCap : Infinity
+  // Letting an Attack go also means not riding after it by another name.
+  const held = v.letGo && ['sit', 'pull', 'break'].includes(move.kind) ? tactics.racePace : Infinity
   const out = (share: number, follow: boolean) => ({
-    effort: Math.min(share, cap) * profile.ftp,
+    effort: Math.min(share, cap, held) * profile.ftp,
     follow,
   })
+  const sit = () =>
+    out(
+      v.gapAhead === null
+        ? 0.74
+        : v.gapAhead < drafting.wheel + 4 && v.legs > 0.3
+          ? 1.08
+          : move.effort,
+      true,
+    )
   switch (move.kind) {
     // On the front with no wish to work, the pace drops until someone else takes over.
     case 'sit':
-      return out(
-        v.gapAhead === null
-          ? 0.74
-          : v.gapAhead < drafting.wheel + 4 && v.legs > 0.3
-            ? 1.08
-            : move.effort,
-        true,
-      )
+      return sit()
+    case 'cover': {
+      if (!v.target) return sit()
+      if (v.target.onWheel) return out(s.snap, true)
+      // Around whoever is in the way, so it pays for the wind.
+      const needed = effortFor(v.target.speed * 1.04 + 0.2, 1) / profile.ftp
+      return out(Math.min(s.snap, Math.max(1.02, needed)), false)
+    }
     case 'recover':
       return out(v.gapAhead === null ? 0.65 : move.effort, true)
     case 'swap':

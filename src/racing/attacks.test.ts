@@ -1,7 +1,7 @@
-import { attacking, markAttacks, type Sense } from './attacks'
+import { answerAttacks, attacking, markAttacks, type Sense } from './attacks'
 import { speedAt } from './physics'
 import { createRace, type Racer } from './raceSim'
-import { tactics } from './tactics'
+import { coverOdds, tactics, type MoveKind } from './tactics'
 
 const easy = speedAt(tactics.racePace)
 const open: Sense = { pace: (x) => x.speed, cornering: () => false }
@@ -140,5 +140,103 @@ describe('spotting an Attack', () => {
 
     const finished = under.map((x, i) => (i === 0 ? { ...x, finishedAt: 3 } : x))
     expect(run(finished, 3, 3.1)[0]!.attack!.endedAt).toBeCloseTo(3.1)
+  })
+})
+
+describe('answering an Attack', () => {
+  /** The rider at `attacker` is attacking, and the NPC at index 2 owes an answer at 10 s. */
+  const owing = (attacker: number, npc: Partial<Racer> = {}): Racer[] =>
+    bunch(1, 1, 1, 1).map((x, i) => {
+      if (i === 2) return { ...x, ...npc }
+      if (i !== attacker) return x
+      const answers = [{ id: bunch(1, 1, 1, 1)[2]!.id, at: 10, going: null }]
+      return { ...x, meters: 1000, attack: { since: 8, easedSince: null, endedAt: null, answers } }
+    })
+  const on = (kind: MoveKind) => ({ kind, from: 0, least: 0, until: 99, effort: 1 })
+  const goes = () => 0
+  const declines = () => 0.99
+
+  it('never sends a tired NPC or one with 30% Legs, and sends by style with fresh ones', () => {
+    expect(coverOdds('attacker', 1, true)).toBe(0)
+    expect(coverOdds('attacker', 0.3, false)).toBe(0)
+    expect(coverOdds('attacker', 0.1, false)).toBe(0)
+    expect(coverOdds('attacker', 0.5, false)).toBeCloseTo(0.325)
+    for (const legs of [0.7, 1]) {
+      expect(coverOdds('attacker', legs, false)).toBe(0.65)
+      expect(coverOdds('engine', legs, false)).toBe(0.5)
+      expect(coverOdds('sitter', legs, false)).toBe(0.25)
+    }
+  })
+
+  it('waits until the answer is due', () => {
+    const racers = owing(0)
+    expect(answerAttacks(racers, 9.9, goes)).toEqual(racers)
+  })
+
+  it('gives the same answer to the rider’s Attack and an NPC’s', () => {
+    for (const random of [goes, declines]) {
+      const [toDog, toNpc] = [0, 1].map((i) => {
+        const racers = answerAttacks(owing(i), 10, random)
+        const npc = racers[2]!
+        return { npc, going: racers[i]!.attack!.answers[0]!.going, target: racers[i]!.id }
+      })
+      const { target: a, ...first } = toDog!.npc.move
+      const { target: b, ...second } = toNpc!.npc.move
+      expect(second).toEqual(first)
+      expect(toNpc!.going).toBe(toDog!.going)
+      expect(toNpc!.npc.letGoUntil).toBe(toDog!.npc.letGoUntil)
+      expect([a, b]).toEqual(toDog!.going ? [toDog!.target, toNpc!.target] : [undefined, undefined])
+    }
+  })
+
+  it('covers the attacker without leaving its breakaway, and rests after a surge it cut short', () => {
+    const racers = answerAttacks(owing(0, { move: { ...on('surge'), inBreak: true } }), 10, goes)
+    expect(racers[0]!.attack!.answers[0]!.going).toBe(true)
+    expect(racers[2]!.move).toEqual({
+      kind: 'cover',
+      target: 'dog',
+      effort: 1.4,
+      from: 10,
+      least: 10,
+      until: 40,
+      inBreak: true,
+    })
+    expect(racers[2]!.lastAttackEnd).toBe(10)
+    expect(answerAttacks(owing(0), 10, goes)[2]!.lastAttackEnd).toBe(-999)
+  })
+
+  it('marks a decline with 15 seconds of letting go', () => {
+    const racers = answerAttacks(owing(0), 10, declines)
+    expect(racers[0]!.attack!.answers[0]!.going).toBe(false)
+    expect(racers[2]!.letGoUntil).toBe(25)
+    expect(racers[2]!.move.kind).toBe('sit')
+  })
+
+  it('asks nothing of an NPC already attacking or sprinting', () => {
+    const busy: Partial<Racer>[] = [
+      { move: on('attack') },
+      { move: on('sprint') },
+      { move: on('cover') },
+      { finishedAt: 9 },
+      { traps: { ...bunch(1, 1, 1, 1)[2]!.traps, spill: { at: 9 } as never } },
+      { meters: 1001.1 },
+    ]
+    for (const npc of busy) {
+      const before = owing(0, npc)
+      const after = answerAttacks(before, 10, goes)
+      expect(after[0]!.attack!.answers).toEqual([])
+      expect(after[2]).toEqual(before[2])
+    }
+  })
+
+  it('sends an NPC after only one of two Attacks due at once', () => {
+    const second = owing(1)[1]!
+    const racers = answerAttacks(
+      owing(0).map((x, i) => (i === 1 ? second : x)),
+      10,
+      goes,
+    )
+    expect(racers[2]!.move.target).toBe(racers[0]!.id)
+    expect(racers[1]!.attack!.answers).toEqual([])
   })
 })

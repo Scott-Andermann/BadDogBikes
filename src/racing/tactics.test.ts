@@ -40,6 +40,8 @@ const view: View = {
   leaderSeconds: 0,
   freeloaded: false,
   dropped: 2,
+  letGo: false,
+  target: null,
 }
 const next = (now: Move, seen: Partial<View> = {}, profile: RivalProfile = nova) =>
   chooseMove(profile, { ...view, ...seen }, now, () => 0.5).kind
@@ -176,5 +178,51 @@ describe('a partnership', () => {
     const behind = { ...view, gapAhead: 3.4, speedAhead: 14 }
     expect(rideMove(nova, { ...behind, leaderSeconds: 10 }, move('break'), 0.7).follow).toBe(true)
     expect(rideMove(nova, { ...behind, leaderSeconds: 16 }, move('break'), 0.7).follow).toBe(false)
+  })
+})
+
+describe('answering an Attack', () => {
+  const cover: Move = { ...move('cover', 130), least: 100, effort: 1.4, target: 'dog' }
+  const behind: View = { ...view, gapAhead: 3.4, speedAhead: 13 }
+
+  it('keeps covering past its next decision', () => {
+    expect(next(cover, { gapAhead: 20, speedAhead: 14 })).toBe('cover')
+    expect(next(cover, { legs: tactics.breakLegs })).not.toBe('cover')
+    expect(next({ ...cover, until: 100 })).not.toBe('cover')
+  })
+
+  it('does not chase what it chose to let go', () => {
+    const dropped = { ...solo, breakaway: false, gapAhead: drafting.wheel + 10, speedAhead: 13 }
+    expect(next(move('sit'), dropped)).toBe('chase')
+    expect(next(move('sit'), { ...dropped, letGo: true })).not.toBe('chase')
+  })
+
+  it('rides no harder than race pace while letting go', () => {
+    const limit = tactics.racePace * nova.ftp
+    const passing = { ...behind, leaderSeconds: 99 }
+    for (const [kind, seen] of [
+      ['sit', behind],
+      ['pull', behind],
+      ['break', passing],
+    ] as const) {
+      expect(rideMove(nova, seen, move(kind), 0.7).effort).toBeGreaterThan(limit)
+      expect(rideMove(nova, { ...seen, letGo: true }, move(kind), 0.7).effort).toBeCloseTo(limit)
+    }
+  })
+
+  it('goes around others to reach the attacker, and settles on its wheel', () => {
+    const snap = 1.4 * nova.ftp
+    const seek = (speed: number, onWheel = false) =>
+      rideMove(nova, { ...behind, target: { onWheel, speed } }, cover, 0.7)
+    expect(seek(14).follow).toBe(false)
+    expect(seek(1).effort).toBeCloseTo(1.02 * nova.ftp)
+    expect(seek(30).effort).toBeCloseTo(snap)
+    expect(seek(14, true)).toEqual({ effort: snap, follow: true })
+  })
+
+  it('rides as sitting in when there is no attacker to reach', () => {
+    expect(rideMove(nova, behind, cover, 0.7)).toEqual(
+      rideMove(nova, behind, { ...cover, kind: 'sit' }, 0.7),
+    )
   })
 })
