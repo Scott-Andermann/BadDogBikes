@@ -65,4 +65,4 @@ No new input, storage, network use or dependency.
 ## Left to the builder
 
 - Exact numbers, and how turns are counted.
-- Updating the Breakaway entry in the glossary, which now means NPCs only and only after an Attack.
+- Updating the Breakaway entry in the glossary, which today covers only NPCs after an Attack.
