@@ -9,6 +9,12 @@ export const breakawayTuning = {
   turnSeconds: 5,
   /** Seconds a partner has to take its turn after the rider's latest one. */
   answerSeconds: 15,
+  /** Easier than this share of the rider's FTP at the head is coasting, and no turn. */
+  turnEffort: 0.7,
+  /** Down a slope steeper than this, coasting at the head still counts. */
+  coastingSlope: -0.02,
+  /** A partnership that re-forms within this many seconds carries on where it left off. */
+  rejoinSeconds: 10,
 } as const
 
 /** The groups on the road, leading group first and each head first. Finished, spilled and aside riders are in none. */
@@ -26,8 +32,12 @@ export function roadGroups(racers: Racer[]): Racer[][] {
   return groups
 }
 
-/** The breakaway as it stands at `t`, with the head's turn counted. */
-export function markBreakaway(racers: Racer[], t: number): Racer[] {
+/** The breakaway as it stands at `t`, with the head's turn counted. `slopeAt` is the road under a rider. */
+export function markBreakaway(
+  racers: Racer[],
+  t: number,
+  slopeAt: (rider: Racer) => number = () => 0,
+): Racer[] {
   const [lead = [], next] = roadGroups(racers)
   const racing = racers.filter((x) => x.finishedAt === null).length
   const away =
@@ -36,16 +46,31 @@ export function markBreakaway(racers: Racer[], t: number): Racer[] {
       (next !== undefined &&
         lead[lead.length - 1]!.meters - next[0]!.meters >= breakawayTuning.clear))
   return racers.map((x) => {
-    if (!away || !lead.includes(x))
-      return { ...x, inBreakaway: false, headSince: null, pulls: [], deal: null }
-    const headSince = x === lead[0] ? (x.headSince ?? t) : null
-    const turned = headSince !== null && t - headSince >= breakawayTuning.turnSeconds
+    const inBreakaway = away && lead.includes(x)
+    const paired = inBreakaway && lead.length > 1
+    // What the pair had is put by when it splits, and picked up again if it is quick to re-form.
+    const apart =
+      x.paired && !paired ? { since: t, deal: x.deal, pulls: x.pulls, turnAt: x.turnAt } : x.apart
+    const back =
+      paired && !x.paired && apart && t - apart.since <= breakawayTuning.rejoinSeconds
+        ? apart
+        : null
+    const head = inBreakaway && x === lead[0]
+    const headSince = head ? (x.headSince ?? t) : null
+    const working =
+      head && (x.effort >= breakawayTuning.turnEffort || slopeAt(x) < breakawayTuning.coastingSlope)
+    const workSince = working ? (x.workSince ?? t) : null
+    const turned = workSince !== null && t - workSince >= breakawayTuning.turnSeconds
     return {
       ...x,
-      inBreakaway: true,
+      inBreakaway,
+      paired,
+      apart: paired ? null : apart,
       headSince,
-      turnAt: turned || !x.inBreakaway ? t : x.turnAt,
-      pulls: x.inBreakaway ? x.pulls : [],
+      workSince,
+      turnAt: turned ? t : back ? back.turnAt : inBreakaway && !x.inBreakaway ? t : x.turnAt,
+      deal: paired ? (back ? back.deal : x.deal) : null,
+      pulls: back ? back.pulls : paired ? x.pulls : [],
     }
   })
 }

@@ -3,7 +3,7 @@ import { createRace, type Racer } from './raceSim'
 
 /** Four riders at these distances, in order. */
 const at = (...meters: number[]): Racer[] =>
-  createRace(1e5, 1).racers.map((x, i) => ({ ...x, meters: meters[i]! }))
+  createRace(1e5, 1).racers.map((x, i) => ({ ...x, meters: meters[i]!, effort: 1 }))
 const flags = (racers: Racer[]) => racers.map((x) => x.inBreakaway)
 
 describe('who is in a breakaway', () => {
@@ -38,6 +38,37 @@ describe('who is in a breakaway', () => {
     expect(racers.map((x) => x.turnAt).slice(0, 2)).toEqual([10, 10])
     racers = markBreakaway(racers, 15)
     expect(racers.map((x) => x.turnAt).slice(0, 2)).toEqual([15, 10])
+  })
+
+  it('counts no turn for coasting at the head, except down a descent over 2%', () => {
+    const turnAt = (effort: number, slope: number) => {
+      const front = at(1030, 1027, 900, 897).map((x, i) => (i === 0 ? { ...x, effort } : x))
+      return markBreakaway(
+        markBreakaway(front, 10, () => slope),
+        15,
+        () => slope,
+      )[0]!.turnAt
+    }
+    expect(turnAt(0.69, 0)).toBe(10)
+    expect(turnAt(0.7, 0)).toBe(15)
+    expect(turnAt(0, -0.02)).toBe(10)
+    expect(turnAt(0, -0.021)).toBe(15)
+  })
+
+  it('keeps a deal and its turns through a regroup of up to 10 s', () => {
+    const formed = markBreakaway(at(1030, 1027, 900, 897), 10)
+    const deal = { state: 'refusing' as const, at: 8 }
+    formed[1] = { ...formed[1]!, pulls: [9], deal }
+    const meters = (racers: Racer[], partner: number) =>
+      racers.map((x, i) => (i === 1 ? { ...x, meters: partner } : x))
+    const after = (seconds: number) => {
+      const split = markBreakaway(meters(formed, 950), 20)
+      // Still apart on the next step, which must not restart the clock.
+      const apart = markBreakaway(split, 25)
+      return markBreakaway(meters(apart, 1027), 20 + seconds)[1]!
+    }
+    expect([after(10).deal, after(10).pulls]).toEqual([deal, [9]])
+    expect([after(10.1).deal, after(10.1).pulls]).toEqual([null, []])
   })
 
   it('clears the records of a rider who drops out', () => {

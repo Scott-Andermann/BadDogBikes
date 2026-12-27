@@ -100,12 +100,18 @@ export type Racer = {
   inBreakaway: boolean
   /** Race time this rider got to the head of the breakaway, or null anywhere else. */
   headSince: number | null
+  /** Race time this rider started pedaling a turn at the head of the breakaway, or null. */
+  workSince: number | null
   /** Race time this rider last had a turn at the head of the breakaway, or joined it. */
   turnAt: number
   /** Race times of this NPC's last turns. */
   pulls: number[]
   /** How this NPC stands with its partners. */
   deal: Deal | null
+  /** In a breakaway with someone. */
+  paired: boolean
+  /** What this rider had when its last partnership split. */
+  apart: { since: number; deal: Deal | null; pulls: number[]; turnAt: number } | null
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -268,9 +274,12 @@ export function createRace(
     traits: traits[profile?.id ?? 'rider'] ?? standardRider,
     inBreakaway: false,
     headSince: null,
+    workSince: null,
     turnAt: 0,
     pulls: [],
     deal: null,
+    paired: false,
+    apart: null,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
@@ -639,7 +648,8 @@ function rivalLegs(x: Racer, effort: number, dt: number) {
 
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number, cadence?: number): RaceState {
-  r = { ...r, racers: markBreakaway(r.racers, r.t) }
+  const slopeAt = (x: Racer) => (r.road ? routeSlope(r.road.layout, x.meters) : 0)
+  r = { ...r, racers: markBreakaway(r.racers, r.t, slopeAt) }
   const random = draws(r.seed)
   const t = r.t + dt
   const aero = activeCard(r, 'aero'),
@@ -678,8 +688,9 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     // What this rider wants to do.
     const road = r.road
     const turning = road !== null && (x.traps.brakingSince !== null || !!x.traps.spill)
-    // Out in the passing line, the front is ahead of the whole pack, not just of that line.
-    const seen = file && x.wide ? around(r.racers, x, lap, true) : near
+    // Out in the passing line, the front is ahead of the whole pack, not just of that line. A partner
+    // coming past has to keep sight of the wheel it is passing, or it gives up and drops back.
+    const seen = file && (x.wide || x.move.kind === 'break') ? around(r.racers, x, lap, true) : near
     const frontSince = seen.ahead === null ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd, pulls, deal } = x
     let want = effort,
@@ -733,8 +744,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           if (move.inBreak && !next.inBreak && view.left <= tactics.truce) lastAttackEnd = -999
         }
         move = next
-        if (partners.length === 0) deal = null
-        else if (x.inBreakaway && view.meters >= tactics.neutralMeters)
+        if (partners.length > 0 && x.inBreakaway && view.meters >= tactics.neutralMeters)
           deal = nextDeal(deal, !!move.inBreak, view.freeloaded, r.t)
         nextThink =
           r.t +

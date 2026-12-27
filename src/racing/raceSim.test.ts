@@ -9,6 +9,7 @@ import {
   playCard,
   standings,
   stepRace,
+  type Racer,
   type RaceState,
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
@@ -229,6 +230,47 @@ describe('riding away with an NPC', () => {
   it('never stops pulling for a rider who holds a steady effort', () => {
     for (const seed of [1, 2, 3, 4, 5]) expect(deals(seed, () => 1)).not.toContain('refusing')
   })
+
+  it('stops pulling for a rider who coasts on the front', () => {
+    const coaster = (s: RaceState) => (dogOf(s).meters > s.racers[1]!.meters ? 0.5 : 0.95)
+    expect(deals(1, coaster)).toContain('refusing')
+  })
+
+  it.each(['engine', 'sitter'] as const)(
+    'gets an %s past the rider to take turns on a 12 m road',
+    (style) => {
+      const race = createRace(1e5, 1, {}, 4, 12)
+      const npc = race.racers.find((x) => x.style === style)!
+      const others = race.racers.slice(1).filter((x) => x !== npc)
+      const place = (x: Racer, meters: number): Racer => ({
+        ...x,
+        meters,
+        lateral: 1.1,
+        speed: 13,
+        nextThink: 200,
+      })
+      let s: RaceState = {
+        ...race,
+        t: 200,
+        racers: [
+          place(dogOf(race), 2000),
+          place(npc, 1996.6),
+          place(others[0]!, 1000),
+          place(others[1]!, 996.6),
+        ],
+      }
+      let together = 0,
+        led = 0
+      for (let i = 0; i < 6000; i++) {
+        s = stepRace(s, 0.1, 1)
+        if (!s.racers[1]!.inBreakaway) continue
+        together++
+        if (s.racers[1]!.meters > dogOf(s).meters) led++
+      }
+      expect(together).toBeGreaterThan(3000)
+      expect(led / together).toBeGreaterThan(0.25)
+    },
+  )
 
   it('does not make an NPC wait to attack after the partnership ends', () => {
     const start = away()
