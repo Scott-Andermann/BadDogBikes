@@ -49,7 +49,7 @@ time: HHMMSS
 platform: web | ios
 status: passed | blocked
 blocker (if blocked): <unmet prerequisite or observed failure, with the issue if there is one>
-seed: <Race lab seed, or n/a>
+seed: <Race lab seed, 1 unless the journey needs another; n/a without the Race lab>
 ```
 
 A run that stops early, for any reason, still gets its file with `status: blocked`, and a screenshot or why there is none.

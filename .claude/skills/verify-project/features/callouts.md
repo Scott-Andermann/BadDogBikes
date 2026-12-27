@@ -7,7 +7,7 @@ Use the harness with its sample Rides. Catch each notice with `freezeAt`: `'★ 
 Needs a trainer, and a best in the last 90 days to beat. Efforts of a minute and longer are called.
 
 1. Pair, start a Route Ride on Barricade, set `trainer.watts = 600` for over a minute of the app's time, then 150. Once the effort is over, "★ Best 1 min in 90 days · 600 W" shows at the bottom. A Race does the same.
-2. In a Training Ride, do the same from the start of a Challenge (the top row reads "vs" and the rival's name). Nothing shows during the Challenge; the callout comes in Recovery or the cool-down.
+2. In a Training Ride, do the same from the start of a Challenge (the top row reads "vs" and the rival's name). Nothing shows during the Challenge; the callout comes in Recovery or the cool-down, and may be for a longer effort than the one you rode, such as 5 min.
 3. On the on-screen pads there is no callout.
 
 ## Lap banner

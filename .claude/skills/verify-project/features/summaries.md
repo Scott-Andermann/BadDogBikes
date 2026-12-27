@@ -12,7 +12,7 @@ A panel shows only when the Ride has something for it. Finish one of each, with 
 4. **Route Ride** of two laps: **Best lap**, elevation and speed, laps and climbs.
 5. **Ramp Test** (`trainer.maxWatts = 310` ends it): the measured FTP and its change.
 6. **Milestones**: set `trainer.watts` far above the samples for over a minute in a Ride. The gold panel lists the new bests, three at first, then **Show all**.
-7. **Race on the pads** (no `pair()`): the result and lap table only, with no Milestones, key numbers or charts.
+7. **Race on the pads** (no `pair()`, choose **Use on-screen pads**, and hold PEDAL with `key('Space')` until the finish): the result and lap table only, with no Milestones, key numbers or charts.
 
 Open a finished Ride again from Records Hall → **Ride history**: the same panels show. The oldest samples say they were saved before full summaries.
 
