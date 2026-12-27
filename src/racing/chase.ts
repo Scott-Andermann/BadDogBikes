@@ -23,13 +23,18 @@ export const chaseTuning = {
   retry: 100,
   stall: 60,
   /** Meters the gap must close by to count as shrunk. */
-  shrink: 5,
-  /** Least share of its FTP at the head of a chase. */
-  effort: 1.2,
+  shrink: 1,
+  /** Least share of its FTP at the head of a chase, and the most it takes to close on the breakaway. */
+  effort: 1.56,
+  most: 2.3,
+  /** Share of its FTP one swinging off drops back at. */
+  swap: 1,
+  /** Share of its FTP one that won't work finds to hold a chaser's wheel. */
+  hold: 1.5,
   /** Share of its breakaway turn a chaser spends at the head. */
-  turnShare: 0.15,
+  turnShare: 0.3,
   /** Share of its FTP one that won't work rides at when it finds itself at the head. */
-  easy: 0.8,
+  easy: 1,
 }
 
 export const chaseOdds = (style: Style, legs: number, tired: boolean): number => {

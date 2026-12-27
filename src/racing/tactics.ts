@@ -310,7 +310,9 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
       v.gapBehind !== null &&
       v.gapBehind <= 12 &&
       v.frontSeconds > s.turn * chaseTuning.turnShare
-    const next = turnDone ? begin('swap', 0.6, 4, 25) : begin('work', chaseTuning.effort, 6, 12)
+    const next = turnDone
+      ? begin('swap', chaseTuning.swap, 4, 25)
+      : begin('work', chaseTuning.effort, 6, 12)
     return { ...next, inChase: true }
   }
 
@@ -429,20 +431,16 @@ export function rideMove(
     effort: Math.min(share, cap, held) * profile.ftp,
     follow,
   })
+  const onWheel = () => v.gapAhead !== null && v.gapAhead < drafting.wheel + 4
   const sit = () =>
-    out(
-      v.gapAhead === null
-        ? 0.74
-        : v.gapAhead < drafting.wheel + 4 && v.legs > 0.3
-          ? 1.08
-          : move.effort,
-      true,
-    )
+    out(v.gapAhead === null ? 0.74 : onWheel() && v.legs > 0.3 ? 1.08 : move.effort, true)
   switch (move.kind) {
     // On the front with no wish to work, the pace drops until someone else takes over.
     case 'sit':
       // One that won't work finds itself at the head of a chase and lets the pace go.
-      return v.chasing === 'sit' && v.atHead ? out(chaseTuning.easy, true) : sit()
+      if (v.chasing !== 'sit') return sit()
+      if (v.atHead) return out(chaseTuning.easy, true)
+      return onWheel() && v.legs > 0.3 ? out(chaseTuning.hold, true) : sit()
     case 'cover': {
       if (!v.target) return sit()
       if (v.target.onWheel) return out(s.snap, true)
@@ -463,9 +461,10 @@ export function rideMove(
     }
     case 'work': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, 1) / profile.ftp
-      if (v.atHead) return out(Math.min(s.snap, Math.max(chaseTuning.effort, needed)), false)
+      const hard = Math.min(chaseTuning.most, Math.max(chaseTuning.effort, needed))
+      if (v.atHead) return out(hard, false)
       if (v.leaderSeconds <= s.turn * chaseTuning.turnShare) return out(move.effort, true)
-      return out(Math.min(tactics.pullThrough, Math.max(move.effort, needed)), false)
+      return out(hard, false)
     }
     case 'chase': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp

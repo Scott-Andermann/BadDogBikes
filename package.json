@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "race:sweep": "node tooling/race-sweep.js",
+    "race:chase": "node tooling/chase-targets.js",
     "android": "APP_VARIANT=development expo run:android",
     "ios": "APP_VARIANT=development expo run:ios",
     "unity:ios": "bash scripts/build-unity-ios.sh",
