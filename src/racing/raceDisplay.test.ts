@@ -67,3 +67,35 @@ describe('what a partner says', () => {
     expect(attacked(100.5)).toBe(`${npc.name} attacks!`)
   })
 })
+
+describe('the answer to the rider’s Attack', () => {
+  const race = createRace(1e5, 1)
+  const npcs = race.racers.slice(1, 4)
+  const say = (going: (boolean | null)[], t = 104) =>
+    callout({
+      ...race,
+      t,
+      racers: [
+        {
+          ...race.racers[0]!,
+          attack: {
+            since: 100,
+            easedSince: null,
+            endedAt: null,
+            answers: going.map((g, i) => ({ id: npcs[i]!.id, at: 101 + i, going: g })),
+          },
+        },
+        ...npcs,
+      ],
+    })
+
+  it('says who went with the rider’s Attack, once everyone has decided', () => {
+    const [a, b] = npcs.map((x) => x.name)
+    expect(say([true, false, null])).toBeNull()
+    expect(say([false, true, false])).toBe(`${b} is on your wheel`)
+    expect(say([true, true, false])).toBe(`${a} and ${b} are on your wheel`)
+    expect(say([true, true, true])).toBe('3 rivals are on your wheel')
+    expect(say([false, false, false])).toBe('Nobody goes with you')
+    expect(say([false, false, false], 108)).toBeNull()
+  })
+})
