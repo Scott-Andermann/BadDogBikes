@@ -6,6 +6,7 @@ import {
   tactics,
   type Move,
   type MoveKind,
+  type RivalProfile,
   type View,
 } from './tactics'
 
@@ -39,7 +40,7 @@ const view: View = {
   freeloaded: false,
   dropped: 2,
 }
-const next = (now: Move, seen: Partial<View> = {}, profile = nova) =>
+const next = (now: Move, seen: Partial<View> = {}, profile: RivalProfile = nova) =>
   chooseMove(profile, { ...view, ...seen }, now, () => 0.5).kind
 
 const solo: Partial<View> = { partners: 0, breakaway: false }
@@ -153,6 +154,18 @@ describe('a partnership', () => {
   it('ends with 1,000 m left', () => {
     expect(next(move('break'), { left: 1001 })).toBe('break')
     expect(next(move('break'), { left: 1000 })).not.toBe('break')
+  })
+
+  it('rejoins only with recovered legs, but carries on down to the last of them', () => {
+    expect(chooseMove(nova, { ...view, legs: 0.2 }, move('sit'), () => 0.5).inBreak).toBeFalsy()
+    expect(next(move('sit'), { legs: 0.3 })).toBe('break')
+    expect(next(move('break'), { legs: 0.2 })).toBe('break')
+  })
+
+  it('does not attack a partner while too spent to rejoin', () => {
+    // Just outside the truce, where a bold rider would otherwise go on little in the legs.
+    const spent = { legs: 0.25, left: 1100, gapAhead: 3.4, speedAhead: 8 }
+    expect(['attack', 'surge']).not.toContain(next(move('sit'), spent, field.attacker[0]))
   })
 
   it('comes past a partner who has led for its own turn', () => {

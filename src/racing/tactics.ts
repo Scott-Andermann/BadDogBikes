@@ -267,7 +267,9 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   // An attack counts only if it has dropped someone who was still there when it began.
   const escaping = now.inBreak || (now.kind === 'attack' && v.dropped > (now.dropped ?? 0))
   const solo = v.partners === 0 && !neutral && v.clear && escaping
-  if (v.legs > tactics.breakLegs && (partnered || solo)) {
+  // A spent partner waits until it has recovered, or it would quit and rejoin on the same legs.
+  const fit = partnered && !now.inBreak ? v.legs >= legTuning.recovered : v.legs > tactics.breakLegs
+  if (fit && (partnered || solo)) {
     if (now.kind === 'swap' && v.t < now.until) return now
     if (v.freeloaded) return { ...begin('sit', 0.92, 6, 12), inBreak: true }
     const turnDone =
@@ -288,7 +290,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   // Bold styles attack on tired legs and sometimes pay for it, but far from the finish everyone keeps some back.
   const bold =
     0.45 - aggression * 0.5 + tactics.reserve * Math.min(1, v.left / tactics.reserveUntil)
-  const canAttack = !neutral && !dropped && rested && !away && v.legs > bold
+  const canAttack = !neutral && !partnered && !dropped && rested && !away && v.legs > bold
 
   const options: { score: number; make: () => Move }[] = [
     // Riding on a wheel costs a quarter less, so it is the default unless something better comes up.
