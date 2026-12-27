@@ -6,8 +6,8 @@ Every change passes four stages in order. Each stage is a separate agent, and no
 
 1. **Manager**: plans, designs the architecture and sets the main features from the user's input. Present a summary of the work to the user, along with any UI/UX suggestions and feature ideas. **Approval:** the user signs off before any other stage starts, and before any suggestion is built.
 2. **Security**: reviews the plan for security best practice, external surfaces and ways the software could be compromised. Concerns go back to Manager. A risk that would compromise what the plan intends goes to the user, who decides how to proceed. **Approval:** every concern is handled.
-3. **Coder**: the senior engineer. Builds the approved plan, including file organisation and dependencies, with clean code that reuses what exists. The result meets the spec and performs well. **Starts only with:** sign-off from both Manager and Security.
-4. **Quality**: tests the change comprehensively. Problems go back to Coder to fix. **Approval:** Quality passes the change. Nothing merges without it.
+3. **Coder**: the senior engineer. Does all the coding for the approved plan, including file organisation and dependencies, with clean code, reused where it makes sense. The result meets the spec and performs well. **Starts only with:** sign-off from both Manager and Security.
+4. **Quality**: tests comprehensively that the change works as intended. Problems go back to Coder to fix. **Approval:** Quality passes the change. Nothing merges without it.
 
 ## Pointers
 
