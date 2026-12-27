@@ -55,14 +55,31 @@ test.each(names)(
   30_000,
 )
 
-test('checks PR screenshots against origin/master', () => {
-  project()
+/** Gives the project an origin/master, so the screenshot check runs. */
+const track = () => {
   git('init', '-q')
   git('config', 'user.email', 'test@example.com')
   git('config', 'user.name', 'Test')
   git('add', '-A')
   git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start')
   git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+}
+
+test('fails and names the signal when a check is killed', () => {
+  project()
+  fs.writeFileSync(
+    path.join(repo, 'tooling/pr-evidence.js'),
+    "process.kill(process.pid, 'SIGKILL'); setInterval(() => {}, 1000)",
+  )
+  track()
+  const result = check()
+  expect(result.status).toBe(1)
+  expect(result.stdout).toContain('SIGKILL')
+}, 30_000)
+
+test('checks PR screenshots against origin/master', () => {
+  project()
+  track()
   fs.mkdirSync(path.join(repo, '.github/pr-evidence'), { recursive: true })
   fs.writeFileSync(path.join(repo, '.github/pr-evidence/shot.png'), 'png')
   git('add', '-A')

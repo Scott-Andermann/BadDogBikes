@@ -31,7 +31,8 @@ function run([name, command, args]) {
   child.stderr.on('data', (chunk) => output.push(chunk))
   child.on('error', (error) => output.push(Buffer.from(`${error.message}\n`)))
   return new Promise((resolve) =>
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
+      if (signal) output.push(Buffer.from(`Stopped by ${signal}\n`))
       const seconds = Math.round((Date.now() - started) / 1000)
       console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${name} (${seconds} s)`)
       resolve({ name, failed: code !== 0, output: Buffer.concat(output).toString() })

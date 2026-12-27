@@ -65,11 +65,14 @@ test('stops a push when the check fails, and lets it through when it passes', ()
 
 test('lets a tag and a branch deletion through without checking', () => {
   git(repo, 'push', '-q', 'origin', 'work:old')
-  git(repo, 'tag', '-a', 'testflight/build-1', '-m', 'runtime=abc')
+  git(repo, 'tag', 'testflight/build-1')
   install()
 
-  expect(push(repo, 'testflight/build-1').status).toBe(0)
-  expect(push(repo, ':old').status).toBe(0)
+  for (const ref of ['testflight/build-1', ':old']) {
+    const result = push(repo, ref)
+    expect(result.status).toBe(0)
+    expect(result.stderr).not.toContain('not checked')
+  }
   expect(remoteRefs()).toEqual(['refs/tags/testflight/build-1'])
 })
 
