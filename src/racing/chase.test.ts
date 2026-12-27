@@ -73,8 +73,10 @@ describe('giving up', () => {
     const near = later(off, 120, 110)
     expect(gaveUp(near)).toBe(true)
     expect(gaveUp(later(near, 99, 120))).toBe(false)
-    const opened = later(off, 90, 110)
-    expect(gaveUp(later(opened, 99, 120))).toBe(true)
+    // Given up for not closing at 80 m: a gap that grows stays given up, however small.
+    const stalled = later(chasing(80), 80, 160)
+    expect(gaveUp(later(stalled, 99, 170))).toBe(true)
+    expect(gaveUp(later(stalled, 74, 170))).toBe(false)
   })
 
   it('does not run the clock in the neutral start', () => {
