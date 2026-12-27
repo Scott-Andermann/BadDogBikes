@@ -2,6 +2,7 @@
 const fs = require('fs')
 const http = require('http')
 const path = require('path')
+const { execFileSync } = require('child_process')
 const { chromium } = require('playwright-core')
 
 const types = {
@@ -12,6 +13,22 @@ const types = {
   '.wasm': 'application/wasm',
 }
 const encodings = { '.br': 'br', '.gz': 'gzip' }
+
+const root = path.resolve(__dirname, '../..')
+// Its own gitignored folder: an export with the pads never goes to dist/.
+const padsDir = path.join(root, 'build/web-pads')
+
+/**
+ * Exports the web app to `dir`, with the on-screen pads and Demo controls only when `pads` is true. The flag is set
+ * either way, so one in the shell or a .env file can't leak in, and Metro's cache is cleared, which keeps the value.
+ */
+function exportWeb(dir, { pads = false } = {}) {
+  execFileSync('npx', ['expo', 'export', '--platform', 'web', '--clear', '--output-dir', dir], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, EXPO_PUBLIC_PADS: pads ? '1' : '0' },
+  })
+}
 
 // `routes` answers extra paths, and `index` rewrites index.html; the web harness uses both.
 function serve(dist, { port = 0, routes = {}, index } = {}) {
@@ -98,7 +115,7 @@ async function tripleSpeed(page) {
   await back(page)
 }
 
-// From Home to a Race at GO, on the pads: headless Chrome offers Web Bluetooth, so a connect screen comes first.
+// From Home to a Race at GO, on the pads, which only an export made with them has: headless Chrome offers Web Bluetooth, so a connect screen comes first.
 async function startRace(page) {
   await page.getByRole('button', { name: /^Ride/ }).click()
   await page.getByText('Race', { exact: true }).first().click()
@@ -116,7 +133,12 @@ async function screenshot(page, name) {
   return file
 }
 
+// npm run web:pads
+if (require.main === module) exportWeb(padsDir, { pads: true })
+
 module.exports = {
+  exportWeb,
+  padsDir,
   serve,
   launch,
   openGame,

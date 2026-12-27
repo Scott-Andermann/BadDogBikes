@@ -4,7 +4,7 @@ const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 const { execFileSync } = require('child_process')
-const { serve, launch, back } = require('../web-journey/driver')
+const { exportWeb, serve, launch, back } = require('../web-journey/driver')
 const seedStorage = require('./seed-storage')
 const checkAbsent = require('./check-absent')
 
@@ -12,14 +12,19 @@ const root = path.resolve(__dirname, '../..')
 // Its own gitignored folder, so an export in dist/ is left alone.
 const buildDir = path.join(root, 'build/web-harness')
 const exportDir = path.join(buildDir, 'dist')
+/** The export with the on-screen pads and Demo controls, apart so the two are never mixed up. */
+const padsExportDir = path.join(buildDir, 'pads')
 const seedFile = path.join(buildDir, 'seed.json')
 
 const run = (command, args, env) =>
   execFileSync(command, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } })
 
-function exportWeb() {
-  run('npx', ['expo', 'export', '--platform', 'web', '--output-dir', exportDir])
-  checkAbsent(exportDir)
+/** Exports what riders get, or with `pads` what a development build can do. Returns the folder. */
+function exportHarness({ pads = false } = {}) {
+  const dir = pads ? padsExportDir : exportDir
+  exportWeb(dir, { pads })
+  checkAbsent(dir)
+  return dir
 }
 
 function makeSeed() {
@@ -81,4 +86,12 @@ async function openHarness({ viewport, ...options } = {}) {
   return { page, errors, url, pair, setSpeed, close }
 }
 
-module.exports = { exportWeb, makeSeed, serveHarness, openHarness, exportDir, seedFile }
+module.exports = {
+  exportWeb: exportHarness,
+  makeSeed,
+  serveHarness,
+  openHarness,
+  exportDir,
+  padsExportDir,
+  seedFile,
+}
