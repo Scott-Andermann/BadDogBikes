@@ -40,8 +40,8 @@ public class Rider : MonoBehaviour
             var seat = Find(dogGo, "seat_anchor");
             var saddle = Find(bikeGo, "saddle");
             if (seat && saddle) dogGo.transform.position += saddle.position - seat.position;
-            Attach(root.Spawn("head", head, rim), Find(dogGo, "socket_head"));
-            Attach(root.Spawn("neck", neck, rim), Find(dogGo, "socket_neck"));
+            Attach(root.Spawn("head", head, rim), Find(dogGo, "socket_head"), seat);
+            Attach(root.Spawn("neck", neck, rim), Find(dogGo, "socket_neck"), seat);
 
             // Face the bike along +Z and stand it on the ground.
             var front = Find(bikeGo, "wheel_front"); var rear = Find(bikeGo, "wheel_rear");
@@ -87,10 +87,11 @@ public class Rider : MonoBehaviour
         return go;
     }
 
-    static void Attach(GameObject item, Transform socket)
+    static void Attach(GameObject item, Transform socket, Transform seat)
     {
         if (!item || !socket) return;
         // Sockets inherit their joint's axes, so the part keeps the upright rotation it shares with the Dog's model.
+        if (seat) item.transform.localScale *= socket.lossyScale.x / seat.lossyScale.x;
         item.transform.position = socket.position;
         item.transform.SetParent(socket, true);
     }
