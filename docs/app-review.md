@@ -47,7 +47,7 @@ Bad Dog Bikes is a game played by pedaling a stationary bike on a smart trainer.
 
 DEMO VIDEO
 [VIDEO LINK]
-It shows this build on an iPhone with a [TRAINER MODEL] trainer: pairing, a Race, a Training Ride and a Route Ride, with the resistance changing.
+It shows this build on an iPhone with a [TRAINER MODEL] trainer: pairing, a Race, a Training Ride, a Route Ride and an FTP Test, with the resistance changing, and the summary after a ride.
 
 NO SIGN-IN
 There are no accounts, purchases or ads. A heart rate strap is optional.
@@ -55,7 +55,7 @@ There are no accounts, purchases or ads. A heart rate strap is optional.
 WHAT YOU CAN CHECK WITHOUT A TRAINER
 1. On first launch, leave "I know my FTP" selected, type 200, and tap "Save and look around". (FTP is the power in watts a rider can hold for about an hour.)
 2. "Garage": the dog, bike and gear.
-3. "Ride": choose Training Ride, Race or Route Ride to see tracks, ride lengths, the training plan and race options. Tapping the start button opens "Connect trainer", where it stays disabled until a trainer is connected.
+3. "Ride": choose Training Ride, Race or Route Ride to see tracks, ride lengths, the training plan and race options. "Start Ride" or "Start Race" opens "Connect trainer", where it stays disabled until a trainer is connected. "FTP Test" (a fitness test) opens "Connect trainer" right away.
 4. "Settings": devices, rider weight, FTP, Chain goal and race options.
 5. "Records Hall": progress and ride history, empty until a ride is finished.
 
@@ -63,12 +63,12 @@ TO RIDE, IF YOU HAVE A TRAINER
 1. Power the trainer and wake it by pedaling. Close other apps connected to it.
 2. Tap "Settings". In "Devices", tap "Scan" on the Trainer row and allow Bluetooth.
 3. Tap your trainer's name. The row then shows watts and cadence, or "Connected".
-4. Tap the back arrow, then "Ride", the "Race" card, and the "Race" button.
+4. Tap the back arrow, then "Ride", the "Race" card, and "Start Race".
 5. Pedal. Tap "Skip to the start" to skip the warm-up.
-6. To stop, pause and tap "Quit Race".
+6. To stop, pause, tap "Quit Race", then "Quit Race" again to confirm. A summary opens. Tap "Home" (or "Decide later - Home") to leave it.
 
 PERMISSIONS
-Bluetooth connects the trainer and heart rate strap. Microphone and speech recognition are asked for only if you turn on Voice commands, which lets a rider say a card's name during a Race.
+Bluetooth connects the trainer and heart rate strap. Microphone and speech recognition are asked for only if you turn on Voice commands, which lets a rider play a card in a Race by saying "play" and the card's name.
 
 CONTACT
 We can answer questions or send another video. Use the contact details above.
@@ -76,7 +76,7 @@ We can answer questions or send another video. Use the contact details above.
 
 Before pasting, check each step on the submitted build, and remove anything the video does not show.
 
-For the App Store, also attach the video in the Attachment section if it fits. The [App Review page](https://developer.apple.com/distribute/app-review/) names that section, but we found no Apple page giving its file types or size limit (**unconfirmed**). Keep the link in the notes either way.
+For the App Store, also attach the video in the Attachment section if it fits. The [App Review page](https://developer.apple.com/distribute/app-review/) names that section only for "partnership documentation or authorization", not for demo videos, and we found no Apple page giving its file types or size limit (**unconfirmed**). Keep the link in the notes either way.
 
 ## Shot list
 
@@ -85,10 +85,13 @@ Needs you, an iPhone, a bike and a trainer. Aim for 3 to 5 minutes (our choice, 
 1. The trainer and bike, so it is clear what the hardware is.
 2. First launch: FTP, then "Save and look around".
 3. Settings → Scan, the Bluetooth prompt, tap the trainer, watts and cadence moving as you pedal.
-4. Ride → the Race card → the Race button, "Skip to the start", then pedaling. Show a climb, a corner brake or a card, and say or caption that the resistance changes.
-5. Quit the Race, then Ride → Training Ride → Start Ride: power targets and the Rival.
-6. End the Ride, then Ride → Route Ride → Start Ride for half a minute.
-7. Stop pedaling and pause, to show the app reacting to the trainer.
+4. Ride → the Race card → Start Race, "Skip to the start", then pedaling. Show a climb, a corner brake or a card, and say or caption that the resistance changes.
+5. Pause, then Quit Race twice. Hold on the summary for a few seconds, then tap Home.
+6. Ride → Training Ride → Start Ride: power targets and the Rival. Stop pedaling and pause, to show the app reacting to the trainer. End Ride twice, hold on the summary, then Home.
+7. Ride → Route Ride → Start Ride for half a minute. Pause, Quit Ride, hold on the summary, then Home.
+8. Ride → FTP Test (the Ramp Test): the start of the warm-up, then cut to the ramp until the power target rises once. The warm-up takes 5 minutes and can't be skipped, so start pedaling and cut it out. Pause, then "Quit without a result".
+
+A summary's button reads "Decide later · Home" when the Ride unlocked something to choose.
 
 Keep out of frame, or blur:
 
@@ -120,4 +123,4 @@ Build one if:
 
 Sending a trainer is the other choice Apple names.
 
-A demo mode must be open about itself. [2.5.19](https://developer.apple.com/app-store/review/guidelines/#software-requirements): "Don't include any hidden, dormant, or undocumented features in your app". So give it a visible button, describe it in the review notes, and don't count its Rides toward Rep, records or trophies. Any code or gesture committed to this public repo can be found by anyone, so it is not a secret and can't be the thing that protects the mode.
+A demo mode must be open about itself. [2.5.19](https://developer.apple.com/app-store/review/guidelines/#software-requirements): "Don't include any hidden, dormant, or undocumented features in your app". If it stands in for full access, [2.1(a)](https://developer.apple.com/app-store/review/guidelines/#app-completeness) also says: "Ensure the demo mode exhibits your app's full features and functionality." So give it a visible button, cover every Ride type, describe it in the review notes, and don't count its Rides toward Rep, records or trophies. Any code or gesture committed to this public repo can be found by anyone, so it is not a secret and can't be the thing that protects the mode.
