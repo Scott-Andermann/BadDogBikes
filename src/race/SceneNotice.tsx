@@ -25,11 +25,14 @@ const webNotices: Partial<Record<FallbackCause, Notice>> = {
 
 const sceneNotices: Partial<Record<FallbackCause, Notice>> = Platform.OS === 'web' ? { ...phoneNotices, ...webNotices } : phoneNotices
 
-/** Says how the 3D download is going, or why the app is showing its 2D pictures, until the rider closes it. */
-export function SceneNotice() {
+/**
+ * Says how the 3D download is going, or why the app is showing its 2D pictures, until the rider closes it.
+ * `quietLoading` leaves the download to a screen that shows it itself.
+ */
+export function SceneNotice({ quietLoading = false }: { quietLoading?: boolean }) {
   const { fallbackCause, loading, retry } = useRaceHost()
   const [closed, setClosed] = useState(false)
-  if (loading) return <LoadingLine {...loading} />
+  if (loading) return quietLoading ? null : <LoadingLine {...loading} />
   const notice = fallbackCause && sceneNotices[fallbackCause]
   if (!notice || closed) return null
   return (
