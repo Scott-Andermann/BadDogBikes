@@ -4,6 +4,7 @@
 import { answerAttacks, attacking, markAttacks, type Attack, type Sense } from './attacks'
 import { freeloaded, markBreakaway, nextDeal, partnersOf, roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
+import { markChase, type Chase } from './chase'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import { travelScale, type RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
@@ -120,6 +121,8 @@ export type Racer = {
   attack: Attack | null
   /** Race time until which this NPC lets an Attack go rather than chase it. */
   letGoUntil: number
+  /** Behind a breakaway: whether this rider works to bring it back, and how its group stands. */
+  chase: Chase | null
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -313,6 +316,7 @@ export function createRace(
     burst: null,
     attack: null,
     letGoUntil: 0,
+    chase: null,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
@@ -721,8 +725,8 @@ function sense(r: RaceState): Sense {
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number, cadence?: number): RaceState {
   const slopeAt = (x: Racer) => (r.road ? routeSlope(r.road.layout, x.meters) : 0)
-  r = { ...r, racers: markBreakaway(r.racers, r.t, slopeAt) }
   const random = draws(r.seed)
+  r = { ...r, racers: markChase(markBreakaway(r.racers, r.t, slopeAt), r.t, random.next) }
   const marked = markAttacks(r.racers, r.t, sense(r), random.next)
   r = { ...r, racers: answerAttacks(marked, r.t, random.next) }
   const t = r.t + dt

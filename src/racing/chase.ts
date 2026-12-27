@@ -1,0 +1,103 @@
+// Who behind a breakaway chases it, and when they give up. Pure, like the Race that uses it.
+import { breakawayTuning, roadGroups } from './breakaway'
+import type { Racer } from './raceSim'
+import { coverTuning, tactics, type Style } from './tactics'
+
+export type Chase = {
+  /** Willing to take turns: drawn once a breakaway. */
+  works: boolean
+  /** The best gap to the breakaway's last rider so far (given up: the gap it must beat), and when it was set. */
+  gap: number
+  since: number
+  gaveUp: boolean
+  /** The breakaway's last rider, whom the gap is to. */
+  tail: string
+  /** Race time the breakaway went, or null while there is one. */
+  gone: number | null
+}
+
+export const chaseTuning = {
+  /** Chance of working on fresh Legs. */
+  odds: { attacker: 0.7, engine: 0.9, sitter: 0.15 },
+  hopeless: 170,
+  retry: 100,
+  stall: 60,
+  /** Meters the gap must close by to count as shrunk. */
+  shrink: 5,
+  /** Least share of its FTP at the head of a chase. */
+  effort: 1.2,
+  /** Share of its breakaway turn a chaser spends at the head. */
+  turnShare: 0.35,
+  /** Share of its FTP one that won't work rides at when it finds itself at the head. */
+  easy: 0.8,
+}
+
+export const chaseOdds = (style: Style, legs: number, tired: boolean): number => {
+  const { fresh, spent } = coverTuning
+  if (tired) return 0
+  return chaseTuning.odds[style] * Math.min(1, Math.max(0, (legs - spent) / (fresh - spent)))
+}
+
+type Shared = Pick<Chase, 'gap' | 'since' | 'gaveUp' | 'tail'>
+
+/** The group's standing now, from what it had. `gap` is from its head to the breakaway's last rider. */
+function judge(had: Chase | null, head: Racer, tail: Racer, t: number): Shared {
+  const gap = tail.meters - head.meters
+  const { hopeless, retry, stall, shrink } = chaseTuning
+  const fresh = !had || had.tail !== tail.id
+  let { gap: best, since } = fresh ? { gap, since: t } : had
+  let gaveUp = had?.gaveUp ?? false
+  if (gaveUp) {
+    const shrinking = gap <= best - shrink
+    if (shrinking || gap > best) best = gap
+    if (shrinking && gap < retry) return { gap, since: t, gaveUp: false, tail: tail.id }
+    return { gap: best, since, gaveUp, tail: tail.id }
+  }
+  // There is no chase in the neutral start, so nothing is running out.
+  if (gap <= best - shrink || head.meters < tactics.neutralMeters) {
+    best = gap
+    since = t
+  }
+  gaveUp = gap > hopeless || t - since >= stall - 1e-9
+  return gaveUp
+    ? { gap, since: t, gaveUp, tail: tail.id }
+    : { gap: best, since, gaveUp, tail: tail.id }
+}
+
+/** Sets `chase` on every rider behind a breakaway and clears it on the rest. Call after `markBreakaway`. */
+export function markChase(racers: Racer[], t: number, random: () => number): Racer[] {
+  const away = racers.filter((x) => x.inBreakaway)
+  if (away.length === 0)
+    return racers.map((x) => {
+      if (!x.chase) return x
+      const gone = x.chase.gone ?? t
+      const kept = x.finishedAt === null && t - gone <= breakawayTuning.rejoinSeconds
+      return { ...x, chase: kept ? { ...x.chase, gone } : null }
+    })
+  const tail = away.reduce((a, b) => (b.meters < a.meters ? b : a))
+  const standing = new Map<string, Shared>()
+  for (const group of roadGroups(racers)) {
+    if (group[0]!.inBreakaway) continue
+    const had = group.find((x) => x.chase)?.chase ?? null
+    const shared = judge(had, group[0]!, tail, t)
+    for (const x of group) standing.set(x.id, shared)
+  }
+  return racers.map((x) => {
+    if (x.inBreakaway || x.finishedAt !== null) return x.chase ? { ...x, chase: null } : x
+    const shared = standing.get(x.id)
+    // Down or at the roadside, it is in no group, and keeps what it had.
+    if (!shared) return x
+    const works =
+      x.chase?.works ?? (x.style === null || random() < chaseOdds(x.style, x.legs, x.tired))
+    return { ...x, chase: { ...shared, works, gone: null } }
+  })
+}
+
+/** No other rider has had a turn since this one's `unanswered`th-last. */
+export function unhelped(self: Racer, others: Racer[], unanswered: number, t: number): boolean {
+  const latest = self.pulls[self.pulls.length - 1]
+  if (latest !== undefined && t - latest < breakawayTuning.answerSeconds) return false
+  const since = self.pulls[self.pulls.length - unanswered]
+  const racing = others.filter((x) => x.finishedAt === null)
+  return since !== undefined && racing.length > 0 && racing.every((x) => x.turnAt < since)
+}
