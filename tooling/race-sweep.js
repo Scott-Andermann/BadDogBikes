@@ -1,10 +1,9 @@
 // Rides seeded Races on every wide course and fails if a rider overlaps, jolts, stops or gets stuck.
 // Plain Node, because a sim step takes about eight times as long inside Jest. See docs/race-sweep.md.
 const { fork } = require('node:child_process')
-const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const ts = require('typescript')
+const loadSim = require('./load-sim')
 
 const args = process.argv.slice(2)
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
@@ -41,29 +40,6 @@ const pedaling = {
   bursts: (t) => (Math.floor(t / 7) % 3 ? 1.6 : 0),
   stops: (t) => (t % 130 > 90 ? 0 : 1),
   creep: (t) => (t < 40 ? 1 : 0.03),
-}
-
-function load() {
-  require.extensions['.ts'] = (mod, file) =>
-    mod._compile(
-      ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-        fileName: file,
-        compilerOptions: {
-          module: ts.ModuleKind.CommonJS,
-          target: ts.ScriptTarget.ES2022,
-          esModuleInterop: true,
-        },
-      }).outputText,
-      file,
-    )
-  const from = (name) => require(path.join(root, 'src', name))
-  return {
-    ...from('racing/raceSim'),
-    ...from('racing/routeRace'),
-    ...from('racing/physics'),
-    ...from('route/routeSim'),
-    routes: from('race/routes').routes,
-  }
 }
 
 function coursesIn(sim) {
@@ -183,7 +159,7 @@ function ride(sim, { layout, width }, size, pedal, seed) {
 }
 
 function sweep({ course, size }) {
-  const sim = load()
+  const sim = loadSim(root)
   const setup = coursesIn(sim)[course]
   const failures = []
   let races = 0
@@ -208,7 +184,7 @@ function sweep({ course, size }) {
 }
 
 async function main() {
-  const jobs = Object.keys(coursesIn(load())).flatMap((course) =>
+  const jobs = Object.keys(coursesIn(loadSim(root))).flatMap((course) =>
     [10, 4].map((size) => ({ course, size })),
   )
   const total = { failures: [], races: 0, heldLonger: 0, longest: 0 }

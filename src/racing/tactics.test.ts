@@ -42,6 +42,8 @@ const view: View = {
   dropped: 2,
   letGo: false,
   target: null,
+  chasing: null,
+  atHead: true,
 }
 const next = (now: Move, seen: Partial<View> = {}, profile: RivalProfile = nova) =>
   chooseMove(profile, { ...view, ...seen }, now, () => 0.5).kind
@@ -224,5 +226,46 @@ describe('answering an Attack', () => {
     expect(rideMove(nova, behind, cover, 0.7)).toEqual(
       rideMove(nova, behind, { ...cover, kind: 'sit' }, 0.7),
     )
+  })
+})
+
+describe('a chase', () => {
+  const chaser: Partial<View> = { partners: 2, breakaway: false, clear: false, gapAhead: 80 }
+  const work: Partial<View> = { ...chaser, chasing: 'work' }
+
+  it('takes a turn at its head, and swings off once it has had it', () => {
+    expect(next(move('sit'), work)).toBe('work')
+    expect(next(move('work'), { ...work, frontSeconds: 3 })).toBe('swap')
+    expect(next(move('work'), { ...work, frontSeconds: 3, atHead: false })).toBe('work')
+  })
+
+  it('only sits for one that will not work', () => {
+    for (const gapAhead of [8, 80, 200])
+      expect(next(move('sit'), { ...chaser, chasing: 'sit', gapAhead, atHead: false })).toBe('sit')
+  })
+
+  it('is not ridden once given up', () => {
+    for (const gapAhead of [8, 40, 100])
+      for (const meters of [4000, 7000])
+        expect(next(move('sit'), { ...chaser, chasing: 'off', gapAhead, meters })).not.toMatch(
+          /chase|work/,
+        )
+  })
+
+  const effort = (seen: Partial<View>, now: Move = move('work')) =>
+    rideMove(nova, { ...view, ...work, ...seen }, now, 0.7).effort / nova.ftp
+
+  it('pulls at 120% or whatever closes on the breakaway, up to its snap', () => {
+    expect(effort({ speedAhead: 8 })).toBeCloseTo(1.2)
+    expect(effort({ speedAhead: 30 })).toBeCloseTo(1.4)
+  })
+
+  it('comes past a leader who has had its turn', () => {
+    const behind = { atHead: false, speedAhead: 30, gapAhead: 3.4 }
+    const working = { ...move('work'), effort: 1.2 }
+    expect(effort({ ...behind, leaderSeconds: 2 }, working)).toBeCloseTo(1.2)
+    expect(
+      rideMove(nova, { ...view, ...work, ...behind, leaderSeconds: 3 }, working, 0.7).follow,
+    ).toBe(false)
   })
 })

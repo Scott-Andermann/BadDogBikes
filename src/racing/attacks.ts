@@ -75,7 +75,7 @@ export function markAttacks(
   const margin = attackTuning.faster * speedAt(tactics.racePace)
 
   const pullingAway = (x: Racer): boolean => {
-    if (!moving(x) || x.move.kind === 'cover' || cornering.has(x.id)) return false
+    if (!moving(x) || x.move.kind === 'cover' || x.move.inChase || cornering.has(x.id)) return false
     const nearby = road.filter(
       (o) => o !== x && moving(o) && Math.abs(o.meters - x.meters) <= attackTuning.near,
     )

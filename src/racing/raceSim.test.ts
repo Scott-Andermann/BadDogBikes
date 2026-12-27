@@ -618,3 +618,108 @@ describe('answering an Attack', () => {
     }
   })
 })
+
+/**
+ * NPCs together `gap` meters behind the rider, who is away from them. Every NPC is a fresh engine,
+ * willing to work.
+ */
+function chased(gap: number, npcs = 3, width = 0, seed = 1): RaceState {
+  const race = createRace(1e5, seed, {}, npcs + 1, width)
+  const engine = field.engine[0]
+  const place = (x: Racer, meters: number): Racer => ({
+    ...x,
+    meters,
+    speed: 13,
+    ...(width && { lateral: 1.1, file: 1.1 }),
+  })
+  return {
+    ...race,
+    t: 200,
+    racers: race.racers.map((x, i) =>
+      i === 0
+        ? place(x, 2000)
+        : {
+            ...place(x, 2000 - gap - (i - 1) * drafting.wheel),
+            style: 'engine',
+            profile: { ...engine, id: x.profile!.id },
+            chase: {
+              works: true,
+              gap,
+              since: 200,
+              gaveUp: false,
+              tail: 'dog',
+              gone: null,
+            },
+          },
+    ),
+  }
+}
+const head = (s: RaceState) => s.racers.slice(1).reduce((a, b) => (b.meters > a.meters ? b : a))
+
+describe('a chase', () => {
+  /** Seconds each NPC heads the chase, over two minutes behind a rider too strong to catch. */
+  const headSeconds = (width: number) => {
+    let s = chased(100, 3, width)
+    const seconds: Record<string, number> = {}
+    const backed = new Set<string>()
+    let was = ''
+    for (let i = 0; i < 1200; i++) {
+      s = stepRace(s, 0.1, 1.35)
+      if (s.racers[1]!.chase?.gaveUp || !s.racers[0]!.inBreakaway) break
+      const lead = head(s).id
+      seconds[lead] = (seconds[lead] ?? 0) + 0.1
+      const last = s.racers.slice(1).reduce((a, b) => (b.meters < a.meters ? b : a)).id
+      if (was && last === was) backed.add(last)
+      if (lead !== was && seconds[lead]! > 5) was = lead
+    }
+    return { seconds: Object.values(seconds), backed }
+  }
+
+  it.each([0, 12])('is shared, the head swinging off to the back (width %i)', (width) => {
+    const { seconds, backed } = headSeconds(width)
+    const total = seconds.reduce((a, b) => a + b)
+    expect(seconds.filter((x) => x >= 5).length).toBeGreaterThanOrEqual(2)
+    expect(Math.max(...seconds) / total).toBeLessThanOrEqual(0.6)
+    expect(backed.size).toBeGreaterThan(0)
+  })
+
+  it('has an NPC come past a rider who has headed it for a turn', () => {
+    const start = chased(100)
+    // One NPC is up the road, and the rider heads the other two.
+    let s: RaceState = {
+      ...start,
+      racers: start.racers.map((x, i) => ({
+        ...x,
+        meters: [1900, 2000, 1896.6, 1893.2][i]!,
+        chase: i === 1 ? null : x.chase,
+        ...(i === 1 && { effort: 1.6, move: { ...x.move, kind: 'pull', least: 1e9, until: 1e9 } }),
+      })),
+    }
+    let passed = false
+    for (let i = 0; i < 600 && !passed; i++) {
+      s = stepRace(s, 0.1, 1)
+      passed = s.racers.slice(2).some((x) => x.meters > dogOf(s).meters + 1)
+    }
+    expect(passed).toBe(true)
+  })
+
+  it('makes no chasing effort within 30 seconds of giving up', () => {
+    let s = chased(200)
+    for (let i = 0; i < 1200; i++) {
+      s = stepRace(s, 0.1, 1.6)
+      if (i < 300) continue
+      for (const npc of s.racers.slice(1)) {
+        expect(npc.chase!.gaveUp).toBe(true)
+        expect(['work', 'chase']).not.toContain(npc.move.kind)
+        expect(npc.move.inChase).toBeFalsy()
+      }
+    }
+  })
+
+  it('drops the chase turn from a move ended by the finish coming up', () => {
+    let s = ride(chased(100), 10, 1.3)
+    expect(s.racers.some((x) => x.move.inChase)).toBe(true)
+    s = stepRace({ ...s, raceMeters: dogOf(s).meters + tactics.truce - 200 }, 0.1, 1.3)
+    expect(s.racers.some((x) => x.move.inChase)).toBe(false)
+  })
+})

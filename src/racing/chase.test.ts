@@ -1,4 +1,4 @@
-import { chaseOdds, markChase, unhelped } from './chase'
+import { chaseOdds, chasingRole, markChase, unhelped } from './chase'
 import { markBreakaway } from './breakaway'
 import { createRace, type Racer } from './raceSim'
 
@@ -123,5 +123,41 @@ describe('riding unhelped', () => {
     expect(unhelped(self, others(10), 2, 74)).toBe(false)
     expect(unhelped(self, others(10), 2, 75)).toBe(true)
     expect(unhelped(self, [], 2, 100)).toBe(false)
+  })
+})
+
+describe('what a chaser does', () => {
+  const [, me, a, b] = mark(at(2000, 1900, 1897, 1894), 100)
+  const group = [me!, a!, b!]
+  const role = (changes: Partial<Racer> = {}, others = group, left = 5000) =>
+    chasingRole({ ...me!, ...changes }, others, left, 100)
+
+  it('works while it is willing, fresh and in company', () => {
+    expect(role()).toBe('work')
+    expect(role({ tired: true })).toBe('sit')
+    expect(role({ letGoUntil: 101 })).toBe('sit')
+    expect(role({ chase: { ...me!.chase!, works: false } })).toBe('sit')
+    expect(role({}, [me!])).toBeNull()
+    expect(role({ chase: null })).toBeNull()
+  })
+
+  it('needs recovered Legs to start, and only enough to carry on', () => {
+    const working = { ...me!.move, kind: 'work' as const, inChase: true }
+    expect(role({ legs: 0.29 })).toBe('sit')
+    expect(role({ legs: 0.29, move: working })).toBe('work')
+    expect(role({ legs: 0.15, move: working })).toBe('sit')
+  })
+
+  it('stops with only a rider who has had no turn, and carries on if anyone has', () => {
+    const pulled = { pulls: [20, 30, 40] }
+    expect(role(pulled)).toBe('sit')
+    expect(role(pulled, [me!, a!, { ...b!, turnAt: 90 }])).toBe('work')
+  })
+
+  it('ends with the truce, the neutral start and the breakaway, and is off once given up', () => {
+    expect(role({}, group, 1000)).toBeNull()
+    expect(role({ meters: 499 })).toBeNull()
+    expect(role({ chase: { ...me!.chase!, gone: 99 } })).toBeNull()
+    expect(role({ chase: { ...me!.chase!, gaveUp: true } }, [me!])).toBe('off')
   })
 })

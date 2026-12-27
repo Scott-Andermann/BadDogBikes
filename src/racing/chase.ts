@@ -1,7 +1,7 @@
 // Who behind a breakaway chases it, and when they give up. Pure, like the Race that uses it.
 import { breakawayTuning, roadGroups } from './breakaway'
 import type { Racer } from './raceSim'
-import { coverTuning, tactics, type Style } from './tactics'
+import { coverTuning, legTuning, tactics, unansweredFor, type Chasing, type Style } from './tactics'
 
 export type Chase = {
   /** Willing to take turns: drawn once a breakaway. */
@@ -27,7 +27,7 @@ export const chaseTuning = {
   /** Least share of its FTP at the head of a chase. */
   effort: 1.2,
   /** Share of its breakaway turn a chaser spends at the head. */
-  turnShare: 0.35,
+  turnShare: 0.15,
   /** Share of its FTP one that won't work rides at when it finds itself at the head. */
   easy: 0.8,
 }
@@ -100,4 +100,26 @@ export function unhelped(self: Racer, others: Racer[], unanswered: number, t: nu
   const since = self.pulls[self.pulls.length - unanswered]
   const racing = others.filter((x) => x.finishedAt === null)
   return since !== undefined && racing.length > 0 && racing.every((x) => x.turnAt < since)
+}
+
+/**
+ * What a rider does about the breakaway, or null when it is not chasing one. `group` is its road group,
+ * and `left` the meters it has to ride. One given up is off even when alone.
+ */
+export function chasingRole(x: Racer, group: Racer[], left: number, t: number): Chasing {
+  const { chase, profile, move } = x
+  if (!chase || chase.gone !== null) return null
+  if (left <= tactics.truce || x.meters < tactics.neutralMeters) return null
+  if (chase.gaveUp) return 'off'
+  if (group.length < 2 || !profile) return null
+  // It quits on less in its Legs than it takes to start.
+  const legs = move.inChase ? x.legs > tactics.breakLegs : x.legs >= legTuning.recovered
+  const others = group.filter((o) => o !== x)
+  const stopped =
+    !chase.works ||
+    x.tired ||
+    t < x.letGoUntil ||
+    !legs ||
+    unhelped(x, others, unansweredFor(profile.style), t)
+  return stopped ? 'sit' : 'work'
 }
