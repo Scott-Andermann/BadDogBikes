@@ -37,12 +37,13 @@ import { rankForRep } from '../progression/club'
 import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
-import { routeElevation, routeSlope } from '../route/slope'
+import { routeSlope } from '../route/slope'
 import { riddenMeters } from '../race/routes'
 import { nearingCorner, trapSigns, wallUp } from '../route/speedTraps'
 import type { PairedTrainer, Sensors } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
 import { createNotices, lapBannerText, visibleLapTime } from './lapTimeBanner'
+import { recordMoment } from './raceMoment'
 import { calloutText, createLiveWatts, recordLive } from './peakWatch'
 import { PauseMenu } from './PauseMenu'
 import type { Profile, RaceResult } from './profile'
@@ -267,28 +268,6 @@ export function RaceScreen({
     )
   }
 
-  /** What the recording keeps of one step, between the Race before it and after it. */
-  const recordMoment = (before: RaceState, after: RaceState) => {
-    const log = recorder.current
-    if (!log) return
-    const me = dogOf(after)
-    const place = placeOf(after, me.id)
-    log.setContext({
-      rideSeconds: after.t,
-      courseMeters: me.meters,
-      speedKmh: me.speed * 3.6,
-      ...(after.road && { elevationMeters: routeElevation(after.road.layout, me.meters) }),
-      // In standings order, like the places.
-      gapSeconds: gaps.behind(after)[place - 1],
-      place,
-    })
-    after.racers.forEach((x, i) => {
-      if (x !== me && x.move.kind === 'attack' && before.racers[i]!.move.kind !== 'attack')
-        log.mark('rivalAttack', x.name)
-    })
-    if (me.traps.spill && !dogOf(before).traps.spill) log.mark('spill')
-  }
-
   const frame = (): FrameMsg => {
     const { phase } = startRef.current
     const alone = phase === 'warmup' || phase === 'fade'
@@ -431,7 +410,7 @@ export function RaceScreen({
       lapTimer.record(r, raceRef.current)
       if (lapTimer.times.length > previousLaps) showLap.current()
       gaps.record(raceRef.current)
-      recordMoment(r, raceRef.current)
+      if (recorder.current) recordMoment(recorder.current, gaps, r, raceRef.current)
       if (raceOver(raceRef.current)) {
         recorder.current?.stop()
         settled.current ??= raceRef.current.road ? settleRace(raceRef.current) : null
