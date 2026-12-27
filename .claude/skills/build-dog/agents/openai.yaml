@@ -1,4 +1,4 @@
 interface:
-  display_name: "Build a Bad Dog Bikes Rider"
-  short_description: "Design, model, and review Bad Dog Bikes dogs"
-  default_prompt: "Use $build-dog to create editable standing and mounted character sheets for the Greyhound in Bad Dog Bikes."
+  display_name: 'Build a Bad Dog Bikes Rider'
+  short_description: 'Design, model, and review Bad Dog Bikes dogs'
+  default_prompt: 'Use $build-dog to create editable standing and mounted character sheets for the Greyhound in Bad Dog Bikes.'
