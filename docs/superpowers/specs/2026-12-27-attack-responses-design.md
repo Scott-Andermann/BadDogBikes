@@ -1,6 +1,6 @@
 # Reactive rivals, part 2: answering Attacks
 
-Status: draft, awaiting approval. Follows [part 1, breakaways](2026-12-26-reactive-rivals-design.md). Bound by ADR 0008.
+Status: approved 2026-12-27. Follows [part 1, breakaways](2026-12-26-reactive-rivals-design.md). Bound by ADR 0008.
 
 ## Intent
 
