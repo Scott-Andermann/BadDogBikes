@@ -550,6 +550,7 @@ describe('answering an Attack', () => {
     for (let i = 0; i < 60 && covering(s).length === 0; i++) s = stepRace(s, 0.1, 1.6)
     expect(covering(s).length).toBeGreaterThan(0)
     // Long enough for an eased Attack to end, and well short of the longest a cover lasts.
+    expect(covering(ride(s, 8, 1.6)).length).toBeGreaterThan(0)
     s = ride(change(s), 8, effort)
     expect(covering(s)).toEqual([])
   })
@@ -567,6 +568,37 @@ describe('answering an Attack', () => {
     let attacked = false
     goes(s, 20, (next) => (attacked ||= attacking(dogOf(next))))
     expect(attacked).toBe(true)
+  })
+
+  it('does not count the push out of a corner as pulling away', () => {
+    const exit = 430
+    const layout = {
+      ...routes[0]!,
+      lengthMeters: 800,
+      stepMeters: 10,
+      slopes: Array<number>(80).fill(0),
+      traps: [
+        { id: 'trap-1', brakeMeters: 300, cornerMeters: 400, exitMeters: exit, targetKmh: 22 },
+      ],
+    }
+    const race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, 1)
+    /** The rider this far past the exit of the corner it just took, much faster than the rider beside it. */
+    const burst = (past: number) => {
+      const [dog, npc] = race.racers
+      const meters = exit + past
+      const results = [{ index: 0, cleared: true, speedKmh: 22, at: 99 }]
+      const s: RaceState = {
+        ...race,
+        t: 100,
+        racers: [
+          { ...dog!, meters, speed: 14, traps: { ...dog!.traps, next: 1, results } },
+          { ...npc!, meters: meters - drafting.wheel, speed: 10 },
+        ],
+      }
+      return dogOf(stepRace(s, 0.1, 0.9)).burst
+    }
+    expect(burst(tactics.cornerRun - 10)).toBeNull()
+    expect(burst(tactics.cornerRun + 10)).not.toBeNull()
   })
 
   it('sees no Attack in a steady ride through corners', () => {
