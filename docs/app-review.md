@@ -55,7 +55,7 @@ There are no accounts, purchases or ads. A heart rate strap is optional.
 WHAT YOU CAN CHECK WITHOUT A TRAINER
 1. On first launch, leave "I know my FTP" selected, type 200, and tap "Save and look around". (FTP is the power in watts a rider can hold for about an hour.)
 2. "Garage": the dog, bike and gear.
-3. "Ride": choose Training Ride, Race or Route Ride to see tracks, ride lengths, the training plan and race options. "Start Ride" or "Start Race" opens "Connect trainer", where it stays disabled until a trainer is connected. "FTP Test" (a fitness test) opens "Connect trainer" right away.
+3. "Ride": choose Training Ride, Race or Route Ride to see tracks, ride lengths, the training plan and race options. "Start Ride" (for a Race, the "Race" button) opens "Connect trainer", where the start button stays disabled until a trainer is connected. "FTP Test" (a fitness test) opens "Connect trainer" right away.
 4. "Settings": devices, rider weight, FTP, Chain goal and race options.
 5. "Records Hall": progress and ride history, empty until a ride is finished.
 
@@ -63,7 +63,7 @@ TO RIDE, IF YOU HAVE A TRAINER
 1. Power the trainer and wake it by pedaling. Close other apps connected to it.
 2. Tap "Settings". In "Devices", tap "Scan" on the Trainer row and allow Bluetooth.
 3. Tap your trainer's name. The row then shows watts and cadence, or "Connected".
-4. Tap the back arrow, then "Ride", the "Race" card, and "Start Race".
+4. Tap the back arrow, then "Ride", the "Race" card, and the "Race" button under the track.
 5. Pedal. Tap "Skip to the start" to skip the warm-up.
 6. To stop, pause, tap "Quit Race", then "Quit Race" again to confirm. A summary opens. Tap "Home" (or "Decide later - Home") to leave it.
 
@@ -85,7 +85,7 @@ Needs you, an iPhone, a bike and a trainer. Aim for 3 to 5 minutes (our choice, 
 1. The trainer and bike, so it is clear what the hardware is.
 2. First launch: FTP, then "Save and look around".
 3. Settings → Scan, the Bluetooth prompt, tap the trainer, watts and cadence moving as you pedal.
-4. Ride → the Race card → Start Race, "Skip to the start", then pedaling. Show a climb, a corner brake or a card, and say or caption that the resistance changes.
+4. Ride → the Race card. Turn the Track wheel to a track with an "Elevation gain per lap" above 0 m, since the default track is flat and has no corner brakes. Then the Race button, "Skip to the start", and pedaling. Show a climb or a corner brake, and say or caption that the resistance changes.
 5. Pause, then Quit Race twice. Hold on the summary for a few seconds, then tap Home.
 6. Ride → Training Ride → Start Ride: power targets and the Rival. Stop pedaling and pause, to show the app reacting to the trainer. End Ride twice, hold on the summary, then Home.
 7. Ride → Route Ride → Start Ride for half a minute. Pause, Quit Ride, hold on the summary, then Home.
