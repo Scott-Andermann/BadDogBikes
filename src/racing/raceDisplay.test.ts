@@ -67,3 +67,52 @@ describe('what a partner says', () => {
     expect(attacked(100.5)).toBe(`${npc.name} attacks!`)
   })
 })
+
+describe('the answer to the rider’s Attack', () => {
+  const race = createRace(1e5, 1)
+  const npcs = race.racers.slice(1, 4)
+  const names = npcs.map((x) => x.name)
+  type Told = { t?: number; endedAt?: number; unanswered?: boolean }
+  const say = (going: (boolean | null)[], { t = 104, endedAt, unanswered }: Told = {}) =>
+    callout({
+      ...race,
+      t,
+      racers: [
+        {
+          ...race.racers[0]!,
+          attack: {
+            since: 100,
+            easedSince: null,
+            endedAt: endedAt ?? null,
+            unanswered,
+            answers: going.map((g, i) => ({ id: npcs[i]!.id, at: 101 + i, going: g })),
+          },
+        },
+        ...npcs,
+      ],
+    })
+
+  it('says who goes with the rider’s Attack, once everyone has decided', () => {
+    const [a, b] = names
+    expect(say([true, false, null])).toBeNull()
+    expect(say([false, true, false])).toBe(`${b} goes with you`)
+    expect(say([true, true, false])).toBe(`${a} and ${b} go with you`)
+    expect(say([true, true, true])).toBe('3 rivals go with you')
+    expect(say([false, false, false])).toBe('Nobody goes with you')
+    expect(say([false, false, false], { t: 108 })).toBeNull()
+  })
+
+  it('still says who went once the Attack has ended and their covers are over', () => {
+    const [a, b] = names
+    const endedAt = 103
+    expect(say([true, true, false], { endedAt })).toBe(`${a} and ${b} go with you`)
+    // Pending answers were dropped at the end: the settled ones are still news.
+    expect(say([true, false], { endedAt, unanswered: true })).toBe(`${a} goes with you`)
+    expect(say([false, false, false], { endedAt })).toBe('Nobody goes with you')
+  })
+
+  it('does not say nobody goes when someone asked never answered', () => {
+    expect(say([false, false], { unanswered: true })).toBeNull()
+    expect(say([false, false], { unanswered: true, endedAt: 103 })).toBeNull()
+  })
+})

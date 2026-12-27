@@ -14,6 +14,7 @@ import {
   type RaceState,
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
+import { attacking } from './attacks'
 import { field, tactics } from './tactics'
 
 /** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
@@ -176,7 +177,10 @@ describe('cards', () => {
 function away(seed = 1): RaceState {
   const race = createRace(1e5, seed)
   const nova = field.sitter[1]
-  const [first, second, third] = race.racers.slice(1)
+  // The sitter goes first, so giving it Nova's name can't leave two riders sharing one.
+  const [first, second, third] = race.racers
+    .slice(1)
+    .sort((x, y) => Number(y.style === 'sitter') - Number(x.style === 'sitter'))
   return {
     ...race,
     t: 200,
@@ -450,6 +454,167 @@ describe('whole Races', () => {
           }
       })
       expect(attacks).toBeGreaterThan(0)
+    }
+  })
+})
+
+/** Three NPCs in a line with the rider third, settled into a flat 6 m road, then given `legs`. */
+function pack(seed: number, legs: number): RaceState {
+  const race = createRace(1e5, seed, {}, 4, 6)
+  const [a, b, c] = race.racers.slice(1)
+  const start: RaceState = {
+    ...race,
+    t: 200,
+    racers: [dogOf(race), a!, b!, c!].map((x, i) => ({
+      ...x,
+      meters: 2000 - [2, 0, 1, 3][i]! * drafting.wheel,
+      lateral: 1.1,
+      speed: speedAt(0.8),
+      lastAttackEnd: 200,
+      nextThink: 200 + i,
+    })),
+  }
+  const settled = ride(start, 30, 0.8)
+  return { ...settled, racers: settled.racers.map((x) => (x.style ? { ...x, legs } : x)) }
+}
+const covering = (r: RaceState) => r.racers.filter((x) => x.move.kind === 'cover')
+
+/** The rider goes at 1.6 for `seconds`, with `watch` seeing every step. */
+const goes = (r: RaceState, seconds: number, watch: (s: RaceState) => void = () => {}) => {
+  for (let i = 0; i < seconds * 10; i++) watch((r = stepRace(r, 0.1, 1.6)))
+  return r
+}
+
+describe('answering an Attack', () => {
+  const ten = Array.from({ length: 10 }, (_, i) => i + 1)
+  it('has a fresh NPC on the rider’s wheel 10 seconds into most Attacks', () => {
+    let followed = 0
+    let covered = 0
+    for (const seed of ten) {
+      let cover = false
+      const after = goes(pack(seed, 1), 10, (s) => (cover ||= covering(s).length > 0))
+      if (cover) covered++
+      if (
+        after.racers.some(
+          (x) => x.style && Math.abs(x.meters - dogOf(after).meters) <= drafting.reach,
+        )
+      )
+        followed++
+    }
+    // With nobody answering about half still have someone there, where the rider can't get clear.
+    expect(followed).toBeGreaterThanOrEqual(8)
+    // That is what answering adds: nobody covers without it.
+    expect(covered).toBeGreaterThanOrEqual(6)
+  })
+
+  it('lets a rider go when the field is spent', () => {
+    let spotted = 0
+    for (const seed of ten) {
+      const after = goes(pack(seed, 0.3), 6)
+      if (dogOf(after).attack) spotted++
+      expect(covering(after)).toEqual([])
+    }
+    expect(spotted).toBeGreaterThan(0)
+  })
+
+  it('does not have an NPC chase within 15 seconds of declining', () => {
+    let declines = 0
+    for (const seed of ten) {
+      const until = new Map<string, number>()
+      goes(pack(seed, 1), 30, (s) => {
+        for (const answer of dogOf(s).attack?.answers ?? [])
+          if (answer.going === false && !until.has(answer.id)) {
+            until.set(answer.id, s.t + 15)
+            declines++
+          }
+        for (const x of s.racers)
+          if (s.t < (until.get(x.id) ?? 0)) expect(x.move.kind).not.toBe('chase')
+      })
+    }
+    expect(declines).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['the attacker eases', 0.6, (s: RaceState) => s],
+    [
+      'the attacker is too far gone to see',
+      1.6,
+      (s: RaceState) => ({
+        ...s,
+        racers: s.racers.map((x) =>
+          x.style ? x : { ...x, meters: x.meters + tactics.giveUpGap + 50 },
+        ),
+      }),
+    ],
+    [
+      'the Legs run out',
+      1.6,
+      (s: RaceState) => ({
+        ...s,
+        racers: s.racers.map((x) => (x.style ? { ...x, legs: tactics.breakLegs } : x)),
+      }),
+    ],
+  ])('stops covering once %s', (_, effort, change) => {
+    let s = pack(1, 1)
+    for (let i = 0; i < 60 && covering(s).length === 0; i++) s = stepRace(s, 0.1, 1.6)
+    expect(covering(s).length).toBeGreaterThan(0)
+    // Long enough for an eased Attack to end, and well short of the longest a cover lasts.
+    expect(covering(ride(s, 8, 1.6)).length).toBeGreaterThan(0)
+    s = ride(change(s), 8, effort)
+    expect(covering(s)).toEqual([])
+  })
+
+  it('sees an Attack up a climb, where everyone is slow', () => {
+    const layout = routes[0]!
+    let s = createRouteRace(
+      { ...layout, traps: [], slopes: layout.slopes.map(() => 0.08) },
+      1,
+      { ftp: 250, riderKg: 75 },
+      1,
+    )
+    s = ride(s, 60, 0.9)
+    expect(dogOf(s).attack).toBeNull()
+    let attacked = false
+    goes(s, 20, (next) => (attacked ||= attacking(dogOf(next))))
+    expect(attacked).toBe(true)
+  })
+
+  it('does not count the push out of a corner as pulling away', () => {
+    const exit = 430
+    const layout = {
+      ...routes[0]!,
+      lengthMeters: 800,
+      stepMeters: 10,
+      slopes: Array<number>(80).fill(0),
+      traps: [
+        { id: 'trap-1', brakeMeters: 300, cornerMeters: 400, exitMeters: exit, targetKmh: 22 },
+      ],
+    }
+    const race = createRouteRace(layout, 3, { ftp: 250, riderKg: 75 }, 1)
+    /** The rider this far past the exit of the corner it just took, much faster than the rider beside it. */
+    const burst = (past: number) => {
+      const [dog, npc] = race.racers
+      const meters = exit + past
+      const results = [{ index: 0, cleared: true, speedKmh: 22, at: 99 }]
+      const s: RaceState = {
+        ...race,
+        t: 100,
+        racers: [
+          { ...dog!, meters, speed: 14, traps: { ...dog!.traps, next: 1, results } },
+          { ...npc!, meters: meters - drafting.wheel, speed: 10 },
+        ],
+      }
+      return dogOf(stepRace(s, 0.1, 0.9)).burst
+    }
+    expect(burst(tactics.cornerRun - 10)).toBeNull()
+    expect(burst(tactics.cornerRun + 10)).not.toBeNull()
+  })
+
+  it('sees no Attack in a steady ride through corners', () => {
+    let s = createRouteRace(routes[0]!, 1, { ftp: 250, riderKg: 75 }, 1)
+    for (let i = 0; i < 3000; i++) {
+      s = stepRace(s, 0.1, 0.9)
+      expect(dogOf(s).attack).toBeNull()
     }
   })
 })

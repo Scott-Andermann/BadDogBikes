@@ -1,6 +1,6 @@
 // What the Race screen says about the sim: labels and call-outs. No rules here.
 import { partnersOf, type Deal } from './breakaway'
-import { dogOf, type RaceState } from './raceSim'
+import { dogOf, type Racer, type RaceState } from './raceSim'
 import type { MoveKind } from './tactics'
 
 const shout: Partial<Record<MoveKind, string>> = {
@@ -13,6 +13,24 @@ const said: Record<Deal['state'], string> = {
   working: 'is working with you',
   refusing: "won't pull",
   done: 'stops helping',
+}
+
+/** Who is going with the rider's Attack, once every NPC asked has decided. */
+function answered(r: RaceState, dog: Racer): { at: number; text: string }[] {
+  const { answers = [], unanswered = false } = dog.attack ?? {}
+  if (answers.length === 0 || answers.some((a) => a.going === null)) return []
+  const names = answers.flatMap((a) => (a.going ? [r.racers.find((x) => x.id === a.id)!.name] : []))
+  const text =
+    names.length === 1
+      ? `${names[0]} goes with you`
+      : names.length === 2
+        ? `${names[0]} and ${names[1]} go with you`
+        : names.length > 2
+          ? `${names.length} rivals go with you`
+          : !unanswered
+            ? 'Nobody goes with you'
+            : null
+  return text === null ? [] : [{ at: Math.max(...answers.map((a) => a.at)), text }]
 }
 
 /** The newest move or change in a partnership worth shouting about, for a few seconds after it starts. */
@@ -31,7 +49,7 @@ export function callout(r: RaceState, seconds = 4): string | null {
   const deals = partnersOf(r.racers, dog).flatMap((x) =>
     x.deal ? [{ at: x.deal.at, text: `${x.name} ${said[x.deal.state]}` }] : [],
   )
-  const news = [...moves, ...deals]
+  const news = [...moves, ...deals, ...answered(r, dog)]
     .filter((x) => r.t - x.at < seconds)
     .sort((a, b) => b.at - a.at)[0]
   return news?.text ?? null

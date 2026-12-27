@@ -126,7 +126,7 @@ _Avoid_: Slipstream (that is a Card), tow
 The place right behind a rider, where the Draft is fullest. "Holding a wheel" means staying there.
 
 **Attack**:
-A short, hard move to break away from the others.
+A short, hard move to break away from the others. NPCs decide whether to go with one as they see a rider pull away.
 _Avoid_: Sprint (only for the finish), boost
 
 **Surge**:
