@@ -1,0 +1,35 @@
+name: iOS modules
+
+# Skipped on most PRs, so it must not be made a required check.
+on:
+  pull_request:
+    paths:
+      - modules/**
+      - tooling/with*.js
+      - app.json
+      - app.config.*
+      - package-lock.json # changes whenever package.json's dependencies do
+      - scripts/check-ios-modules.sh
+      - .github/workflows/ios-modules.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-modules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/check-ios-modules.sh
