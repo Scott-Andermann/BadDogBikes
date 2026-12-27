@@ -1,6 +1,6 @@
 import { cardTuning, earn, type CardId } from './cards'
 import { routes } from '../race/routes'
-import { speedAt } from './physics'
+import { drafting, speedAt } from './physics'
 import {
   createRace,
   createRouteRace,
@@ -12,7 +12,7 @@ import {
   type RaceState,
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
-import { tactics } from './tactics'
+import { field, tactics } from './tactics'
 
 /** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
 function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
@@ -167,6 +167,64 @@ describe('cards', () => {
       return ride(hand.length ? playCard(race, 'aero') : race, 40, 1).racers[1]!.effort
     }
     expect(chased(['aero'])).toBeGreaterThan(chased([]) + 0.1)
+  })
+})
+
+/** The rider on the front with Nova on its wheel, a kilometer clear of the other two. */
+function away(seed = 1): RaceState {
+  const race = createRace(1e5, seed)
+  const nova = field.sitter[1]
+  const [first, second, third] = race.racers.slice(1)
+  return {
+    ...race,
+    t: 200,
+    racers: [
+      { ...dogOf(race), meters: 2000, speed: 13 },
+      {
+        ...first!,
+        id: nova.id,
+        name: nova.name,
+        style: 'sitter',
+        profile: nova,
+        meters: 1996.6,
+        speed: 13,
+        nextThink: 200,
+      },
+      { ...second!, meters: 1000, nextThink: 200 },
+      { ...third!, meters: 996.6, nextThink: 200 },
+    ],
+  }
+}
+
+describe('riding away with an NPC', () => {
+  it('takes turns with the rider and never attacks them', () => {
+    let s = away()
+    let led = 0
+    for (let i = 0; i < 1200; i++) {
+      s = stepRace(s, 0.1, 1)
+      const npc = s.racers[1]!
+      if (!npc.inBreakaway) continue
+      expect(['attack', 'surge']).not.toContain(npc.move.kind)
+      if (npc.meters > dogOf(s).meters) led++
+    }
+    expect(led).toBeGreaterThan(100)
+  })
+
+  it('stops pulling for a rider who only sits on', () => {
+    let s = away()
+    const states = new Set<string>()
+    for (let i = 0; i < 1800; i++) {
+      s = stepRace(s, 0.1, s.racers[1]!.move.kind === 'swap' ? 0.3 : 0.95)
+      if (s.racers[1]!.deal) states.add(s.racers[1]!.deal!.state)
+    }
+    expect(states).toContain('refusing')
+  })
+
+  it('rides on without a rider who stops', () => {
+    let s = ride(away(), 20, 1)
+    s = ride(s, 30, 0)
+    expect(s.racers[1]!.meters - dogOf(s).meters).toBeGreaterThan(drafting.reach)
+    expect(s.racers[1]!.deal).toBeNull()
   })
 })
 
