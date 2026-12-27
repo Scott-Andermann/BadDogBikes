@@ -754,8 +754,17 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       const ridden = rideMove(x.profile, view, move, drag)
       want = ridden.effort
       follow = ridden.follow && !stoppedDog(near.ahead)
-      // Nobody eases off in front of a rider who can't get by.
-      if (dropping() && !file!.canDrop()) want = Math.max(want, tactics.racePace * x.profile.ftp)
+      // Nobody eases off in front of a rider who can't get by, or holds back the Dog pushing on their
+      // wheel: they ride on at its effort, as hard as a turn taken past a partner, until there is room.
+      if (dropping() && !file!.canDrop()) {
+        const onWheel = near.gapBehind < drafting.wheel * 1.6 && near.behind!.style === null
+        const pushed = onWheel && !x.tired ? near.behind!.effort : 0
+        want = Math.max(
+          want,
+          x.profile.ftp * tactics.racePace,
+          Math.min(pushed, x.profile.ftp * tactics.pullThrough),
+        )
+      }
     }
 
     if (road) {
