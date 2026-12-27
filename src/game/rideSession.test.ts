@@ -108,6 +108,22 @@ it('a rider who fades loses both Challenges of a full Ride', async () => {
   ])
 })
 
+it('dates a moment of its clock as it dates the recording, after the phone has slept too', async () => {
+  let asleep = 0
+  const s = await start({ asleepMs: () => asleep })
+  const clockMsAt = (seconds: number) => startedAtMs + seconds * 1000
+  s.ride(10)
+  expect(s.session.realTimeMs(10_000)).toBe(clockMsAt(10))
+  s.session.pause()
+  asleep = 90_000
+  s.session.resume()
+  s.ride(10)
+  const last = s.session.realTimeMs(20_000)
+  expect(last).toBe(clockMsAt(110))
+  s.session.forfeit()
+  expect(s.session.view().result!.recording!.samples.at(-1)!.timestampMs).toBe(last)
+})
+
 describe('a pause freezes what the rider was doing', () => {
   it('a Shortcut keeps its time left, and nobody gains ground', async () => {
     const s = await start()
