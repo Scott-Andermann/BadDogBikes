@@ -1,0 +1,28 @@
+#!/bin/sh
+# bad-dog-bikes pre-push hook. tooling/install-pre-push.js copies it into the clone at npm ci.
+# Runs `npm run check` on the files checked out here before a branch is pushed.
+# To push without it: git push --no-verify
+
+# A push from a linked worktree sets GIT_DIR, which would point the tests' git commands at this repo.
+unset $(git rev-parse --local-env-vars)
+
+branch=
+checked_out=
+head=$(git rev-parse --verify --quiet HEAD)
+while read -r _ sha remote_ref _; do
+  case $remote_ref in refs/heads/*) ;; *) continue ;; esac
+  case $sha in *[!0]*) ;; *) continue ;; esac # all zeros: the branch is being deleted
+  branch=yes
+  if [ "$sha" = "$head" ]; then checked_out=yes; fi
+done
+
+[ -n "$branch" ] || exit 0
+if [ -z "$checked_out" ]; then
+  echo "pre-push: not checked, because the commit being pushed is not checked out." >&2
+  exit 0
+fi
+[ -f package.json ] || exit 0
+# Every worktree of the clone runs this hook, and an older branch may have no check script.
+npm run --if-present check >&2 && exit 0
+echo "pre-push: push stopped. To push anyway: git push --no-verify" >&2
+exit 1
