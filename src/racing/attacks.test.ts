@@ -6,9 +6,9 @@ import { tactics } from './tactics'
 const easy = speedAt(tactics.racePace)
 const open: Sense = { pace: (x) => x.speed, cornering: () => false }
 
-/** Four riders, the Dog first, at these distances and these multiples of race-pace speed. */
+/** Riders, the Dog first, at these distances and these multiples of race-pace speed. */
 const field = (meters: number[], pace: number[]): Racer[] =>
-  createRace(1e5, 1).racers.map((x, i) => ({
+  createRace(1e5, 1, {}, meters.length).racers.map((x, i) => ({
     ...x,
     meters: meters[i]!,
     speed: pace[i]! * easy,
@@ -81,6 +81,32 @@ describe('spotting an Attack', () => {
     expect(attacks(run(racers, 0, 5))).toEqual([false, true, false, false])
   })
 
+  it('counts the whole line behind an attacker as following', () => {
+    const line = field([1000, 996.6, 993.2, 985, 981, 977, 973], [1.1, 1.1, 1.1, 1, 1, 1, 1])
+    expect(run(line, 0, 5).map(attacking)).toEqual([true, false, false, false, false, false, false])
+  })
+
+  it('waits for the wheel ahead to be spotted first, however long the follower has been fast', () => {
+    const alone = run(field([996.6, 1000, 993.2, 989.8], [1.1, 1, 1, 1]), 0, 1)
+    const together = run(paced(alone, 1.1, 1.1, 1, 1), 1, 2.5)
+    expect(attacks(together)).toEqual(nobody)
+    expect(attacks(run(together, 2.5, 5))).toEqual([false, true, false, false])
+    // The wheel ahead eases before it is spotted: the follower's 2 seconds already count.
+    const dropped = run(paced(together, 1.1, 1, 1, 1), 2.5, 2.6)
+    expect(dropped[0]!.attack!.since).toBeCloseTo(2.6)
+  })
+
+  it('does not give the follower an Attack when the one it follows times out', () => {
+    const under = run(field([996.6, 1000, 993.2, 989.8], [1.1, 1.1, 1, 1]), 0, 3)
+    const { since } = under[1]!.attack!
+    const resting = run(under, 3, since + 38)
+    expect(attacks(resting)).toEqual(nobody)
+    expect(resting[0]!.attack).toBeNull()
+    const again = run(resting, since + 38, since + 45)
+    expect(attacks(again)).toEqual([false, true, false, false])
+    expect(again[0]!.attack).toBeNull()
+  })
+
   it('ends when the attacker eases, and rests before another', () => {
     const under = run(bunch(1.1, 1, 1, 1), 0, 3)
     const first = under[0]!.attack!.since
@@ -101,7 +127,7 @@ describe('spotting an Attack', () => {
     expect(later[0]!.attack!.since).toBeGreaterThan(ended + 11)
   })
 
-  it('ends after 30 seconds and when the attacker spills', () => {
+  it('ends after 30 seconds, and when the attacker spills or finishes', () => {
     const under = run(bunch(1.1, 1, 1, 1), 0, 3)
     const { since } = under[0]!.attack!
     expect(attacking(run(under, 3, since + 29.9)[0]!)).toBe(true)
@@ -111,5 +137,8 @@ describe('spotting an Attack', () => {
       i === 0 ? { ...x, traps: { ...x.traps, spill: { at: 3 } as never } } : x,
     )
     expect(run(spilled, 3, 3.1)[0]!.attack!.endedAt).toBeCloseTo(3.1)
+
+    const finished = under.map((x, i) => (i === 0 ? { ...x, finishedAt: 3 } : x))
+    expect(run(finished, 3, 3.1)[0]!.attack!.endedAt).toBeCloseTo(3.1)
   })
 })

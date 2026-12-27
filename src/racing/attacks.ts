@@ -70,6 +70,15 @@ export function markAttacks(
   }
 
   const marked = new Map<string, Racer>()
+  const followers = new Set<string>()
+
+  const resting = (x: Racer): boolean => {
+    const ended = x.attack?.endedAt ?? null
+    return ended !== null && !lasted(ended, t, attackTuning.rest)
+  }
+  /** Whether a marked wheel is taking those behind with it. An Attack that timed out still does while it goes on. */
+  const towing = (x: Racer): boolean =>
+    attacking(x) || followers.has(x.id) || (resting(x) && pullingAway(x))
 
   const goOn = (x: Racer, attack: Attack): Racer => {
     const eased = !cornering.has(x.id) && paces.get(x.id)! < margin
@@ -82,20 +91,19 @@ export function markAttacks(
   }
 
   const watch = (x: Racer, group: Racer[]): Racer => {
-    const ended = x.attack?.endedAt ?? null
-    const resting = ended !== null && !lasted(ended, t, attackTuning.rest)
     // Head first, so the wheel ahead has already been marked this step.
-    const ahead = road
+    const next = road
       .slice(0, road.indexOf(x))
       .reverse()
       .find((o) => sharesFile(x, o))
-    const following =
-      ahead !== undefined &&
-      ahead.meters - x.meters <= drafting.wheel * 1.6 &&
-      attacking(marked.get(ahead.id)!)
-    if (resting || following || !pullingAway(x)) return x.burst ? { ...x, burst: null } : x
+    const wheel =
+      next && next.meters - x.meters <= drafting.wheel * 1.6 ? marked.get(next.id)! : null
+    const following = wheel !== null && towing(wheel)
+    if (following) followers.add(x.id)
+    if (following || resting(x) || !pullingAway(x)) return x.burst ? { ...x, burst: null } : x
     const burst = x.burst ?? { since: t, group: group.map((o) => o.id) }
-    if (!lasted(burst.since, t, attackTuning.spot)) return { ...x, burst }
+    // The wheel ahead may yet prove to be the attacker, so wait for it.
+    if (wheel?.burst || !lasted(burst.since, t, attackTuning.spot)) return { ...x, burst }
     const [least, most] = attackTuning.react
     const answers = racers
       .filter((o) => o !== x && o.style !== null && burst.group.includes(o.id))
