@@ -198,22 +198,36 @@ export function NoticeVoice({ said }: { said: string }) {
   )
 }
 
+/** Kept clear above a tall panel: the readouts, then the lap and Streak chips with a callout between them. */
+const clearAbove = 96
+
 /** A panel over the bottom of the scene that hides at most half of it. `tall` is for Recovery, whose buttons must show without scrolling. */
 export const Sheet = ({ children, tall }: { children: ReactNode; tall?: boolean }) => (
-  <ScrollView
-    style={{
-      position: 'absolute',
-      left: space.sm,
-      right: space.sm,
-      bottom: space.sm,
-      maxHeight: tall ? '75%' : '50%',
-      borderRadius: 18,
-      backgroundColor: glass,
-    }}
-    contentContainerStyle={{ padding: space.md, gap: space.sm }}
+  <View
+    pointerEvents="box-none"
+    style={{ position: 'absolute', top: 0, left: space.sm, right: space.sm, bottom: space.sm }}
   >
-    {children}
-  </ScrollView>
+    {/* Gives way to the panel, but on a short screen never past what has to stay clear. */}
+    <View
+      pointerEvents="none"
+      style={{ flexGrow: 1, flexShrink: 0, minHeight: tall ? clearAbove : 0 }}
+    />
+    <ScrollView
+      style={{
+        flexGrow: 0,
+        maxHeight: tall ? '75%' : '50%',
+        borderRadius: 18,
+        backgroundColor: glass,
+      }}
+      contentContainerStyle={{
+        padding: space.md,
+        ...(tall && { paddingTop: space.xs }),
+        gap: space.sm,
+      }}
+    >
+      {children}
+    </ScrollView>
+  </View>
 )
 
 export function Pad({

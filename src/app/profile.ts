@@ -3,8 +3,8 @@ import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
 import {
   changeChainGoal,
   currentChain,
-  ridesThisWeek,
   emptyChain,
+  meetGoal,
   restoreChain,
   updateChain,
   validChainGoal,
@@ -282,9 +282,10 @@ function earn(
   })
 
   const repAfter = profile.rep + rep.total
-  const chainGoalMet =
-    ridesThisWeek(profile.chain, rideDay) < profile.chainGoal &&
-    ridesThisWeek(chainUpdate.chain, rideDay) >= profile.chainGoal
+  const goal = ride.qualifying
+    ? meetGoal(profile.chain, chainUpdate.chain, rideDay, profile.chainGoal)
+    : { chain: chainUpdate.chain, met: false }
+  const chainGoalMet = goal.met
   const rideCount = profile.rideCount + 1
   const newOffers = offersFor(profile, repAfter, rideCount)
 
@@ -292,7 +293,7 @@ function earn(
     profile: {
       ...profile,
       rep: repAfter,
-      chain: chainUpdate.chain,
+      chain: goal.chain,
       pendingOffers: [...profile.pendingOffers, ...newOffers],
       rideCount,
     },

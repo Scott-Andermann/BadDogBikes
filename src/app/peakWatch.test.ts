@@ -117,6 +117,32 @@ it.each(['late samples', 'short dropout', 'long dropout', 'spike', 'pause'])(
   },
 )
 
+it.each(['riding', 'paused'])(
+  'calls out a best still waiting on a longer effort when the Ride ends, once, from %s',
+  (state) => {
+    let nowMs = 1_000_000
+    const called: PeakCallout[] = []
+    const recorder = recordLive(
+      createRideRecorder(() => nowMs),
+      createLiveWatts({ 60: 300, 300: 280 }),
+      () => nowMs,
+      (best) => called.push(best),
+    )
+    const pedal = (watts: number, seconds: number) => {
+      for (let i = 0; i < seconds; i++, nowMs += 1000)
+        recorder.hear({ timestampMs: nowMs, powerWatts: watts, cadenceRpm: 90 })
+    }
+    // The minute is over, while the five minutes go on beating their best.
+    pedal(320, 310)
+    pedal(150, 6)
+    expect(called).toEqual([])
+    if (state === 'paused') recorder.pause()
+    recorder.stop()
+    recorder.stop()
+    expect(called).toEqual([{ seconds: 300, watts: 320 }])
+  },
+)
+
 it('averages a lap over its own seconds, unless fewer than half have a reading', () => {
   const live = createLiveWatts({})
   let atMs = 0

@@ -89,6 +89,8 @@ const chain = object({
       monday: day,
       rides: integer(0, 7),
       goal: integer(tuning.chainGoal.min, tuning.chainGoal.max),
+      target: optional(integer(tuning.chainGoal.min, tuning.chainGoal.max)),
+      met: optional(boolean),
     }),
   ),
 })

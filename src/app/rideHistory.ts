@@ -20,7 +20,7 @@ import type {
 } from './profile'
 import { fitFilePattern } from './backupSchema'
 import { deviceFiles } from './deviceFiles'
-import { milestonesOf, type Milestone } from './milestones'
+import { milestonesOf, onTrainer, peaksKnown, type Milestone } from './milestones'
 import { raceCourse, raceCourses } from './raceCourse'
 import {
   buildChart,
@@ -400,6 +400,21 @@ export async function loadRides(): Promise<RideEntry[]> {
     .sort((a, b) => b.finishedAtMs - a.finishedAtMs)
 }
 
+/**
+ * Gives `show` the Rides, and gives it them again if some were still waiting for their peaks, once those are filled in.
+ * Throws only if the Rides could not be shown at all.
+ */
+export async function followRides(
+  show: (rides: RideEntry[]) => void,
+  files: RideFiles | null = deviceFiles,
+): Promise<void> {
+  const rides = await loadRides()
+  show(rides)
+  if (peaksKnown(rides.filter(onTrainer))) return
+  await fillInPeaks(files)
+  await loadRides().then(show, () => {})
+}
+
 /** A mistake here must not cost the rider the Ride. */
 function withMilestones(entry: RideEntry, past: readonly RideEntry[]): RideEntry {
   try {
@@ -448,6 +463,29 @@ function takeTurns<T>(work: () => Promise<T>): Promise<T> {
   const mine = turn.then(work)
   turn = mine.catch(() => {})
   return mine
+}
+
+/** The browser's Web Locks; a phone has none, and runs only one of the app anyway. */
+type Locks = { request(name: string, work: () => Promise<void>): Promise<void> }
+
+/**
+ * Keeps other tabs off the Ride files until `work`'s removals are done, not just until it answers. Always call it inside a
+ * turn, never the other way round, so a turn and the lock cannot wait for each other.
+ */
+export function lockingFiles<T extends { done: Promise<unknown> }>(
+  work: () => Promise<T>,
+): Promise<T> {
+  const locks = (globalThis.navigator as { locks?: Locks } | undefined)?.locks
+  if (!locks) return work()
+  return new Promise((resolve, reject) => {
+    locks
+      .request('badDogBikes.rideFiles', async () => {
+        const result = await work()
+        resolve(result)
+        await result.done
+      })
+      .catch(reject)
+  })
 }
 
 /** For work that deletes or replaces stored Rides. No peaks are written meanwhile, as that could bring a Ride back; filling them in starts again after it. */
@@ -542,7 +580,9 @@ export async function removeFiles(
 /** Once at launch: tries again to remove the files that would not go. Never rejects. */
 export async function retryFileRemovals(files: RideFiles | null = deviceFiles): Promise<void> {
   try {
-    const { done } = await takeTurns(async () => removeFiles(await listedRemovals(), files))
+    const { done } = await takeTurns(() =>
+      lockingFiles(async () => removeFiles(await listedRemovals(), files)),
+    )
     await done
   } catch {
     // The list could not be read; the next launch tries again.

@@ -11,6 +11,7 @@ import {
   expectRemoval,
   keyPrefix,
   loadRides,
+  lockingFiles,
   removeFiles,
   type RideEntry,
   type RideFiles,
@@ -284,18 +285,25 @@ export async function restoreBackup(
 ): Promise<Restored> {
   // Before its turn: a save that fails takes one too.
   await pendingSaves.catch(() => {})
-  return changeRides(files, () => replaceAll(backup, files))
+  return (await changeRides(files, () => lockingFiles(() => replaceAll(backup, files)))).restored
 }
 
-async function replaceAll(backup: Backup, files: RideFiles | null): Promise<Restored> {
+/** `done` settles once the files of Rides that are gone have been dealt with; the restore itself does not wait for it. */
+async function replaceAll(
+  backup: Backup,
+  files: RideFiles | null,
+): Promise<{ restored: Restored; done: Promise<unknown> }> {
+  const failed = (message: string) => ({
+    restored: { ok: false, message } as const,
+    done: Promise.resolve(),
+  })
   let before: Snapshot
   try {
     before = await snapshot()
   } catch {
-    return {
-      ok: false,
-      message: `Your current progress could not be read, so nothing was restored. ${untouched} Try again.`,
-    }
+    return failed(
+      `Your current progress could not be read, so nothing was restored. ${untouched} Try again.`,
+    )
   }
 
   const rides = await withFilesHeld(backup.rides, before, files)
@@ -322,19 +330,14 @@ async function replaceAll(backup: Backup, files: RideFiles | null): Promise<Rest
   } catch {
     const restored = await rollBack(before)
     if (restored && unwanted.length > 0) await cancelRemoval(unwanted)
-    return restored
-      ? {
-          ok: false,
-          message: `The browser has no room to keep this backup, so it was not restored. ${untouched} Free up space for this site, then try again.`,
-        }
-      : {
-          ok: false,
-          message:
-            'The browser stopped part way through restoring, and your progress could not be put back. Choose the same backup file and restore it again.',
-        }
+    return failed(
+      restored
+        ? `The browser has no room to keep this backup, so it was not restored. ${untouched} Free up space for this site, then try again.`
+        : 'The browser stopped part way through restoring, and your progress could not be put back. Choose the same backup file and restore it again.',
+    )
   }
 
   // Started but not waited for: the restore is done, and a file that will not go is tried again at the next launch.
-  await removeFiles(unwanted, files)
-  return { ok: true, profile: backup.profile }
+  const { done } = await removeFiles(unwanted, files)
+  return { restored: { ok: true, profile: backup.profile }, done }
 }
