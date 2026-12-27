@@ -2,7 +2,7 @@
 /* global seedStorage */
 // The harness's part of a test page: sample Rides, a clock that can run fast, a pretend FTMS trainer and heart rate
 // strap, and helpers for driving the app. harness.js serves it in front of the app; it is never part of an export.
-;(() => {
+void (() => {
   const realNow = performance.now.bind(performance)
   const RealDate = Date
   const realInterval = setInterval.bind(window)

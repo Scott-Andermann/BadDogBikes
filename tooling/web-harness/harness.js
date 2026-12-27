@@ -1,3 +1,4 @@
+/* global window */
 // Serves a web export with the harness in front of the app, and opens it in Chrome for scripts.
 const crypto = require('crypto')
 const fs = require('fs')

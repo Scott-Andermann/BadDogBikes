@@ -1,3 +1,4 @@
+/* global window */
 // npm run web:harness:rides: finishes a Race, a Route Ride, a Training Ride and a Ramp Test in Chrome with the fake
 // trainer and strap, and fails unless each one is saved. `-- --skip-export` reuses the last export.
 const { exportWeb, makeSeed, openHarness } = require('./harness')
