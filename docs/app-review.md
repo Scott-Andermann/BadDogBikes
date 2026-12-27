@@ -87,7 +87,7 @@ Needs you, an iPhone, a bike and a trainer. Aim for 3 to 5 minutes (our choice, 
 3. Settings → Scan, the Bluetooth prompt, tap the trainer, watts and cadence moving as you pedal.
 4. Ride → the Race card. Turn the Track wheel to a track with an "Elevation gain per lap" above 0 m, since the default track is flat and has no corner brakes. Then the Race button, "Skip to the start", and pedaling. Show a climb or a corner brake, and say or caption that the resistance changes.
 5. Pause, then Quit Race twice. Hold on the summary for a few seconds, then tap Home.
-6. Ride → Training Ride → Start Ride: power targets and the Rival. Stop pedaling and pause, to show the app reacting to the trainer. End Ride twice, hold on the summary, then Home.
+6. Ride → Training Ride → Start Ride. Pedal through the warm-up (5 or 6 minutes, can't be skipped, so cut it out) until the first Challenge, to show the power target change and the Rival appear. Stop pedaling and pause, to show the app reacting to the trainer. End Ride twice, hold on the summary, then Home.
 7. Ride → Route Ride → Start Ride for half a minute. Pause, Quit Ride, hold on the summary, then Home.
 8. Ride → FTP Test (the Ramp Test): the start of the warm-up, then cut to the ramp until the power target rises once. The warm-up takes 5 minutes and can't be skipped, so start pedaling and cut it out. Pause, then "Quit without a result".
 
