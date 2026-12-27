@@ -45,13 +45,25 @@ export function createAchievementPopups() {
       return true
     },
     /** The rider left the summary, which listed them all. */
-    drop() { queue = []; shownAt = null },
+    drop() {
+      queue = []
+      shownAt = null
+    },
     /** Another save is loaded, which may unlock the same ones again. */
-    reset() { queue = []; shownAt = null; offered.clear(); announced.clear() },
+    reset() {
+      queue = []
+      shownAt = null
+      offered.clear()
+      announced.clear()
+    },
   }
 }
 
 /** One queue for the whole app, and how loud its chime is. */
-export const AchievementPopupsContext = createContext<{ popups: AchievementPopups; sounds: TrapSoundSettings }>({
-  popups: createAchievementPopups(), sounds: { trapSounds: false, trapVolume: 1 },
+export const AchievementPopupsContext = createContext<{
+  popups: AchievementPopups
+  sounds: TrapSoundSettings
+}>({
+  popups: createAchievementPopups(),
+  sounds: { trapSounds: false, trapVolume: 1 },
 })

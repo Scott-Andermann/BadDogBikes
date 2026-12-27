@@ -7,7 +7,14 @@ export function UnityLayer(props: UnityLayerProps) {
   return createElement(Frame, { key: props.attempt, ...props })
 }
 
-function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailable }: UnityLayerProps) {
+function Frame({
+  rect,
+  attempt,
+  onMessage,
+  onProgress,
+  registerSend,
+  onUnavailable,
+}: UnityLayerProps) {
   const frame = useRef<HTMLIFrameElement | null>(null)
   const [available, setAvailable] = useState(false)
   // A new address for every load: a wrong copy of the frame's page in the browser's cache would outlast any retry.
@@ -15,26 +22,38 @@ function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailab
 
   useEffect(() => {
     let live = true
-    registerSend((json) => frame.current?.contentWindow?.postMessage({ source: 'race-host', message: json }, window.location.origin))
+    registerSend((json) =>
+      frame.current?.contentWindow?.postMessage(
+        { source: 'race-host', message: json },
+        window.location.origin,
+      ),
+    )
     const receive = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       if (e.data?.source !== 'race-unity') return
       if (typeof e.data.message === 'string') onMessage(e.data.message, attempt)
-      else if (typeof e.data.progress === 'number' || e.data.progress === null) onProgress(e.data.progress, e.data.bytes, attempt)
+      else if (typeof e.data.progress === 'number' || e.data.progress === null)
+        onProgress(e.data.progress, e.data.bytes, attempt)
     }
     window.addEventListener('message', receive)
     // The dev server answers unknown paths with the app page, so look for the build's JSON marker. A request that
     // fails outright, or is refused, means the files are there but cannot be fetched.
-    fetch('/unity/race.json', { cache: 'no-cache' })
-      .then(async (r) => {
+    fetch('/unity/race.json', { cache: 'no-cache' }).then(
+      async (r) => {
         if (!live) return
         if (!r.ok) return onUnavailable(r.status !== 404, attempt)
         const marker = await r.json().catch(() => null)
         if (!live) return
         if (marker?.build === 'race') setAvailable(true)
         else onUnavailable(false, attempt)
-      }, () => live && onUnavailable(true, attempt))
-    return () => { live = false; window.removeEventListener('message', receive); registerSend(null) }
+      },
+      () => live && onUnavailable(true, attempt),
+    )
+    return () => {
+      live = false
+      window.removeEventListener('message', receive)
+      registerSend(null)
+    }
   }, [attempt, registerSend, onMessage, onProgress, onUnavailable])
 
   if (!available) return null
@@ -45,8 +64,16 @@ function Frame({ rect, attempt, onMessage, onProgress, registerSend, onUnavailab
     title: 'Race',
     tabIndex: -1,
     style: {
-      position: 'fixed', left: box.x, top: box.y, width: box.width, height: box.height,
-      border: 0, opacity: rect ? 1 : 0, pointerEvents: 'none', zIndex: 0, background: '#180F24',
+      position: 'fixed',
+      left: box.x,
+      top: box.y,
+      width: box.width,
+      height: box.height,
+      border: 0,
+      opacity: rect ? 1 : 0,
+      pointerEvents: 'none',
+      zIndex: 0,
+      background: '#180F24',
     },
   })
 }

@@ -1,8 +1,17 @@
 import type { TrapResult } from '../route/speedTraps'
 import { routes } from '../race/routes'
 import {
-  achievements, countRide, entryFacts, freshAchievements, liveAchievements, raceFacts, restoreAchievements, routeFacts,
-  type AchievementId, type Achievements, type RideFacts,
+  achievements,
+  countRide,
+  entryFacts,
+  freshAchievements,
+  liveAchievements,
+  raceFacts,
+  restoreAchievements,
+  routeFacts,
+  type AchievementId,
+  type Achievements,
+  type RideFacts,
 } from './achievements'
 import type { RaceResult } from './profile'
 import type { RideEntry } from './rideHistory'
@@ -11,10 +20,21 @@ import type { RideEntry } from './rideHistory'
 const day = '2026-12-16'
 const at = (time: string, on = day) => new Date(`${on}T${time}`).getTime()
 const facts = (extra: Partial<RideFacts> = {}): RideFacts => ({
-  atMs: at('12:00'), day, onTrainer: true, finished: true, minutes: 30, seconds: 1800, meters: 15_000, laps: 1, chain: 1,
-  corners: { results: [], targets: [] }, depths: {}, ...extra,
+  atMs: at('12:00'),
+  day,
+  onTrainer: true,
+  finished: true,
+  minutes: 30,
+  seconds: 1800,
+  meters: 15_000,
+  laps: 1,
+  chain: 1,
+  corners: { results: [], targets: [] },
+  depths: {},
+  ...extra,
 })
-const earnedBy = (ride: Partial<RideFacts>, before: Achievements = freshAchievements()) => countRide(before, facts(ride)).earned
+const earnedBy = (ride: Partial<RideFacts>, before: Achievements = freshAchievements()) =>
+  countRide(before, facts(ride)).earned
 /** Every one of them, in turn. */
 function after(rides: Partial<RideFacts>[], before = freshAchievements()) {
   const earned: AchievementId[][] = []
@@ -27,12 +47,40 @@ function after(rides: Partial<RideFacts>[], before = freshAchievements()) {
   return { earned, now }
 }
 
-const pass = (index: number, extra: Partial<TrapResult> = {}): TrapResult => ({ index, cleared: true, spill: null, speedKmh: 20, at: index, ...extra })
-const spill = (index: number, kind: TrapResult['spill'], speedKmh = 40): TrapResult => ({ index, cleared: false, spill: kind, speedKmh, at: index })
-const corners = (...results: TrapResult[]) => ({ onTrainer: false, corners: { results, targets: [30, 30, 30, 30] } })
+const pass = (index: number, extra: Partial<TrapResult> = {}): TrapResult => ({
+  index,
+  cleared: true,
+  spill: null,
+  speedKmh: 20,
+  at: index,
+  ...extra,
+})
+const spill = (index: number, kind: TrapResult['spill'], speedKmh = 40): TrapResult => ({
+  index,
+  cleared: false,
+  spill: kind,
+  speedKmh,
+  at: index,
+})
+const corners = (...results: TrapResult[]) => ({
+  onTrainer: false,
+  corners: { results, targets: [30, 30, 30, 30] },
+})
 const race = (extra: Partial<RaceResult> = {}): RaceResult => ({
-  track: 'furnace', laps: 1, lapMeters: 8000, finished: true, place: 1, seconds: 800, warmupSeconds: 0, cardsEnabled: true, cardsPlayed: 1, difficulty: 4,
-  standings: [{ name: 'You', you: true, seconds: 800, meters: 8000 }, { name: 'Rex', you: false, seconds: 805, meters: 8000 }],
+  track: 'furnace',
+  laps: 1,
+  lapMeters: 8000,
+  finished: true,
+  place: 1,
+  seconds: 800,
+  warmupSeconds: 0,
+  cardsEnabled: true,
+  cardsPlayed: 1,
+  difficulty: 4,
+  standings: [
+    { name: 'You', you: true, seconds: 800, meters: 8000 },
+    { name: 'Rex', you: false, seconds: 805, meters: 8000 },
+  ],
   ...extra,
 })
 const moment = { atMs: at('12:00'), day, chain: 0, depths: {} }
@@ -47,7 +95,12 @@ describe('corners', () => {
   it('tells the first corner from the others, and each kind of Spill apart', () => {
     expect(earnedBy(corners(spill(0, 'wipeout'), pass(1)))).toEqual(['first-corner', 'wipeout'])
     expect(earnedBy(corners(pass(0), spill(1, 'flat')))).toEqual(['flat'])
-    expect(earnedBy(corners(spill(0, 'chain'), spill(1, 'flat')))).toEqual(['first-corner', 'flat', 'chain-drop', 'flat-and-chain'])
+    expect(earnedBy(corners(spill(0, 'chain'), spill(1, 'flat')))).toEqual([
+      'first-corner',
+      'flat',
+      'chain-drop',
+      'flat-and-chain',
+    ])
   })
 
   it('knows the first corner of a Time Trial, which starts part way round', () => {
@@ -55,8 +108,13 @@ describe('corners', () => {
   })
 
   it('knows the same corner on the next lap', () => {
-    expect(earnedBy(corners(pass(0), spill(1, 'spinout'), spill(5, 'spinout')))).toEqual(['spinout', 'same-corner'])
-    expect(earnedBy(corners(pass(0), spill(1, 'spinout'), spill(6, 'spinout')))).toEqual(['spinout'])
+    expect(earnedBy(corners(pass(0), spill(1, 'spinout'), spill(5, 'spinout')))).toEqual([
+      'spinout',
+      'same-corner',
+    ])
+    expect(earnedBy(corners(pass(0), spill(1, 'spinout'), spill(6, 'spinout')))).toEqual([
+      'spinout',
+    ])
   })
 
   it('counts from 25 km/h over the target', () => {
@@ -75,7 +133,10 @@ describe('corners', () => {
   it('pops up during a Ride only what the Ride then pays for', () => {
     const results = [spill(0, 'wipeout')]
     const live = liveAchievements(results, 'route-crit', freshAchievements())
-    const paid = countRide(freshAchievements(), raceFacts(race({ track: 'route-crit', traps: results, place: 2 }), moment))
+    const paid = countRide(
+      freshAchievements(),
+      raceFacts(race({ track: 'route-crit', traps: results, place: 2 }), moment),
+    )
     expect(live).toEqual(['first-corner', 'wipeout'])
     expect(paid.earned).toEqual(expect.arrayContaining(live))
     expect(liveAchievements(results, 'route-crit', paid.achievements)).toEqual([])
@@ -84,9 +145,13 @@ describe('corners', () => {
 })
 
 describe('Races', () => {
-  const earned = (extra: Partial<RaceResult>) => countRide(freshAchievements(), raceFacts(race(extra), moment)).earned
+  const earned = (extra: Partial<RaceResult>) =>
+    countRide(freshAchievements(), raceFacts(race(extra), moment)).earned
   const against = (seconds: number | null, meters = 8000): Partial<RaceResult> => ({
-    standings: [{ name: 'You', you: true, seconds: 800, meters: 8000 }, { name: 'Rex', you: false, seconds, meters }],
+    standings: [
+      { name: 'You', you: true, seconds: 800, meters: 8000 },
+      { name: 'Rex', you: false, seconds, meters },
+    ],
   })
 
   it('tells a close win from an easy one, also over rivals still riding', () => {
@@ -99,7 +164,15 @@ describe('Races', () => {
   })
 
   it('knows a narrow second place', () => {
-    const second = (mine: number) => earned({ place: 2, standings: [{ name: 'Rex', you: false, seconds: 800, meters: 8000 }, { name: 'You', you: true, seconds: mine, meters: 8000 }, { name: 'Pip', you: false, seconds: null, meters: 7000 }] })
+    const second = (mine: number) =>
+      earned({
+        place: 2,
+        standings: [
+          { name: 'Rex', you: false, seconds: 800, meters: 8000 },
+          { name: 'You', you: true, seconds: mine, meters: 8000 },
+          { name: 'Pip', you: false, seconds: null, meters: 7000 },
+        ],
+      })
     expect(second(800.3)).toEqual(['close-loss'])
     expect(second(801)).toEqual([])
   })
@@ -124,8 +197,16 @@ describe('Races', () => {
 
 describe('totals', () => {
   it('unlock once, on the Ride that reaches them', () => {
-    const { earned } = after(Array.from({ length: 12 }, (_, i) => ({ day: `2026-10-${String(2 * i + 1).padStart(2, '0')}`, meters: 1000 })))
-    expect(earned.map((ids, i) => (ids.length ? [i + 1, ids] : null)).filter(Boolean)).toEqual([[1, ['first-ride']], [10, ['rides-10']]])
+    const { earned } = after(
+      Array.from({ length: 12 }, (_, i) => ({
+        day: `2026-10-${String(2 * i + 1).padStart(2, '0')}`,
+        meters: 1000,
+      })),
+    )
+    expect(earned.map((ids, i) => (ids.length ? [i + 1, ids] : null)).filter(Boolean)).toEqual([
+      [1, ['first-ride']],
+      [10, ['rides-10']],
+    ])
   })
 
   it('keep the distance of a Ride left early, but not the Ride', () => {
@@ -135,10 +216,13 @@ describe('totals', () => {
   })
 
   it('want 7 days of one week, Monday to Sunday', () => {
-    const days = (from: number) => Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${String(from + i).padStart(2, '0')}` }))
+    const days = (from: number) =>
+      Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${String(from + i).padStart(2, '0')}` }))
     expect(after(days(14)).earned.at(-1)).toContain('full-week')
     expect(after(days(15)).earned.flat()).not.toContain('full-week')
-    expect(after(days(14).map((d) => ({ ...d, minutes: 19 }))).earned.flat()).not.toContain('full-week')
+    expect(after(days(14).map((d) => ({ ...d, minutes: 19 }))).earned.flat()).not.toContain(
+      'full-week',
+    )
   })
 
   it('want two finished Rides on one day', () => {
@@ -148,7 +232,11 @@ describe('totals', () => {
   })
 
   it('want every Route', () => {
-    const rides = routes.map(({ id }, i) => ({ day: `2026-10-${String(i + 10)}`, meters: 0, route: { id, climbMeters: 0, beatGhost: false } }))
+    const rides = routes.map(({ id }, i) => ({
+      day: `2026-10-${String(i + 10)}`,
+      meters: 0,
+      route: { id, climbMeters: 0, beatGhost: false },
+    }))
     const { earned } = after(rides)
     expect(earned.slice(0, -1).flat()).not.toContain('all-routes')
     expect(earned.at(-1)).toContain('all-routes')
@@ -166,30 +254,87 @@ test('the clock and the calendar', () => {
 })
 
 test('a Time Trial only beats a Ghost that was there and slower', () => {
-  const trial = (ghost: number | null, lap = 200) => countRide(freshAchievements(), routeFacts({
-    result: { routeId: 'route-crit', laps: 2, minutesRidden: 8, finishSeconds: null, lengthMeters: 3600, climbMeters: 0, lapTimes: [210, lap], timeTrial: { finished: true, bestLapSeconds: lap, attempts: 2 }, trainerActiveSeconds: 480 },
-    traps: [], ghostBefore: ghost === null ? null : { seconds: ghost, samples: [] },
-  }, moment)).earned
+  const trial = (ghost: number | null, lap = 200) =>
+    countRide(
+      freshAchievements(),
+      routeFacts(
+        {
+          result: {
+            routeId: 'route-crit',
+            laps: 2,
+            minutesRidden: 8,
+            finishSeconds: null,
+            lengthMeters: 3600,
+            climbMeters: 0,
+            lapTimes: [210, lap],
+            timeTrial: { finished: true, bestLapSeconds: lap, attempts: 2 },
+            trainerActiveSeconds: 480,
+          },
+          traps: [],
+          ghostBefore: ghost === null ? null : { seconds: ghost, samples: [] },
+        },
+        moment,
+      ),
+    ).earned
   expect(trial(205)).toContain('beat-ghost')
   expect(trial(199)).not.toContain('beat-ghost')
   expect(trial(null)).not.toContain('beat-ghost')
 })
 
 test('the oldest saved Rides, which have no summary, count for what they say', () => {
-  const common = { version: 1 as const, id: at('12:00'), finishedAtMs: at('12:00'), minutesRidden: 30, rep: 1, averageWatts: null, fitFile: null, trainerDistanceMeters: null, trainerActiveSeconds: 1800 }
+  const common = {
+    version: 1 as const,
+    id: at('12:00'),
+    finishedAtMs: at('12:00'),
+    minutesRidden: 30,
+    rep: 1,
+    averageWatts: null,
+    fitFile: null,
+    trainerDistanceMeters: null,
+    trainerActiveSeconds: 1800,
+  }
   const entries: RideEntry[] = [
-    { ...common, kind: 'training', rideType: 'Threshold', depth: 8, passes: 2, challenges: 3, bossWon: true, forfeited: false },
-    { ...common, kind: 'race', course: 'furnace', laps: 1, finished: true, place: 1, fieldSize: 4, seconds: 900 },
+    {
+      ...common,
+      kind: 'training',
+      rideType: 'Threshold',
+      depth: 8,
+      passes: 2,
+      challenges: 3,
+      bossWon: true,
+      forfeited: false,
+    },
+    {
+      ...common,
+      kind: 'race',
+      course: 'furnace',
+      laps: 1,
+      finished: true,
+      place: 1,
+      fieldSize: 4,
+      seconds: 900,
+    },
     { ...common, kind: 'route', routeId: 'gone', laps: 1, finishSeconds: null, isBest: false },
     { ...common, kind: 'ramp', ftp: 250 },
   ]
   expect(entries.map((entry) => countRide(freshAchievements(), entryFacts(entry)).earned)).toEqual([
-    ['first-ride', 'depth-goal'], ['first-ride', 'race-win'], [], ['first-ride', 'ramp-test'],
+    ['first-ride', 'depth-goal'],
+    ['first-ride', 'race-win'],
+    [],
+    ['first-ride', 'ramp-test'],
   ])
 })
 
 test('a damaged save keeps what can be used', () => {
   expect(restoreAchievements(undefined)).toBeNull()
-  expect(restoreAchievements({ unlocked: [{ id: 'gone', atMs: 1 }, { id: 'flat', atMs: 5 }, { id: 'flat', atMs: 9 }, null], tally: { rides: 'x', meters: 12, week: { lastDay: 'never', days: 3 } } }))
-    .toEqual({ ...freshAchievements(), unlocked: [{ id: 'flat', atMs: 5 }], tally: { ...freshAchievements().tally, meters: 12 } })
+  expect(
+    restoreAchievements({
+      unlocked: [{ id: 'gone', atMs: 1 }, { id: 'flat', atMs: 5 }, { id: 'flat', atMs: 9 }, null],
+      tally: { rides: 'x', meters: 12, week: { lastDay: 'never', days: 3 } },
+    }),
+  ).toEqual({
+    ...freshAchievements(),
+    unlocked: [{ id: 'flat', atMs: 5 }],
+    tally: { ...freshAchievements().tally, meters: 12 },
+  })
 })

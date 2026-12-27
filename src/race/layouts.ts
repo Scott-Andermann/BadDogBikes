@@ -7,4 +7,8 @@ import type { TrackLayout } from './trackProgress'
 export type TrackId = 'furnace' | 'blue-hour' | 'violet-heights'
 
 /** Lap length and Shortcut corners per track, written by each track's build script. */
-export const layouts: Record<TrackId, TrackLayout> = { furnace, 'blue-hour': blueHour, 'violet-heights': violetHeights }
+export const layouts: Record<TrackId, TrackLayout> = {
+  furnace,
+  'blue-hour': blueHour,
+  'violet-heights': violetHeights,
+}

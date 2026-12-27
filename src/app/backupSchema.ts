@@ -4,14 +4,43 @@ import { ftpLimits } from '../game/rampTest'
 import { item, type Slot } from '../progression/catalog'
 import { tuning } from '../progression/tuning'
 import { difficultyTuning } from '../racing/difficulty'
-import { array, boolean, check, day, integer, Invalid, literal, nullable, number, object, oneOf, optional, orElse, pattern, record, text, type Parse } from './backupParse'
+import {
+  array,
+  boolean,
+  check,
+  day,
+  integer,
+  Invalid,
+  literal,
+  nullable,
+  number,
+  object,
+  oneOf,
+  optional,
+  orElse,
+  pattern,
+  record,
+  text,
+  type Parse,
+} from './backupParse'
 import type { Grade } from '../design/theme'
 import { isAchievementId, type AchievementId, type Achievements, type Tally } from './achievements'
 import type { BestLap } from './bestLap'
 import type { ClimbTime } from './climbs'
 import type { Milestone, MilestoneKind } from './milestones'
 import type { ChallengeResult } from '../game/ledger'
-import { riderKgRange, type Earnings, type Offer, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport, type RouteResult } from './profile'
+import {
+  riderKgRange,
+  type Earnings,
+  type Offer,
+  type Profile,
+  type RaceResult,
+  type RampRide,
+  type RideReport,
+  type RideResult,
+  type RouteReport,
+  type RouteResult,
+} from './profile'
 import type { RideEntry } from './rideHistory'
 import type { SpeedTrap } from '../race/routes'
 import type { TrapResult } from '../route/speedTraps'
@@ -19,17 +48,22 @@ import type { RouteRideEnd } from './RouteRideScreen'
 import type { RideType } from './ridePlan'
 
 /** An id the catalog has, for this slot. The catalog throws on any other, so a profile holding one would crash the app. */
-const itemFor = (slot: Slot): Parse<string> => (value, path) => {
-  try {
-    if (typeof value === 'string' && item(value).slot === slot) return value
-  } catch {
-    // Not in the catalog.
+const itemFor =
+  (slot: Slot): Parse<string> =>
+  (value, path) => {
+    try {
+      if (typeof value === 'string' && item(value).slot === slot) return value
+    } catch {
+      // Not in the catalog.
+    }
+    throw new Invalid(path, `an item for the ${slot} slot`)
   }
-  throw new Invalid(path, `an item for the ${slot} slot`)
-}
 const anyItem: Parse<string> = (value, path) => {
   try {
-    if (typeof value === 'string') { item(value); return value }
+    if (typeof value === 'string') {
+      item(value)
+      return value
+    }
   } catch {
     // Not in the catalog.
   }
@@ -50,20 +84,37 @@ const offer: Parse<Offer> = object({
 const chain = object({
   length: integer(0, 100_000),
   lastRideDay: nullable(day),
-  week: nullable(object({ monday: day, rides: integer(0, 7), goal: integer(tuning.chainGoal.min, tuning.chainGoal.max) })),
+  week: nullable(
+    object({
+      monday: day,
+      rides: integer(0, 7),
+      goal: integer(tuning.chainGoal.min, tuning.chainGoal.max),
+    }),
+  ),
 })
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 
 /** An Achievement this version doesn't know is left out: a newer version may have made the file. */
-const knownIds: Parse<AchievementId[]> = (value, path) => [...new Set(array(text(100, 1), 1000)(value, path))].filter(isAchievementId)
+const knownIds: Parse<AchievementId[]> = (value, path) =>
+  [...new Set(array(text(100, 1), 1000)(value, path))].filter(isAchievementId)
 
 const total = number(0, 1_000_000_000_000)
 const courseIds = check(array(text(100, 1), 1000), unique, 'no repeats')
 const regionList = check(array(oneOf(...regions), regions.length), unique, 'no repeats')
 const tally: Parse<Tally> = object({
-  rides: count, seconds: total, meters: total, climbMeters: total, raceWins: count, raceSeconds: count, raceLasts: count, spills: count,
-  coursesWon: courseIds, routesFinished: courseIds, regions: regionList, bosses: regionList,
+  rides: count,
+  seconds: total,
+  meters: total,
+  climbMeters: total,
+  raceWins: count,
+  raceSeconds: count,
+  raceLasts: count,
+  spills: count,
+  coursesWon: courseIds,
+  routesFinished: courseIds,
+  regions: regionList,
+  bosses: regionList,
   week: nullable(object({ lastDay: day, days: integer(1, 7) })),
   today: nullable(object({ day, rides: count })),
 })
@@ -75,7 +126,12 @@ const achievements: Parse<Achievements> = (value, path) => {
     fromPast: count,
   })(value, path)
   const seen = new Set<string>()
-  return { ...rest, unlocked: unlocked.flatMap(({ id, atMs }) => (isAchievementId(id) && !seen.has(id) && seen.add(id) ? [{ id, atMs }] : [])) }
+  return {
+    ...rest,
+    unlocked: unlocked.flatMap(({ id, atMs }) =>
+      isAchievementId(id) && !seen.has(id) && seen.add(id) ? [{ id, atMs }] : [],
+    ),
+  }
 }
 
 const profileFields: Parse<Profile> = object({
@@ -93,7 +149,12 @@ const profileFields: Parse<Profile> = object({
   chain,
   chainGoal: integer(tuning.chainGoal.min, tuning.chainGoal.max),
   pendingOffers: array(offer, 100),
-  depths: object(Object.fromEntries(regions.map((region) => [region, integer(1, 1_000_000)])) as Record<RideType, Parse<number>>),
+  depths: object(
+    Object.fromEntries(regions.map((region) => [region, integer(1, 1_000_000)])) as Record<
+      RideType,
+      Parse<number>
+    >,
+  ),
   rideCount: count,
   // About a thousand years either way: every date the app makes from it keeps a four-digit year, which is all `day` accepts.
   dayOffset: integer(-365_000, 365_000),
@@ -110,7 +171,11 @@ const profileFields: Parse<Profile> = object({
   brakePrompts: orElse(boolean, false),
   brakeOnEase: orElse(boolean, false),
   lapTimeDisplay: oneOf('all', 'personalBest', 'off'),
-  routeBests: record(check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'), 5000, 200),
+  routeBests: record(
+    check(number(0, 10_000_000), (seconds) => seconds > 0, 'above 0'),
+    5000,
+    200,
+  ),
   // Backups from before Achievements lack them; they are then counted from its Rides.
   achievements: orElse(nullable(achievements), null),
 })
@@ -121,7 +186,6 @@ export const parseProfile: Parse<Profile> = check(
   (profile) => unique([...profile.owned, ...profile.pendingOffers.flatMap((o) => o.itemIds)]),
   'Offers of items not owned yet, each offered once',
 )
-
 
 // Ride history. A number is as big as anything a Ride could plausibly hold, and the lists are as long as anything a Ride could plausibly make.
 const amount = number(-1_000_000_000, 1_000_000_000)
@@ -141,7 +205,15 @@ const trainerMetrics = {
 }
 
 const repBreakdown = object({
-  challengeRep: amount, upgradeRep: amount, ridingRep: amount, bossRep: amount, chainRep: amount, routeRep: orElse(amount, 0), raceRep: orElse(amount, 0), achievementRep: optional(amount), total: amount,
+  challengeRep: amount,
+  upgradeRep: amount,
+  ridingRep: amount,
+  bossRep: amount,
+  chainRep: amount,
+  routeRep: orElse(amount, 0),
+  raceRep: orElse(amount, 0),
+  achievementRep: optional(amount),
+  total: amount,
 })
 
 const earningsShape = {
@@ -165,7 +237,11 @@ const rideReport: Parse<RideReport> = object({
   bossWon: boolean,
 })
 
-const routeReport: Parse<RouteReport> = object({ ...earningsShape, previousBest: nullable(seconds), isBest: boolean })
+const routeReport: Parse<RouteReport> = object({
+  ...earningsShape,
+  previousBest: nullable(seconds),
+  isBest: boolean,
+})
 
 const challenge: Parse<ChallengeResult> = object({
   grade,
@@ -216,7 +292,17 @@ const raceResult: Parse<Omit<RaceResult, 'recording'>> = object({
   // The Race summary shows the winner and the rider, so a Race without both would crash it.
   standings: check(
     // Rivals line up behind the start line, so a Race left there has distances below 0.
-    array(object({ name, you: boolean, seconds: nullable(seconds), meters: number(-1000, 100_000_000), penaltySeconds: optional(seconds) }), 100, 1),
+    array(
+      object({
+        name,
+        you: boolean,
+        seconds: nullable(seconds),
+        meters: number(-1000, 100_000_000),
+        penaltySeconds: optional(seconds),
+      }),
+      100,
+      1,
+    ),
     (rows) => rows.filter((row) => row.you).length === 1,
     'the rider exactly once',
   ),
@@ -232,14 +318,22 @@ const routeResult: Parse<RouteResult> = object({
   finishSeconds: nullable(seconds),
   lengthMeters: meters,
   climbMeters: meters,
-  timeTrial: optional(object({ finished: boolean, bestLapSeconds: nullable(seconds), attempts: count })),
+  timeTrial: optional(
+    object({ finished: boolean, bestLapSeconds: nullable(seconds), attempts: count }),
+  ),
   runUpSeconds: optional(seconds),
   ...trainerMetrics,
 })
 
 /** On a loop a zone may begin before the line, so these can be negative. */
 const along = number(-100_000_000, 100_000_000)
-const speedTrap: Parse<SpeedTrap> = object({ id: text(100, 1), brakeMeters: along, cornerMeters: along, exitMeters: along, targetKmh: number(0, 1000) })
+const speedTrap: Parse<SpeedTrap> = object({
+  id: text(100, 1),
+  brakeMeters: along,
+  cornerMeters: along,
+  exitMeters: along,
+  targetKmh: number(0, 1000),
+})
 
 const rampResult: Parse<Omit<RampRide, 'recording'>> = object({
   minutesRidden: number(0, 100_000),
@@ -267,18 +361,47 @@ const rideNumbers: Parse<RideNumbers> = object({
   zoneSeconds: array(seconds, 6, 6) as Parse<RideNumbers['zoneSeconds']>,
 })
 
-const peaks: Parse<Peaks> = object(Object.fromEntries(peakSeconds.map((duration) => [duration, optional(watts)])))
+const peaks: Parse<Peaks> = object(
+  Object.fromEntries(peakSeconds.map((duration) => [duration, optional(watts)])),
+)
 
-const bestLap: Parse<BestLap> = object({ seconds, startSeconds: seconds, startMeters: meters, lapMeters: meters, solo: boolean, road: text(100, 1) })
+const bestLap: Parse<BestLap> = object({
+  seconds,
+  startSeconds: seconds,
+  startMeters: meters,
+  lapMeters: meters,
+  solo: boolean,
+  road: text(100, 1),
+})
 
-const climb: Parse<ClimbTime> = object({ startMeters: meters, endMeters: meters, seconds, averageWatts: nullable(watts) })
+const climb: Parse<ClimbTime> = object({
+  startMeters: meters,
+  endMeters: meters,
+  seconds,
+  averageWatts: nullable(watts),
+})
 
 /** A course's name, shown as text: short, on one line. */
 const plainName = check(text(100, 1), (value) => !/\p{Cc}/u.test(value), 'no control characters')
 const figure = number(0, 1_000_000_000)
-const peakDuration = check(figure, (value) => (peakSeconds as readonly number[]).includes(value), 'a power best duration') as Parse<PeakSeconds>
+const peakDuration = check(
+  figure,
+  (value) => (peakSeconds as readonly number[]).includes(value),
+  'a power best duration',
+) as Parse<PeakSeconds>
 const milestone: Parse<Milestone> = object({
-  kind: oneOf<MilestoneKind>('bestLap', 'routeBest', 'powerAllTime', 'bossDepth', 'courseWin', 'power90Days', 'longestRide', 'rideCount', 'distance', 'chainGoal'),
+  kind: oneOf<MilestoneKind>(
+    'bestLap',
+    'routeBest',
+    'powerAllTime',
+    'bossDepth',
+    'courseWin',
+    'power90Days',
+    'longestRide',
+    'rideCount',
+    'distance',
+    'chainGoal',
+  ),
   value: figure,
   seconds: optional(peakDuration),
   name: optional(plainName),
@@ -339,7 +462,13 @@ const entryKinds = {
     laps: integer(1, 10_000),
     finishSeconds: nullable(seconds),
     isBest: boolean,
-    summary: optional(object({ layout: object({ name, traps: array(speedTrap, 1000) }), end: routeEnd, report: routeReport })),
+    summary: optional(
+      object({
+        layout: object({ name, traps: array(speedTrap, 1000) }),
+        end: routeEnd,
+        report: routeReport,
+      }),
+    ),
   }),
   ramp: object({
     ...entryCommon,
@@ -350,11 +479,17 @@ const entryKinds = {
 }
 
 export const parseEntry: Parse<RideEntry> = (value, path) => {
-  const kind = typeof value === 'object' && value !== null ? (value as { kind?: unknown }).kind : undefined
-  if (kind !== 'training' && kind !== 'race' && kind !== 'route' && kind !== 'ramp') throw new Invalid(`${path}.kind`, 'training, race, route or ramp')
+  const kind =
+    typeof value === 'object' && value !== null ? (value as { kind?: unknown }).kind : undefined
+  if (kind !== 'training' && kind !== 'race' && kind !== 'route' && kind !== 'ramp')
+    throw new Invalid(`${path}.kind`, 'training, race, route or ramp')
   const entry = entryKinds[kind](value, path) as RideEntry
   if (entry.id !== entry.finishedAtMs) throw new Invalid(`${path}.id`, 'the time the Ride finished')
   return entry
 }
 
-export const parseRides: Parse<RideEntry[]> = check(array(parseEntry, 1_000_000), (rides) => new Set(rides.map((ride) => ride.id)).size === rides.length, 'no Ride twice')
+export const parseRides: Parse<RideEntry[]> = check(
+  array(parseEntry, 1_000_000),
+  (rides) => new Set(rides.map((ride) => ride.id)).size === rides.length,
+  'no Ride twice',
+)

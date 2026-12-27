@@ -1,10 +1,15 @@
 import { buildRideFit, type RideRecording } from '../core/ride-fit'
 import { deviceFiles } from './deviceFiles'
 
-const fail = (error: unknown) => `Could not export the Ride: ${error instanceof Error ? error.message : 'unknown error'}`
+const fail = (error: unknown) =>
+  `Could not export the Ride: ${error instanceof Error ? error.message : 'unknown error'}`
 
 async function share(uri: string, Sharing: typeof import('expo-sharing')) {
-  await Sharing.shareAsync(uri, { mimeType: 'application/octet-stream', UTI: 'com.garmin.fit', dialogTitle: 'Export FIT' })
+  await Sharing.shareAsync(uri, {
+    mimeType: 'application/octet-stream',
+    UTI: 'com.garmin.fit',
+    dialogTitle: 'Export FIT',
+  })
 }
 
 /** Earlier exports from the summary, which hold heart rate. Only the cache: saved Rides are in another folder. Never throws. */
@@ -33,7 +38,12 @@ export async function exportRideFit(ride: RideRecording): Promise<string> {
     clearOldExports(fileSystem)
     if (ride.samples.length === 0) return 'This Ride recorded no data to export.'
     if (!(await Sharing.isAvailableAsync())) return 'Sharing is not available on this device.'
-    const { fileName, bytes } = buildRideFit(ride.startedAtMs, ride.samples, ride.pauses, ride.distanceMeters)
+    const { fileName, bytes } = buildRideFit(
+      ride.startedAtMs,
+      ride.samples,
+      ride.pauses,
+      ride.distanceMeters,
+    )
     const file = new File(Paths.cache, fileName)
     if (file.exists) file.delete()
     file.create()

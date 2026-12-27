@@ -32,14 +32,34 @@ export const isMoveRank = (rank: number): boolean =>
 export function unlockRank(entry: Item): number {
   if (entry.slot === 'move') return entry.tier === 0 ? 1 : tuning.moveOfferEvery
   let rank = 1
-  while (entry.tier > 0 && (rank === 1 || isMoveRank(rank) || tierForRank(rank) < entry.tier)) rank++
+  while (entry.tier > 0 && (rank === 1 || isMoveRank(rank) || tierForRank(rank) < entry.tier))
+    rank++
   return rank
 }
 
 export const rankName = (rank: number): string =>
-  ['Stray', 'Pup', 'Scrapper', 'Runner', 'Racer', 'Chaser', 'Sprinter', 'Hound', 'Ace', 'Pack Rider',
-    'Street Captain', 'Night Racer', 'Neon Ace', 'Alley Legend', 'Pack Leader', 'Big Dog', 'Iron Paw',
-    'Alpha', 'Club Champion', 'Top Dog'][rank - 1] ?? `Legend ${rank - tuning.maxTieredRank}`
+  [
+    'Stray',
+    'Pup',
+    'Scrapper',
+    'Runner',
+    'Racer',
+    'Chaser',
+    'Sprinter',
+    'Hound',
+    'Ace',
+    'Pack Rider',
+    'Street Captain',
+    'Night Racer',
+    'Neon Ace',
+    'Alley Legend',
+    'Pack Leader',
+    'Big Dog',
+    'Iron Paw',
+    'Alpha',
+    'Club Champion',
+    'Top Dog',
+  ][rank - 1] ?? `Legend ${rank - tuning.maxTieredRank}`
 
 function seededRandom(seed: number): () => number {
   let a = seed >>> 0
@@ -62,14 +82,22 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
 }
 
 /** `moves` decides whether to offer signature moves first; a Rank's own Offer does so every fifth Rank. */
-export function makeOffer(rank: number, ownedIds: readonly string[], seed: number, moves: boolean = isMoveRank(rank)): string[] {
+export function makeOffer(
+  rank: number,
+  ownedIds: readonly string[],
+  seed: number,
+  moves: boolean = isMoveRank(rank),
+): string[] {
   const owned = new Set(ownedIds)
   const random = seededRandom(seed * 7919 + rank)
   const unowned = catalog.filter((i) => !owned.has(i.id))
 
   if (moves) {
     const left = unowned.filter((i) => i.slot === 'move')
-    if (left.length > 0) return shuffled(left, random).slice(0, tuning.offerSize).map((i) => i.id)
+    if (left.length > 0)
+      return shuffled(left, random)
+        .slice(0, tuning.offerSize)
+        .map((i) => i.id)
   }
 
   const legend = rank > tuning.maxTieredRank
@@ -79,7 +107,16 @@ export function makeOffer(rank: number, ownedIds: readonly string[], seed: numbe
 
   // Newest tier first, so a Rank shows off what it just unlocked.
   const newest = Math.max(...pool.map((i) => i.tier))
-  const ordered = [...shuffled(pool.filter((i) => i.tier === newest), random), ...shuffled(pool.filter((i) => i.tier !== newest), random)]
+  const ordered = [
+    ...shuffled(
+      pool.filter((i) => i.tier === newest),
+      random,
+    ),
+    ...shuffled(
+      pool.filter((i) => i.tier !== newest),
+      random,
+    ),
+  ]
 
   const picks: Item[] = []
   const thinnest = thinnestSlot(ownedIds, pool)
@@ -96,7 +133,10 @@ function thinnestSlot(ownedIds: readonly string[], pool: Item[]): Slot | null {
   const ownedSet = new Set(ownedIds)
   const counts = gearSlots
     .filter((slot) => pool.some((i) => i.slot === slot))
-    .map((slot) => ({ slot, count: catalog.filter((i) => i.slot === slot && ownedSet.has(i.id)).length }))
+    .map((slot) => ({
+      slot,
+      count: catalog.filter((i) => i.slot === slot && ownedSet.has(i.id)).length,
+    }))
   counts.sort((a, b) => a.count - b.count)
   return counts[0]?.slot ?? null
 }

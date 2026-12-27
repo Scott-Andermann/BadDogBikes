@@ -37,25 +37,39 @@ export type RampState = {
 }
 
 export const createRamp = ({ legsFtp }: { legsFtp: number }): RampState => ({
-  t: 0, power: ramp.startWatts, cadence: 90, legsFtp, freshness: 1,
-  shortSince: null, over: false, pacerGap: 0, work: [{ t: 0, joules: 0 }],
+  t: 0,
+  power: ramp.startWatts,
+  cadence: 90,
+  legsFtp,
+  freshness: 1,
+  shortSince: null,
+  over: false,
+  pacerGap: 0,
+  work: [{ t: 0, joules: 0 }],
 })
 
 export const rampStep = (t: number): number => Math.floor(t / ramp.stepSeconds)
 export const rampTarget = (t: number): number => ramp.startWatts + ramp.stepWatts * rampStep(t)
 
 /** Advances the test. `watts` is a measured power; `pedaling` lets the simulated rider make it. */
-export function stepRamp(s: RampState, dt: number, input: { watts: number } | { pedaling: boolean }): RampState {
+export function stepRamp(
+  s: RampState,
+  dt: number,
+  input: { watts: number } | { pedaling: boolean },
+): RampState {
   if (s.over) return s
   const target = rampTarget(s.t)
   const rider = 'watts' in input ? { power: input.watts } : simulate(s, dt, target, input.pedaling)
   const { power } = rider
   const t = s.t + dt
-  const shortSince = power < target * ramp.holdShare ? s.shortSince ?? s.t : null
+  const shortSince = power < target * ramp.holdShare ? (s.shortSince ?? s.t) : null
   const last = s.work[s.work.length - 1]!
   const behind = 1 - power / target
   return {
-    ...s, ...rider, t, shortSince,
+    ...s,
+    ...rider,
+    t,
+    shortSince,
     over: shortSince !== null && t - shortSince >= ramp.dropSeconds - 1e-6,
     // Trainer lag at each new step is not the rider losing ground, so the Dog closes small gaps.
     pacerGap: Math.max(0, s.pacerGap + (behind > 1 - ramp.holdShare ? behind : -0.1) * dt),
@@ -72,12 +86,18 @@ function simulate(s: RampState, dt: number, target: number, pedaling: boolean) {
     power,
     cadence: s.cadence + ((!pedaling ? 0 : spent ? 62 : 90) - s.cadence) * k,
     // Once spent, the legs stay spent for the rest of the test.
-    freshness: spent ? 0 : Math.min(1, s.freshness - ((power - s.legsFtp) * dt) / (legs.reservePerFtpSquared * s.legsFtp ** 2)),
+    freshness: spent
+      ? 0
+      : Math.min(
+          1,
+          s.freshness - ((power - s.legsFtp) * dt) / (legs.reservePerFtpSquared * s.legsFtp ** 2),
+        ),
   }
 }
 
 /** Ends the test because the rider says so. If they were already dropping off, it ended when that began. */
-export const endRamp = (s: RampState): RampState => (s.over ? s : { ...s, over: true, shortSince: s.shortSince ?? s.t })
+export const endRamp = (s: RampState): RampState =>
+  s.over ? s : { ...s, over: true, shortSince: s.shortSince ?? s.t }
 
 export type RampResult = { bestMinuteWatts: number; ftp: number }
 
@@ -96,5 +116,7 @@ export function rampResult({ work, shortSince, over }: RampState): RampResult | 
     const joules = a.joules + ((b.joules - a.joules) * Math.max(0, start - a.t)) / (b.t - a.t)
     best = Math.max(best, (end.joules - joules) / 60)
   }
-  return best === 0 ? null : { bestMinuteWatts: Math.round(best), ftp: Math.round(best * ramp.ftpShare) }
+  return best === 0
+    ? null
+    : { bestMinuteWatts: Math.round(best), ftp: Math.round(best * ramp.ftpShare) }
 }

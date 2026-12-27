@@ -29,10 +29,16 @@ const browser: Downloader = {
   revoke: (url) => URL.revokeObjectURL(url),
 }
 
-const fail = (error: unknown) => `Could not export the Ride: ${error instanceof Error ? error.message : 'unknown error'}`
+const fail = (error: unknown) =>
+  `Could not export the Ride: ${error instanceof Error ? error.message : 'unknown error'}`
 
 /** Hands the browser a file to save. */
-export function download(fileName: string, bytes: Uint8Array, host: Downloader = browser, type: string = mimeType) {
+export function download(
+  fileName: string,
+  bytes: Uint8Array,
+  host: Downloader = browser,
+  type: string = mimeType,
+) {
   const url = host.createUrl(bytes, type)
   try {
     host.start(url, fileName)
@@ -42,10 +48,18 @@ export function download(fileName: string, bytes: Uint8Array, host: Downloader =
 }
 
 /** Downloads the Ride as a FIT file. Returns 'shared' or a user-facing error. */
-export async function downloadRideFit(ride: RideRecording, host: Downloader = browser): Promise<string> {
+export async function downloadRideFit(
+  ride: RideRecording,
+  host: Downloader = browser,
+): Promise<string> {
   try {
     if (ride.samples.length === 0) return 'This Ride recorded no data to export.'
-    const { fileName, bytes } = buildRideFit(ride.startedAtMs, ride.samples, ride.pauses, ride.distanceMeters)
+    const { fileName, bytes } = buildRideFit(
+      ride.startedAtMs,
+      ride.samples,
+      ride.pauses,
+      ride.distanceMeters,
+    )
     download(fileName, bytes, host)
     return 'shared'
   } catch (error) {
@@ -54,7 +68,11 @@ export async function downloadRideFit(ride: RideRecording, host: Downloader = br
 }
 
 /** Downloads a FIT file kept with a Ride in the Ride history. Returns 'shared' or a user-facing error. */
-export async function downloadSavedFit(fileName: string, files: RideFiles | null = deviceFiles, host: Downloader = browser): Promise<string> {
+export async function downloadSavedFit(
+  fileName: string,
+  files: RideFiles | null = deviceFiles,
+  host: Downloader = browser,
+): Promise<string> {
   try {
     if (!files) return 'This browser cannot keep FIT files.'
     if (!appFileName.test(fileName)) throw new Error('that is not a file this app made')

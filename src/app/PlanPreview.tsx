@@ -3,7 +3,11 @@ import type { Plan, WorkoutShape } from '../core/plan'
 import { color, space } from '../design/theme'
 import { H, P, Panel } from './ui'
 
-const shapeName: Record<WorkoutShape, string> = { pyramid: 'Pyramid', ladder: 'Ladder', mixed: 'Mixed' }
+const shapeName: Record<WorkoutShape, string> = {
+  pyramid: 'Pyramid',
+  ladder: 'Ladder',
+  mixed: 'Mixed',
+}
 const chartHeight = 72
 
 const clock = (ms: number) => {
@@ -19,17 +23,32 @@ export function PlanPreview({ plan }: { plan: Plan }) {
   return (
     <Panel>
       <H size="sub">{name}</H>
-      <View accessible accessibilityRole="image" accessibilityLabel={`${name} Ride with ${challenges.length} Challenges`}
-        style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: chartHeight }}>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`${name} Ride with ${challenges.length} Challenges`}
+        style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: chartHeight }}
+      >
         {plan.phases.map((phase, i) => (
-          <View key={i} style={{ flex: phase.durationMs, height: (chartHeight * phase.targetWatts) / peak, borderRadius: 2, backgroundColor: phase.kind === 'challenge' ? color.primary : color.raised }} />
+          <View
+            key={i}
+            style={{
+              flex: phase.durationMs,
+              height: (chartHeight * phase.targetWatts) / peak,
+              borderRadius: 2,
+              backgroundColor: phase.kind === 'challenge' ? color.primary : color.raised,
+            }}
+          />
         ))}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.xs }}>
+      <View
+        style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: space.xs }}
+      >
         {challenges.map((phase, i) => (
           <View key={i} style={{ width: '47%' }}>
             <P style={{ fontSize: 14, fontVariant: ['tabular-nums'] }}>
-              <Text style={{ color: color.secondary }}>{i + 1} · </Text>{clock(phase.durationMs)} · {phase.targetWatts} W
+              <Text style={{ color: color.secondary }}>{i + 1} · </Text>
+              {clock(phase.durationMs)} · {phase.targetWatts} W
             </P>
           </View>
         ))}

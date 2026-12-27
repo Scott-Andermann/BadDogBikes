@@ -66,34 +66,62 @@ export const sim = {
 } as const
 
 export const createChallenge = (config: ChallengeConfig): ChallengeState => ({
-  boosts: noBoosts, ...config,
-  planWatts: Math.max(config.planWatts, Math.min(config.planWatts * (config.boosts?.target ?? 1), config.ftp * sim.shortcutCapFtp)),
-  speed: 1, groundSpeed: 1, autopilot: null, autopilotsLeft: config.boosts?.autopilots ?? 0, trailedAtHalf: false,
-  t: 0, power: config.planWatts, cadence: 90, active: null, taken: [], shortcutGain: 0, dogDist: 0, rivalDist: 0,
+  boosts: noBoosts,
+  ...config,
+  planWatts: Math.max(
+    config.planWatts,
+    Math.min(config.planWatts * (config.boosts?.target ?? 1), config.ftp * sim.shortcutCapFtp),
+  ),
+  speed: 1,
+  groundSpeed: 1,
+  autopilot: null,
+  autopilotsLeft: config.boosts?.autopilots ?? 0,
+  trailedAtHalf: false,
+  t: 0,
+  power: config.planWatts,
+  cadence: 90,
+  active: null,
+  taken: [],
+  shortcutGain: 0,
+  dogDist: 0,
+  rivalDist: 0,
 })
 
 /** The Shortcut that can be taken right now, if any. */
 export function openShortcut(s: ChallengeState): number | null {
   if (s.active) return null
-  const index = s.shortcuts.findIndex((spot, i) => !s.taken.includes(i) && s.t >= spot.opensAt && s.t < spot.closesAt)
+  const index = s.shortcuts.findIndex(
+    (spot, i) => !s.taken.includes(i) && s.t >= spot.opensAt && s.t < spot.closesAt,
+  )
   return index === -1 ? null : index
 }
 
 export const onShortcut = (s: ChallengeState): boolean => s.active !== null && s.t < s.active.until
 
-export const onAutopilot = (s: ChallengeState): boolean => s.autopilot !== null && s.t < s.autopilot.until
+export const onAutopilot = (s: ChallengeState): boolean =>
+  s.autopilot !== null && s.t < s.autopilot.until
 
 /** Uses an Autopilot charge: easy pedaling for 10 s while the Dog keeps its speed, or the Plan's if that is faster. */
 export function startAutopilot(s: ChallengeState): ChallengeState {
   if (s.autopilotsLeft <= 0 || onAutopilot(s) || onShortcut(s)) return s
-  return { ...s, autopilotsLeft: s.autopilotsLeft - 1, autopilot: { until: s.t + upgradeTuning.autopilotSeconds, speed: Math.max(s.speed, s.boosts.speed) } }
+  return {
+    ...s,
+    autopilotsLeft: s.autopilotsLeft - 1,
+    autopilot: {
+      until: s.t + upgradeTuning.autopilotSeconds,
+      speed: Math.max(s.speed, s.boosts.speed),
+    },
+  }
 }
 
 /** Current target: the Plan, raised while on a Shortcut up to the cap. Only Autopilot goes below the Plan. */
 export function targetWatts(s: ChallengeState): number {
   if (onAutopilot(s)) return s.planWatts * sim.autopilotLoad
   if (!onShortcut(s)) return s.planWatts
-  return Math.max(s.planWatts, Math.min(s.planWatts * (1 + sim.shortcutRaise), s.ftp * sim.shortcutCapFtp))
+  return Math.max(
+    s.planWatts,
+    Math.min(s.planWatts * (1 + sim.shortcutRaise), s.ftp * sim.shortcutCapFtp),
+  )
 }
 
 /** True while the rider holds a Shortcut's raised watts. */
@@ -110,16 +138,27 @@ export const slopeSpeed = (slope: number): number =>
 export function takeShortcut(s: ChallengeState): ChallengeState {
   const index = openShortcut(s)
   if (index === null) return s
-  return { ...s, autopilot: null, active: { index, until: s.t + s.shortcuts[index]!.duration }, taken: [...s.taken, index] }
+  return {
+    ...s,
+    autopilot: null,
+    active: { index, until: s.t + s.shortcuts[index]!.duration },
+    taken: [...s.taken, index],
+  }
 }
 
 function rivalSpeed(s: ChallengeState): number {
   const progress = s.t / s.durationS
   if (progress < s.boosts.distraction) return 0
   const shape =
-    s.rivalQuirk === 'starter' ? (progress < 1 / 3 ? 1.08 : 0.96)
-    : s.rivalQuirk === 'closer' ? (progress < 2 / 3 ? 0.97 : 1.06)
-    : 1
+    s.rivalQuirk === 'starter'
+      ? progress < 1 / 3
+        ? 1.08
+        : 0.96
+      : s.rivalQuirk === 'closer'
+        ? progress < 2 / 3
+          ? 0.97
+          : 1.06
+        : 1
   return s.rivalPace * shape
 }
 
@@ -127,7 +166,11 @@ function rivalSpeed(s: ChallengeState): number {
  * Advances the race by `dt` seconds at the measured watts. Speed comes from watts and slope alone;
  * cadence never changes it (ADR 0006).
  */
-export function stepChallenge(s: ChallengeState, dt: number, input: { watts: number; cadence: number; slope?: number }): ChallengeState {
+export function stepChallenge(
+  s: ChallengeState,
+  dt: number,
+  input: { watts: number; cadence: number; slope?: number },
+): ChallengeState {
   if (s.t >= s.durationS) return s
   const { watts: power, cadence } = input
   const resting = onAutopilot(s)
@@ -165,5 +208,12 @@ export function stepChallenge(s: ChallengeState, dt: number, input: { watts: num
 /** The race result. `passed` comes from the judge: a race is never won without a Pass. */
 export function finishChallenge(s: ChallengeState, passed: boolean) {
   const dogAhead = s.dogDist > s.rivalDist
-  return { passed, dogAhead, raceWon: passed && dogAhead, comeback: dogAhead && s.trailedAtHalf, tookShortcut: s.taken.length > 0, shortcutsTaken: s.taken.length }
+  return {
+    passed,
+    dogAhead,
+    raceWon: passed && dogAhead,
+    comeback: dogAhead && s.trailedAtHalf,
+    tookShortcut: s.taken.length > 0,
+    shortcutsTaken: s.taken.length,
+  }
 }

@@ -14,7 +14,13 @@ import { Button, H, P, Panel, ScreenHeader, s, Step, Toggle } from './ui'
 export type DemoOptions = { short: boolean; rider: Rider; fastRace: boolean }
 export type DemoAction = 'nextDay' | 'skipDays' | 'addRep' | 'reset'
 
-const riders: Record<Rider, string> = { pads: 'On-screen pads', perfect: 'Perfect', fading: 'Fading', 'cadence-collapse': 'Cadence collapse', 'disconnect-reconnect': 'Disconnect' }
+const riders: Record<Rider, string> = {
+  pads: 'On-screen pads',
+  perfect: 'Perfect',
+  fading: 'Fading',
+  'cadence-collapse': 'Cadence collapse',
+  'disconnect-reconnect': 'Disconnect',
+}
 
 type Props = {
   profile: Profile
@@ -33,7 +39,20 @@ type Props = {
   onRestored: (profile: Profile) => void
 }
 
-export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onRaceSettings, onEditFtp, onChainGoal, onDemo, onDemoAction, settled, onRestored }: Props) {
+export function SettingsScreen({
+  profile,
+  sensors,
+  demo,
+  onBack,
+  onWeight,
+  onRaceSettings,
+  onEditFtp,
+  onChainGoal,
+  onDemo,
+  onDemoAction,
+  settled,
+  onRestored,
+}: Props) {
   const [demoOpen, setDemoOpen] = useState(false)
   const kg = profile.riderKg
   const goal = profile.chainGoal
@@ -48,17 +67,46 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onRac
           <View style={row}>
             <P style={{ fontWeight: '700' }}>Weight</P>
             <View style={row}>
-              <Step label="Lower weight by 1 kg" glyph="−" disabled={kg <= riderKgRange.min} onPress={() => onWeight(kg - 1)} />
-              <Text accessibilityLabel={`${kg} kilograms`} style={{ color: color.text, fontSize: 20, fontWeight: '800', minWidth: 72, textAlign: 'center' }}>{kg} kg</Text>
-              <Step label="Raise weight by 1 kg" glyph="+" disabled={kg >= riderKgRange.max} onPress={() => onWeight(kg + 1)} />
+              <Step
+                label="Lower weight by 1 kg"
+                glyph="−"
+                disabled={kg <= riderKgRange.min}
+                onPress={() => onWeight(kg - 1)}
+              />
+              <Text
+                accessibilityLabel={`${kg} kilograms`}
+                style={{
+                  color: color.text,
+                  fontSize: 20,
+                  fontWeight: '800',
+                  minWidth: 72,
+                  textAlign: 'center',
+                }}
+              >
+                {kg} kg
+              </Text>
+              <Step
+                label="Raise weight by 1 kg"
+                glyph="+"
+                disabled={kg >= riderKgRange.max}
+                onPress={() => onWeight(kg + 1)}
+              />
             </View>
           </View>
           <View style={row}>
             <View style={{ flex: 1 }}>
               <P style={{ fontWeight: '700' }}>FTP {profile.ftp} W</P>
-              <P dim style={{ fontSize: 14 }}>{ftpNote(profile)}</P>
+              <P dim style={{ fontSize: 14 }}>
+                {ftpNote(profile)}
+              </P>
             </View>
-            <Button kind="secondary" label="Change" accessibilityLabel="Change FTP" style={{ paddingHorizontal: space.lg }} onPress={onEditFtp} />
+            <Button
+              kind="secondary"
+              label="Change"
+              accessibilityLabel="Change FTP"
+              style={{ paddingHorizontal: space.lg }}
+              onPress={onEditFtp}
+            />
           </View>
         </Panel>
 
@@ -66,36 +114,79 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onRac
           <View style={row}>
             <H size="sub">Chain goal</H>
             <View style={row}>
-              <Step label="Lower Chain goal" glyph="−" disabled={goal <= tuning.chainGoal.min} onPress={() => onChainGoal(goal - 1)} />
-              <P>{goal} {goal === 1 ? 'day' : 'days'} a week</P>
-              <Step label="Raise Chain goal" glyph="+" disabled={goal >= tuning.chainGoal.max} onPress={() => onChainGoal(goal + 1)} />
+              <Step
+                label="Lower Chain goal"
+                glyph="−"
+                disabled={goal <= tuning.chainGoal.min}
+                onPress={() => onChainGoal(goal - 1)}
+              />
+              <P>
+                {goal} {goal === 1 ? 'day' : 'days'} a week
+              </P>
+              <Step
+                label="Raise Chain goal"
+                glyph="+"
+                disabled={goal >= tuning.chainGoal.max}
+                onPress={() => onChainGoal(goal + 1)}
+              />
             </View>
           </View>
-          <P dim>Meet it Monday to Sunday to keep your Chain. The week a Chain starts is free, and a higher goal counts from next week.</P>
+          <P dim>
+            Meet it Monday to Sunday to keep your Chain. The week a Chain starts is free, and a
+            higher goal counts from next week.
+          </P>
         </Panel>
 
         <RaceSettings profile={profile} onChange={onRaceSettings} />
 
-        {Platform.OS === 'web' && <BackupPanel profile={profile} settled={settled} onRestored={onRestored} />}
+        {Platform.OS === 'web' && (
+          <BackupPanel profile={profile} settled={settled} onRestored={onRestored} />
+        )}
 
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: demoOpen }} onPress={() => setDemoOpen(!demoOpen)} style={{ minHeight: touch.minimum, justifyContent: 'center' }}>
-          <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>{demoOpen ? '▾' : '▸'} Demo controls</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: demoOpen }}
+          onPress={() => setDemoOpen(!demoOpen)}
+          style={{ minHeight: touch.minimum, justifyContent: 'center' }}
+        >
+          <Text style={{ color: color.secondary, fontSize: 14, fontWeight: '600' }}>
+            {demoOpen ? '▾' : '▸'} Demo controls
+          </Text>
         </Pressable>
         {demoOpen && (
           <Panel>
             <P dim>These apply to rides without a trainer.</P>
-            <Toggle label="Short Training Ride" on={demo.short} onPress={() => onDemo({ short: !demo.short })} note="Each Challenge lasts 60 s and earns the Rep of the full Ride." />
-            <Toggle label="Race at ×3 speed" on={demo.fastRace} onPress={() => onDemo({ fastRace: !demo.fastRace })} note="A lap takes about 3 minutes instead of 9. Not on Routes." />
+            <Toggle
+              label="Short Training Ride"
+              on={demo.short}
+              onPress={() => onDemo({ short: !demo.short })}
+              note="Each Challenge lasts 60 s and earns the Rep of the full Ride."
+            />
+            <Toggle
+              label="Race at ×3 speed"
+              on={demo.fastRace}
+              onPress={() => onDemo({ fastRace: !demo.fastRace })}
+              note="A lap takes about 3 minutes instead of 9. Not on Routes."
+            />
             <P style={{ fontWeight: '700' }}>Who pedals a Training Ride</P>
             <View style={wrap}>
               {(Object.keys(riders) as Rider[]).map((option) => (
-                <Button key={option} kind="secondary" label={`${option === demo.rider ? '✓ ' : ''}${riders[option]}`} onPress={() => onDemo({ rider: option })} />
+                <Button
+                  key={option}
+                  kind="secondary"
+                  label={`${option === demo.rider ? '✓ ' : ''}${riders[option]}`}
+                  onPress={() => onDemo({ rider: option })}
+                />
               ))}
             </View>
             <P style={{ fontWeight: '700' }}>Save</P>
             <View style={wrap}>
               <Button kind="secondary" label="Next day" onPress={() => onDemoAction('nextDay')} />
-              <Button kind="secondary" label="Skip 2 days" onPress={() => onDemoAction('skipDays')} />
+              <Button
+                kind="secondary"
+                label="Skip 2 days"
+                onPress={() => onDemoAction('skipDays')}
+              />
               <Button kind="secondary" label="+5,000 Rep" onPress={() => onDemoAction('addRep')} />
               <Button kind="secondary" label="Reset save" onPress={() => onDemoAction('reset')} />
             </View>
@@ -106,5 +197,10 @@ export function SettingsScreen({ profile, sensors, demo, onBack, onWeight, onRac
   )
 }
 
-const row = { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm } as const
+const row = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: space.sm,
+} as const
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm } as const

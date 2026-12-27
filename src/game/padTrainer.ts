@@ -1,6 +1,12 @@
 // A Trainer Link driven by the on-screen PEDAL and PUSH pads, until a Bluetooth trainer replaces it (#8).
 import {
-  validControl, type RiderCue, type SimulatedLink, type TrainerClock, type TrainerConnectionState, type TrainerControl, type TrainerTelemetry,
+  validControl,
+  type RiderCue,
+  type SimulatedLink,
+  type TrainerClock,
+  type TrainerConnectionState,
+  type TrainerControl,
+  type TrainerTelemetry,
 } from '../core/trainer-link'
 import { createPadRider, stepPadRider } from './padRider'
 
@@ -33,10 +39,19 @@ export function createPadTrainer(clock: TrainerClock, ftp: number): PadTrainer {
 
   const sample = () => {
     const erg = control.kind === 'erg'
-    const ridden = stepPadRider(rider, sampleMs / 1000, erg ? { pedaling: true, push: false, ...cue, ftp } : { ...pads, ...cue, ftp })
+    const ridden = stepPadRider(
+      rider,
+      sampleMs / 1000,
+      erg ? { pedaling: true, push: false, ...cue, ftp } : { ...pads, ...cue, ftp },
+    )
     // In ERG the trainer holds the watts for the rider, so no pad needs holding.
-    rider = control.kind === 'erg' ? { ...ridden, watts: control.watts, cadence: ergCadence } : ridden
-    const reading = { timestampMs: clock.nowMs(), powerWatts: Math.round(rider.watts), cadenceRpm: Math.round(rider.cadence) }
+    rider =
+      control.kind === 'erg' ? { ...ridden, watts: control.watts, cadence: ergCadence } : ridden
+    const reading = {
+      timestampMs: clock.nowMs(),
+      powerWatts: Math.round(rider.watts),
+      cadenceRpm: Math.round(rider.cadence),
+    }
     for (const listener of [...telemetryListeners]) listener(reading)
   }
 
@@ -61,9 +76,15 @@ export function createPadTrainer(clock: TrainerClock, ftp: number): PadTrainer {
       telemetryListeners.add(listener)
       return () => telemetryListeners.delete(listener)
     },
-    setControl(next) { control = validControl(next) },
-    cue(next) { cue = next },
-    setPads(next) { pads = next },
+    setControl(next) {
+      control = validControl(next)
+    },
+    cue(next) {
+      cue = next
+    },
+    setPads(next) {
+      pads = next
+    },
     legs: () => rider.legs,
   }
 }

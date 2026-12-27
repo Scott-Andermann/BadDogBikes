@@ -30,32 +30,66 @@ export function RampSummaryScreen({ ride, earnings, saved, currentFtp, onAccept,
 
   return (
     // The FTP is the result, so it can't wait for the Milestones above it: its buttons stay below the page instead.
-    <SummaryPage actions={ftp === null ? onKeep && <Button label="Home" onPress={onKeep} /> : (onAccept || onKeep) && (
-      <>
-        {onAccept && <Button label={`Use ${ftp} W`} onPress={() => onAccept(ftp)} />}
-        {onKeep && <Button label={`Keep ${currentFtp} W`} kind="secondary" onPress={onKeep} />}
-      </>
-    )}>
-      <H size="title">{ride.demo ? 'Ramp Test demo' : ftp === null ? 'Ramp Test stopped' : 'Ramp Test done'}</H>
+    <SummaryPage
+      actions={
+        ftp === null
+          ? onKeep && <Button label="Home" onPress={onKeep} />
+          : (onAccept || onKeep) && (
+              <>
+                {onAccept && <Button label={`Use ${ftp} W`} onPress={() => onAccept(ftp)} />}
+                {onKeep && (
+                  <Button label={`Keep ${currentFtp} W`} kind="secondary" onPress={onKeep} />
+                )}
+              </>
+            )
+      }
+    >
+      <H size="title">
+        {ride.demo ? 'Ramp Test demo' : ftp === null ? 'Ramp Test stopped' : 'Ramp Test done'}
+      </H>
 
-      <Rewards saved={saved}><NewAchievements ids={earnings.achievements} /><RankUp report={earnings} fresh={onKeep !== undefined} /></Rewards>
+      <Rewards saved={saved}>
+        <NewAchievements ids={earnings.achievements} />
+        <RankUp report={earnings} fresh={onKeep !== undefined} />
+      </Rewards>
 
       <Panel>
         {ftp === null ? (
           <>
             <H size="sub">No new FTP</H>
-            <P dim>{ride.demo ? `${ride.ftp === null ? '' : `The demo rider scored ${ride.ftp} W. `}Connect a trainer to measure your own FTP. ${onKeep ? `It stays at ${currentFtp} W.` : ''}` : onKeep ? `Ride at least a minute, and stay with the Pacer until you drop, to get a result. Your FTP stays at ${currentFtp} W.` : `FTP before this test was ${currentFtp} W.`}</P>
+            <P dim>
+              {ride.demo
+                ? `${ride.ftp === null ? '' : `The demo rider scored ${ride.ftp} W. `}Connect a trainer to measure your own FTP. ${onKeep ? `It stays at ${currentFtp} W.` : ''}`
+                : onKeep
+                  ? `Ride at least a minute, and stay with the Pacer until you drop, to get a result. Your FTP stays at ${currentFtp} W.`
+                  : `FTP before this test was ${currentFtp} W.`}
+            </P>
           </>
         ) : (
           <>
             <P dim>{onAccept ? 'Your new FTP' : 'Measured FTP'}</P>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.md }}>
-              <Text style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}>{ftp} W</Text>
-              <Text style={{ color: change < 0 ? color.warning : color.connected, fontSize: 18, fontWeight: '700' }}>
+              <Text
+                style={{ color: color.text, fontSize: 48, fontWeight: '800', letterSpacing: -1 }}
+              >
+                {ftp} W
+              </Text>
+              <Text
+                style={{
+                  color: change < 0 ? color.warning : color.connected,
+                  fontSize: 18,
+                  fontWeight: '700',
+                }}
+              >
                 {change === 0 ? 'no change' : `${change > 0 ? '+' : '−'}${Math.abs(change)} W`}
               </Text>
             </View>
-            <P dim>{Math.round(ramp.ftpShare * 100)}% of your best minute, {ride.bestMinuteWatts} W.{onAccept ? ' Use it and every future Ride is set from it.' : ` FTP before the test was ${currentFtp} W.`}</P>
+            <P dim>
+              {Math.round(ramp.ftpShare * 100)}% of your best minute, {ride.bestMinuteWatts} W.
+              {onAccept
+                ? ' Use it and every future Ride is set from it.'
+                : ` FTP before the test was ${currentFtp} W.`}
+            </P>
           </>
         )}
       </Panel>
@@ -73,10 +107,21 @@ export function RampSummaryScreen({ ride, earnings, saved, currentFtp, onAccept,
       <RepRow report={earnings}>
         <Panel>
           <H size="sub">+{earnings.rep.total.toLocaleString()} Rep</H>
-          <P dim>{ride.minutesRidden} min ridden{earnings.rep.chainRep > 0 ? ` · +${earnings.rep.chainRep} for the Chain` : ''}{earnings.rep.achievementRep ? ` · +${earnings.rep.achievementRep.toLocaleString()} for Achievements` : ''}</P>
-          <IconRow source={icons.chain}><P>Chain {earnings.chainAfter}</P></IconRow>
+          <P dim>
+            {ride.minutesRidden} min ridden
+            {earnings.rep.chainRep > 0 ? ` · +${earnings.rep.chainRep} for the Chain` : ''}
+            {earnings.rep.achievementRep
+              ? ` · +${earnings.rep.achievementRep.toLocaleString()} for Achievements`
+              : ''}
+          </P>
+          <IconRow source={icons.chain}>
+            <P>Chain {earnings.chainAfter}</P>
+          </IconRow>
           {rank > rankForRep(earnings.repBefore) && (
-            <P>Rank {rank} · {rankName(rank)}{offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Garage.` : ''}</P>
+            <P>
+              Rank {rank} · {rankName(rank)}
+              {offers > 0 ? `. ${offers} new Offer${offers > 1 ? 's' : ''} in the Garage.` : ''}
+            </P>
           )}
         </Panel>
       </RepRow>

@@ -1,7 +1,13 @@
 import { routeLayouts, routeLines } from './routes.generated'
 
 /** Meters along the Route. On a loop, a zone may begin before the line (negative) and a corner may end past it. */
-export type SpeedTrap = { id: string; brakeMeters: number; cornerMeters: number; exitMeters: number; targetKmh: number }
+export type SpeedTrap = {
+  id: string
+  brakeMeters: number
+  cornerMeters: number
+  exitMeters: number
+  targetKmh: number
+}
 
 /** One imported road, from `layout.json`. `slopes` holds the average rise over run for each `stepMeters`. */
 export type RouteLayout = {
@@ -25,8 +31,10 @@ export const travelScale = (layout: Pick<RouteLayout, 'travelScale'> | null | un
   layout?.travelScale ?? 1
 
 /** Meters actually ridden to cover `meters` of this road: what gets recorded and rewarded. */
-export const riddenMeters = (layout: Pick<RouteLayout, 'travelScale'> | null | undefined, meters: number): number =>
-  meters / travelScale(layout)
+export const riddenMeters = (
+  layout: Pick<RouteLayout, 'travelScale'> | null | undefined,
+  meters: number,
+): number => meters / travelScale(layout)
 
 const lines: Record<string, { widthMeters?: number } | undefined> = routeLines
 export const routes: RouteLayout[] = (routeLayouts as RouteLayout[]).map((layout) => ({

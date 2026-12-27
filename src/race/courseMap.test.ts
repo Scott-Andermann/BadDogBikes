@@ -11,13 +11,19 @@ const at = (dogMeters: number) => ({ dogMeters, lane: null })
 
 it('places the rider at the checkered line at the start of each lap', () => {
   expect(map.rider(startTrack()).map).toEqual({ x: map.checkered[0]!.x, y: map.checkered[0]!.y })
-  expect(map.rider({ ...startTrack(), dogMeters: layout.lapMeters })).toEqual(map.rider(startTrack()))
+  expect(map.rider({ ...startTrack(), dogMeters: layout.lapMeters })).toEqual(
+    map.rider(startTrack()),
+  )
 })
 
 it('moves the rider onto a Shortcut only between its entry and exit', () => {
   const index = 2
   const cut = layout.shortcuts[index]!
-  const lane = { index, entryAbs: layout.lapMeters + cut.entryMeters, exitAbs: layout.lapMeters + cut.exitMeters }
+  const lane = {
+    index,
+    entryAbs: layout.lapMeters + cut.entryMeters,
+    exitAbs: layout.lapMeters + cut.exitMeters,
+  }
   const before = { ...startTrack(), dogMeters: lane.entryAbs - 1 }
   const middle = { ...startTrack(), dogMeters: (lane.entryAbs + lane.exitAbs) / 2 }
   const after = { ...startTrack(), dogMeters: lane.exitAbs }
@@ -27,7 +33,11 @@ it('moves the rider onto a Shortcut only between its entry and exit', () => {
   expect(Math.hypot(p.map.x - q.map.x, p.map.y - q.map.y)).toBeGreaterThan(1)
   expect(p.profile.x).toBe(q.profile.x)
   expect(p.profile.y).toBeLessThan(q.profile.y)
-  expect([map.rider({ ...before, lane }), p, q, map.rider({ ...after, lane })].map(({ shortcut }) => shortcut)).toEqual([null, index, null, null])
+  expect(
+    [map.rider({ ...before, lane }), p, q, map.rider({ ...after, lane })].map(
+      ({ shortcut }) => shortcut,
+    ),
+  ).toEqual([null, index, null, null])
   const hill = map.profile.shortcuts[index]!
   expect(p.profile.x).toBeGreaterThan(hill[0]!.from.x)
   expect(p.profile.x).toBeLessThan(hill.at(-1)!.to.x)
@@ -56,7 +66,9 @@ it('runs every loop Route again each lap, and stops at the finish of any other R
 
 it('leaves Shortcuts out where they cannot be ridden', () => {
   expect(raceMap('furnace').profile.shortcuts).toEqual([])
-  expect(new Set(raceMap('furnace').segments.map(({ tint }) => tint))).toEqual(new Set([gradeTint(0)]))
+  expect(new Set(raceMap('furnace').segments.map(({ tint }) => tint))).toEqual(
+    new Set([gradeTint(0)]),
+  )
 })
 
 it('uses the same signed grade colors on the map and the elevation profile', () => {
@@ -68,9 +80,9 @@ it('uses the same signed grade colors on the map and the elevation profile', () 
 
 it('reaches full blue and red at minus and plus 15 percent for every course', () => {
   expect(gradeTint(-0.15)).toBe('rgb(86, 160, 255)')
-  expect(gradeTint(-0.20)).toBe(gradeTint(-0.15))
+  expect(gradeTint(-0.2)).toBe(gradeTint(-0.15))
   expect(gradeTint(-0.08)).not.toBe(gradeTint(-0.15))
   expect(gradeTint(0.12)).not.toBe(gradeTint(0.15))
   expect(gradeTint(0.15)).toBe('rgb(255, 95, 106)')
-  expect(gradeTint(0.20)).toBe(gradeTint(0.15))
+  expect(gradeTint(0.2)).toBe(gradeTint(0.15))
 })

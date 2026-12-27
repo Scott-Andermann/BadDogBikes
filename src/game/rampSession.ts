@@ -1,8 +1,22 @@
 // One Ramp Test from warm-up to cool-down. On a trainer it runs in real time: a flat road to warm up, then ERG
 // (ADR 0004). The demo rides the same test sped up, with simulated legs.
 import { complianceRules } from '../core/compliance'
-import type { TrainerClock, TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
-import { createRamp, endRamp, ramp, rampResult, rampTarget, stepRamp, type RampResult, type RampState } from './rampTest'
+import type {
+  TrainerClock,
+  TrainerControl,
+  TrainerLink,
+  TrainerTelemetry,
+} from '../core/trainer-link'
+import {
+  createRamp,
+  endRamp,
+  ramp,
+  rampResult,
+  rampTarget,
+  stepRamp,
+  type RampResult,
+  type RampState,
+} from './rampTest'
 
 export type RampPhase = 'warmup' | 'ramp' | 'cooldown'
 /** How many times faster than real life each phase runs. */
@@ -59,13 +73,22 @@ export function createRampSession({ clock, ftp, link, demo }: Options) {
 
   const connected = () => !link || link.getConnectionState() === 'connected'
   const silent = () => !!link && clock.nowMs() - heardAtMs > complianceRules.silentMs
-  const target = () => (phase === 'warmup' ? null : phase === 'ramp' ? rampTarget(test.t) : easyWatts)
+  const target = () =>
+    phase === 'warmup' ? null : phase === 'ramp' ? rampTarget(test.t) : easyWatts
 
   /** A rider who is paused, or whose trainer has just come back, never meets a hard load before they resume. */
   function aim() {
     const goal = target()
-    const next: TrainerControl = goal === null ? { kind: 'slope', slope: 0 } : { kind: 'erg', watts: paused ? easyWatts : goal }
-    if (!link || (sent?.kind === next.kind && (next.kind === 'slope' || (sent.kind === 'erg' && sent.watts === next.watts)))) return
+    const next: TrainerControl =
+      goal === null
+        ? { kind: 'slope', slope: 0 }
+        : { kind: 'erg', watts: paused ? easyWatts : goal }
+    if (
+      !link ||
+      (sent?.kind === next.kind &&
+        (next.kind === 'slope' || (sent.kind === 'erg' && sent.watts === next.watts)))
+    )
+      return
     sent = next
     link.setControl(next)
   }
@@ -86,7 +109,11 @@ export function createRampSession({ clock, ftp, link, demo }: Options) {
     if (paused || finished || silent()) return
     const dt = (stepMs / 1000) * pace[phase]
     if (phase === 'ramp') {
-      test = stepRamp(test, dt, demo ? { pedaling: demo.pedaling() } : { watts: latest?.powerWatts ?? 0 })
+      test = stepRamp(
+        test,
+        dt,
+        demo ? { pedaling: demo.pedaling() } : { watts: latest?.powerWatts ?? 0 },
+      )
       if (test.over) coolDown()
     } else {
       easyT += dt
@@ -102,7 +129,9 @@ export function createRampSession({ clock, ftp, link, demo }: Options) {
     latest = sample
     heardAtMs = clock.nowMs()
   })
-  const stopWatching = link?.subscribeConnectionState((state) => { if (state !== 'connected') pause() })
+  const stopWatching = link?.subscribeConnectionState((state) => {
+    if (state !== 'connected') pause()
+  })
   const stopSteps = clock.every(stepMs, step)
   aim()
   if (!connected()) pause()
@@ -133,11 +162,32 @@ export function createRampSession({ clock, ftp, link, demo }: Options) {
       const riding = !paused && !silent()
       const warmedUp = phase === 'warmup' ? easyT : easySeconds.warmup
       return {
-        phase, paused, connected: connected(), silent: silent(), finished, test,
+        phase,
+        paused,
+        connected: connected(),
+        silent: silent(),
+        finished,
+        test,
         targetWatts: target(),
-        watts: !riding ? 0 : link ? (latest?.powerWatts ?? 0) : phase === 'ramp' ? test.power : easyWatts,
-        cadence: !riding ? 0 : link ? (latest?.cadenceRpm ?? 0) : phase === 'ramp' ? test.cadence : 80,
-        secondsLeft: Math.max(0, easy === null ? ramp.stepSeconds - (test.t % ramp.stepSeconds) : easy - easyT) / pace[phase],
+        watts: !riding
+          ? 0
+          : link
+            ? (latest?.powerWatts ?? 0)
+            : phase === 'ramp'
+              ? test.power
+              : easyWatts,
+        cadence: !riding
+          ? 0
+          : link
+            ? (latest?.cadenceRpm ?? 0)
+            : phase === 'ramp'
+              ? test.cadence
+              : 80,
+        secondsLeft:
+          Math.max(
+            0,
+            easy === null ? ramp.stepSeconds - (test.t % ramp.stepSeconds) : easy - easyT,
+          ) / pace[phase],
         minutes: (warmedUp + test.t + (phase === 'cooldown' ? easyT : 0)) / 60,
         result: rampResult(test),
       }

@@ -4,18 +4,36 @@ import type { TrapCue } from '../route/trapCues'
 import { createTrapSpeaker } from './trapSpeaker'
 
 const layout: RouteLayout = {
-  id: 'route-test', name: 'Test', lengthMeters: 800, climbMeters: 0, stepMeters: 10, slopes: Array.from({ length: 80 }, () => 0),
-  traps: [300, 364, 500].map((cornerMeters, i) => ({ id: `t${i}`, brakeMeters: cornerMeters - 60, cornerMeters, exitMeters: cornerMeters + 15, targetKmh: 17 })),
+  id: 'route-test',
+  name: 'Test',
+  lengthMeters: 800,
+  climbMeters: 0,
+  stepMeters: 10,
+  slopes: Array.from({ length: 80 }, () => 0),
+  traps: [300, 364, 500].map((cornerMeters, i) => ({
+    id: `t${i}`,
+    brakeMeters: cornerMeters - 60,
+    cornerMeters,
+    exitMeters: cornerMeters + 15,
+    targetKmh: 17,
+  })),
 }
 const passed = (index: number) => ({ index, cleared: true, spill: null, speedKmh: 16, at: 50 })
 /** Riding too fast at `meters`, with the first `next` traps cleared. */
 const at = (meters: number, next: number): RouteState => ({
-  ...startRoute(layout, { ftp: 250, riderKg: 75 }), meters, speed: 8, traps: { next, brakingSince: null, results: Array.from({ length: next }, (_, i) => passed(i)) },
+  ...startRoute(layout, { ftp: 250, riderKg: 75 }),
+  meters,
+  speed: 8,
+  traps: { next, brakingSince: null, results: Array.from({ length: next }, (_, i) => passed(i)) },
 })
 
 describe('the Speed Trap speaker', () => {
-  beforeEach(() => { jest.useFakeTimers() })
-  afterEach(() => { jest.useRealTimers() })
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+  })
 
   const setUp = () => {
     const played: TrapCue[] = []

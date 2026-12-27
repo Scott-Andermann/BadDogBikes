@@ -10,7 +10,10 @@ async function setup() {
   const [device] = await trainer.scan()
   await trainer.connect(device!.id)
   trainer.cue({ targetWatts: 200, planWatts: 200 })
-  const ride = (seconds: number) => { clock.advanceBy(seconds * 1000); return samples[samples.length - 1]! }
+  const ride = (seconds: number) => {
+    clock.advanceBy(seconds * 1000)
+    return samples[samples.length - 1]!
+  }
   return { trainer, samples, ride }
 }
 const flat = { kind: 'slope', slope: 0 } as const

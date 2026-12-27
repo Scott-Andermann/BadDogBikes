@@ -20,8 +20,16 @@ export function UnityLayer({ rect, attempt, onMessage, registerSend }: UnityLaye
         ref={unity}
         androidKeepPlayerMounted
         fullScreen={false}
-        style={{ position: 'absolute', left: box.x, top: box.y, width: box.width, height: box.height }}
-        onUnityMessage={(e: { nativeEvent: { message: string } }) => onMessage(e.nativeEvent.message, attempt)}
+        style={{
+          position: 'absolute',
+          left: box.x,
+          top: box.y,
+          width: box.width,
+          height: box.height,
+        }}
+        onUnityMessage={(e: { nativeEvent: { message: string } }) =>
+          onMessage(e.nativeEvent.message, attempt)
+        }
       />
     </View>
   )

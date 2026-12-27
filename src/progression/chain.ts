@@ -24,8 +24,18 @@ export const mondayOf = (day: string): string => dayString(mondayNumber(day))
 export const emptyChain: Chain = { length: 0, lastRideDay: null, week: null }
 
 /** A Chain saved before weekly goals keeps its length, and its last week counts as met. */
-export const restoreChain = (saved: { length: number; lastRideDay: string | null; week?: ChainWeek | null }): Chain =>
-  ({ ...saved, week: saved.week ?? (saved.lastRideDay === null ? null : { monday: mondayOf(saved.lastRideDay), rides: 1, goal: 1 }) })
+export const restoreChain = (saved: {
+  length: number
+  lastRideDay: string | null
+  week?: ChainWeek | null
+}): Chain => ({
+  ...saved,
+  week:
+    saved.week ??
+    (saved.lastRideDay === null
+      ? null
+      : { monday: mondayOf(saved.lastRideDay), rides: 1, goal: 1 }),
+})
 
 /** The Chain's length on a day: 0 once a whole week has ended short of its goal. */
 export function currentChain(chain: Chain, today: string): number {
@@ -35,24 +45,36 @@ export function currentChain(chain: Chain, today: string): number {
   return weeksSince === 1 && chain.week.rides >= chain.week.goal ? chain.length : 0
 }
 
-export function updateChain(chain: Chain, rideDay: string, qualifying: boolean, goal: number): { chain: Chain; bonusEligible: boolean } {
+export function updateChain(
+  chain: Chain,
+  rideDay: string,
+  qualifying: boolean,
+  goal: number,
+): { chain: Chain; bonusEligible: boolean } {
   if (!qualifying) return { chain, bonusEligible: false }
-  if (chain.lastRideDay !== null && dayNumber(rideDay) <= dayNumber(chain.lastRideDay)) return { chain, bonusEligible: false }
+  if (chain.lastRideDay !== null && dayNumber(rideDay) <= dayNumber(chain.lastRideDay))
+    return { chain, bonusEligible: false }
   const kept = currentChain(chain, rideDay)
   const monday = mondayOf(rideDay)
   const week: ChainWeek =
-    kept === 0 ? { monday, rides: 1, goal: 1 } // A Chain can start on any day, so its first week is always met.
-    : chain.week!.monday === monday ? { ...chain.week!, rides: chain.week!.rides + 1 }
-    : { monday, rides: 1, goal }
+    kept === 0
+      ? { monday, rides: 1, goal: 1 } // A Chain can start on any day, so its first week is always met.
+      : chain.week!.monday === monday
+        ? { ...chain.week!, rides: chain.week!.rides + 1 }
+        : { monday, rides: 1, goal }
   return { chain: { length: kept + 1, lastRideDay: rideDay, week }, bonusEligible: true }
 }
 
 /** Lowering the goal helps this week at once; raising it counts from the next week. Past weeks keep theirs. */
 export const changeChainGoal = (chain: Chain, goal: number, today: string): Chain =>
-  chain.week?.monday === mondayOf(today) ? { ...chain, week: { ...chain.week, goal: Math.min(chain.week.goal, goal) } } : chain
+  chain.week?.monday === mondayOf(today)
+    ? { ...chain, week: { ...chain.week, goal: Math.min(chain.week.goal, goal) } }
+    : chain
 
 export const ridesThisWeek = (chain: Chain, today: string): number =>
   chain.week?.monday === mondayOf(today) ? chain.week.rides : 0
 
 export const validChainGoal = (goal: unknown): goal is number =>
-  Number.isInteger(goal) && (goal as number) >= tuning.chainGoal.min && (goal as number) <= tuning.chainGoal.max
+  Number.isInteger(goal) &&
+  (goal as number) >= tuning.chainGoal.min &&
+  (goal as number) <= tuning.chainGoal.max

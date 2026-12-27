@@ -25,7 +25,13 @@ describe('route text', () => {
 })
 
 describe('a Speed Trap on the summary', () => {
-  const pass = (cleared: boolean, penaltySeconds = 0) => ({ index: 0, cleared, penaltySeconds, speedKmh: cleared ? 27 : 37, at: 10 })
+  const pass = (cleared: boolean, penaltySeconds = 0) => ({
+    index: 0,
+    cleared,
+    penaltySeconds,
+    speedKmh: cleared ? 27 : 37,
+    at: 10,
+  })
 
   it('names the Spill when there was only one lap', () => {
     expect(trapLine([{ ...pass(false), spill: 'flat' }])).toBe('✕ 37 km/h · Flat tire')
@@ -37,14 +43,21 @@ describe('a Speed Trap on the summary', () => {
     expect(trapLine([pass(true)])).toBe('✓ Cleared')
     expect(trapLine([pass(false, 6.5)])).toBe('✕ 37 km/h · +6.5 s')
     expect(trapLine([pass(true), pass(true)])).toBe('✓ Cleared 2×')
-    expect(trapLine([pass(true), pass(false, 6.5), pass(false, 2.5)])).toBe('✕ Cleared 1 of 3 · +9.0 s')
+    expect(trapLine([pass(true), pass(false, 6.5), pass(false, 2.5)])).toBe(
+      '✕ Cleared 1 of 3 · +9.0 s',
+    )
   })
 })
 
 describe('route profile', () => {
   const layout: RouteLayout = {
-    id: 'route-x', name: 'X', lengthMeters: 40, climbMeters: 4, stepMeters: 10,
-    slopes: [0.1, 0.1, -0.1, -0.1], traps: [{ id: 't', brakeMeters: 5, cornerMeters: 30, exitMeters: 38, targetKmh: 25 }],
+    id: 'route-x',
+    name: 'X',
+    lengthMeters: 40,
+    climbMeters: 4,
+    stepMeters: 10,
+    slopes: [0.1, 0.1, -0.1, -0.1],
+    traps: [{ id: 't', brakeMeters: 5, cornerMeters: 30, exitMeters: 38, targetKmh: 25 }],
   }
 
   it('rises with positive slopes, falls with negative ones, and puts traps by distance', () => {

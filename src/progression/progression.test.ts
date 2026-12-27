@@ -1,11 +1,24 @@
 import { budgetProblems, catalog, item } from './catalog'
 import { raceTraits, rigStats, type Rig } from './rig'
-import { changeChainGoal, currentChain, emptyChain, restoreChain, updateChain, type Chain } from './chain'
+import {
+  changeChainGoal,
+  currentChain,
+  emptyChain,
+  restoreChain,
+  updateChain,
+  type Chain,
+} from './chain'
 import { calculateRep } from './rep'
 import { makeOffer, rankForRep, ranksCrossed, repForRank, unlockRank } from './club'
 
 const rig = (over: Partial<Rig> = {}): Rig => ({
-  dog: 'terrier', move: 'alley-backflip', bike: 'coral-bmx', head: null, neck: null, trail: null, ...over,
+  dog: 'terrier',
+  move: 'alley-backflip',
+  bike: 'coral-bmx',
+  head: null,
+  neck: null,
+  trail: null,
+  ...over,
 })
 
 describe('catalog', () => {
@@ -20,7 +33,8 @@ describe('catalog', () => {
 describe('rig stats', () => {
   it('starts every rider at level 3, whatever starter items they wear', () => {
     const level3 = { cornering: 3, braking: 3, cards: 3, aero: 3, drafting: 3, wake: 3 }
-    for (const entry of catalog.filter((i) => i.tier === 0)) expect(rigStats(rig({ [entry.slot]: entry.id }))).toEqual(level3)
+    for (const entry of catalog.filter((i) => i.tier === 0))
+      expect(rigStats(rig({ [entry.slot]: entry.id }))).toEqual(level3)
   })
 
   it('adds every equipped item to the starting level', () => {
@@ -31,30 +45,76 @@ describe('rig stats', () => {
 
   it('clamps stats at 0 and 10', () => {
     // Moonline aero 7 wake 6 braking -3, Halo wake 4 aero 2 cards -2, Champion Sash cards 4 drafting 2 braking -2, Supernova aero 4 cards 2 cornering -2
-    const stats = rigStats(rig({ bike: 'moonline-hyper', head: 'halo-helmet', neck: 'champion-sash', trail: 'supernova-trail' }))
+    const stats = rigStats(
+      rig({
+        bike: 'moonline-hyper',
+        head: 'halo-helmet',
+        neck: 'champion-sash',
+        trail: 'supernova-trail',
+      }),
+    )
     expect(stats).toMatchObject({ aero: 10, braking: 0, wake: 10 })
   })
 
   it('is worth what the design says at both ends, in the right direction', () => {
-    const all = (n: number) => raceTraits({ cornering: n, braking: n, cards: n, aero: n, drafting: n, wake: n })
-    const close = (want: object) => Object.fromEntries(Object.entries(want).map(([k, v]) => [k, expect.closeTo(v as number, 6)]))
-    expect(all(0)).toEqual(close({ corner: 1, brakeSlope: 0.1, cardSeconds: 60, drag: 1, saving: 0.3, lineSaving: 0.38, wake: 1 }))
-    expect(all(10)).toEqual(close({ corner: 1.1, brakeSlope: 0.15, cardSeconds: 40, drag: 0.9, saving: 0.36, lineSaving: 0.45, wake: 0.6 }))
+    const all = (n: number) =>
+      raceTraits({ cornering: n, braking: n, cards: n, aero: n, drafting: n, wake: n })
+    const close = (want: object) =>
+      Object.fromEntries(Object.entries(want).map(([k, v]) => [k, expect.closeTo(v as number, 6)]))
+    expect(all(0)).toEqual(
+      close({
+        corner: 1,
+        brakeSlope: 0.1,
+        cardSeconds: 60,
+        drag: 1,
+        saving: 0.3,
+        lineSaving: 0.38,
+        wake: 1,
+      }),
+    )
+    expect(all(10)).toEqual(
+      close({
+        corner: 1.1,
+        brakeSlope: 0.15,
+        cardSeconds: 40,
+        drag: 0.9,
+        saving: 0.36,
+        lineSaving: 0.45,
+        wake: 0.6,
+      }),
+    )
   })
 
   it('reads each trait from its own stat', () => {
     const stats = { cornering: 1, braking: 2, cards: 3, aero: 4, drafting: 5, wake: 6 }
     const t = raceTraits(stats)
-    expect([t.corner, t.brakeSlope, t.cardSeconds, t.drag, t.saving, t.wake].map((n) => Number(n.toFixed(4)))).toEqual([1.01, 0.11, 54, 0.96, 0.33, 0.76])
+    expect(
+      [t.corner, t.brakeSlope, t.cardSeconds, t.drag, t.saving, t.wake].map((n) =>
+        Number(n.toFixed(4)),
+      ),
+    ).toEqual([1.01, 0.11, 54, 0.96, 0.33, 0.76])
   })
 })
 
 describe('chain', () => {
-  const rideOn = (chain: Chain, days: string[], goal: number) => days.reduce((c, day) => updateChain(c, day, true, goal).chain, chain)
+  const rideOn = (chain: Chain, days: string[], goal: number) =>
+    days.reduce((c, day) => updateChain(c, day, true, goal).chain, chain)
   // 2026-12-14 is a Monday.
 
   it('riding Monday, Wednesday and Friday keeps a 3-day Chain over the weekend', () => {
-    const chain = rideOn(emptyChain, ['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21', '2026-12-23', '2026-12-25', '2026-12-28'], 3)
+    const chain = rideOn(
+      emptyChain,
+      [
+        '2026-12-14',
+        '2026-12-16',
+        '2026-12-18',
+        '2026-12-21',
+        '2026-12-23',
+        '2026-12-25',
+        '2026-12-28',
+      ],
+      3,
+    )
     expect(chain.length).toBe(7)
   })
 
@@ -86,8 +146,14 @@ describe('chain', () => {
   it('a second Ride on the same day, or one under 20 minutes, adds nothing', () => {
     const first = updateChain(emptyChain, '2026-12-14', true, 3)
     expect(first.bonusEligible).toBe(true)
-    expect(updateChain(first.chain, '2026-12-14', true, 3)).toEqual({ chain: first.chain, bonusEligible: false })
-    expect(updateChain(first.chain, '2026-12-15', false, 3)).toEqual({ chain: first.chain, bonusEligible: false })
+    expect(updateChain(first.chain, '2026-12-14', true, 3)).toEqual({
+      chain: first.chain,
+      bonusEligible: false,
+    })
+    expect(updateChain(first.chain, '2026-12-15', false, 3)).toEqual({
+      chain: first.chain,
+      bonusEligible: false,
+    })
   })
 
   it('a Chain saved before weekly goals carries on', () => {
@@ -170,18 +236,32 @@ describe('club ranks', () => {
 
   // The Kennel promises this Rank on every locked item, so it has to agree with what Offers really draw from.
   it('names the first Rank whose Offer can hold each item', () => {
-    const wrong = catalog.filter((i) => i.tier > 0).filter((entry) => {
-      const owned = catalog.filter((i) => i.id !== entry.id && (i.slot === 'move') === (entry.slot === 'move')).map((i) => i.id)
-      const first = Array.from({ length: 19 }, (_, i) => i + 2).find((rank) => makeOffer(rank, owned, 1).includes(entry.id))
-      return unlockRank(entry) !== first
-    })
+    const wrong = catalog
+      .filter((i) => i.tier > 0)
+      .filter((entry) => {
+        const owned = catalog
+          .filter((i) => i.id !== entry.id && (i.slot === 'move') === (entry.slot === 'move'))
+          .map((i) => i.id)
+        const first = Array.from({ length: 19 }, (_, i) => i + 2).find((rank) =>
+          makeOffer(rank, owned, 1).includes(entry.id),
+        )
+        return unlockRank(entry) !== first
+      })
     expect(wrong.map((i) => i.id)).toEqual([])
   })
 
   it('always includes the slot the rider owns the fewest of', () => {
     // Own every Tier 1 bike, head and neck: trail (2 owned) becomes the thinnest slot.
     // Rank 6 draws from 8 Tier 2 items (only 2 trails) plus the 2 Tier 1 trails.
-    const lopsided = [...owned, 'tangerine-trials', 'canal-tourer', 'cat-ear-helmet', 'racing-cap', 'studded-collar', 'silk-scarf']
+    const lopsided = [
+      ...owned,
+      'tangerine-trials',
+      'canal-tourer',
+      'cat-ear-helmet',
+      'racing-cap',
+      'studded-collar',
+      'silk-scarf',
+    ]
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const slots = makeOffer(6, lopsided, seed).map((id) => item(id).slot)
       expect(slots).toContain('trail')

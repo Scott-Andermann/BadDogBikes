@@ -32,7 +32,10 @@ const looks: Record<TrackId, { name: string; accent: string; art: number }> = {
 
 /** By the look in a Route's `racing-line.json`, which is also what Unity draws. */
 const routeArt: Record<string, number | undefined> = {
-  'blue-hour': art.regionEndurance, 'drive-in': art.driveIn, 'low-tide': art.lowTide, hothouse: art.hothouse,
+  'blue-hour': art.regionEndurance,
+  'drive-in': art.driveIn,
+  'low-tide': art.lowTide,
+  hothouse: art.hothouse,
   'race-night': art.raceNight,
   rainforest: art.rainforest,
 }
@@ -51,9 +54,13 @@ const routeCourse = (route: RouteLayout): RaceCourse => ({
 })
 
 const trackCourses: RaceCourse[] = (Object.keys(looks) as TrackId[]).map((id) => ({
-  id, ...looks[id], lapMeters: layouts[id].lapMeters, widthMeters: 12,
+  id,
+  ...looks[id],
+  lapMeters: layouts[id].lapMeters,
+  widthMeters: 12,
   climbMeters: 0, // only their Shortcuts have hills, and a Race doesn't use those
-  maxLaps: Number.MAX_SAFE_INTEGER, route: null,
+  maxLaps: Number.MAX_SAFE_INTEGER,
+  route: null,
 }))
 export const raceCourses: RaceCourse[] = [...trackCourses, ...routes.map(routeCourse)]
 
@@ -63,8 +70,16 @@ export function raceCourse(id: RaceTrackId): RaceCourse {
 }
 
 /** About how long a Race takes, in minutes. */
-export const raceMinutes = (course: RaceCourse, laps: number, rider: { ftp: number; riderKg: number }): number =>
-  (laps * (course.route ? lapSeconds({ layout: course.route, ...rider }) : course.lapMeters / track.metersPerSecond)) / 60
+export const raceMinutes = (
+  course: RaceCourse,
+  laps: number,
+  rider: { ftp: number; riderKg: number },
+): number =>
+  (laps *
+    (course.route
+      ? lapSeconds({ layout: course.route, ...rider })
+      : course.lapMeters / track.metersPerSecond)) /
+  60
 
 export function raceLaps(course: RaceCourse, text: string): number | null {
   const laps = Number(text)

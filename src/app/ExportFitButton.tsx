@@ -9,7 +9,13 @@ export const recordedHeartRate = ({ samples }: RideRecording): boolean =>
   samples.some((sample) => !sample.distanceOnly && sample.heartRateBpm !== undefined)
 
 /** One button for every screen: a phone shares the file, a browser downloads it. `onExport` returns 'shared' or the error to show. */
-export function ExportFitButton({ onExport, hasHeartRate }: { onExport: () => Promise<string>; hasHeartRate?: boolean }) {
+export function ExportFitButton({
+  onExport,
+  hasHeartRate,
+}: {
+  onExport: () => Promise<string>
+  hasHeartRate?: boolean
+}) {
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const press = async () => {
@@ -22,7 +28,14 @@ export function ExportFitButton({ onExport, hasHeartRate }: { onExport: () => Pr
   const web = Platform.OS === 'web'
   return (
     <View style={{ gap: space.sm }}>
-      <Button kind="secondary" label={exporting ? (web ? 'Downloading…' : 'Exporting…') : web ? 'Download FIT' : 'Export FIT'} disabled={exporting} onPress={press} />
+      <Button
+        kind="secondary"
+        label={
+          exporting ? (web ? 'Downloading…' : 'Exporting…') : web ? 'Download FIT' : 'Export FIT'
+        }
+        disabled={exporting}
+        onPress={press}
+      />
       {hasHeartRate && <P dim>This file includes your heart rate.</P>}
       {error && <P dim>{error}</P>}
     </View>

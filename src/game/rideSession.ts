@@ -7,12 +7,35 @@ import type { PlanPhase } from '../core/plan'
 import { createRideDistance } from '../core/ride-distance'
 import type { MomentKind, RideMoment, RideSample } from '../core/ride-fit'
 import { startRide, type ChallengeWindow, type RideSnapshot } from '../core/ride-engine'
-import type { SimulatedLink, TrainerClock, TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
+import type {
+  SimulatedLink,
+  TrainerClock,
+  TrainerControl,
+  TrainerLink,
+  TrainerTelemetry,
+} from '../core/trainer-link'
 import { item } from '../progression/catalog'
 import type { Rig } from '../progression/rig'
 import { tuning } from '../progression/tuning'
-import { advanceTrack, offerShortcut, slopeAt, startTrack, takeLane, type TrackState } from '../race/trackProgress'
-import { createChallenge, finishChallenge, onAutopilot, slopeSpeed, startAutopilot, stepChallenge, takeShortcut, targetWatts, type ChallengeState } from './challengeSim'
+import {
+  advanceTrack,
+  offerShortcut,
+  slopeAt,
+  startTrack,
+  takeLane,
+  type TrackState,
+} from '../race/trackProgress'
+import {
+  createChallenge,
+  finishChallenge,
+  onAutopilot,
+  slopeSpeed,
+  startAutopilot,
+  stepChallenge,
+  takeShortcut,
+  targetWatts,
+  type ChallengeState,
+} from './challengeSim'
 import { newLedger, pickUpgrade, resolveChallenge, type Ledger } from './ledger'
 import { offerUpgrades, raceBoosts, type UpgradeId } from './upgrades'
 
@@ -24,7 +47,12 @@ const autoConfirmMs = 5000
 /** Smallest slope change worth sending to the trainer. */
 const slopeStep = 0.005
 
-type Recovery = { offer: UpgradeId[]; preview?: UpgradeId; choice: UpgradeId | null; confirmInMs?: number }
+type Recovery = {
+  offer: UpgradeId[]
+  preview?: UpgradeId
+  choice: UpgradeId | null
+  confirmInMs?: number
+}
 type ChallengeFinish = { meters: number; shortcutIndex: number }
 
 export type RideView = {
@@ -54,7 +82,15 @@ export type RideView = {
 export type RideSession = ReturnType<typeof createRideSession>
 
 /** Starts the Ride at once, on a trainer that is already connected. It steps itself with the clock. */
-export function createRideSession({ ride: built, rig, ftp, trainer, clock, random, now }: {
+export function createRideSession({
+  ride: built,
+  rig,
+  ftp,
+  trainer,
+  clock,
+  random,
+  now,
+}: {
   ride: BuiltRide
   rig: Rig
   ftp: number
@@ -110,10 +146,16 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     latest = heard
     heardAtMs = Math.max(heardAtMs, heard.timestampMs)
     if (snapshot.status !== 'riding') return
-    const sample = { ...heard, timestampMs: heard.timestampMs + toRealMs, distanceMeters: track.dogMeters, targetWatts: phases[phaseIndex]!.targetWatts }
+    const sample = {
+      ...heard,
+      timestampMs: heard.timestampMs + toRealMs,
+      distanceMeters: track.dogMeters,
+      targetWatts: phases[phaseIndex]!.targetWatts,
+    }
     // One per second is all a FIT file holds.
     const last = samples[samples.length - 1]
-    if (!last || Math.floor(sample.timestampMs / 1000) > Math.floor(last.timestampMs / 1000)) samples.push(sample)
+    if (!last || Math.floor(sample.timestampMs / 1000) > Math.floor(last.timestampMs / 1000))
+      samples.push(sample)
   })
   const stopSteps = clock.every(stepMs, step)
 
@@ -123,13 +165,19 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     if (phase.kind === 'challenge') mark('challenge')
     else if (phase.kind === 'recovery' || phases[index - 1]?.kind === 'challenge') mark('recovery')
     if (phase.kind === 'recovery') {
-      recovery = { offer: offerUpgrades(ledger.upgrades, random, { size: ledger.offerSize }), choice: null }
+      recovery = {
+        offer: offerUpgrades(ledger.upgrades, random, { size: ledger.offerSize }),
+        choice: null,
+      }
     }
     if (phase.kind !== 'challenge') return
     const rival = built.rivals[challengeIndex]!
     const isLast = challengeIndex === built.rivals.length - 1
     const boosts = raceBoosts(ledger.upgrades)
-    budget = tuning.baseShortcuts + boosts.extraShortcuts + (rival.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
+    budget =
+      tuning.baseShortcuts +
+      boosts.extraShortcuts +
+      (rival.isBoss && perk === 'bossExtraShortcut' ? 1 : 0)
     excluded = [{ startMs: phaseStartMs, endMs: phaseStartMs + complianceRules.settleMs }]
     sent = { kind: 'slope', slope: 0 } // what the engine sends as a Challenge starts
     race = createChallenge({
@@ -138,7 +186,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       durationS: phase.durationMs / 1000,
       // Shortcuts open as the Dog nears a Shortcut corner on the track (offerShortcut), up to this budget.
       shortcuts: [],
-      burstMultiplier: boosts.burst * (perk === 'lastChallengeDouble' && isLast ? tuning.lastChallengePerk : 1),
+      burstMultiplier:
+        boosts.burst * (perk === 'lastChallengeDouble' && isLast ? tuning.lastChallengePerk : 1),
       firstShortcutDouble: perk === 'firstShortcutDouble' && !shortcutTakenThisRun,
       rivalPace: rival.rivalPace,
       rivalQuirk: rival.quirk,
@@ -155,7 +204,10 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     lastUnscored = !judged || judged.outcome === 'unscored'
     if (!lastUnscored) {
       const outcome = finishChallenge(race, judged!.outcome === 'pass')
-      ledger = resolveChallenge(ledger, { ...outcome, isBoss: built.rivals[challengeIndex]!.isBoss })
+      ledger = resolveChallenge(ledger, {
+        ...outcome,
+        isBoss: built.rivals[challengeIndex]!.isBoss,
+      })
     }
     race = null
     finish = null
@@ -165,7 +217,13 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
   }
 
   const judge = (window: ChallengeWindow, s: ChallengeState) =>
-    judgeCompliance({ samples: window.samples, floorWatts: s.planWatts, excluded, startMs: window.challengeStartMs, endMs: window.challengeStartMs + window.riddenMs })
+    judgeCompliance({
+      samples: window.samples,
+      floorWatts: s.planWatts,
+      excluded,
+      startMs: window.challengeStartMs,
+      endMs: window.challengeStartMs + window.riddenMs,
+    })
 
   const silent = () => clock.nowMs() - heardAtMs > complianceRules.silentMs
   const heard = () => (silent() ? null : latest)
@@ -181,11 +239,19 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     for (let left = remainingMs; left > 0; left -= stepMs) {
       const seconds = Math.min(left, stepMs) / 1000
       projectedRace = stepChallenge(projectedRace, seconds, {
-        watts, cadence: race.cadence, slope: slopeAt(projectedTrack, layout),
+        watts,
+        cadence: race.cadence,
+        slope: slopeAt(projectedTrack, layout),
       })
       projectedTrack = advanceTrack(projectedTrack, seconds, projectedRace.groundSpeed)
     }
-    finish = { watts, position: { meters: projectedTrack.dogMeters, shortcutIndex: projectedTrack.lane?.index ?? -1 } }
+    finish = {
+      watts,
+      position: {
+        meters: projectedTrack.dogMeters,
+        shortcutIndex: projectedTrack.lane?.index ?? -1,
+      },
+    }
   }
 
   /** The race, track and Recovery over `ms` of riding inside the current phase. */
@@ -195,7 +261,11 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       const seconds = slice / 1000
       if (race) {
         const sample = heard()
-        race = stepChallenge(race, seconds, { watts: sample?.powerWatts ?? 0, cadence: sample?.cadenceRpm ?? 0, slope: slopeAt(track, layout) })
+        race = stepChallenge(race, seconds, {
+          watts: sample?.powerWatts ?? 0,
+          cadence: sample?.cadenceRpm ?? 0,
+          slope: slopeAt(track, layout),
+        })
         track = advanceTrack(track, seconds, race.groundSpeed)
         ;({ s: race, state: track } = offerShortcut(race, track, layout, budget))
       } else {
@@ -205,14 +275,18 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       if (recovery) {
         if (recovery.preview && recovery.confirmInMs !== undefined) {
           const confirmInMs = recovery.confirmInMs - slice
-          recovery = confirmInMs > 0 ? { ...recovery, confirmInMs } : { ...recovery, choice: recovery.preview, confirmInMs: undefined }
+          recovery =
+            confirmInMs > 0
+              ? { ...recovery, confirmInMs }
+              : { ...recovery, choice: recovery.preview, confirmInMs: undefined }
         }
         if (closesInMs() <= 0) closeRecovery()
       }
     }
   }
 
-  const closesInMs = () => phaseStartMs + phases[phaseIndex]!.durationMs - riddenMs - built.choiceLeadMs
+  const closesInMs = () =>
+    phaseStartMs + phases[phaseIndex]!.durationMs - riddenMs - built.choiceLeadMs
 
   /** Keeps the chosen Upgrade, or the one being looked at, or the first one if the rider did nothing. */
   function closeRecovery() {
@@ -230,9 +304,10 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     const next: TrainerControl = onAutopilot(race)
       ? { kind: 'erg', watts: Math.round(target) }
       : { kind: 'slope', slope: slopeAt(track, layout) }
-    const same = next.kind === 'erg'
-      ? sent.kind === 'erg' && sent.watts === next.watts
-      : sent.kind === 'slope' && Math.abs(sent.slope - next.slope) < slopeStep
+    const same =
+      next.kind === 'erg'
+        ? sent.kind === 'erg' && sent.watts === next.watts
+        : sent.kind === 'slope' && Math.abs(sent.slope - next.slope) < slopeStep
     if (!same && engine.setChallengeControl(next)) sent = next
   }
 
@@ -254,7 +329,9 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     for (;;) {
       const phaseEndMs = phaseStartMs + phases[phaseIndex]!.durationMs
       advance(Math.min(snapshot.riddenMs, phaseEndMs) - riddenMs)
-      const over = snapshot.status === 'completed' || (snapshot.phaseIndex !== null && snapshot.phaseIndex > phaseIndex)
+      const over =
+        snapshot.status === 'completed' ||
+        (snapshot.phaseIndex !== null && snapshot.phaseIndex > phaseIndex)
       if (!over) break
       leave(phaseIndex)
       if (phaseIndex === phases.length - 1) break
@@ -272,7 +349,13 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     const lastSample = samples[samples.length - 1]
     if (lastSample) {
       const at = pausedAtMs ?? clock.nowMs() + toRealMs
-      if (Math.floor(at / 1000) > Math.floor(lastSample.timestampMs / 1000)) samples.push({ ...lastSample, timestampMs: at, distanceOnly: true, distanceMeters: track.dogMeters })
+      if (Math.floor(at / 1000) > Math.floor(lastSample.timestampMs / 1000))
+        samples.push({
+          ...lastSample,
+          timestampMs: at,
+          distanceOnly: true,
+          distanceMeters: track.dogMeters,
+        })
       else lastSample.distanceMeters = track.dogMeters
     }
     result = {
@@ -297,7 +380,10 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       return {
         status: snapshot.status,
         connected: snapshot.connected,
-        phase: phase && { kind: phase.kind, remainingMs: phaseStartMs + phase.durationMs - riddenMs },
+        phase: phase && {
+          kind: phase.kind,
+          remainingMs: phaseStartMs + phase.durationMs - riddenMs,
+        },
         challengeIndex,
         targetWatts: race ? targetWatts(race) : snapshot.targetWatts,
         telemetry: heard(),
@@ -318,7 +404,8 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
       const next = takeShortcut(race)
       if (next === race) return
       // Taking a Shortcut ends Autopilot early, so judging starts again as soon as the trainer has settled.
-      if (onAutopilot(race)) excluded[excluded.length - 1]!.endMs = riddenMs + complianceRules.settleMs
+      if (onAutopilot(race))
+        excluded[excluded.length - 1]!.endMs = riddenMs + complianceRules.settleMs
       race = next
       shortcutTakenThisRun = true
       mark('shortcut')
@@ -338,21 +425,38 @@ export function createRideSession({ ride: built, rig, ftp, trainer, clock, rando
     chooseUpgrade(index: number) {
       const card = recovery?.offer[index]
       if (!recovery || !card) return
-      recovery = card === recovery.preview
-        ? { ...recovery, choice: card, confirmInMs: undefined }
-        : { ...recovery, preview: card, choice: null, confirmInMs: autoConfirmMs }
+      recovery =
+        card === recovery.preview
+          ? { ...recovery, choice: card, confirmInMs: undefined }
+          : { ...recovery, preview: card, choice: null, confirmInMs: autoConfirmMs }
     },
     confirmUpgrade() {
-      if (recovery?.preview) recovery = { ...recovery, choice: recovery.preview, confirmInMs: undefined }
+      if (recovery?.preview)
+        recovery = { ...recovery, choice: recovery.preview, confirmInMs: undefined }
     },
     /** Swaps the whole Offer for new cards, dropping whatever was being looked at. */
     redraw() {
       if (!recovery || ledger.redrawsLeft === 0) return
       ledger = { ...ledger, redrawsLeft: ledger.redrawsLeft - 1 }
-      recovery = { offer: offerUpgrades(ledger.upgrades, random, { size: ledger.offerSize, refused: recovery.offer }), choice: null }
+      recovery = {
+        offer: offerUpgrades(ledger.upgrades, random, {
+          size: ledger.offerSize,
+          refused: recovery.offer,
+        }),
+        choice: null,
+      }
     },
-    pause() { engine.pause(); step() },
-    resume() { engine.resume(); step() },
-    forfeit() { engine.forfeit(); step() },
+    pause() {
+      engine.pause()
+      step()
+    },
+    resume() {
+      engine.resume()
+      step()
+    },
+    forfeit() {
+      engine.forfeit()
+      step()
+    },
   }
 }

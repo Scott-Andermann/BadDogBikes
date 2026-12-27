@@ -145,7 +145,10 @@ describe('a lap traced from a chart', () => {
   it('keeps a first lap that began well behind the start line', () => {
     // Seven seconds pass before the line, as from the back of a long grid.
     const rows = [row(0, 1, -30), row(1, 7, -2), row(2, 8, 5), row(3, 14, 90)]
-    const trace = lapTrace({ rideId: 1, moments: [], rows }, { ...lap, startSeconds: 0, startMeters: 0, seconds: 15 })
+    const trace = lapTrace(
+      { rideId: 1, moments: [], rows },
+      { ...lap, startSeconds: 0, startMeters: 0, seconds: 15 },
+    )
     expect(trace?.points.map(({ t, meters }) => [t, meters])).toEqual([
       [0, 0],
       [1, 0],
@@ -263,7 +266,7 @@ describe('the best lap on a course', () => {
     expect(fastestLap([race(2, 40), race(1, 40)], 'furnace')?.ride.id).toBe(1)
   })
 
-  it('reads an old entry by its laps, if they were as long as today\'s', () => {
+  it("reads an old entry by its laps, if they were as long as today's", () => {
     const old = (lapMeters: number) =>
       race(1, 90, {
         bestLap: undefined,
@@ -380,6 +383,8 @@ describe('the best lap after a Ride', () => {
     const pads = race(2, 45, { trainerActiveSeconds: null })
     expect(await bestLapView(saved(pads, [first], null), noChart)).toBeNull()
     const gone = route(2, 45, { routeId: 'gone' })
-    expect(await bestLapView(saved(gone, [route(1, 50, { routeId: 'gone' })], null), noChart)).toBeNull()
+    expect(
+      await bestLapView(saved(gone, [route(1, 50, { routeId: 'gone' })], null), noChart),
+    ).toBeNull()
   })
 })

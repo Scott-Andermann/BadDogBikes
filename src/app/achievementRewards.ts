@@ -1,12 +1,25 @@
 // The one place that pays for Achievements: for a Ride as it ends, and once for the Rides saved before there were any.
-import { achievement, countRide, entryFacts, freshAchievements, type AchievementId, type Moment, type RideFacts } from './achievements'
+import {
+  achievement,
+  countRide,
+  entryFacts,
+  freshAchievements,
+  type AchievementId,
+  type Moment,
+  type RideFacts,
+} from './achievements'
 import { grantRep, type Earnings, type Profile } from './profile'
 import type { RideEntry } from './rideHistory'
 
-const repFor = (ids: readonly AchievementId[]) => ids.reduce((sum, id) => sum + achievement(id).rep, 0)
+const repFor = (ids: readonly AchievementId[]) =>
+  ids.reduce((sum, id) => sum + achievement(id).rep, 0)
 
 /** `profile` and `report` are as the Ride left them. Nothing is counted until past Rides are: this Ride is then one of them. */
-export function rewardAchievements<E extends Earnings>(profile: Profile, report: E, facts: RideFacts): { profile: Profile; report: E } {
+export function rewardAchievements<E extends Earnings>(
+  profile: Profile,
+  report: E,
+  facts: RideFacts,
+): { profile: Profile; report: E } {
   if (!profile.achievements) return { profile, report }
   const { achievements, earned } = countRide(profile.achievements, facts)
   if (earned.length === 0) return { profile: { ...profile, achievements }, report }
@@ -24,8 +37,12 @@ export function rewardAchievements<E extends Earnings>(profile: Profile, report:
   }
 }
 
-export const momentOf = (profile: Profile, report: Earnings, day: string, atMs = Date.now()): Moment =>
-  ({ atMs, day, chain: report.chainAfter, depths: profile.depths })
+export const momentOf = (
+  profile: Profile,
+  report: Earnings,
+  day: string,
+  atMs = Date.now(),
+): Moment => ({ atMs, day, chain: report.chainAfter, depths: profile.depths })
 
 /** Counts the saved Rides, oldest first. Does nothing the second time. */
 export function countPastRides(profile: Profile, rides: readonly RideEntry[]): Profile {
@@ -39,5 +56,8 @@ export function countPastRides(profile: Profile, rides: readonly RideEntry[]): P
     }
   }
   const ids = achievements.unlocked.map(({ id }) => id)
-  return { ...(ids.length > 0 ? grantRep(profile, repFor(ids)) : profile), achievements: { ...achievements, fromPast: ids.length } }
+  return {
+    ...(ids.length > 0 ? grantRep(profile, repFor(ids)) : profile),
+    achievements: { ...achievements, fromPast: ids.length },
+  }
 }

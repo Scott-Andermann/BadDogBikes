@@ -22,13 +22,22 @@ function steps(rows: RideChart['rows']): Point[] {
   rows.forEach(({ t, targetWatts }, i) => {
     const y = targetWatts ?? null
     if (y !== (rows[i - 1]?.targetWatts ?? null) || i === 0) out.push({ x: t, y })
-    else if (y !== (rows[i + 1]?.targetWatts ?? null) || i === rows.length - 1) out.push({ x: t, y })
+    else if (y !== (rows[i + 1]?.targetWatts ?? null) || i === rows.length - 1)
+      out.push({ x: t, y })
   })
   return out
 }
 
 /** `plan` names the target line, for a Ride that has one. `warmup` shades what came before the Race. */
-export function PowerPanel({ data, plan, warmup = false }: { data: RideChart; plan?: string; warmup?: boolean }) {
+export function PowerPanel({
+  data,
+  plan,
+  warmup = false,
+}: {
+  data: RideChart
+  plan?: string
+  warmup?: boolean
+}) {
   const { rows } = data
   const drawn = useMemo(() => {
     const watts = rows.map(({ t, watts: y }) => ({ x: t, y }))
@@ -40,26 +49,50 @@ export function PowerPanel({ data, plan, warmup = false }: { data: RideChart; pl
     const start = !warmup ? 0 : rows.findIndex((row) => row.rideSeconds !== undefined)
     const beats = pulse.flatMap(({ y }) => (y === null ? [] : [y]))
     const key: KeyItem[] = [
-      ...(planned ? [{ label: 'You', tint: chart.rider, shape: 'line' } as const, { label: plan!, tint: chart.reference, shape: 'dashes' } as const] : []),
-      ...(challenges.length ? [{ label: 'Shaded: Challenges' }] : start > 0 ? [{ label: 'Shaded: warm-up' }] : []),
+      ...(planned
+        ? [
+            { label: 'You', tint: chart.rider, shape: 'line' } as const,
+            { label: plan!, tint: chart.reference, shape: 'dashes' } as const,
+          ]
+        : []),
+      ...(challenges.length
+        ? [{ label: 'Shaded: Challenges' }]
+        : start > 0
+          ? [{ label: 'Shaded: warm-up' }]
+          : []),
     ]
     return {
       watts: {
-        series: [...(planned ? [{ points: target, tint: chart.reference, dashed: true }] : []), { points: watts, tint: chart.rider }],
+        series: [
+          ...(planned ? [{ points: target, tint: chart.reference, dashed: true }] : []),
+          { points: watts, tint: chart.rider },
+        ],
         yTicks: ticks(0, Math.max(100, greatest(watts), planned ? greatest(target) : 0), 4),
         bands: challenges.length ? challenges : start > 0 ? [{ from: 0, to: start }] : [],
       },
-      pulse: beats.length ? { series: [{ points: pulse, tint: chart.compare }], yTicks: ticks(beats.reduce((a, b) => Math.min(a, b)), greatest(pulse), 4) } : null,
+      pulse: beats.length
+        ? {
+            series: [{ points: pulse, tint: chart.compare }],
+            yTicks: ticks(
+              beats.reduce((a, b) => Math.min(a, b)),
+              greatest(pulse),
+              4,
+            ),
+          }
+        : null,
       hasWatts: watts.some(({ y }) => y !== null),
       key,
       readout: (x: number) => {
         const row = rows[Math.round(x)]
         if (!row) return ''
         return [
-          formatTime(row.t), row.watts === null ? 'no reading' : `${row.watts} W`,
+          formatTime(row.t),
+          row.watts === null ? 'no reading' : `${row.watts} W`,
           planned && row.targetWatts !== undefined && `${plan} ${Math.round(row.targetWatts)} W`,
           row.heartRateBpm !== null && `${row.heartRateBpm} bpm`,
-        ].filter(Boolean).join(' · ')
+        ]
+          .filter(Boolean)
+          .join(' · ')
       },
     }
   }, [data, rows, plan, warmup])
@@ -72,14 +105,28 @@ export function PowerPanel({ data, plan, warmup = false }: { data: RideChart; pl
       {drawn.hasWatts && (
         <View style={{ gap: space.sm }}>
           <H size="sub">Power, W</H>
-          <LineChart height={136} {...drawn.watts} formatX={time} formatY={whole} readout={drawn.readout} label={`Power over ${length}`} />
+          <LineChart
+            height={136}
+            {...drawn.watts}
+            formatX={time}
+            formatY={whole}
+            readout={drawn.readout}
+            label={`Power over ${length}`}
+          />
           {drawn.key.length > 0 && <Key items={drawn.key} />}
         </View>
       )}
       {drawn.pulse && (
         <View style={{ gap: space.xs }}>
           <Small>Heart rate, bpm</Small>
-          <LineChart height={72} {...drawn.pulse} formatX={time} formatY={whole} readout={drawn.readout} label={`Heart rate over ${length}`} />
+          <LineChart
+            height={72}
+            {...drawn.pulse}
+            formatX={time}
+            formatY={whole}
+            readout={drawn.readout}
+            label={`Heart rate over ${length}`}
+          />
         </View>
       )}
     </Panel>
@@ -91,12 +138,23 @@ const zoneNames = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2 Max', 'An
 export const ZonesPanel = ({ zoneSeconds }: { zoneSeconds: readonly number[] }) => (
   <Panel>
     <H size="sub">Time in zones</H>
-    <BarRows rows={zoneNames.map((name, i) => ({ label: `${i + 1} ${name}`, value: zoneSeconds[i] ?? 0 }))} format={formatTime} />
+    <BarRows
+      rows={zoneNames.map((name, i) => ({ label: `${i + 1} ${name}`, value: zoneSeconds[i] ?? 0 }))}
+      format={formatTime}
+    />
   </Panel>
 )
 
 /** This Ride's best power at each duration, beside the rider's best before it. `newBest` is the one that gets the words. */
-export function CurvePanel({ peaks, best, newBest }: { peaks: Peaks; best: Peaks; newBest: PeakSeconds | null }) {
+export function CurvePanel({
+  peaks,
+  best,
+  newBest,
+}: {
+  peaks: Peaks
+  best: Peaks
+  newBest: PeakSeconds | null
+}) {
   const { compared, lines } = useMemo(() => {
     const line = (from: Peaks) => peakSeconds.map((seconds, x) => ({ x, y: from[seconds] ?? null }))
     const mine = line(peaks)
@@ -107,15 +165,27 @@ export function CurvePanel({ peaks, best, newBest }: { peaks: Peaks; best: Peaks
     return {
       compared,
       lines: {
-        series: [...(compared ? [{ points: before, tint: chart.compare }] : []), { points: mine, tint: chart.rider }],
+        series: [
+          ...(compared ? [{ points: before, tint: chart.compare }] : []),
+          { points: mine, tint: chart.rider },
+        ],
         // Room above the lines for the words.
         yTicks: ticks(0, top ? most * 1.25 : most, 4),
-        marks: newBest !== null && top ? [{ x: peakSeconds.indexOf(newBest), y: top, label: `${top} W, new best` }] : [],
+        marks:
+          newBest !== null && top
+            ? [{ x: peakSeconds.indexOf(newBest), y: top, label: `${top} W, new best` }]
+            : [],
         xLabels: peakSeconds.map((seconds, x) => ({ x, label: durations[seconds] })),
         readout: (at: number) => {
           const x = Math.round(at)
           const [now, old] = [mine[x]?.y, before[x]?.y]
-          return [durations[peakSeconds[x]!], now ? `${now} W` : 'Ride too short', old && `90-day best ${old} W`].filter(Boolean).join(' · ')
+          return [
+            durations[peakSeconds[x]!],
+            now ? `${now} W` : 'Ride too short',
+            old && `90-day best ${old} W`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
         },
       },
     }
@@ -127,8 +197,20 @@ export function CurvePanel({ peaks, best, newBest }: { peaks: Peaks; best: Peaks
         <H size="sub">Power curve, W</H>
         <Small>Your best average for each length of time</Small>
       </View>
-      <LineChart height={136} {...lines} formatY={whole} label="Your best average power for each length of time" />
-      <Key items={[{ label: 'This Ride', tint: chart.rider, shape: 'line' }, ...(compared ? [{ label: 'Your best, last 90 days', tint: chart.compare, shape: 'line' } as const] : [])]} />
+      <LineChart
+        height={136}
+        {...lines}
+        formatY={whole}
+        label="Your best average power for each length of time"
+      />
+      <Key
+        items={[
+          { label: 'This Ride', tint: chart.rider, shape: 'line' },
+          ...(compared
+            ? [{ label: 'Your best, last 90 days', tint: chart.compare, shape: 'line' } as const]
+            : []),
+        ]}
+      />
     </Panel>
   )
 }

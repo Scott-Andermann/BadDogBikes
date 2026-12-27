@@ -8,7 +8,11 @@ import type { TrackState } from './trackProgress'
 
 /** The shape of one lap, or of a whole Route that is not a loop. */
 type Line = { closed: boolean; points: number[][]; shortcuts: { points: number[][] }[] }
-const trackLines: Record<TrackId, Line> = { furnace, 'blue-hour': blueHour, 'violet-heights': violetHeights }
+const trackLines: Record<TrackId, Line> = {
+  furnace,
+  'blue-hour': blueHour,
+  'violet-heights': violetHeights,
+}
 const lines: Record<string, Line | undefined> = { ...routeLines, ...trackLines }
 
 type Point = { x: number; y: number; height: number; meters: number; run: number }
@@ -20,7 +24,7 @@ const gradeStops = [
   { grade: -0.15, rgb: [86, 160, 255] },
   { grade: 0, rgb: [105, 225, 146] },
   { grade: 0.05, rgb: [255, 227, 94] },
-  { grade: 0.10, rgb: [255, 155, 74] },
+  { grade: 0.1, rgb: [255, 155, 74] },
   { grade: 0.15, rgb: [255, 95, 106] },
 ]
 
@@ -75,7 +79,13 @@ function pointAt({ points, length }: Path, fraction: number): Point {
 }
 
 /** `withShortcuts` is for a Ride: a Race and a Route Ride stay on the main road. Null for a course with no drawn line. */
-export function buildCourseMap(id: RaceTrackId, withShortcuts: boolean, width: number, height: number, profileHeight: number) {
+export function buildCourseMap(
+  id: RaceTrackId,
+  withShortcuts: boolean,
+  width: number,
+  height: number,
+  profileHeight: number,
+) {
   const line = lines[id]
   if (!line) return null
   const main = measure(line.points, line.closed)
@@ -108,9 +118,11 @@ export function buildCourseMap(id: RaceTrackId, withShortcuts: boolean, width: n
     const cut = cuts[index - 1]
     const entry = cut?.entryMeters ?? 0
     const exit = cut?.exitMeters ?? lapLength
-    const profilePoint = (point: Point) => elevation(entry + (exit - entry) * point.meters / path.length, point.height)
+    const profilePoint = (point: Point) =>
+      elevation(entry + ((exit - entry) * point.meters) / path.length, point.height)
     // Sample the authored line by distance to keep the HUD's view count bounded.
-    const count = path === main ? Math.min(160, Math.ceil(path.length / 10)) : Math.ceil(path.length / 20)
+    const count =
+      path === main ? Math.min(160, Math.ceil(path.length / 10)) : Math.ceil(path.length / 20)
     const profile: MapSegment[] = []
     let from = pointAt(path, 0)
     for (let i = 1; i <= count; i++) {

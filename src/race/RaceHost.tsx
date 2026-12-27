@@ -1,8 +1,23 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Platform } from 'react-native'
 import { decode, encode, type ToUnity } from './protocol'
 import type { FrameWindow } from './raceMeter'
-import { canRetry, nextRenderer, startRenderer, type FallbackCause, type Renderer } from './rendererState'
+import {
+  canRetry,
+  nextRenderer,
+  startRenderer,
+  type FallbackCause,
+  type Renderer,
+} from './rendererState'
 import { UnityLayer } from './UnityLayer'
 import type { Rect } from './UnityLayer.types'
 
@@ -22,12 +37,19 @@ type RaceHost = {
   onPerf: (hear: ((w: FrameWindow) => void) | null) => void
 }
 
-const Context = createContext<RaceHost>({ renderer: 'fallback', setRect: () => {}, send: () => 0, onPerf: () => {} })
+const Context = createContext<RaceHost>({
+  renderer: 'fallback',
+  setRect: () => {},
+  send: () => 0,
+  onPerf: () => {},
+})
 export const useRaceHost = () => useContext(Context)
 
 /** Owns the one Unity player for the app session, drawn behind the screens. */
 export function RaceHostProvider({ children }: { children: ReactNode }) {
-  const [renderer, setRenderer] = useState<Renderer>(() => startRenderer(Date.now(), Platform.OS === 'web'))
+  const [renderer, setRenderer] = useState<Renderer>(() =>
+    startRenderer(Date.now(), Platform.OS === 'web'),
+  )
   const [rect, setRect] = useState<Rect | null>(null)
   const post = useRef<((json: string) => void) | null>(null)
   // What Unity should be showing: a race Rig or the menu stage. Replayed if Unity becomes ready after it was sent.
@@ -38,7 +60,10 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (renderer.mode !== 'loading') return
-    const id = setInterval(() => setRenderer((r) => nextRenderer(r, { type: 'tick', now: Date.now() })), 1_000)
+    const id = setInterval(
+      () => setRenderer((r) => nextRenderer(r, { type: 'tick', now: Date.now() })),
+      1_000,
+    )
     return () => clearInterval(id)
   }, [renderer.mode])
 
@@ -46,36 +71,80 @@ export function RaceHostProvider({ children }: { children: ReactNode }) {
     const m = decode(raw)
     if (!m) return
     // A frame that a retry replaced is not heard, whatever it says. The reducer checks the other messages the same way.
-    if (m.type === 'perf') { if (attempt === attemptNow.current) hearPerf.current?.(m); return }
+    if (m.type === 'perf') {
+      if (attempt === attemptNow.current) hearPerf.current?.(m)
+      return
+    }
     // On the web the frame's error text is only a short code for the app to word itself; it is never shown.
-    setRenderer((r) => nextRenderer(r, m.type === 'error' ? { type: 'error', code: m.message, attempt } : { type: m.type, attempt }))
+    setRenderer((r) =>
+      nextRenderer(
+        r,
+        m.type === 'error'
+          ? { type: 'error', code: m.message, attempt }
+          : { type: m.type, attempt },
+      ),
+    )
     if (m.type === 'ready' && lastScene.current) post.current?.(lastScene.current)
   }, [])
-  const onProgress = useCallback((value: number | null, bytes: number | undefined, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'progress', value, bytes, now: Date.now(), attempt })), [])
-  const onUnavailable = useCallback((blocked: boolean, attempt: number) => setRenderer((r) => nextRenderer(r, { type: 'unavailable', blocked, attempt })), [])
-  const retry = useCallback(() => setRenderer((r) => nextRenderer(r, { type: 'retry', now: Date.now() })), [])
-  const registerSend = useCallback((fn: ((json: string) => void) | null) => { post.current = fn }, [])
+  const onProgress = useCallback(
+    (value: number | null, bytes: number | undefined, attempt: number) =>
+      setRenderer((r) =>
+        nextRenderer(r, { type: 'progress', value, bytes, now: Date.now(), attempt }),
+      ),
+    [],
+  )
+  const onUnavailable = useCallback(
+    (blocked: boolean, attempt: number) =>
+      setRenderer((r) => nextRenderer(r, { type: 'unavailable', blocked, attempt })),
+    [],
+  )
+  const retry = useCallback(
+    () => setRenderer((r) => nextRenderer(r, { type: 'retry', now: Date.now() })),
+    [],
+  )
+  const registerSend = useCallback((fn: ((json: string) => void) | null) => {
+    post.current = fn
+  }, [])
 
-  const value = useMemo<RaceHost>(() => ({
-    renderer: renderer.mode,
-    fallbackCause: renderer.cause,
-    loading: renderer.mode === 'loading' && (renderer.download?.progress != null || renderer.download?.bytes)
-      ? { share: renderer.download.progress, bytes: renderer.download.bytes ?? 0, done: renderer.download.doneAt !== undefined } : undefined,
-    retry: canRetry(renderer) ? retry : undefined,
-    setRect,
-    send: (m) => {
-      const json = encode(m)
-      if (m.type !== 'frame') lastScene.current = json
-      post.current?.(json)
-      return json.length
-    },
-    onPerf: (hear) => { hearPerf.current = hear },
-  }), [renderer, retry])
+  const value = useMemo<RaceHost>(
+    () => ({
+      renderer: renderer.mode,
+      fallbackCause: renderer.cause,
+      loading:
+        renderer.mode === 'loading' &&
+        (renderer.download?.progress != null || renderer.download?.bytes)
+          ? {
+              share: renderer.download.progress,
+              bytes: renderer.download.bytes ?? 0,
+              done: renderer.download.doneAt !== undefined,
+            }
+          : undefined,
+      retry: canRetry(renderer) ? retry : undefined,
+      setRect,
+      send: (m) => {
+        const json = encode(m)
+        if (m.type !== 'frame') lastScene.current = json
+        post.current?.(json)
+        return json.length
+      },
+      onPerf: (hear) => {
+        hearPerf.current = hear
+      },
+    }),
+    [renderer, retry],
+  )
 
   return (
     <Context.Provider value={value}>
       {renderer.mode !== 'fallback' && (
-        <UnityLayer rect={renderer.mode === 'unity' ? rect : null} attempt={renderer.attempt} onMessage={onMessage} onProgress={onProgress} registerSend={registerSend} onUnavailable={onUnavailable} />
+        <UnityLayer
+          rect={renderer.mode === 'unity' ? rect : null}
+          attempt={renderer.attempt}
+          onMessage={onMessage}
+          onProgress={onProgress}
+          registerSend={registerSend}
+          onUnavailable={onUnavailable}
+        />
       )}
       {children}
     </Context.Provider>

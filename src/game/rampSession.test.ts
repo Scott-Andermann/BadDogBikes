@@ -1,5 +1,10 @@
 import { createSimulatedClock } from '../core/simulated-clock'
-import type { TrainerConnectionState, TrainerControl, TrainerLink, TrainerTelemetry } from '../core/trainer-link'
+import type {
+  TrainerConnectionState,
+  TrainerControl,
+  TrainerLink,
+  TrainerTelemetry,
+} from '../core/trainer-link'
 import { createRampSession, demoPace } from './rampSession'
 import { rampTarget } from './rampTest'
 
@@ -11,23 +16,48 @@ function setup({ ftp = 240, legs = (target: number) => target } = {}) {
   const samples = new Set<(sample: TrainerTelemetry) => void>()
   let state: TrainerConnectionState = 'connected'
   const rider = { legs, talking: true }
-  const target = () => { const last = controls[controls.length - 1]; return last?.kind === 'erg' ? last.watts : 0 }
+  const target = () => {
+    const last = controls[controls.length - 1]
+    return last?.kind === 'erg' ? last.watts : 0
+  }
   const link: TrainerLink = {
-    scan: async () => [], connect: async () => {}, disconnect: async () => {},
+    scan: async () => [],
+    connect: async () => {},
+    disconnect: async () => {},
     getConnectionState: () => state,
-    subscribeConnectionState: (listener) => { states.add(listener); return () => { states.delete(listener) } },
-    subscribeTelemetry: (listener) => { samples.add(listener); return () => { samples.delete(listener) } },
-    setControl: (control) => { controls.push(control) },
+    subscribeConnectionState: (listener) => {
+      states.add(listener)
+      return () => {
+        states.delete(listener)
+      }
+    },
+    subscribeTelemetry: (listener) => {
+      samples.add(listener)
+      return () => {
+        samples.delete(listener)
+      }
+    },
+    setControl: (control) => {
+      controls.push(control)
+    },
   }
   clock.every(1000, () => {
     if (state !== 'connected' || !rider.talking) return
-    samples.forEach((hear) => hear({ timestampMs: clock.nowMs(), powerWatts: rider.legs(target()), cadenceRpm: 85 }))
+    samples.forEach((hear) =>
+      hear({ timestampMs: clock.nowMs(), powerWatts: rider.legs(target()), cadenceRpm: 85 }),
+    )
   })
   const session = createRampSession({ clock, ftp, link })
   return {
-    session, rider, target, controls,
+    session,
+    rider,
+    target,
+    controls,
     ride: (seconds: number) => clock.advanceBy(seconds * 1000),
-    connection(next: TrainerConnectionState) { state = next; states.forEach((listener) => listener(next)) },
+    connection(next: TrainerConnectionState) {
+      state = next
+      states.forEach((listener) => listener(next))
+    },
   }
 }
 
@@ -140,7 +170,11 @@ describe('Ramp Test on a trainer', () => {
 describe('Ramp Test demo', () => {
   it('runs the same test sped up and finds the simulated rider’s FTP', () => {
     const clock = createSimulatedClock()
-    const session = createRampSession({ clock, ftp: 200, demo: { pedaling: () => true, legsFtp: 265, pace: demoPace } })
+    const session = createRampSession({
+      clock,
+      ftp: 200,
+      demo: { pedaling: () => true, legsFtp: 265, pace: demoPace },
+    })
     clock.advanceBy(4100)
     expect(session.view().phase).toBe('ramp')
     clock.advanceBy(180_000)
