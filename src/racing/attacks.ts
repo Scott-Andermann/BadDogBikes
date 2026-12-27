@@ -135,16 +135,17 @@ export function answerAttacks(racers: Racer[], t: number, random: () => number):
       if (answer.going !== null || answer.at > t) return [answer]
       const npc = now.get(answer.id)!
       const { kind, inBreak } = npc.move
-      // Out of the running, already past, or busy with a move of its own: it is never asked.
+      // Out of the running, or busy with a move of its own: it is never asked.
       if (
         npc.finishedAt !== null ||
         npc.traps.spill ||
-        npc.meters > attacker.meters + 1 ||
         kind === 'attack' ||
         kind === 'sprint' ||
         kind === 'cover'
       )
         return []
+      // Still up the road: it can only answer once the attacker has come past.
+      if (npc.meters > attacker.meters + 1) return [answer]
       const going = random() < coverOdds(npc.style!, npc.legs, npc.tired)
       now.set(
         npc.id,

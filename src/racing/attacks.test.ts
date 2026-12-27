@@ -219,7 +219,6 @@ describe('answering an Attack', () => {
       { move: on('cover') },
       { finishedAt: 9 },
       { traps: { ...bunch(1, 1, 1, 1)[2]!.traps, spill: { at: 9 } as never } },
-      { meters: 1001.1 },
     ]
     for (const npc of busy) {
       const before = owing(0, npc)
@@ -227,6 +226,17 @@ describe('answering an Attack', () => {
       expect(after[0]!.attack!.answers).toEqual([])
       expect(after[2]).toEqual(before[2])
     }
+  })
+
+  it('holds the answer of an NPC still ahead until the attacker has passed it', () => {
+    const before = owing(0, { meters: 1001.1 })
+    const waiting = answerAttacks(before, 10, goes)
+    expect(waiting).toEqual(before)
+
+    const passed = waiting.map((x, i) => (i === 2 ? { ...x, meters: 999 } : x))
+    const after = answerAttacks(passed, 12, goes)
+    expect(after[0]!.attack!.answers[0]!.going).toBe(true)
+    expect(after[2]!.move).toMatchObject({ kind: 'cover', target: 'dog', from: 12 })
   })
 
   it('sends an NPC after only one of two Attacks due at once', () => {
