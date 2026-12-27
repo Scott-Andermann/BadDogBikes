@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -130,6 +131,36 @@ raise SystemExit(int(os.environ['BLENDER_EXIT']))
         self.assertFalse(self.calls.exists())
         self.assertFalse(self.registry.exists())
 
+    def test_a_travel_scale_reaches_the_app_and_lengthens_the_painted_braking_zone(self):
+        # A hairpin, so the route has a Speed Trap.
+        out = [(x, 0) for x in range(0, 401, 10)]
+        turn = [(400 + 11 * math.sin(math.radians(a)), 11 - 11 * math.cos(math.radians(a))) for a in range(15, 180, 15)]
+        back = [(x, 22) for x in range(400, 99, -10)]  # stops short, so it is no loop
+        points = ''.join(f'<trkpt lat="{y / 110574.28}" lon="{41 + x / 111319.49}"><ele>320</ele></trkpt>' for x, y in out + turn + back)
+        self.gpx.write_text(f'<gpx><trk><trkseg>{points}</trkseg></trk></gpx>')
+        layout = self.runtime / 'route-hill-east/v1/layout.json'
+        zones = []
+        for scale in (None, 2):
+            self.scenery('race-night', **({} if scale is None else {'travelScale': scale}))
+            result = self.run_import('--replace')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            built = json.loads(layout.read_text())
+            self.assertEqual(built.get('travelScale'), scale)
+            trap, = built['traps']
+            zones.append(trap['cornerMeters'] - trap['brakeMeters'])
+        self.assertAlmostEqual(zones[1], 2 * zones[0], delta=.3)
+
+    def test_an_unusable_travel_scale_stops_the_import_and_the_check(self):
+        self.write_route()
+        for bad in (0, -2, 0.5, 5, '2', True, None, float('nan'), float('inf')):
+            self.scenery('race-night', travelScale=bad)
+            for option in ((), ('--check',)):
+                result = self.run_import(*option)
+                self.assertEqual(result.returncode, 1, f'took {bad!r}')
+                self.assertIn('travelScale', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+        self.assertFalse(self.registry.exists())
+
     def test_replace_keeps_scenery_settings_and_remove_deletes_them(self):
         self.write_route()
         self.assertEqual(self.run_import().returncode, 0)
@@ -241,6 +272,8 @@ class BuiltRoutes(unittest.TestCase):
                 if built.get('inTown'):  # how older builds say it
                     look['farther'] = 'buildings'
                 self.assertEqual(look, importer.look_for(entry['id']))
+                layout = json.loads((ROOT / 'assets/runtime' / entry['folder'] / 'layout.json').read_text(encoding='utf-8'))
+                self.assertEqual(layout.get('travelScale', 1), importer.travel_scale(entry['id']))
 
 
 if __name__ == '__main__':

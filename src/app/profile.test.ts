@@ -164,6 +164,11 @@ describe('Route Rides', () => {
     expect(setRiderKg(p, NaN)).toBe(p)
   })
 
+  it('pays distance Rep for what was ridden, not the road a fast track passes', () => {
+    const { report } = applyRouteRide(newProfile(), ride({ routeId: 'route-overdrive', lengthMeters: 8000, climbMeters: 0 }), day)
+    expect(report.rep.routeRep).toBe(4 * 5)
+  })
+
   it('a first finish sets the best without the best-time bonus', () => {
     const { profile, report } = applyRouteRide(newProfile(), ride(), day)
     expect(profile.routeBests).toEqual({ 'route-hill': 600 })

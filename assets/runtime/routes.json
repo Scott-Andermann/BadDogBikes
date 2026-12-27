@@ -7,9 +7,9 @@
   },
   {
     "id": "route-sizzle",
-    "name": "Sizzle",
+    "name": "Overgrowth",
     "folder": "route-sizzle/v1",
-    "theme": "blue-hour"
+    "theme": "rainforest"
   },
   {
     "id": "route-crit",
@@ -27,7 +27,7 @@
     "id": "route-barricade",
     "name": "Barricade",
     "folder": "route-barricade/v1",
-    "theme": "blue-hour"
+    "theme": "rainforest"
   },
   {
     "id": "route-tailspin",
@@ -58,5 +58,11 @@
     "name": "Caldera",
     "folder": "route-caldera/v1",
     "theme": "hothouse"
+  },
+  {
+    "id": "route-overdrive",
+    "name": "Overdrive",
+    "folder": "route-overdrive/v1",
+    "theme": "race-night"
   }
 ]

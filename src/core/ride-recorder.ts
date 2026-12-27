@@ -1,5 +1,5 @@
 import { createRideDistance } from './ride-distance'
-import type { RideRecording, RideSample } from './ride-fit'
+import type { MomentKind, RideMoment, RideRecording, RideSample, SampleContext } from './ride-fit'
 import type { TrainerTelemetry } from './trainer-link'
 
 /**
@@ -13,6 +13,8 @@ export function createRideRecorder(now: () => number) {
   let pausedAtMs: number | null = null
   let stopped = false
   let virtualDistance: number | undefined
+  let context: SampleContext = {}
+  const moments: RideMoment[] = []
 
   return {
     hear(heard: TrainerTelemetry) {
@@ -22,6 +24,7 @@ export function createRideRecorder(now: () => number) {
       const last = samples[samples.length - 1]
       if (!last || Math.floor(atMs / 1000) > Math.floor(last.timestampMs / 1000))
         samples.push({
+          ...context,
           ...heard,
           timestampMs: atMs,
           distanceMeters: virtualDistance ?? distance.meters(),
@@ -29,6 +32,13 @@ export function createRideRecorder(now: () => number) {
     },
     setDistance(meters: number) {
       if (!stopped && pausedAtMs === null) virtualDistance = meters
+    },
+    /** Replaces what is filed with each sample from here on. */
+    setContext(next: SampleContext) {
+      if (!stopped && pausedAtMs === null) context = next
+    },
+    mark(kind: MomentKind, label?: string) {
+      if (!stopped && pausedAtMs === null) moments.push({ kind, atMs: now(), label })
     },
     hearDistance(totalMeters: number) {
       if (!stopped && pausedAtMs === null) distance.hear(totalMeters)
@@ -71,6 +81,7 @@ export function createRideRecorder(now: () => number) {
           startedAtMs: first.timestampMs,
           samples: [...samples],
           pauses: [...pauses],
+          moments: [...moments],
           distanceMeters: virtualDistance ?? distance.meters(),
         }
       )

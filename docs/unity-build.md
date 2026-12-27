@@ -21,7 +21,7 @@ cd unity/BadDogRace
 
 `ArtSync` takes every `dog-`, `bike-`, `head-` and `neck-` model in `assets/runtime` at its newest revision, and pins the tracks (`Tracks`). How to model a part: `assets/source/riders/README.md`. A new item also needs a line in `src/design/itemArt.ts`; `src/kennel/rigArt.test.ts` fails when a catalog item has no model or picture. The track's `build.py` also writes `layout.json`, which `src/race/layouts.ts` imports; `src/race/layouts.test.ts` fails if the app and Unity use different revisions.
 
-## Compare the Sizzle chase camera
+## Compare the Overgrowth chase camera
 
 Build the Mac preview player, then capture the same stretch at a fixed 4 m/s (14.4 km/h).
 Run these commands from the repo root.
@@ -46,21 +46,27 @@ Check the Expo HUD and compare frame rate separately in matched device builds.
 
 ## Route scenery
 
-`assets/scenery/<route-id>.json` gives a Route a theme (`woods`, `race-night`, `drive-in`, `low-tide` or `hothouse`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
+`assets/scenery/<route-id>.json` gives a Route a theme (`woods`, `rainforest`, `race-night`, `drive-in`, `low-tide` or `hothouse`) and places its landmarks in meters along the lap. `ArtSync` copies it beside the Route. A Route with scenery also gets the low camera, the effort tuck and wind and dust. `RouteScenery.cs` places everything and each theme has its own class.
 
 The theme also picks the model's sky and ground (`assets/source/route-kit/looks.py`) and the fog and light (`RaceTheme.cs`), so a change of theme needs a re-import. `drive-in` also has tumbleweeds and dust, kept in a small pool that moves with the rider (`SceneryDrift.cs`).
 
-`race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and painted shop fronts (`NeonShopfront.cs`), built whole at load time. The shop fronts are cut from the concept art and remixed into one texture sheet; after changing them, run `python3 assets/source/neon-shops/make_shops.py` (needs Pillow), then `ArtSync.Sync`.
+`rainforest` (Overgrowth) uses Blender for the banks, distant trees and canopy. In Unity, `RainforestTheme.cs` places the roadside scenery using the Speed Trap board positions in `racing-line.json` to keep signs visible. `RainforestMesh.cs` maps the four sprite sheets from `assets/source/rainforest-*/v1` onto trunks, boulders, foliage and vines. Run `ArtSync.Sync` after changing the sheets.
+
+Rebuild Overgrowth from `route.json` without a GPX file with `blender --background --factory-startup --python assets/source/route-kit/build_route.py -- assets/source/route-sizzle/v1 assets/runtime/route-sizzle/v1`.
+
+`race-night` has its own sky and grid road (`looks.py`). Its street is a lantern railing, utility cables and painted shop fronts (`NeonShopfront.cs`), built whole at load time. Crit packs `blue-hour-shops-all.png` and `blue-hour-street-props.png` from `assets/source/neon-alley-v1/` into one texture atlas. After changing the sprites, run `python3 assets/source/neon-shops/make_shops.py` (needs Pillow), then `ArtSync.Sync`.
 
 `low-tide` settings also say which side of the road the sea is on, `"sea": "left"` or `"right"`; no other theme takes it. The importer builds the sea and the shore into the model (`assets/source/route-kit/sea_world.py`), so changing the side needs a re-import. Unity adds the railings, beach huts, boats and gulls (`LowTideTheme.cs`). Its lighthouse beam, Ferris wheel and boats stop under Reduce Motion.
 
-`hothouse` (`HothouseTheme.cs`) adds ferns, glowing mushrooms, fireflies and rising embers, and lava that flows down its falls until Reduce Motion holds it still. Its ground slopes from one part of the road to another, so the laps of a spiral sit on one mountainside, and its edge lines glow down the sides of the deck too (`blend` and `lit_edge` in `looks.py`).
+`hothouse` (`HothouseTheme.cs`) adds ferns, glowing mushrooms, fireflies and rising embers, and lava that flows down its falls until Reduce Motion holds it still. Its mushrooms, stone Dogs, gate, fire pillars and lava are cutouts from `assets/source/caldera-*/v1`, and its ferns and lianas are Overgrowth's sheets tinted for the night. Run `ArtSync.Sync` after changing a sheet. Its ground slopes from one part of the road to another, so the laps of a spiral sit on one mountainside, and its edge lines glow down the sides of the deck too (`blend` and `lit_edge` in `looks.py`).
 
-On a `woods`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
+On a `woods`, `rainforest`, `drive-in`, `low-tide` or `hothouse` Route over 4 km, the roadside is built in 60 m stretches within 400 m of the rider and removed beyond 460 m, so at most 100,000 triangles of scenery exist at once. Shorter Routes build all of it when they load. A long `race-night` Route does too: that theme can't build stretches yet.
 
 Barricade is a made-up track. To rebuild it, or to import the other tracks of [the same design](superpowers/specs/2026-12-22-tracks-and-environments-design.md), draw their GPX files into a new folder outside the repo with `python3 assets/source/route-kit/make_concept_routes.py <new folder>`. Barricade was imported with `--width 4.5`, Tailspin with 12, Rattlesnake, Dog Bone and Lighthouse Road with 10, and Caldera with 9.
 
-Sizzle's roadside posts and paving joints are 4 m apart, with trees in place of about half the posts on open stretches. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
+A settings file can also set `"travelScale"` (1 to 4): the Dog covers that many meters of road for each meter ridden, while speed, watts and recorded distance stay what was ridden. It changes the painted Braking Zone, so a change needs a re-import. Overdrive uses 2; it is drawn by `make_concept_routes.py` and imported with the default width.
+
+Overgrowth's paving joints are 4 m apart, with roadside posts at every other joint. Add `-racePosts 8` to space them wider or `-racePosts 0` to leave them all out.
 `-raceEffort 1.3` shows the full tuck and Trail of a push above FTP. The landmarks are the tunnel (452 m), the arch (1132 m),
 the canopy (1150 m) and the crowd before the finish line (1450 m).
 
@@ -142,12 +148,45 @@ Set up once:
 2. Create a Team API key with the Admin role. Keep the `.p8` file outside the repo.
 3. Put the app's Apple ID number in `submit.preview.ios.ascAppId` in `eas.json`.
 
-For each build:
+#### Build on this Mac
 
-1. Run `npm ci` and `npm run unity:ios`. EAS uploads `unity/builds/ios` from this checkout, so an old framework gives an old race scene.
-2. Set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`) in the shell. The build and the upload both read them, so EAS does not ask for an Apple ID login.
-3. Run `eas build --platform ios --profile preview --auto-submit`. EAS keeps the build number and raises it each time.
-4. When Apple finishes processing the build, install it from the TestFlight app.
+A local build does not count against the EAS build quota. Run:
+
+```sh
+npm run testflight
+```
+
+The script installs packages, rebuilds the Unity framework if the Unity sources changed since the last build, builds the app with `eas build --local`, and uploads it with `eas submit`. EAS still supplies the signing credentials and build number, so you need to be online and logged in (`eas login`). The Mac also needs Xcode, CocoaPods, fastlane and at least 12 GB of free disk space.
+
+The upload reads `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID` and `EXPO_ASC_ISSUER_ID`. Keep them in `~/.appstoreconnect/env`, which the script loads:
+
+```sh
+export EXPO_ASC_API_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_<key id>.p8"
+export EXPO_ASC_KEY_ID="<key id>"
+export EXPO_ASC_ISSUER_ID="<issuer id>"
+```
+
+When Apple finishes processing the build, install it from the TestFlight app.
+
+To build on EAS servers instead, run `npm ci` and `npm run unity:ios`, set the variables above plus `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`), then run `eas build --platform ios --profile preview --auto-submit`.
+
+#### Send a JavaScript change without a build
+
+EAS Update sends JavaScript and asset changes to the installed TestFlight build:
+
+```sh
+npm run testflight:update -- --message "What changed"
+```
+
+The app downloads the update on one launch and runs it on the next, so close and reopen it twice.
+
+An update only reaches builds with the same runtime version, which is a fingerprint of the native code, the app config and the Unity sources (`fingerprint.config.js`). After a change to any of those, the update is not delivered to older builds: run `npm run testflight` instead.
+
+#### Ship the latest code
+
+`bash scripts/ship-testflight.sh` picks for you: it publishes an update if the last build can run the latest `origin/master`, and builds otherwise. Add `--dry-run` to see which, or `--here` to ship the current checkout. In Claude Code, `/ship-testflight` does the same.
+
+Each build and update is recorded as a tag on GitHub, `testflight/build-<number>` or `testflight/update-<UTC time>`, on the commit it shipped. The tag's message holds the runtime version, and the script compares against the newest tag. `npm run testflight` records builds too. `npm run testflight:update` on its own and `eas build` on EAS servers do not record anything.
 
 ## Imported Routes
 
@@ -158,7 +197,7 @@ python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name" --check
 python3 scripts/import-route.py ~/Downloads/ride.gpx --name "Route Name"
 ```
 
-Roads are 12 m wide. For a narrow track, append `--width` in meters (3 to 12) to both commands; 3.2 fits two bikes side by side, or three handlebar to handlebar. Stretches closer together than the width become one road, so a twisty trail needs its real width. Sizzle uses `--width 3.2`; pass it again with `--replace`.
+Roads are 12 m wide. For a narrow track, append `--width` in meters (3 to 12) to both commands; 3.2 fits two bikes side by side, or three handlebar to handlebar. Stretches closer together than the width become one road, so a twisty trail needs its real width. Overgrowth uses `--width 3.2` and keeps the ID `route-sizzle` for saved rides. Use the Blender command above to rebuild it in place. The GPX importer derives a new ID from the display name.
 
 A Route that ends within 40 m of its start becomes a loop: its ends are joined, the app offers a number of laps, and a checkered banner hangs over the line. If the start is in a corner, the line moves to the road just before it. `--check` prints `loop` when this happens.
 

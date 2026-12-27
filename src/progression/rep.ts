@@ -32,6 +32,8 @@ export type RepBreakdown = {
   /** Rep for finishing a Route Ride; 0 for every other Ride. */
   routeRep: number
   raceRep: number
+  /** Rep for the Achievements a Ride unlocked, added after the rest. */
+  achievementRep?: number
   total: number
 }
 

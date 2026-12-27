@@ -1,7 +1,7 @@
 import { parseIndoorBikeData } from '../core/ftms'
 import type { ControlPointCommand } from '../core/ftms'
 import { createControlPointProcedure } from '../core/ftms-procedure'
-import { validControl } from '../core/trainer-link'
+import { sensorLimits, validControl } from '../core/trainer-link'
 import type {
   TrainerConnectionState,
   TrainerControl,
@@ -66,6 +66,9 @@ export class BluetoothUnavailableError extends Error {
 
 type HeartRate = { bpm: number; at: number }
 
+const usableHeartRate = (bpm: number) =>
+  bpm >= sensorLimits.heartRate.min && bpm <= sensorLimits.heartRate.max
+
 type Attempt = {
   abort: AbortController
   close?: () => Promise<void>
@@ -92,6 +95,13 @@ export function createBluetoothTrainer(radio: TrainerRadio, wallTime = Date.now)
   const states = new Set<(value: TrainerConnectionState) => void>()
   const distance = new Set<(totalMeters: number) => void>()
   const samples = new Set<(sample: TrainerTelemetry) => void>()
+
+  function heartRate() {
+    const now = wallTime()
+    if (strap && now - strap.at <= 5000) return strap.bpm
+    const hr = state === 'connected' ? current?.heartRate : undefined
+    return hr && now - hr.at <= 5000 ? hr.bpm : undefined
+  }
 
   function publish(value: TrainerConnectionState, message: string | null = null) {
     state = value
@@ -144,16 +154,19 @@ export function createBluetoothTrainer(radio: TrainerRadio, wallTime = Date.now)
           const data = parseIndoorBikeData(bytes)
           if (!data) return
           const now = wallTime()
-          if (data.cadenceRpm !== undefined) cadence = { rpm: data.cadenceRpm, at: now }
-          if (data.heartRateBpm !== undefined)
+          if (data.cadenceRpm !== undefined && data.cadenceRpm <= sensorLimits.cadence.max)
+            cadence = { rpm: data.cadenceRpm, at: now }
+          if (data.heartRateBpm !== undefined && usableHeartRate(data.heartRateBpm))
             attempt.heartRate = { bpm: data.heartRateBpm, at: now }
           const totalMeters = data.totalDistanceMeters
           if (totalMeters !== undefined) distance.forEach((listener) => listener(totalMeters))
           if (data.watts === undefined) return
+          const bpm = heartRate()
           const sample = {
             timestampMs: timestamp(),
             powerWatts: Math.max(0, data.watts),
             cadenceRpm: cadence && now - cadence.at <= 3000 ? cadence.rpm : 0,
+            ...(bpm !== undefined && { heartRateBpm: bpm }),
           }
           samples.forEach((listener) => listener(sample))
         },
@@ -307,14 +320,10 @@ export function createBluetoothTrainer(radio: TrainerRadio, wallTime = Date.now)
     useClock(now: () => number) {
       timestamp = now
     },
-    getHeartRate() {
-      const now = wallTime()
-      if (strap && now - strap.at <= 5000) return strap.bpm
-      const hr = state === 'connected' ? current?.heartRate : undefined
-      return hr && now - hr.at <= 5000 ? hr.bpm : undefined
-    },
+    getHeartRate: heartRate,
     setHeartRate(bpm?: number) {
-      strap = bpm === undefined ? undefined : { bpm, at: wallTime() }
+      if (bpm === undefined) strap = undefined
+      else if (usableHeartRate(bpm)) strap = { bpm, at: wallTime() }
     },
   } satisfies TrainerLink & {
     getError(): string | null

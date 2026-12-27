@@ -1,6 +1,6 @@
 // Speed Traps: the speed at the corner's entry is what counts. On the way in, a rider over the target is slowed if they ease off.
 import { maxSlope } from '../core/trainer-link'
-import type { SpeedTrap } from '../race/routes'
+import { travelScale, type SpeedTrap } from '../race/routes'
 import type { RouteState } from './routeSim'
 import { routeTuning as t } from './routeTuning'
 import { routeSlope } from './slope'
@@ -118,7 +118,7 @@ export function brakePoint(s: TrapRider, trap: SpeedTrap): number {
   const pull = t.gravity * Math.max(0, -routeSlope(s.layout, s.meters))
   const top = s.speed + (pull * t.brakeRampSeconds) / 2
   const slowing = Math.max(0, top ** 2 - target ** 2) / (2 * brakeDecel(s))
-  return trap.cornerMeters - slowing - t.brakeReactSeconds * top
+  return trap.cornerMeters - (slowing + t.brakeReactSeconds * top) * travelScale(s.layout)
 }
 
 /** Over the target, beyond rounding. */
@@ -134,7 +134,8 @@ export function speedBeforeBraking(
   speed: number,
   dt: number,
 ): number {
-  const entering = (v: number) => needsBrake({ ...s, speed: v, meters: s.meters + v * dt }, trap)
+  const entering = (v: number) =>
+    needsBrake({ ...s, speed: v, meters: s.meters + v * travelScale(s.layout) * dt }, trap)
   if (!entering(speed)) return speed
   let low = trap.targetKmh / 3.6
   let high = speed
@@ -245,7 +246,8 @@ export function wallUp(s: TrapRider): boolean {
     return false
   const wait =
     s.traps.brakingSince === null
-      ? Math.max(0, brakePoint(s, trap) - s.meters) / Math.max(s.speed, t.minPowerSpeed)
+      ? Math.max(0, brakePoint(s, trap) - s.meters) /
+        (Math.max(s.speed, t.minPowerSpeed) * travelScale(s.layout))
       : 0
   if (wait > t.wallLeadSeconds) return false
   const ramp = ((1 - brakeLevel(s)) ** 2 * t.brakeRampSeconds) / 2
@@ -253,7 +255,8 @@ export function wallUp(s: TrapRider): boolean {
   return slowing > 0 && wait + ramp + slowing > t.wallReleaseSeconds
 }
 
-const warnMeters = (s: TrapRider): number => Math.max(t.warnMinMeters, t.warnSeconds * s.speed)
+const warnMeters = (s: TrapRider): number =>
+  Math.max(t.warnMinMeters, t.warnSeconds * s.speed) * travelScale(s.layout)
 
 export function trapView(s: TrapRider): {
   /** `ready` is at or under the target, with the corner still to come. */
@@ -325,7 +328,7 @@ export function stopCue(s: TrapRider): StopCue | null {
     return over > t.toleranceKmh / 2 ? cue('now') : null
   }
   if (!wouldBust(s, next)) return null
-  const seconds = (brakePoint(s, next) - s.meters) / s.speed
+  const seconds = (brakePoint(s, next) - s.meters) / (s.speed * travelScale(s.layout))
   return seconds > t.countdownSeconds
     ? null
     : { kind: 'soon', seconds: Math.max(1, Math.ceil(seconds)), targetKmh: next.targetKmh }
@@ -393,3 +396,7 @@ export function nearTrap(s: TrapRider): boolean {
     s.meters < next.exitMeters
   )
 }
+
+/** On the way into a corner, from its warning on. Not while sliding or fixing the bike from the last one. */
+export const nearingCorner = (s: TrapRider): boolean =>
+  !s.traps.spill && (warning(s) !== null || s.traps.brakingSince !== null)

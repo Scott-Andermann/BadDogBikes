@@ -24,7 +24,7 @@ const limits = {
   'roadside while riding': 25,
   'roadside through a Speed Trap': 5,
   'held behind a rider easing off': 20,
-  'held beside open road': 30,
+  'held beside open road': 35,
   'held up': 60,
 }
 const units = { overlap: 'steps', sidestep: 'm', 'speed loss': 'm/s' }

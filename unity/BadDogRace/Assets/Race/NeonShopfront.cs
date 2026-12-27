@@ -11,7 +11,7 @@ public sealed class NeonShopfront
     const float Turn = 32f;
 
     [Serializable] public class Shop { public int x, y, w, h, neon; }
-    [Serializable] class Listing { public int width, height; public Shop[] shops; }
+    [Serializable] class Listing { public int width, height; public Shop[] shops; public Shop vendingMachine, deliveryCrates; }
 
     readonly Listing listing;
     readonly List<Vector3> corners = new();
@@ -29,6 +29,9 @@ public sealed class NeonShopfront
 
     public Shop Pick(int index) => listing.shops[index % listing.shops.Length];
 
+    public Shop VendingMachine => listing.vendingMachine;
+    public Shop DeliveryCrates => listing.deliveryCrates;
+
     /// The line a picture stands on, seen from above, left to right for someone facing it, and the way it faces.
     /// `road` is the road's upright pose at the shop and `side` is -1 left of it, 1 right.
     public static (Vector3 left, Vector3 right, Vector3 facing) Ground(Pose road, float side, float halfRoad)
@@ -43,7 +46,8 @@ public sealed class NeonShopfront
     /// Adds one picture standing on the line from `left` to `right`. The ends may be at different heights, on a slope.
     public void Add(Shop shop, Vector3 left, Vector3 right)
     {
-        var up = Vector3.up * (Wide * shop.h / shop.w);
+        var width = Vector3.ProjectOnPlane(right - left, Vector3.up).magnitude;
+        var up = Vector3.up * (width * shop.h / shop.w);
         var n = corners.Count;
         corners.AddRange(new[] { left, left + up, right + up, right });
         float u0 = shop.x / (float)listing.width, u1 = (shop.x + shop.w) / (float)listing.width;

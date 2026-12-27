@@ -1,3 +1,5 @@
+import type { RaceTrackId } from '../race/protocol'
+import { fastestLap, lapTimesOf } from './bestLap'
 import type { RideEntry } from './rideHistory'
 import type { RideType } from './ridePlan'
 import { routeBestKey } from './profile'
@@ -29,8 +31,9 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
   let raceWins = 0
   let racePodiums = 0
   let raceFinishes = 0
+  // Pad watts are made up, so a time set on the pads is no best. Wins and podiums still count.
   const raceBests = new Map<string, Race>()
-  const raceLapBests = new Map<string, { ride: Race | Route; lap: number; seconds: number }>()
+  const courses = new Set<RaceTrackId>()
   const routeBests = new Map<string, Route>()
   const bosses = new Map<RideType, BossRecord>()
 
@@ -51,23 +54,11 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
       raceFinishes++
       if (ride.place === 1) raceWins++
       if (ride.place >= 1 && ride.place <= 3) racePodiums++
-      keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
+      if (isMeasurement(ride.trainerActiveSeconds)) keepBest(raceBests, routeBestKey(ride.course, ride.laps), ride, (race) => race.seconds)
     }
-    if ((ride.kind === 'race' && ride.finished) || (ride.kind === 'route' && ride.finishSeconds !== null)) {
-      const course = ride.kind === 'race' ? ride.course : ride.routeId
-      const lapTimes = ride.kind === 'race'
-        ? ride.summary?.race.lapTimes ?? (ride.laps === 1 ? [ride.seconds] : [])
-        : ride.summary?.end.result.lapTimes ?? (ride.laps === 1 ? [ride.finishSeconds!] : [])
-      lapTimes.forEach((seconds, index) => {
-        if (!isMeasurement(seconds) || seconds === 0) return
-        const previous = raceLapBests.get(course)
-        if (!previous || seconds < previous.seconds ||
-            (seconds === previous.seconds && ride.finishedAtMs < previous.ride.finishedAtMs)) {
-          raceLapBests.set(course, { ride: ride as Race | Route, lap: index + 1, seconds })
-        }
-      })
-    }
-    if (ride.kind === 'route' && ride.finishSeconds !== null) {
+    if (ride.kind === 'race') courses.add(ride.course)
+    if (ride.kind === 'route') courses.add(ride.routeId as RaceTrackId)
+    if (ride.kind === 'route' && ride.finishSeconds !== null && isMeasurement(ride.trainerActiveSeconds)) {
       keepBest(routeBests, routeBestKey(ride.routeId, ride.laps), { ...ride, finishSeconds: ride.finishSeconds }, (route) => route.finishSeconds)
     }
     if (ride.kind === 'training' && ride.bossWon && !ride.forfeited) {
@@ -79,6 +70,15 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
     }
   }
 
+  const raceLapBests = [...courses].flatMap((course) => {
+    const best = fastestLap(rides, course)
+    if (!best) return []
+    const ride = best.ride as Race | Route
+    // An entry with no summary was one lap.
+    const lap = lapTimesOf(ride).indexOf(best.seconds) + 1 || 1
+    return [{ ride, lap, seconds: best.seconds }]
+  })
+
   return {
     virtualDistanceMeters: virtualDistanceRides > 0 ? virtualDistanceMeters : null,
     trainerDistanceMeters: trainerDistanceRides > 0 ? trainerDistanceMeters : null,
@@ -86,7 +86,7 @@ export function recordsFromRides(rides: readonly RideEntry[]) {
     trainerActiveSeconds: trainerRides > 0 ? trainerActiveSeconds : null,
     trainerRides,
     raceWins, racePodiums, raceFinishes,
-    raceLapBests: [...raceLapBests.values()],
+    raceLapBests,
     raceBests: [...raceBests.values()],
     routeBests: [...routeBests.values()],
     bosses,

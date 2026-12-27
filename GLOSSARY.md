@@ -18,8 +18,24 @@ _Avoid_: Mode, category, level (alone)
 The prescribed power targets for a Ride, derived from Level Type, target duration and FTP. It is the floor of work; the game can never lower it.
 _Avoid_: Workout, program
 
+**Workout Shape**:
+The pattern of Challenge lengths and targets in a Ride: Pyramid, Ladder or Mixed.
+_Avoid_: Level, pattern
+
 **FTP**:
 The rider's functional threshold power in watts, used to turn the Plan's zones into absolute targets.
+
+**Weighted power**:
+The steady power that would have felt as hard as a Ride's changing power did, in watts. It needs 10 minutes of riding.
+_Avoid_: Normalized Power, NP
+
+**Intensity**:
+Weighted power as a share of the FTP the rider had that day.
+_Avoid_: Intensity Factor, IF
+
+**Load**:
+How much a Ride asked of the rider, from its length and Intensity in one number. An hour at FTP is 100.
+_Avoid_: TSS, stress score, training load
 
 **Ride history**:
 The list of every finished or Forfeited Ride, kept on the phone or in the browser only. A Ride recorded from a trainer keeps its FIT file there for export, when the device can store it. Resetting the save leaves it alone.
@@ -59,10 +75,14 @@ An opt-in route that forks off the side of the track and cuts a corner during a 
 _Avoid_: Boost, sprint; Surge and Attack (those belong to a Race)
 
 **Route**:
-An imported GPS road with hills and a finish line. A Route that ends within 40 m of its start is a loop: the rider chooses how many Laps to ride.
+An imported GPS road with hills and a finish line. A Route that ends within 40 m of its start is a loop: the rider chooses how many Laps to ride. On a fast Route (Overdrive, shown as "Overdrive 2×") the Dog covers twice the road the rider rides; recorded distance is what was ridden.
 
 **Lap**:
 Once around a Route that is a loop, from the finish line banner back to it. Each number of Laps has its own best time.
+
+**Best lap**:
+The rider's fastest Lap on a course, from any finished Race or Route Ride on a trainer. A Lap from before the road changed doesn't count.
+_Avoid_: Lap record, personal best, PR
 
 **Route Ride**:
 A timed Ride on a Route. The rider sets the effort and the clock runs until the finish line.
@@ -173,8 +193,16 @@ _Avoid_: XP, score, points
 Riding days in a row without missing the weekly goal, which the rider sets from 1 to 7 days. Weeks run Monday to Sunday; the Chain breaks when a week ends below the goal.
 _Avoid_: Daily streak (Streak means consecutive Passes)
 
+**Milestone**:
+Something a Ride achieved for the first time or better than ever, such as a Best lap, a power best or a total. It is saved with the Ride as it stood that day, and earns no Rep.
+_Avoid_: Achievement, badge, trophy
+
+**Achievement**:
+Something a rider unlocks once for good, serious or silly, that pays bonus Rep. Its name shows from the start; what it takes stays hidden until it is unlocked.
+_Avoid_: Badge, trophy, Milestone (that is a record of one Ride)
+
 **Club Rank**:
-A Rep milestone; each grants an Offer.
+A step in lifetime Rep; each grants an Offer.
 _Avoid_: Level
 
 **Offer**:

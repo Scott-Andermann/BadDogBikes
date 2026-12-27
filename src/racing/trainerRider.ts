@@ -22,10 +22,13 @@ export function createTrainerRider(link: TrainerLink, ftp: number, nowMs: () => 
     heardAtMs = nowMs()
   })
   const silent = () => nowMs() - heardAtMs > complianceRules.silentMs
-  const watts = () => (silent() ? 0 : (latest?.powerWatts ?? 0))
+  const reading = () => (silent() ? null : (latest?.powerWatts ?? null))
+  const watts = () => reading() ?? 0
 
   return {
     silent,
+    /** The latest measured watts, or null before the first and once the trainer has fallen silent. */
+    reading,
     watts,
     /** Measured power as a share of FTP; a trainer that has fallen silent counts as 0 W. */
     effort: () => watts() / ftp,

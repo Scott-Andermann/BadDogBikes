@@ -11,10 +11,14 @@ public class LowTideTheme : SceneryTheme
     static readonly Color32 White = Hex(0xF4F0E6), Shade = Hex(0xC9CCD6), Cream = Hex(0xEADFC8), Coral = Hex(0xE0605C),
         Red = Hex(0xC8413F), Teal = Hex(0x2E9AA2), Sun = Hex(0xF2BE4A), Rose = Hex(0xE88AA0), Navy = Hex(0x2C4474),
         Slate = Hex(0x4A5578), Wood = Hex(0x8A5E48), WoodDark = Hex(0x5E3C36), WoodLight = Hex(0xB48460),
-        Rock = Hex(0x9A7E7A), RockLight = Hex(0xB39684), RockDark = Hex(0x83686E), RockDeep = Hex(0x6A5562),
-        Turf = Hex(0x4F9060), TurfDark = Hex(0x3F7A54), Reed = Hex(0xA9BC68), ReedDark = Hex(0x6E9A52), Straw = Hex(0xCDC284),
-        Glass = Hex(0x243A5E), Lamp = Hex(0xFFD08A), Beam = Hex(0xEDE6C0), Beak = Hex(0xE8943C), Tip = Hex(0x3A3E55);
+        Rock = Hex(0xBC5A3C), RockLight = Hex(0xE08A50), RockDark = Hex(0x93423C), RockDeep = Hex(0x6E2E40),
+        Turf = Hex(0x6FA838), TurfDark = Hex(0x47843A), Blade = Hex(0x86C23C), BladeDark = Hex(0x3C8A40), BladeLight = Hex(0xC2D848),
+        Roof = Hex(0x55487E), RoofDark = Hex(0x3E3462), Plum = Hex(0x5C3660), PlumLight = Hex(0x80507C), RailShade = Hex(0xD2BCCB),
+        Glass = Hex(0x243A5E), Lamp = Hex(0xFFD08A), Gold = Hex(0xFFC03C), Beam = Hex(0xEDE6C0), Beak = Hex(0xF5A21C), Tip = Hex(0x5E4A7C),
+        Wing = Hex(0xCBBEDC);
     static readonly Color32[] Paints = { Coral, Teal, Sun, Rose, Navy };
+    static readonly Color32[] HutPaints = { Coral, Teal, Rose, Teal, Coral };
+    static readonly Color32[] CarPaints = { Red, Sun, Teal, Blade };
 
     /// Sea level lies this far below the lowest road, as route-kit/sea_world.py builds it.
     const float SeaDrop = 3f;
@@ -117,15 +121,17 @@ public class LowTideTheme : SceneryTheme
         for (var i = first; i < end; i++)
         {
             if (!Edge(joints[i], out var here)) continue;
-            post.Box(here, new Vector3(0f, -0.25f, 0f), new Vector3(0.14f, 2.5f, 0.14f), White);
+            post.Box(here, new Vector3(0f, -0.25f, 0f), new Vector3(0.26f, 2.5f, 0.26f), White);
+            post.Box(here, new Vector3(0f, 1.06f, 0f), new Vector3(0.34f, 0.12f, 0.34f), RailShade);
             if (i + 1 >= joints.Length && !track.Closed) continue;
             if (!Edge(joints[(i + 1) % joints.Length], out var next)) continue;
-            foreach (var height in new[] { 0.9f, 0.5f })
+            foreach (var height in new[] { 0.72f, 0.3f })
             {
-                Vector3 a = here.position + Vector3.up * height, b = next.position + Vector3.up * height, up = Vector3.up * 0.1f;
+                Vector3 a = here.position + Vector3.up * height, b = next.position + Vector3.up * height, up = Vector3.up * 0.18f;
                 var inward = here.rotation * Vector3.right * -s.Sea;
-                rail.Facing(a, a + up, b + up, b, inward, White);
-                rail.Facing(a, a + up, b + up, b, -inward, Shade);
+                var thick = inward * 0.1f; // the face to the road stands proud of the posts' middle
+                rail.Facing(a + thick, a + up + thick, b + up + thick, b + thick, inward, White);
+                rail.Facing(a, a + up, b + up, b, -inward, RailShade);
             }
         }
         var random = new System.Random(1825 + stretch); // the same beach every ride
@@ -142,62 +148,69 @@ public class LowTideTheme : SceneryTheme
         s.Add(tuft, "grass", grass, s.Solid);
     }
 
-    /// A striped beach hut with its door to the road.
+    /// A striped beach hut up on stilts, with its steps and door to the road.
     static void AddHut(SceneryMesh mesh, Pose at, float side, System.Random random)
     {
-        var paint = Paints[random.Next(Paints.Length)];
+        var paint = HutPaints[random.Next(HutPaints.Length)];
         var front = -side; // toward the road, along local x
-        const float deep = 1.7f, wide = 2f, deck = -0.45f, eaves = deck + 1.9f, ridge = deck + 2.85f;
+        const float deep = 1.5f, wide = 1.8f, deck = -0.05f, eaves = deck + 1.7f, ridge = deck + 2.65f;
         Vector3 P(float x, float y, float z) => at.position + at.rotation * new Vector3(x * front, y, z);
         Vector3 toRoad = at.rotation * new Vector3(front, 0f, 0f), along = at.rotation * Vector3.forward;
-        mesh.Box(at, new Vector3(0f, (deck - RouteScenery.Deep) / 2f, 0f), new Vector3(deep + 0.5f, deck + RouteScenery.Deep, wide + 0.3f), WoodDark);
-        // Upright stripes on every wall.
+        foreach (var x in new[] { -deep / 2f, deep / 2f })
+            foreach (var z in new[] { -wide / 2f, wide / 2f })
+                mesh.Box(at, new Vector3(front * x, (deck - RouteScenery.Deep) / 2f, z), new Vector3(0.18f, deck + RouteScenery.Deep, 0.18f), WoodDark);
+        mesh.Box(at, new Vector3(0f, deck - 0.08f, 0f), new Vector3(deep + 0.3f, 0.16f, wide + 0.25f), Wood);
+        for (var i = 0; i < 2; i++)
+            mesh.Box(at, new Vector3(front * (deep / 2f + 0.25f + i * 0.2f), deck - 0.22f - i * 0.28f, 0.15f), new Vector3(0.2f, 0.1f, 0.85f), WoodLight);
+        // Level stripes on every wall.
         for (var i = 0; i < 5; i++)
         {
             var color = i % 2 == 0 ? paint : White;
-            float a = -wide / 2f + i * wide / 5f, b = a + wide / 5f, c = -deep / 2f + i * deep / 5f, d = c + deep / 5f;
-            mesh.Facing(P(deep / 2f, deck, a), P(deep / 2f, eaves, a), P(deep / 2f, eaves, b), P(deep / 2f, deck, b), toRoad, color);
-            mesh.Facing(P(-deep / 2f, deck, a), P(-deep / 2f, eaves, a), P(-deep / 2f, eaves, b), P(-deep / 2f, deck, b), -toRoad, color);
+            float low = Mathf.Lerp(deck, eaves, i / 5f), high = Mathf.Lerp(deck, eaves, (i + 1) / 5f);
+            foreach (var x in new[] { -deep / 2f, deep / 2f })
+                mesh.Facing(P(x, low, -wide / 2f), P(x, high, -wide / 2f), P(x, high, wide / 2f), P(x, low, wide / 2f), x > 0f ? toRoad : -toRoad, color);
             foreach (var end in new[] { -1f, 1f })
-                mesh.Facing(P(c, deck, end * wide / 2f), P(c, eaves, end * wide / 2f), P(d, eaves, end * wide / 2f), P(d, deck, end * wide / 2f), along * end, color);
+                mesh.Facing(P(-deep / 2f, low, end * wide / 2f), P(-deep / 2f, high, end * wide / 2f), P(deep / 2f, high, end * wide / 2f), P(deep / 2f, low, end * wide / 2f), along * end, color);
         }
+        foreach (var z in new[] { -wide / 2f, wide / 2f })
+            mesh.Box(at, new Vector3(front * deep / 2f, (deck + eaves) / 2f, z), new Vector3(0.12f, eaves - deck, 0.12f), White);
         foreach (var x in new[] { -deep / 2f, deep / 2f })
         {
             var way = x > 0f ? toRoad : -toRoad;
-            var a = P(x, eaves, -wide / 2f);
-            var b = P(x, eaves, wide / 2f);
-            var top = P(x, ridge, 0f);
-            mesh.Facing(a, top, b, way, White);
+            mesh.Facing(P(x, eaves, -wide / 2f), P(x, ridge, 0f), P(x, eaves, wide / 2f), way, paint);
         }
         foreach (var end in new[] { -1f, 1f })
-            mesh.Facing(P(-deep / 2f - 0.15f, ridge + 0.06f, 0f), P(deep / 2f + 0.25f, ridge + 0.06f, 0f),
-                P(deep / 2f + 0.25f, eaves - 0.08f, end * (wide / 2f + 0.22f)), P(-deep / 2f - 0.15f, eaves - 0.08f, end * (wide / 2f + 0.22f)),
-                Vector3.up + along * end, paint);
-        mesh.Box(at, new Vector3(front * (deep / 2f + 0.02f), deck + 0.75f, 0f), new Vector3(0.06f, 1.5f, 0.75f), Slate);
-        mesh.Box(at, new Vector3(front * (deep / 2f + 0.06f), deck + 0.75f, 0.2f), new Vector3(0.05f, 0.1f, 0.1f), Sun);
+        {
+            mesh.Facing(P(-deep / 2f - 0.15f, ridge + 0.06f, 0f), P(deep / 2f + 0.2f, ridge + 0.06f, 0f),
+                P(deep / 2f + 0.2f, eaves - 0.08f, end * (wide / 2f + 0.22f)), P(-deep / 2f - 0.15f, eaves - 0.08f, end * (wide / 2f + 0.22f)),
+                Vector3.up + along * end, end > 0f ? RoofDark : Roof);
+            mesh.Bar(at, new Vector3(front * (deep / 2f + 0.2f), ridge + 0.06f, 0f), new Vector3(front * (deep / 2f + 0.2f), eaves - 0.08f, end * (wide / 2f + 0.22f)), 0.11f, White);
+        }
+        mesh.Box(at, new Vector3(front * (deep / 2f + 0.02f), deck + 0.69f, 0.15f), new Vector3(0.06f, 1.38f, 0.72f), White);
+        mesh.Box(at, new Vector3(front * (deep / 2f + 0.05f), deck + 0.65f, 0.15f), new Vector3(0.05f, 1.26f, 0.56f), paint);
+        mesh.Box(at, new Vector3(front * (deep / 2f + 0.09f), deck + 0.65f, 0.32f), new Vector3(0.04f, 0.09f, 0.09f), Sun);
+        if (random.Next(2) != 0) return;
+        // A life ring beside the door.
+        Vector3 Ring(int i, float r) => P(deep / 2f + 0.07f, deck + 1f + Mathf.Sin(i * 0.785f) * r, -0.55f + Mathf.Cos(i * 0.785f) * r);
+        for (var i = 0; i < 8; i++)
+            mesh.Facing(Ring(i, 0.33f), Ring(i + 1, 0.33f), Ring(i + 1, 0.18f), Ring(i, 0.18f), toRoad, i % 4 < 2 ? Red : White);
     }
 
+    /// Broad bright blades growing from a few small orange rocks.
     static void AddGrass(SceneryMesh mesh, Pose at, float radius, System.Random random)
     {
         Vector3 P(Vector3 p) => at.position + at.rotation * p;
-        for (var i = 0; i < 11; i++)
-        {
-            var root = new Vector3(Between(random, -radius, radius) * 0.6f, -1f, Between(random, -radius, radius) * 0.6f);
-            var a = Between(random, 0f, 6.28f);
-            var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.09f;
-            var tip = P(root + new Vector3(side.z * 2.5f, Between(random, 0.8f, 1.55f), -side.x * 2.5f));
-            var color = i % 3 == 0 ? Straw : i % 3 == 1 ? Reed : ReedDark;
-            Vector3 left = P(root - side), right = P(root + side);
-            mesh.Triangle(left, tip, right, color);
-            mesh.Triangle(right, tip, left, color);
-        }
+        var size = Mathf.Min(radius * 0.3f, 0.45f);
+        Tuft(mesh, P(Vector3.down * 0.7f), Between(random, 1.1f, 1.7f), 0.2f, 6, random, random.Next(2) == 0 ? Blade : BladeLight, BladeDark);
+        var foot = new Vector3(size * (random.Next(2) == 0 ? 0.9f : -0.9f), -1f, Between(random, -size, size));
+        mesh.Prism(at, foot, foot + Vector3.up * Between(random, 0.45f, 0.65f), size, size * 0.45f, 5, Between(random, 0f, 6f), RockLight, Rock);
         if (random.Next(3) != 0) return;
         var bloom = random.Next(2) == 0 ? Rose : White;
         for (var i = 0; i < 3; i++)
         {
             var spot = new Vector3(Between(random, -radius, radius) * 0.6f, -0.3f, Between(random, -radius, radius) * 0.6f);
             mesh.Cone(at, spot, 0.14f, 0.14f, i, bloom);
-            mesh.Prism(at, spot + Vector3.down * 0.7f, spot, 0.02f, 0.02f, 3, 0f, ReedDark, ReedDark);
+            mesh.Prism(at, spot + Vector3.down * 0.7f, spot, 0.02f, 0.02f, 3, 0f, BladeDark, BladeDark);
         }
     }
 
@@ -220,6 +233,13 @@ public class LowTideTheme : SceneryTheme
 
         tower.Prism(at, Vector3.down * RouteScenery.Deep * 3f, Vector3.up * 0.2f, 4.6f, 3.9f, 9, 0.3f, Rock, RockDark);
         tower.Prism(at, Vector3.up * 0.2f, Vector3.up * 1.1f, 3.9f, 2.9f, 9, 0.3f, RockLight, Rock);
+        tower.Prism(at, Vector3.up * 1f, Vector3.up * 1.3f, 3.1f, 2.7f, 9, 0.3f, Turf, TurfDark);
+        var tufts = new System.Random(19);
+        for (var i = 0; i < 6; i++)
+        {
+            var a = i * 1.047f + 0.4f;
+            Tuft(tower, at.position + at.rotation * new Vector3(Mathf.Cos(a) * 2.6f, 1.2f, Mathf.Sin(a) * 2.6f), 1.1f, 0.2f, 7, tufts, Blade, BladeDark);
+        }
         const float foot = 1.1f, band = 2.3f;
         const int bands = 5;
         for (var i = 0; i < bands; i++)
@@ -235,10 +255,12 @@ public class LowTideTheme : SceneryTheme
             var a = i * 0.628f;
             tower.Box(at, new Vector3(Mathf.Cos(a) * 1.95f, top + 0.75f, Mathf.Sin(a) * 1.95f), new Vector3(0.12f, 0.8f, 0.12f), Navy);
         }
-        lantern.Prism(at, Vector3.up * (top + 0.35f), Vector3.up * (top + 1.9f), 1.15f, 1.15f, 8, 0f, Lamp, Lamp);
+        lantern.Prism(at, Vector3.up * (top + 0.35f), Vector3.up * (top + 1.9f), 1.15f, 1.15f, 8, 0f, Gold, Lamp);
         tower.Prism(at, Vector3.up * (top + 1.9f), Vector3.up * (top + 2.2f), 1.55f, 1.55f, 8, 0f, Navy, Slate);
-        tower.Cone(at, Vector3.up * (top + 2.2f), 1.5f, 1.4f, 0f, Red);
-        tower.Box(at, new Vector3(0f, top + 3.9f, 0f), new Vector3(0.12f, 0.8f, 0.12f), Navy);
+        tower.Prism(at, Vector3.up * (top + 2.2f), Vector3.up * (top + 2.9f), 1.4f, 1.05f, 8, 0f, Red, Coral);
+        tower.Prism(at, Vector3.up * (top + 2.9f), Vector3.up * (top + 3.4f), 1.05f, 0.35f, 8, 0f, Red, Coral);
+        tower.Box(at, new Vector3(0f, top + 3.7f, 0f), new Vector3(0.12f, 0.6f, 0.12f), Navy);
+        tower.Clump(at, new Vector3(0f, top + 4.1f, 0f), 0.28f, 0f, Red);
         // A door and windows on the faces a rider sees.
         foreach (var (y, radius, size) in new[] { (foot + 0.8f, 2.14f, 1.5f), (foot + 4.4f, 1.87f, 0.7f), (foot + 8.8f, 1.52f, 0.7f) })
         {
@@ -283,7 +305,7 @@ public class LowTideTheme : SceneryTheme
         foreach (var x in new[] { -1f, 1f })
             mesh.Facing(P(0f, ridge, -wide / 2f - 0.2f), P(0f, ridge, wide / 2f + 0.2f),
                 P(x * (deep / 2f + 0.3f), eaves - 0.1f, wide / 2f + 0.2f), P(x * (deep / 2f + 0.3f), eaves - 0.1f, -wide / 2f - 0.2f),
-                Vector3.up + across * x, Red);
+                Vector3.up + across * x, x > 0f ? Roof : RoofDark);
         foreach (var z in new[] { -1f, 1f })
         {
             var top = P(0f, ridge, z * wide / 2f);
@@ -353,13 +375,13 @@ public class LowTideTheme : SceneryTheme
             for (var out_ = from + 0.5f; out_ <= to; out_ += (to - from - 0.6f) / Mathf.Ceil((to - from) / 6f))
                 foreach (var z in new[] { -wide / 2f + 0.4f, wide / 2f - 0.4f })
                 {
-                    pier.Prism(pose, P(out_, down, z), P(out_, deck - 0.4f, z), 0.32f, 0.28f, 5, 0f, WoodDark, Wood);
-                    pier.Box(pose, P(out_, deck + 0.55f, z), new Vector3(0.14f, 1.1f, 0.14f), White);
+                    pier.Prism(pose, P(out_, down, z), P(out_, deck - 0.4f, z), 0.32f, 0.28f, 5, 0f, Plum, PlumLight);
+                    pier.Box(pose, P(out_, deck + 0.55f, z), new Vector3(0.18f, 1.1f, 0.18f), PlumLight);
                 }
             foreach (var z in new[] { -wide / 2f + 0.4f, wide / 2f - 0.4f })
             {
-                pier.Bar(pose, P(from, deck + 1.05f, z), P(to, deck + 1.05f, z), 0.1f, White);
-                pier.Bar(pose, P(from, deck - 1.4f, z), P(to, deck - 1.4f, z), 0.22f, WoodDark);
+                pier.Bar(pose, P(from, deck + 1.05f, z), P(to, deck + 1.05f, z), 0.14f, PlumLight);
+                pier.Bar(pose, P(from, deck - 1.4f, z), P(to, deck - 1.4f, z), 0.22f, Plum);
             }
         }
         Deck(start, centre - 8f, 4.4f);
@@ -374,8 +396,8 @@ public class LowTideTheme : SceneryTheme
         var foot = hubAt.y - (pose.position.y + deck);
         foreach (var z in new[] { -1.3f, 1.3f })
         {
-            foreach (var x in new[] { -1f, 1f }) pier.Bar(frame, new Vector3(x * 4.6f, -foot, z * 1.6f), new Vector3(0f, 0f, z), 0.6f, White);
-            pier.Bar(frame, new Vector3(-2.3f, -foot / 2f, z * 1.3f), new Vector3(2.3f, -foot / 2f, z * 1.3f), 0.35f, Shade);
+            foreach (var x in new[] { -1f, 1f }) pier.Bar(frame, new Vector3(x * 4.6f, -foot, z * 1.6f), new Vector3(0f, 0f, z), 0.6f, Plum);
+            pier.Bar(frame, new Vector3(-2.3f, -foot / 2f, z * 1.3f), new Vector3(2.3f, -foot / 2f, z * 1.3f), 0.35f, PlumLight);
         }
         pier.Bar(frame, new Vector3(0f, 0f, -1.5f), new Vector3(0f, 0f, 1.5f), 0.7f, Coral);
 
@@ -400,13 +422,15 @@ public class LowTideTheme : SceneryTheme
             Vector3 On(int k, float radius, float z) => new Vector3(Mathf.Cos(k * 2f * Mathf.PI / segments), Mathf.Sin(k * 2f * Mathf.PI / segments)) * radius + Vector3.forward * z;
             foreach (var z in new[] { -0.7f, 0.7f })
             {
-                rim.Bar(Here, On(i, WheelRadius, z), On(i + 1, WheelRadius, z), 0.38f, Navy);
-                rim.Bar(Here, On(i, WheelRadius * 0.72f, z), On(i + 1, WheelRadius * 0.72f, z), 0.18f, Slate);
-                if (i % (segments / spokes) == 0) rim.Bar(Here, Vector3.forward * z, On(i, WheelRadius, z), 0.24f, Navy);
+                rim.Bar(Here, On(i, WheelRadius, z), On(i + 1, WheelRadius, z), 0.42f, Plum);
+                rim.Bar(Here, On(i, WheelRadius * 0.72f, z), On(i + 1, WheelRadius * 0.72f, z), 0.2f, PlumLight);
+                if (i % (segments / spokes) == 0) rim.Bar(Here, Vector3.forward * z, On(i, WheelRadius, z), 0.3f, Teal);
             }
             bulbs.Disc(Here, On(i, WheelRadius, 0.92f), 0.2f, 6, Lamp);
         }
         rim.Disc(Here, Vector3.forward * 1.55f, 1.3f, 12, Sun);
+        Vector3 Point(int i) => new Vector3(Mathf.Cos(i * 0.628f + 1.571f), Mathf.Sin(i * 0.628f + 1.571f)) * (i % 2 == 0 ? 1f : 0.45f) + Vector3.forward * 1.6f;
+        for (var i = 0; i < 10; i++) rim.Triangle(Vector3.forward * 1.6f, Point(i), Point(i + 1), White);
         s.Add(rim, "wheel", turning, s.Solid);
         s.Add(bulbs, "wheel lamps", turning, s.Glow);
         var cars = new Transform[spokes];
@@ -414,11 +438,13 @@ public class LowTideTheme : SceneryTheme
         {
             cars[i] = s.Group("car " + i, parent: holder).transform;
             var car = new SceneryMesh();
-            var paint = Paints[i % (Paints.Length - 1)];
-            car.Box(Here, new Vector3(0f, -0.5f, 0f), new Vector3(0.12f, 1f, 0.12f), Navy);
-            car.Cone(Here, new Vector3(0f, -1.2f, 0f), 1.25f, 0.65f, 0.52f, White);
-            car.Box(Here, new Vector3(0f, -2f, 0f), new Vector3(1.7f, 1.1f, 1.5f), paint);
-            car.Box(Here, new Vector3(0f, -1.4f, 0f), new Vector3(1.4f, 0.35f, 1.2f), Glass);
+            var paint = CarPaints[i % CarPaints.Length];
+            car.Box(Here, new Vector3(0f, -0.5f, 0f), new Vector3(0.12f, 1f, 0.12f), Plum);
+            car.Prism(Here, new Vector3(0f, -1.15f, 0f), new Vector3(0f, -0.75f, 0f), 1.05f, 0.4f, 8, 0.39f, paint, paint);
+            car.Prism(Here, new Vector3(0f, -1.15f, 0f), new Vector3(0f, -1.35f, 0f), 1.05f, 0.95f, 8, 0.39f, White, White);
+            car.Prism(Here, new Vector3(0f, -1.35f, 0f), new Vector3(0f, -1.75f, 0f), 0.8f, 0.8f, 8, 0.39f, Glass, Navy);
+            car.Prism(Here, new Vector3(0f, -1.75f, 0f), new Vector3(0f, -2.2f, 0f), 1.05f, 1.05f, 8, 0.39f, paint, paint);
+            car.Prism(Here, new Vector3(0f, -2.2f, 0f), new Vector3(0f, -2.55f, 0f), 1.05f, 0.65f, 8, 0.39f, paint, paint);
             s.Add(car, "gondola", cars[i], s.Solid);
         }
         var wheel = new Wheel { turning = turning, cars = cars };
@@ -490,7 +516,7 @@ public class LowTideTheme : SceneryTheme
                 Vector3 a = inside[i, k], b = inside[i, k + 1], c = inside[i + 1, k + 1], d = inside[i + 1, k];
                 rock.Facing(a, b, c, d, axis - (a + c) / 2f, k is 0 or 1 or 6 or 7 ? (dark ? Rock : RockLight) : (dark ? RockDark : Rock));
                 Vector3 e = outside[i, k], f = outside[i, k + 1], g = outside[i + 1, k + 1], h = outside[i + 1, k];
-                var color = k is 3 or 4 ? (i % 3 == 0 ? TurfDark : Turf) : stone[(k + (i / 2) % 3) % stone.Length];
+                var color = k is 2 or 3 or 4 or 5 ? (i % 3 == 0 ? TurfDark : Turf) : stone[(k + (i / 2) % 3) % stone.Length];
                 rock.Facing(e, f, g, h, (e + g) / 2f - axis, color);
             }
             if (!Open(i)) continue;
@@ -525,9 +551,13 @@ public class LowTideTheme : SceneryTheme
                 rock.Facing(middle[k], outside[i, k], outside[i, k + 1], middle[k + 1], forward, stone[(k + 2) % stone.Length]);
             }
             for (var k = 1; k < spans - 1; k++)
-                rock.Bar(Here, inside[i, k] + forward * 0.15f, inside[i, k + 1] + forward * 0.15f, 0.55f, k % 2 == 0 ? Cream : White);
+                rock.Bar(Here, inside[i, k] + forward * 0.15f, inside[i, k + 1] + forward * 0.15f, 0.55f, k % 2 == 0 ? RockLight : Rock);
             for (var k = 2; k <= 5; k++)
                 rock.Clump(Here, outside[i, k] - forward * 0.3f, Between(rough, 0.9f, 1.6f), k, k % 2 == 0 ? Turf : TurfDark);
+            for (var k = 2; k <= 5; k++)
+                Tuft(rock, outside[i, k] + Vector3.up * 0.5f, 1.6f, 0.3f, 8, rough, Blade, BladeDark);
+            foreach (var x in new[] { -1f, 1f })
+                Tuft(rock, poses[i].position + poses[i].rotation * new Vector3(x * (wall + 2.2f), -0.7f, way * 1.2f), 1.5f, 0.28f, 8, rough, Blade, BladeDark);
         }
         // Lamps on the inland wall, one every 10 m.
         for (var m = mark.fromMeters + 5f; m < mark.toMeters; m += 10f)
@@ -556,8 +586,17 @@ public class LowTideTheme : SceneryTheme
             var paint = Paints[i % Paints.Length];
             Hull(boat, paint);
             boat.Box(Here, new Vector3(0f, 4.6f, 0.3f), new Vector3(0.22f, 8f, 0.22f), WoodDark);
-            var sail = shapes.Next(3) == 0 ? Coral : White;
-            Sail(boat, new Vector3(0f, 8.5f, 0.15f), new Vector3(0f, 1.8f, 0.15f), new Vector3(0f, 1.8f, -3.2f), sail);
+            shapes.Next(3);
+            // The mainsail in three parts, the middle one a red stripe.
+            Vector3 head = new(0f, 8.5f, 0.15f), tack = new(0f, 1.8f, 0.15f), clew = new(0f, 1.8f, -3.2f);
+            Vector3 Mast(float t) => Vector3.Lerp(head, tack, t);
+            Vector3 Leech(float t) => Vector3.Lerp(head, clew, t);
+            Sail(boat, head, Mast(0.55f), Leech(0.55f), Cream);
+            foreach (var (from, to, color) in new[] { (0.55f, 0.75f, Red), (0.75f, 1f, Cream) })
+            {
+                Sail(boat, Mast(from), Mast(to), Leech(to), color);
+                Sail(boat, Mast(from), Leech(to), Leech(from), color);
+            }
             Sail(boat, new Vector3(0f, 7.4f, 0.55f), new Vector3(0f, 1.9f, 3.8f), new Vector3(0f, 1.9f, 0.55f), shapes.Next(2) == 0 ? Cream : White);
             s.Add(boat, "boat", holder, s.Solid);
             Stow(holder);
@@ -580,9 +619,12 @@ public class LowTideTheme : SceneryTheme
         {
             Vector3 a = deck[i], b = deck[(i + 1) % deck.Length];
             var low = new Vector3(0.55f, -0.3f, 0.85f);
-            mesh.Facing(a, b, Vector3.Scale(b, low), Vector3.Scale(a, low), (a + b) / 2f, paint);
+            Vector3 keelA = Vector3.Scale(a, low), keelB = Vector3.Scale(b, low);
+            Vector3 midA = Vector3.Lerp(a, keelA, 0.45f), midB = Vector3.Lerp(b, keelB, 0.45f);
+            mesh.Facing(a, b, midB, midA, (a + b) / 2f, Cream);
+            mesh.Facing(midA, midB, keelB, keelA, (a + b) / 2f, Navy);
             var rail = Vector3.up * 0.25f;
-            mesh.Facing(a, a + rail, b + rail, b, (a + b) / 2f, White);
+            mesh.Facing(a, a + rail, b + rail, b, (a + b) / 2f, paint);
             mesh.Facing(a, b, new Vector3(0f, 1.1f, 0f), Vector3.up, WoodLight);
         }
     }
@@ -661,15 +703,15 @@ public class LowTideTheme : SceneryTheme
             var body = new SceneryMesh();
             body.Box(Here, Vector3.zero, new Vector3(0.28f, 0.24f, 0.8f), White);
             body.Box(Here, new Vector3(0f, 0.08f, 0.45f), new Vector3(0.22f, 0.22f, 0.24f), White);
-            body.Box(Here, new Vector3(0f, 0.04f, 0.65f), new Vector3(0.08f, 0.07f, 0.2f), Beak);
-            Sail(body, new Vector3(-0.28f, 0f, -0.62f), new Vector3(0f, 0.02f, -0.25f), new Vector3(0.28f, 0f, -0.62f), Shade);
+            body.Box(Here, new Vector3(0f, 0.04f, 0.68f), new Vector3(0.11f, 0.1f, 0.26f), Beak);
+            Sail(body, new Vector3(-0.28f, 0f, -0.62f), new Vector3(0f, 0.02f, -0.25f), new Vector3(0.28f, 0f, -0.62f), Wing);
             s.Add(body, "gull", gull.body, s.Solid);
             foreach (var side in new[] { -1f, 1f })
             {
                 var pivot = s.Group("wing", parent: gull.body).transform;
                 var wing = new SceneryMesh();
                 Sail(wing, new Vector3(0f, 0f, 0.28f), new Vector3(side * 0.75f, 0.04f, 0.18f), new Vector3(0f, 0f, -0.2f), White);
-                Sail(wing, new Vector3(side * 0.75f, 0.04f, 0.18f), new Vector3(side * 0.75f, 0.04f, -0.12f), new Vector3(0f, 0f, -0.2f), Shade);
+                Sail(wing, new Vector3(side * 0.75f, 0.04f, 0.18f), new Vector3(side * 0.75f, 0.04f, -0.12f), new Vector3(0f, 0f, -0.2f), Wing);
                 Sail(wing, new Vector3(side * 0.75f, 0.04f, 0.18f), new Vector3(side * 1.35f, 0f, -0.2f), new Vector3(side * 0.75f, 0.04f, -0.12f), Tip);
                 s.Add(wing, "gull", pivot, s.Solid);
                 if (side < 0f) gull.left = pivot; else gull.right = pivot;

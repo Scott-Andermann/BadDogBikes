@@ -19,6 +19,8 @@ import { startOf, stepStart, warmupFor, type RaceStart } from '../racing/raceSta
 import { createTrainerRider } from '../racing/trainerRider'
 import { startRoute } from '../route/routeSim'
 import { createRouteTrainer } from '../route/routeTrainer'
+import { routeElevation } from '../route/slope'
+import { loadChart } from './rideChart'
 import { createBackup, restoreBackup, checkBackup } from './backup'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, newProfile, type Profile } from './profile'
 import { raceCourse } from './raceCourse'
@@ -126,7 +128,7 @@ async function race(track: RaceTrackId, laps: number, stop: RaceStop, gear: Gear
     onTrainer, recorder, virtualDistanceMeters,
   })
   const { profile, report } = applyRace(rider, result, day)
-  return { profile, entry: raceEntry(result, report, finishedAtMs), recording: result.recording }
+  return { profile, entry: raceEntry(result, report, finishedAtMs, rider), recording: result.recording }
 }
 
 type RouteStop = 'at once' | 'after one tick' | 'part way' | 'at the line'
@@ -158,6 +160,8 @@ async function routeRide(layout: RouteLayout, laps: number, stop: RouteStop, gea
       : demoStep(state, { pedaling: !easing && !state.traps.spill, push: pedals !== 'pedalling' && !state.traps.spill }, false)
     addLapTimes(lapTimes, previous, state)
     recorder?.setDistance(state.meters)
+    // What the Route screen files with each sample: the climbs are timed from it.
+    recorder?.setContext({ rideSeconds: state.seconds, courseMeters: state.meters, speedKmh: state.speed * 3.6, elevationMeters: routeElevation(layout, state.meters) })
   }
   recorder?.stop()
   const end = routeRideEnd({
@@ -165,7 +169,7 @@ async function routeRide(layout: RouteLayout, laps: number, stop: RouteStop, gea
     trainerDistanceMeters: trainerMeters, recording: recorder?.recording(),
   })
   const { profile, report } = applyRouteRide(rider, end.result, day)
-  return { profile, entry: routeEntry(layout, end, report, finishedAtMs), recording: end.recording }
+  return { profile, entry: routeEntry(layout, end, report, finishedAtMs, rider), recording: end.recording }
 }
 
 /** `seconds` null rides to the end of the Plan; otherwise the rider Forfeits after that long. */
@@ -194,7 +198,7 @@ async function training(type: RideType, seconds: number | null, gear: Gear, { sh
   }
   const ride = session.view().result!
   const { profile, report } = applyRide(rider, ride, day)
-  return { profile, entry: trainingEntry(ride, report, finishedAtMs), recording: ride.recording }
+  return { profile, entry: trainingEntry(ride, report, finishedAtMs, rider), recording: ride.recording }
 }
 
 type RampStop = 'at once' | 'in the warm-up' | 'as the ramp starts' | 'scored early' | 'to the end'
@@ -236,7 +240,7 @@ async function ramp(stop: RampStop, gear: Gear, from: Profile = rider): Promise<
   const ride = rampRide({ view: session.view(), onTrainer: link !== null, recorder, virtualDistanceMeters: place.dogMeters })
   session.stop()
   const { profile, earnings } = applyRampTest(from, ride, day)
-  return { profile, entry: rampEntry(ride, earnings, from.ftp, finishedAtMs), recording: ride.recording }
+  return { profile, entry: rampEntry(ride, earnings, from.ftp, finishedAtMs, from), recording: ride.recording }
 }
 
 const sizzle = routeById('route-sizzle')!
@@ -298,6 +302,11 @@ it.each([...races, ...routeRides, ...trainings, ...ramps, ...others])('backs up 
   expect(await saveRide(entry, recording, files)).toBe(true)
   const before = await loadRides()
   expect(before).toHaveLength(1)
+  // A trainer Ride has its totals and a chart that reads back; a pad Ride has neither.
+  const onTrainer = entry.trainerActiveSeconds !== null
+  expect('peaks' in before[0]!).toBe(onTrainer)
+  expect((await loadChart(entry.id, files)) !== null).toBe(onTrainer && recording !== undefined)
+  expect(JSON.stringify(before)).not.toContain('heartRateBpm')
 
   const made = await createBackup(profile, new Date(finishedAtMs))
   expect(made).toMatchObject({ ok: true, leftOut: 0 })
@@ -312,4 +321,18 @@ it.each([...races, ...routeRides, ...trainings, ...ramps, ...others])('backs up 
 it('makes at least one Ride with a corner held by luck, so the cases above cover it', async () => {
   const { entry } = await routeRide(sizzle, Math.min(2, maxLaps(sizzle)), 'at the line', 'pads', 'flat out')
   expect(entry.kind === 'route' && entry.summary?.end.traps.some((trap) => trap.lucky)).toBe(true)
+})
+
+it('backs up and restores a finished trainer Ride with numbers, a best lap and climbs', async () => {
+  const { entry } = await routeRide(sizzle, 1, 'at the line', 'trainer and strap')
+  expect(entry).toMatchObject({ hasHeartRate: true, numbers: expect.anything(), bestLap: { solo: true } })
+  expect(entry.climbs!.length).toBeGreaterThan(0)
+  await saveRide(entry, undefined, null)
+  const made = await createBackup(rider, new Date(finishedAtMs))
+  const checked = checkBackup(made.ok ? made.text : '')
+  await AsyncStorage.clear()
+  if (!checked.ok) throw new Error(checked.message)
+  await restoreBackup(checked.backup, { pendingSaves: Promise.resolve(), files: fakeFiles() })
+  const [restored] = await loadRides()
+  expect(restored).toEqual(entry)
 })

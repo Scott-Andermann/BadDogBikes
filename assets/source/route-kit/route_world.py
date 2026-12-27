@@ -432,8 +432,8 @@ class RouteWorld(Mesh):
     def add_scenery(self):
         rng = random.Random(717)
         scenery = []
-        spacing = max(19, round(self.stations[-1] / 400))
         farther = getattr(self, self.route.get('farther', self.look['farther']))
+        spacing = max(19, round(self.stations[-1] / (170 if farther == self.giants else 400)))
         beside = getattr(self, self.look['beside'])
         for offset in range(14, int(self.stations[-1]) - 12, spacing):
             p, d, _ = self.at(offset)
@@ -451,6 +451,74 @@ class RouteWorld(Mesh):
             if offset % (spacing * 3) == 14:
                 beside(p, d)
         assert all(self.clear(point, 2.6) for point in scenery), 'Scenery overlapped the route.'
+        if farther == self.giants:
+            self.add_treeline()
+        if self.look is LOOKS['rainforest']:
+            self.rainforest_floor()
+
+    def rainforest_floor(self):
+        """A moss bank along the deck, with layers of leaves between the roadside and the distant trees."""
+        rng = random.Random(723)
+        # Keep the baked leaf count bounded. Unity supplies the close foliage as the rider moves.
+        spacing = max(4, math.ceil(self.stations[-1] / 375))
+        for side in (-1, 1):
+            previous = None
+            for p, d, z, drawn in zip(self.positions, self.headings, self.heights, self.route['drawn']):
+                if not drawn:
+                    previous = None
+                    continue
+                across = right(d) * side
+                edge = p + across * self.half
+                ridge = edge + across * rng.uniform(1.7, 2.8)
+                outer = edge + across * 5.5
+                section = (v3(edge, z - .08), v3(ridge, z + rng.uniform(.04, .34)),
+                           v3(outer, min(z - .4, self.terrain.at(outer) - .25)))
+                if previous:
+                    for i, palette in enumerate((('197041', '207A43', '17673E'), ('125338', '16593F', '15684C'))):
+                        self.facing([previous[i], section[i], section[i + 1], previous[i + 1]], UP, rng.choice(palette))
+                previous = section
+            for meters in range(0, int(self.stations[-1]), spacing):
+                p, d, z = self.at(meters)
+                across = right(d.normalized()) * side
+                gap = rng.uniform(1.35, 3.2)
+                spot = p + across * (self.half + gap)
+                if self.road.find(v3(spot, 0))[2] > self.half + 1.1:
+                    self.leaves(spot, z, rng.uniform(.55, .95), rng)
+                for low, high in ((4, 9), (9, 21)):
+                    spot = p + across * (self.half + rng.uniform(low, high))
+                    size = rng.uniform(1.8, 3.4) if low == 4 else rng.uniform(3.3, 5.1)
+                    if not self.clear(spot, size):
+                        continue
+                    ground = self.terrain.at(spot)
+                    self.leaves(spot, ground, size, rng)
+                    if low == 9 and rng.random() < .26 and not self.hides_board(spot, .5):
+                        self.tree_fern(spot, rng)
+
+    def add_treeline(self):
+        """Plain giants far out from every part of the road, so that no view runs off to a bare horizon."""
+        rng = random.Random(719)
+        spacing = max(12, math.ceil(12 * math.sqrt(self.stations[-1] / 1500)))
+        near, far = 32, 72  # the ground ends a little past `far`
+        xs, ys = zip(*self.positions)
+        for x in range(int(min(xs)) - far, int(max(xs)) + far, spacing):
+            for y in range(int(min(ys)) - far, int(max(ys)) + far, spacing):
+                point = Vector((x + rng.uniform(-4, 4), y + rng.uniform(-4, 4)))
+                if not near <= self.road.find(v3(point, 0))[2] <= far or not self.terrain.has(point):
+                    continue
+                ground, height, girth = self.terrain.at(point), rng.uniform(22, 34), rng.uniform(.7, 1.3)
+                if self.hides_board(point, girth):
+                    continue
+                self.tower(point, girth, ground - 2, ground + height * .75, '294945', sides=5, top=girth * .7)
+                self.crown(point, ground + height * .59, rng.uniform(5, 8), rng)
+
+    def crown(self, point, base, width, rng):
+        for i in range(2):
+            centre = point + Vector((math.sin(i * 2), math.cos(i * 2))) * width * .47
+            z = base + i * width * .24
+            self.tower(centre, width * .05, z, z + width * .29, ('155342', '176447')[i],
+                       sides=6, top=width * .81)
+            self.tower(centre, width * .81, z + width * .29, z + width * .58,
+                       rng.choice(('30864C', '338B44', '35955A')), sides=6, top=width * .32)
 
     # What stands farther out: each gives the room it needs at `offset` meters and how to build it.
     def pines(self, offset):
@@ -468,6 +536,19 @@ class RouteWorld(Mesh):
             base = ground + height * (.31 + .25 * k)
             self.tower(point, 1.8 - .4 * k, base, base + height * .47,
                        ('24505E', '2D6974')[k], sides=5, top=.10)
+
+    def giants(self, offset):
+        return 3.0, self.giant
+
+    def giant(self, point, d, rng):
+        """A rainforest giant: a thick bare trunk with its crown far overhead."""
+        ground, height, girth = self.terrain.at(point), rng.uniform(24, 36), rng.uniform(.9, 1.7)
+        if self.hides_board(point, girth):
+            return
+        self.tower(point, girth, ground - 1.2, ground + height * .74, '443348', sides=7, top=girth * .65)
+        self.tower(point, girth * 1.75, ground - 1.2, ground + girth * 3.1, '48394A', sides=7, top=girth)
+        self.crown(point, ground + height * .52, 7, rng)
+        self.leaves(point, ground, 3, rng)
 
     def building(self, point, d, rng):
         ground = self.terrain.at(point)
@@ -554,6 +635,16 @@ class RouteWorld(Mesh):
             tip = v3(point + way * size * rng.uniform(1, 1.35), z + size * rng.uniform(.1, .5))
             a, b = v3(middle - side, z + size * .75), v3(middle + side, z + size * .75)
             color = rng.choice(('1D6B47', '2A8456', '17573C'))
+            if self.look is LOOKS['rainforest'] and self.stations[-1] <= 4000:
+                # Split each blade at its raised midrib so it catches light even when viewed edge-on.
+                rib = v3(middle, z + size * .88)
+                for edge, tint in ((a, color), (b, rng.choice(('237B48', '389D52', '3C9142')))):
+                    blade = [v3(point, z - .4), edge, rib]
+                    end = [rib, edge, tip]
+                    for face in (blade, end):
+                        self.poly(face, tint)
+                        self.poly(face[::-1], tint)
+                continue
             for blade in ([v3(point, z - .4), a, tip, b], [v3(point, z - .4), b, tip, a]):
                 self.poly(blade, color)
 
@@ -764,6 +855,27 @@ class RouteWorld(Mesh):
                     self.poly([v3(p + d * near + r * (a + wide), z + .06), v3(p + d * far + r * (a + wide), z + .06),
                                v3(p + d * far + r * a, z + .06), v3(p + d * near + r * a, z + .06)], color)
 
+    def board(self, trap):
+        """Where a trap's board stands beside its corner, or None where it has to hang over the road."""
+        p, d, _ = self.at(trap['cornerMeters'])
+        r = right(d.normalized())
+        return next((point for distance in (self.half + gap for gap in (4, 7, 11, 15)) for side in (trap['side'], -trap['side'])
+                     if self.clear(point := p + r * distance * side, 2.55)), None)
+
+    def hides_board(self, point, radius):
+        """Whether something there would come between a rider nearing a trap and its board."""
+        for trap in self.route['traps']:
+            board = self.board(trap)
+            if board is None:
+                continue
+            for back in range(0, 40, 2):
+                eye = self.at(trap['cornerMeters'] - back)[0]
+                line = board - eye
+                along = min(1, max(0, (point - eye).dot(line) / line.length_squared))
+                if (point - eye - line * along).length < radius + 2.15 * along:
+                    return True
+        return False
+
     def add_traps(self):
         arrows = set()
         # On the Dog's side of a wide road; across the middle of a narrow one.
@@ -782,8 +894,7 @@ class RouteWorld(Mesh):
             p, d, z = self.at(trap['cornerMeters'])
             d = d.normalized()
             r = right(d)
-            q = next((point for distance in (self.half + gap for gap in (4, 7, 11, 15)) for side in (trap['side'], -trap['side'])
-                      if self.clear(point := p + r * distance * side, 2.55)), None)
+            q = self.board(trap)
             if q is None:
                 q = p
                 post = p + r * (self.half + 1)

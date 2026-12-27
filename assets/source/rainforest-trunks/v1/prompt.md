@@ -1,0 +1,16 @@
+# Rainforest trunks
+
+The built-in image generator used the [rainforest concept](../../../../docs/concepts/rainforest.png) as its reference. The final PNG has three columns and two rows of 512 × 512 cells. The export cleaned up alpha noise and aligned the roots 32 pixels above each cell’s bottom edge. Use a normalized Unity pivot of (0.5, 0.0625).
+
+## Generation prompt
+
+From this exact rainforest art direction, create a production 2D GAME SPRITE SHEET PNG with TRUE ALPHA TRANSPARENCY containing exactly SIX different enormous rainforest tree TRUNKS with buttress roots. Reference the first sprite at bottom left and the two framing trunks in the supplied image, especially their purple shadows, moss, and large clean flat polygon facets. The output must be ONLY the six freestanding isolated trunk sprites, NO scene or other objects. Landscape 3:2 canvas. Even 3-column by 2-row regular grid, each cell square. One tree per cell, centered horizontally, all six the same height. Leave a continuous generous fully transparent gutter between every sprite and safe transparent margins on every outer edge. Never touching. No lines, labels, squares, checker pattern, backgrounds, ground planes, contact shadows, text, or numbers.
+
+All six are the LOWER TRUNK of a towering living tree. Each shows a substantial tall shaft of bark ending with a straight horizontal crop across the top of the shaft as if continuing up beyond view, exactly as in the reference's bottom-left cutout, no visible cut surface, no stumps, no treetops, no crowns. Show roots fully to their individual pointed tips. Front elevation viewed by a cyclist from ground level. Keep the shafts tall and massive, each sprite about as tall as its spread of roots is wide. Big visually distinct silhouettes to mix through a track.
+Top left: classic straight kapok giant, broad radiating triangular fluted buttresses, vivid moss on one ridge and a small bright bromeliad, very close to reference.
+Top middle: a leaning curved trunk with an exaggerated long swept root fin reaching left and two short roots right, a cascade of delicate dangling heart-leaf vines.
+Top right: two massive diverging shafts fused at the base like a wide Y, one huge twisting root crossing the front, lime epiphytes in the crotch.
+Bottom left: strangler fig, tall arching stilt roots with clearly transparent open windows between the legs and ribbons of moss on the arches.
+Bottom middle: particularly thick columnar trunk, distinctive deep dark teardrop-shaped hollow at the base between two great ridges, tiny orange-red heliconia and beside it an emerald fern.
+Bottom right: tall spiraling trunk wrapped diagonally by a thick climbing woody liana, asymmetric roots stepped out to the right, lush cascading green leafy vine on one side.
+Match the reference with graphic, broad, smooth angular planes of plum, dark aubergine and warm reddish bark, narrow copper sunlit edges from upper left, jewel emerald and brilliant lime foliage. Crisp cel shading, simplified low-poly silhouettes, clean edges, no outlines, no grain, no realistic texture. Limited patches of growth so the bark and structure are very legible at game size. All six completely independent cutouts on transparency.

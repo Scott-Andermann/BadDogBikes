@@ -1,9 +1,9 @@
 {
-  "theme": "woods",
+  "theme": "race-night",
   "landmarks": [
-    { "type": "tunnel", "fromMeters": 505, "toMeters": 540 },
-    { "type": "canopy", "fromMeters": 1180, "toMeters": 1250 },
+    { "type": "footbridge", "atMeters": 522.5 },
+    { "type": "floodlight", "atMeters": 1215 },
     { "type": "arch", "atMeters": 2045 },
-    { "type": "crowd", "fromMeters": 3140, "toMeters": 3158 }
+    { "type": "grandstand", "fromMeters": 3140, "toMeters": 3158 }
   ]
 }

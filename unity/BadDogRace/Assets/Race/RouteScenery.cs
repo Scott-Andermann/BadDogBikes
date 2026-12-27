@@ -74,7 +74,7 @@ public class RouteScenery : MonoBehaviour
     }
 
     /// Null when the Route has no settings, they name a theme there isn't, or their `sea` doesn't suit it. Tests can pass their own `theme` instead.
-    public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing, SceneryTheme theme = null)
+    public static RouteScenery Build(RaceTrack track, string settingsJson, string layoutJson, Transform parent, float spacing, SceneryTheme theme = null, bool addJoints = true)
     {
         if (settingsJson == null) return null;
         var settings = Read(settingsJson);
@@ -103,9 +103,9 @@ public class RouteScenery : MonoBehaviour
         scenery.Joints = spacing > 0f ? JointMeters(track, spacing) : new float[0];
         scenery.Long = spacing > 0f && track.Main.Length > LongMeters && theme.ByStretch;
         theme.Dress(scenery, scenery.Long ? 0f : spacing);
-        scenery.jointGroup = scenery.Group("joints").transform;
+        if (addJoints) scenery.jointGroup = scenery.Group("joints").transform;
         if (scenery.Long) scenery.stretches = new SceneryStretches(track, scenery.Joints);
-        else
+        else if (addJoints)
             foreach (var stretch in scenery.Joints.GroupBy(m => (int)(m / ChunkMeters))) scenery.AddJoints(stretch);
         return scenery;
     }
@@ -137,7 +137,7 @@ public class RouteScenery : MonoBehaviour
     {
         built[stretch.Index] = building = new List<GameObject>();
         theme.DressStretch(this, stretch);
-        AddJoints(Joints[stretch.FirstJoint..stretch.EndJoint]);
+        if (jointGroup) AddJoints(Joints[stretch.FirstJoint..stretch.EndJoint]);
         building = null;
     }
 

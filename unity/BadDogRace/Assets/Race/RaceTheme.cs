@@ -15,6 +15,11 @@ public struct RaceTheme
             fog = Hex("#2E45B4"), ambient = new Color(0.36f, 0.4f, 0.68f), sun = new Color(0.78f, 0.82f, 1f),
             gate = Hex("#54DDF0"), fogStart = 70f, fogEnd = 360f, bloom = 1.7f,
         },
+        "rainforest" => new RaceTheme
+        {
+            fog = Hex("#65C7B7"), ambient = new Color(0.46f, 0.7f, 0.58f), sun = new Color(1f, 1f, 0.93f),
+            gate = Hex("#58EFF4"), fogStart = 6f, fogEnd = 78f, bloom = 0.85f,
+        },
         "violet-heights" => new RaceTheme // sharper light than the other two: clear air, hard white moon
         {
             fog = Hex("#4A2F9A"), ambient = new Color(0.4f, 0.34f, 0.66f), sun = new Color(0.94f, 0.88f, 1f),

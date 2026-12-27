@@ -1,6 +1,6 @@
 import { routes } from '../race/routes'
 import { wallUp } from '../route/speedTraps'
-import { createRouteRace, dogOf, raceOver, stepRace, trapRider } from './raceSim'
+import { createRace, createRouteRace, dogOf, raceOver, stepRace, trapRider } from './raceSim'
 import {
   darkness,
   endWarmup,
@@ -81,4 +81,10 @@ it('ends where a road that is not a loop ends', () => {
   let r = warmupFor(createRouteRace(hill, 1, { ftp: 250, riderKg: 75 }, 1))
   for (let i = 0; i < 20_000 && !raceOver(r); i++) r = stepRace(r, 0.1, 1)
   expect(raceOver(r)).toBe(true)
+})
+
+it('warms up from 0 whatever grid slot the rider drew', () => {
+  const race = createRace(5000, 1)
+  const behind = { ...race, racers: race.racers.map((x) => ({ ...x, meters: -10.2 })) }
+  expect(dogOf(warmupFor(behind)).meters).toBe(0)
 })

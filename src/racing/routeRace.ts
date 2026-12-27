@@ -1,5 +1,5 @@
 // What a Race takes from a Route: real slopes, real mass and its Speed Traps (ADR 0007), for the rider and the NPCs alike.
-import type { RouteLayout } from '../race/routes'
+import { travelScale, type RouteLayout } from '../race/routes'
 import { acceleration, routeSlope, routeTuning } from '../route/routeSim'
 import { speedAt } from './physics'
 import { tactics, type View } from './tactics'
@@ -65,7 +65,9 @@ function lapMarks(road: Lap): number[] {
   const { slopes, lengthMeters, traps } = road.layout
   const step = lengthMeters / slopes.length
   const flat = { ...road, laps: 1, stretch: 1, marks: [] }
-  const seconds = slopes.map((slope) => step / steadySpeed(flat, tactics.racePace, slope))
+  const seconds = slopes.map(
+    (slope) => step / (steadySpeed(flat, tactics.racePace, slope) * travelScale(road.layout)),
+  )
   for (const trap of traps) {
     const at = Math.floor((trap.cornerMeters % lengthMeters) / step)
     seconds[Math.min(at, seconds.length - 1)]! += cornerSeconds

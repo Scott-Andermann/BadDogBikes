@@ -24,8 +24,13 @@ import { raceCourse } from './src/app/raceCourse'
 import type { RaceChoice, RacePick } from './src/app/RaceSetup'
 import { RideHistoryScreen } from './src/app/RideHistoryScreen'
 import { RecordsHallScreen } from './src/app/RecordsHallScreen'
-import { recordRace, recordRamp, recordRoute, recordTraining, type RideEntry } from './src/app/rideHistory'
+import { excludeRidesFromBackup } from './src/app/deviceFiles'
+import { fillInPeaks, loadRides, recordRace, recordRamp, recordRoute, recordTraining, retryFileRemovals, type RideEntry, type SavedRide } from './src/app/rideHistory'
+import { WhenSaved } from './src/app/RideDetail'
 import { RaceSummaryScreen } from './src/app/RaceSummaryScreen'
+import { raceFacts, rampFacts, routeFacts, trainingFacts } from './src/app/achievements'
+import { countPastRides, momentOf, rewardAchievements } from './src/app/achievementRewards'
+import { AchievementPopupsContext, createAchievementPopups } from './src/app/achievementPopups'
 import { applyRace, applyRampTest, applyRide, applyRouteRide, ftpTestDue, grantRep, newProfile, setChainGoal, setFtp, setRiderKg, type Earnings, type Profile, type RaceResult, type RampRide, type RideReport, type RideResult, type RouteReport } from './src/app/profile'
 import { askBrowserToKeepStorage, loadProfile, loadRememberedTrainer, localDay, rememberTrainer, saveProfile } from './src/app/storage'
 import { buildRide, type BuiltRide } from './src/app/ridePlan'
@@ -41,31 +46,41 @@ type Screen =
   | { name: 'rideSetup' }
   | { name: 'connectRace'; pick: RacePick }
   | { name: 'race'; choice: RaceChoice; key: number; trainer: PairedTrainer | null }
-  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings }
+  | { name: 'raceSummary'; choice: RaceChoice; race: RaceResult; report: Earnings; saved: Promise<SavedRide> }
   | { name: 'ride'; ride: BuiltRide; key: number; rider: Rider | PairedTrainer }
   | { name: 'ftp' }
   | { name: 'records' }
   | { name: 'history'; ride?: RideEntry }
   | { name: 'connectRamp' }
   | { name: 'ramp'; key: number; trainer: PairedTrainer | null }
-  | { name: 'rampSummary'; ride: RampRide; earnings: Earnings }
-  | { name: 'summary'; ride: RideResult; report: RideReport }
+  | { name: 'rampSummary'; ride: RampRide; earnings: Earnings; saved: Promise<SavedRide> }
+  | { name: 'summary'; ride: RideResult; report: RideReport; saved: Promise<SavedRide> }
   | { name: 'route'; routeId: string; laps: number; timeTrial: boolean; key: number; trainer: PairedTrainer | null }
-  | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport }
+  | { name: 'routeSummary'; routeId: string; end: RouteRideEnd; report: RouteReport; saved: Promise<SavedRide> }
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
   const [sensors] = useState(() => createSensors(createTrainerRadio(), { load: loadRememberedTrainer, save: rememberTrainer }, watchBluetooth))
   const [demo, setDemo] = useState<DemoOptions>({ short: true, rider: 'pads', fastRace: false })
+  const [popups] = useState(createAchievementPopups)
   const pendingRideSaves = useRef(Promise.resolve())
   /** The key of the Route Ride already reported, so one Ride is only ever settled once. */
   const settledRoute = useRef<number | null>(null)
 
   const [fontsLoaded, fontError] = useFonts({ TitanOne_400Regular })
 
-  useEffect(() => { loadProfile().then(setProfile); sensors.start(); askBrowserToKeepStorage() }, [])
+  useEffect(() => { loadProfile().then((loaded) => { setProfile(loaded); countPast() }); sensors.start(); askBrowserToKeepStorage(); void retryFileRemovals(); void fillInPeaks(); void excludeRidesFromBackup() }, [])
 
+  /** Counts the Rides saved before Achievements. If they can't be read, the next launch tries again. */
+  const countPast = () => {
+    loadRides().then((rides) => setProfile((current) => {
+      if (!current || current.achievements) return current
+      const next = countPastRides(current, rides)
+      void saveProfile(next)
+      return next
+    }), () => {})
+  }
   const update = (next: Profile) => { setProfile(next); void saveProfile(next) }
   /** For a change that may arrive late, such as after the microphone prompt: it keeps whatever was saved meanwhile. */
   const changeProfile = (change: Partial<Profile>) => {
@@ -75,7 +90,7 @@ export default function App() {
       return next
     })
   }
-  const trackRideSave = (save: Promise<void>) => {
+  const trackRideSave = (save: Promise<unknown>) => {
     pendingRideSaves.current = Promise.allSettled([pendingRideSaves.current, save]).then(() => {})
   }
 
@@ -93,6 +108,10 @@ export default function App() {
     if (choice.onTrainer && !trainer) setScreen({ name: 'connectRace', pick: choice })
     else startRace(choice, trainer)
   }
+  const records = () => {
+    if (profile.achievements?.fromPast) update({ ...profile, achievements: { ...profile.achievements, fromPast: 0 } })
+    setScreen({ name: 'records' })
+  }
   const home = () => setScreen({ name: 'home' })
   const settings = () => setScreen({ name: 'settings' })
   const startRamp = (trainer: PairedTrainer | null) => setScreen({ name: 'ramp', trainer, key: Date.now() })
@@ -102,10 +121,14 @@ export default function App() {
     else startRamp(trainer)
   }
   const finishRamp = (ride: RampRide) => {
-    const { profile: next, earnings } = applyRampTest(profile, ride, localDay(profile.dayOffset))
+    const day = localDay(profile.dayOffset)
+    const earned = applyRampTest(profile, ride, day)
+    const { profile: next, report: earnings } = rewardAchievements(earned.profile, earned.earnings, rampFacts(ride, profile.ftp, momentOf(earned.profile, earned.earnings, day)))
     update(next)
-    trackRideSave(recordRamp(ride, earnings, profile.ftp))
-    setScreen({ name: 'rampSummary', ride, earnings })
+    const saved = recordRamp(ride, earnings, profile.ftp, profile, pendingRideSaves.current)
+    trackRideSave(saved)
+    popups.offer(earnings.achievements ?? [])
+    setScreen({ name: 'rampSummary', ride, earnings, saved })
   }
 
   const body = (() => {
@@ -136,7 +159,7 @@ export default function App() {
             onGarage={() => setScreen({ name: 'kennel' })}
             onRampTest={rampTest}
             onSettings={settings}
-            onRecords={() => setScreen({ name: 'records' })}
+            onRecords={records}
           />
         )
       case 'settings':
@@ -151,12 +174,12 @@ export default function App() {
             onChainGoal={(goal) => update(setChainGoal(profile, goal, localDay(profile.dayOffset)))}
             onEditFtp={() => setScreen({ name: 'ftp' })}
             settled={() => pendingRideSaves.current}
-            onRestored={setProfile}
+            onRestored={(restored) => { popups.reset(); setProfile(restored); countPast() }}
             onDemo={(change) => setDemo((current) => ({ ...current, ...change }))}
             onDemoAction={(action) => {
               if (action === 'nextDay') update({ ...profile, dayOffset: profile.dayOffset + 1 })
               if (action === 'skipDays') update({ ...profile, dayOffset: profile.dayOffset + 2 })
-              if (action === 'reset') { update(newProfile()); void clearGhosts() }
+              if (action === 'reset') { popups.reset(); update(newProfile()); void clearGhosts() }
               if (action === 'addRep') update(grantRep(profile, 5_000))
             }}
           />
@@ -204,11 +227,16 @@ export default function App() {
             profile={profile}
             ride={screen.ride}
             rider={screen.rider}
+            pendingRideSaves={pendingRideSaves.current}
             onFinish={(ride) => {
-              const { profile: next, report } = applyRide(profile, ride, localDay(profile.dayOffset))
+              const day = localDay(profile.dayOffset)
+              const earned = applyRide(profile, ride, day)
+              const { profile: next, report } = rewardAchievements(earned.profile, earned.report, trainingFacts(ride, earned.report, momentOf(earned.profile, earned.report, day)))
               update(next)
-              trackRideSave(recordTraining(ride, report))
-              setScreen({ name: 'summary', ride, report })
+              const saved = recordTraining(ride, report, profile, pendingRideSaves.current)
+              trackRideSave(saved)
+              popups.offer(report.achievements ?? [])
+              setScreen({ name: 'summary', ride, report, saved })
             }}
           />
         )
@@ -225,23 +253,27 @@ export default function App() {
             sensors={sensors}
             onSettings={changeProfile}
             onFinish={(race) => {
-              const { profile: next, report } = applyRace(profile, race, localDay(profile.dayOffset))
+              const day = localDay(profile.dayOffset)
+              const earned = applyRace(profile, race, day)
+              const { profile: next, report } = rewardAchievements(earned.profile, earned.report, raceFacts(race, momentOf(earned.profile, earned.report, day)))
               update(next)
-              trackRideSave(recordRace(race, report))
-              setScreen({ name: 'raceSummary', choice: screen.choice, race, report })
+              const saved = recordRace(race, report, profile, pendingRideSaves.current)
+              trackRideSave(saved)
+              popups.offer(report.achievements ?? [])
+              setScreen({ name: 'raceSummary', choice: screen.choice, race, report, saved })
             }}
           />
         )
       case 'raceSummary':
-        return <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} onAgain={() => raceAgain(screen.choice)} />
+        return <WhenSaved saved={screen.saved}>{(saved) => <RaceSummaryScreen race={screen.race} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} onAgain={() => raceAgain(screen.choice)} saved={saved} />}</WhenSaved>
       case 'connectRamp':
         return <ConnectScreen sensors={sensors} startLabel="Start Ramp Test" onBack={home} onStart={startRamp} />
       case 'ramp':
         return <RampTestScreen key={screen.key} profile={profile} trainer={screen.trainer} onFinish={finishRamp} />
       case 'rampSummary':
         return (
-          <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
-            onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} />
+          <WhenSaved saved={screen.saved}>{(saved) => <RampSummaryScreen ride={screen.ride} earnings={screen.earnings} currentFtp={profile.ftp}
+            onAccept={(ftp) => { update(setFtp(profile, ftp, 'tested')); home() }} onKeep={home} saved={saved} />}</WhenSaved>
         )
       case 'route': {
         const layout = routeById(screen.routeId)
@@ -253,15 +285,20 @@ export default function App() {
             layout={layout}
             laps={screen.laps}
             timeTrial={screen.timeTrial}
+            pendingRideSaves={pendingRideSaves.current}
             trainer={screen.trainer}
             onTrapSounds={(change) => update({ ...profile, ...change })}
             onFinish={(end) => {
               if (settledRoute.current === screen.key) return
               settledRoute.current = screen.key
-              const { profile: next, report } = applyRouteRide(profile, end.result, localDay(profile.dayOffset))
+              const day = localDay(profile.dayOffset)
+              const earned = applyRouteRide(profile, end.result, day)
+              const { profile: next, report } = rewardAchievements(earned.profile, earned.report, routeFacts(end, momentOf(earned.profile, earned.report, day)))
               update(next)
-              trackRideSave(recordRoute(layout, end, report))
-              setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report })
+              const saved = recordRoute(layout, end, report, profile, pendingRideSaves.current)
+              trackRideSave(saved)
+              popups.offer(report.achievements ?? [])
+              setScreen({ name: 'routeSummary', routeId: screen.routeId, end, report, saved })
             }}
           />
         )
@@ -269,10 +306,10 @@ export default function App() {
       case 'routeSummary': {
         const layout = routeById(screen.routeId)
         if (!layout) return null
-        return <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
+        return <WhenSaved saved={screen.saved}>{(saved) => <RouteSummaryScreen layout={layout} end={screen.end} report={screen.report} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} saved={saved} />}</WhenSaved>
       }
       case 'summary':
-        return <SummaryScreen ride={screen.ride} report={screen.report} testDue={ftpTestDue(profile)} onRampTest={rampTest} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} />
+        return <WhenSaved saved={screen.saved}>{(saved) => <SummaryScreen ride={screen.ride} report={screen.report} testDue={ftpTestDue(profile)} onRampTest={rampTest} onKennel={() => setScreen({ name: 'kennel' })} onHome={home} saved={saved} />}</WhenSaved>
     }
   })()
 
@@ -281,6 +318,7 @@ export default function App() {
       <StatusBar style="light" />
       {/* The race's Unity layer sits behind the screens; the race view leaves a transparent window onto it. */}
       <View style={{ flex: 1, backgroundColor: color.background }}>
+        <AchievementPopupsContext.Provider value={{ popups, sounds: profile }}>
         <RaceHostProvider>
           <SafeAreaView style={{ flex: 1 }}>
             <SceneNotice />
@@ -288,6 +326,7 @@ export default function App() {
             <View style={{ flex: 1 }}>{body}</View>
           </SafeAreaView>
         </RaceHostProvider>
+        </AchievementPopupsContext.Provider>
       </View>
     </SafeAreaProvider>
   )

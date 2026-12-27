@@ -1,4 +1,4 @@
-// Makes the Speed Trap sounds in assets/runtime/trap-sounds. Run: node scripts/make-trap-sounds.mjs
+// Makes the Speed Trap sounds and the Achievement chime in assets/runtime/trap-sounds. Run: node scripts/make-trap-sounds.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const rate = 44100
@@ -15,8 +15,10 @@ function beep(shape, from, at, seconds, to = from) {
       const pitch = from * (to / from) ** t
       turns += pitch / rate
       let level = 0
-      for (let n = 1; n * pitch < 18000; n += shape === 'square' ? 2 : 1)
+      for (let n = 1; n * pitch < 18000; n += shape === 'square' ? 2 : 1) {
         level += Math.sin(2 * Math.PI * n * turns) / n
+        if (shape === 'sine') break
+      }
       const fadeIn = Math.min(1, i / (0.006 * rate))
       samples[first + i] += level * fadeIn * 0.0005 ** t
     }
@@ -36,6 +38,10 @@ const sounds = {
       beep('square', 880, 0.08, 0.08),
       beep('square', 1320, 0.16, 0.2),
     ],
+  },
+  achievement: {
+    peak: 0.8,
+    beeps: [beep('sine', 784, 0, 0.3), beep('sine', 1175, 0.12, 0.4)],
   },
   failed: { peak: 0.95, beeps: [beep('sawtooth', 440, 0, 0.5, 90)] },
 }

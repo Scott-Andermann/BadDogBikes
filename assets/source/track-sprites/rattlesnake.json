@@ -1,0 +1,61 @@
+{
+  "image": "rattlesnake.png",
+  "origin": "top-left",
+  "units": "pixels",
+  "frames": {
+    "rock-arch": {
+      "x": 0,
+      "y": 0,
+      "width": 426,
+      "height": 418
+    },
+    "drive-in": {
+      "x": 426,
+      "y": 0,
+      "width": 400,
+      "height": 418
+    },
+    "fuel-stop": {
+      "x": 826,
+      "y": 0,
+      "width": 428,
+      "height": 418
+    },
+    "saguaro": {
+      "x": 0,
+      "y": 418,
+      "width": 410,
+      "height": 418
+    },
+    "boulders": {
+      "x": 410,
+      "y": 418,
+      "width": 440,
+      "height": 418
+    },
+    "tumbleweed": {
+      "x": 850,
+      "y": 418,
+      "width": 404,
+      "height": 418
+    },
+    "neon-bone": {
+      "x": 0,
+      "y": 836,
+      "width": 402,
+      "height": 418
+    },
+    "mesa": {
+      "x": 402,
+      "y": 836,
+      "width": 426,
+      "height": 418
+    },
+    "trestle": {
+      "x": 828,
+      "y": 836,
+      "width": 426,
+      "height": 418
+    }
+  }
+}

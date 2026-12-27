@@ -3,7 +3,7 @@
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
 import { card, cardTuning, earn, type CardId } from './cards'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
-import type { RouteLayout } from '../race/routes'
+import { travelScale, type RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
   brakePoint,
@@ -199,13 +199,20 @@ export const createRouteRace = (
     undefined,
     { difficulty, minutes: (laps * lapSeconds({ layout, ...rider })) / 60 },
   )
-  const back = race.racers.at(-1)!.meters
+  const grid = [...race.racers].sort(
+    (a, b) => b.meters - a.meters || (b.lateral ?? 0) - (a.lateral ?? 0),
+  )
+  const back = grid.at(-1)!.meters
   const restrictedGrid =
     race.widthMeters !== undefined && fileEnd(layout, back, twoFileWidth) <= mergeRoom
   return {
     ...race,
     ...(restrictedGrid && {
-      racers: race.racers.map((x, i) => ({ ...x, meters: -i * drafting.wheel, lateral: 0 })),
+      racers: race.racers.map((x) => ({
+        ...x,
+        meters: -grid.indexOf(x) * drafting.wheel,
+        lateral: 0,
+      })),
     }),
     road: { ...raceRoad(layout, laps, rider), trainer, easeOff },
   }
@@ -273,12 +280,18 @@ export function createRace(
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
   )
+  const racers = [racer(null, 0), ...npcs]
+  // The rider trades grid places with whoever drew the slot. A generator of its own leaves the Race's draws alone.
+  const slot = Math.floor(draws(~seed).next() * fieldSize)
+  const [dog, other] = [racers[0]!, racers[slot]!]
+  racers[slot] = { ...other, meters: dog.meters, lateral: dog.lateral }
+  racers[0] = { ...dog, meters: other.meters, lateral: other.lateral }
   return {
     t: 0,
     raceMeters,
     road: null,
     ...(twoWide && { widthMeters, lapMeters }),
-    racers: [racer(null, 0), ...npcs],
+    racers,
     cardsEnabled: true,
     hand: [],
     meter: 0,
@@ -511,10 +524,13 @@ function stepOnRoad({
   const slope = routeSlope(road.layout, x.meters)
   const me = trapRider(r, x)!
 
+  const scale = travelScale(road.layout)
   const enter = (speed: number, taken: TrapState) => {
-    const meters = x.meters + speed * dt
+    const meters = x.meters + speed * scale * dt
     const finishedAt =
-      meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
+      meters >= r.raceMeters
+        ? r.t + (r.raceMeters - x.meters) / (Math.max(speed, 0.01) * scale)
+        : null
     const { traps } = judgeTraps({ ...me, traps: taken, speed, meters, seconds: t })
     const late =
       traps.next !== x.traps.next && x.profile
@@ -612,7 +628,7 @@ function stepOnRoad({
       trap.brakeMeters - x.meters < raceTuning.cornerWheel.from
         ? trap.targetKmh / 3.6
         : undefined
-    const onWheel = wheelSpeed(x.speed, ahead.speed, near.gap, corner)
+    const onWheel = wheelSpeed(x.speed, ahead.speed, near.gap, corner, scale)
     if (onWheel < free) {
       free =
         onWheel < x.speed
@@ -642,15 +658,18 @@ function stepOnRoad({
   }
 }
 
-/** The speed that holds or regains the wheel ahead. `corner` is the target of the corner being braked for. */
-function wheelSpeed(own: number, ahead: number, gap: number, corner?: number) {
+/**
+ * The speed that holds or regains the wheel ahead. `corner` is the target of the corner being braked for. `scale` is
+ * how many track meters a ridden meter covers.
+ */
+function wheelSpeed(own: number, ahead: number, gap: number, corner?: number, scale = 1) {
   const { floor, gain, anticipate, room, open, rolling } = raceTuning.cornerWheel
-  if (corner === undefined) return Math.max(0, ahead + (gap - drafting.wheel) * 0.6)
-  const early = gap - Math.max(0, own - ahead) * anticipate
+  if (corner === undefined) return Math.max(0, ahead + ((gap - drafting.wheel) * 0.6) / scale)
+  const early = gap - Math.max(0, own - ahead) * scale * anticipate
   // A wheel that has all but stopped gets no floor: matching it would leave no room, and riders end up inside it.
   const least =
-    ahead < rolling ? 0 : Math.min(ahead, corner * floor) - Math.max(0, room - gap) * open
-  return Math.max(0, least, ahead + (early - drafting.wheel) * gain)
+    ahead < rolling ? 0 : Math.min(ahead, corner * floor) - (Math.max(0, room - gap) * open) / scale
+  return Math.max(0, least, ahead + ((early - drafting.wheel) * gain) / scale)
 }
 
 /** Debit the power the rival actually used, including any savings from sitting in the draft. */
@@ -673,6 +692,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   const route = r.road?.layout
   const lap =
     r.widthMeters === undefined ? undefined : route?.loop ? route.lengthMeters : r.lapMeters
+  const scale = travelScale(route)
   const ride = (x: Racer, file?: FileStep): Racer => {
     const near = around(r.racers, x, lap)
     const isDog = x.style === null
@@ -680,10 +700,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     if (x.finishedAt !== null) {
       const road = trapRider(r, x)
       const fall = road && tumble({ ...road, trainer: false, power: 0 }, dt)
-      if (fall) return { ...x, ...fall, meters: x.meters + fall.speed * dt, draft: 0, wide: false }
+      if (fall)
+        return { ...x, ...fall, meters: x.meters + fall.speed * scale * dt, draft: 0, wide: false }
       const roll = r.road ? Math.min(x.speed, 5) : speedAt(0.4)
       const speed = x.speed + (roll - x.speed) * Math.min(1, dt / raceTuning.coast)
-      return { ...x, speed, meters: x.meters + speed * dt, draft: 0, wide: false }
+      return { ...x, speed, meters: x.meters + speed * scale * dt, draft: 0, wide: false }
     }
 
     const reach = drafting.reach * (isDog && slip ? cardTuning.slipstreamReach : 1)
@@ -870,6 +891,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           },
           lap,
           (x) => stalled(r, x, effort),
+          scale,
         )(ride)
       : r.racers.map((x) => ride(x))
 

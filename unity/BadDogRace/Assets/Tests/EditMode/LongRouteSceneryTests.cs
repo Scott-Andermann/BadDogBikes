@@ -118,6 +118,34 @@ public class LongRouteSceneryTests
         Assert.That(Trees(), Is.EqualTo(first));
     });
 
+    [Test]
+    public void BarricadeReloadsTheSameTexturedForest() => On("route-barricade", (track, scenery) =>
+    {
+        var start = track.Main.PoseAt(100f).position;
+        MeshFilter NearbyPlant() => scenery.GetComponentsInChildren<MeshFilter>()
+            .Where(part => part.name == "tropical plants")
+            .OrderBy(part => Vector2.Distance(Flat(part.sharedMesh.bounds.center), Flat(start)))
+            .FirstOrDefault();
+
+        Assert.That(NearbyPlant(), Is.Null);
+        scenery.Step(100f, false);
+        var plant = NearbyPlant();
+        Assert.That(plant, Is.Not.Null);
+        var sheet = Resources.Load<Texture2D>("Rainforest/plants");
+        Assert.That(sheet, Is.Not.Null);
+        Assert.That(plant.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_BaseMap"), Is.EqualTo(sheet));
+        var mesh = plant.sharedMesh;
+        var vertices = mesh.vertices;
+        var uv = mesh.uv;
+
+        scenery.Step(2300f, false);
+        Assert.That(mesh == null, Is.True);
+        scenery.Step(100f, false);
+        var returned = NearbyPlant().sharedMesh;
+        Assert.That(returned.vertices, Is.EqualTo(vertices));
+        Assert.That(returned.uv, Is.EqualTo(uv));
+    });
+
     [TestCase("loop")]
     [TestCase("route-barricade")]
     [TestCase("route-rattlesnake")]

@@ -106,6 +106,7 @@ evidence/
   screenshots/
     YYYY-MM-DD-HHMMSS-<journey-slug>-<step>-ios.png
     YYYY-MM-DD-HHMMSS-<journey-slug>-<step>-android.png
+    YYYY-MM-DD-HHMMSS-<journey-slug>-<step>-web.png
 ```
 
 Each `.txt` file starts with:
@@ -124,6 +125,8 @@ seed (if applicable): <integer or n/a>
 Followed by the numbered steps executed, the commands run, the native build and install evidence, the Metro bundle evidence, and any error output.
 
 ---
+
+Screenshots shown in a PR are the exception: commit them to `.github/pr-evidence/` and embed them as `https://github.com/Scott-Andermann/BadDogBikes/blob/<sha>/.github/pr-evidence/<name>?raw=true`.
 
 ## 7. Seed and state restoration
 

@@ -1,5 +1,5 @@
 {
-  "theme": "woods",
+  "theme": "rainforest",
   "landmarks": [
     { "type": "tunnel", "fromMeters": 800, "toMeters": 835 },
     { "type": "canopy", "fromMeters": 1380, "toMeters": 1450 },

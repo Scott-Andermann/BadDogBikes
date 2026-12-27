@@ -1,6 +1,6 @@
 import type { RideRecording } from '../core/ride-fit'
 import { item, starterIds, type Perk, type Slot } from '../progression/catalog'
-import { changeChainGoal, currentChain, emptyChain, restoreChain, updateChain, validChainGoal, type Chain } from '../progression/chain'
+import { changeChainGoal, currentChain, ridesThisWeek, emptyChain, restoreChain, updateChain, validChainGoal, type Chain } from '../progression/chain'
 import { makeOffer, rankForRep, ranksCrossed } from '../progression/club'
 import { calculateRep, type RepBreakdown, type RepInput } from '../progression/rep'
 import type { Rig } from '../progression/rig'
@@ -8,7 +8,10 @@ import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
 import type { RaceTrackId } from '../race/protocol'
+import { riddenMeters, routeById } from '../race/routes'
 import { clampDifficulty, difficultyTuning } from '../racing/difficulty'
+import type { TrapResult } from '../route/speedTraps'
+import { freshAchievements, restoreAchievements, type AchievementId, type Achievements } from './achievements'
 import type { LapTimeDisplay } from './lapTimeBanner'
 import type { RideType } from './ridePlan'
 
@@ -51,6 +54,8 @@ export type Profile = {
   lapTimeDisplay: LapTimeDisplay
   /** Best finish time in seconds, by `routeBestKey`. */
   routeBests: Record<string, number>
+  /** Null until the Rides saved before Achievements have been counted. */
+  achievements: Achievements | null
 }
 
 const freshDepths = (): Record<RideType, number> => ({ Threshold: 1, Endurance: 1, 'VO2 Max': 1 })
@@ -78,6 +83,7 @@ export const newProfile = (): Profile => ({
   brakeOnEase: false,
   lapTimeDisplay: 'all',
   routeBests: {},
+  achievements: freshAchievements(),
 })
 
 export type BrakeSettings = Pick<Profile, 'brakePrompts' | 'brakeOnEase'>
@@ -143,6 +149,7 @@ export function restoreProfile(saved: Partial<Omit<Profile, 'depths'>> & { depth
       ? rest.lapTimeDisplay
       : fresh.lapTimeDisplay,
     routeBests: usableBests(rest.routeBests),
+    achievements: restoreAchievements(rest.achievements),
     depths: { ...fresh.depths, ...(depth ? { Threshold: depth } : {}), ...rest.depths },
   }
 }
@@ -184,6 +191,10 @@ export type Earnings = {
   chainBonusEligible: boolean
   qualifying: boolean
   newOffers: Offer[]
+  /** This Ride is the one that reached the week's Chain goal. */
+  chainGoalMet?: boolean
+  /** What this Ride unlocked. Their Rep is in `rep`. */
+  achievements?: AchievementId[]
 }
 export type RideReport = Earnings & { depthBefore: number; depthAfter: number; bossWon: boolean }
 
@@ -210,6 +221,7 @@ function earn(
   })
 
   const repAfter = profile.rep + rep.total
+  const chainGoalMet = ridesThisWeek(profile.chain, rideDay) < profile.chainGoal && ridesThisWeek(chainUpdate.chain, rideDay) >= profile.chainGoal
   const rideCount = profile.rideCount + 1
   const newOffers = offersFor(profile, repAfter, rideCount)
 
@@ -230,6 +242,7 @@ function earn(
       chainBonusEligible: chainUpdate.bonusEligible,
       qualifying: ride.qualifying,
       newOffers,
+      ...(chainGoalMet && { chainGoalMet }),
     },
   }
 }
@@ -272,7 +285,7 @@ function grantBonus(profile: Profile, earnings: Earnings, bonus: 'depth' | 'ftpT
 export const routeBestKey = (routeId: string, laps: number): string => (laps > 1 ? `${routeId}@${laps}` : routeId)
 
 /** A Route Ride's distance and climb add up all its laps. A null finish time means a Forfeit. */
-export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number; timeTrial?: TimeTrialResult }
+export type RouteResult = TrainerRideMetrics & { lapTimes?: number[]; routeId: string; laps: number; minutesRidden: number; finishSeconds: number | null; lengthMeters: number; climbMeters: number; timeTrial?: TimeTrialResult; runUpSeconds?: number }
 
 /** Only a Time Trial has one. The records are as they stood when it ended. */
 export type TimeTrialResult = { finished: boolean; bestLapSeconds: number | null; attempts: number }
@@ -285,7 +298,7 @@ export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: str
   const finish = ride.finishSeconds
   const isBest = finish !== null && (previousBest === null || finish < previousBest)
   const route = ride.timeTrial?.finished || finish !== null
-    ? { km: ride.lengthMeters / 1000, climbMeters: ride.climbMeters, beatBest: isBest && previousBest !== null }
+    ? { km: riddenMeters(routeById(ride.routeId), ride.lengthMeters) / 1000, climbMeters: ride.climbMeters, beatBest: isBest && previousBest !== null }
     : undefined
   const { profile: next, earnings } = earn(profile, {
     records: [],
@@ -319,6 +332,8 @@ export type RaceResult = TrainerRideMetrics & {
   standings: { name: string; you: boolean; seconds: number | null; meters: number; /** Only on Races saved before Spills, and part of `seconds`. */ penaltySeconds?: number }[]
   /** Only a Race on a trainer has one. For the FIT file only; never saved with the Profile. */
   recording?: RideRecording
+  /** How each Speed Trap went. Races saved before Achievements have none. */
+  traps?: TrapResult[]
 }
 
 /** A Race pays for the minutes ridden and, at the finish, for the place. Depth is untouched. */

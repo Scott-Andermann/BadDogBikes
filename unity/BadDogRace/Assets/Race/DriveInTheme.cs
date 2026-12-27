@@ -5,15 +5,16 @@ using UnityEngine;
 /// and a natural arch, a rail trestle, a drive-in movie screen and a neon fuel stop to look out for. No words anywhere.
 public class DriveInTheme : SceneryTheme
 {
-    static readonly Color32 Cactus = Hex(0x2F8F80), CactusDark = Hex(0x1F625F), Bloom = Hex(0xF477DC),
-        Rock = Hex(0x8A3A4C), RockLight = Hex(0xB4574A), RockDark = Hex(0x5E2444), RockTop = Hex(0xD27A55),
-        Brush = Hex(0xB8743F), BrushDark = Hex(0x86563A), Straw = Hex(0xF0B878), Dust = Hex(0xE9A57E),
+    static readonly Color32 Cactus = Hex(0x69B02C), CactusDark = Hex(0x2F7438), CactusLight = Hex(0xB6D43A), Bloom = Hex(0xF477DC),
+        Rock = Hex(0xBE4A36), RockLight = Hex(0xEC7A38), RockDark = Hex(0x7E2C46), RockTop = Hex(0xFF9C48),
+        Brush = Hex(0xDC8A2C), BrushDark = Hex(0xA65420), Straw = Hex(0xF8B844), Dust = Hex(0xE9A57E),
         Post = Hex(0x4A2438), Amber = Hex(0xD08A3C),
-        Timber = Hex(0x5A2A3A), TimberDark = Hex(0x3A1830), TimberLight = Hex(0x8E4A48), Rail = Hex(0x2A1630),
-        Steel = Hex(0x6A5578), Frame = Hex(0x2C1A40), Night = Hex(0x1E3A66), NightLow = Hex(0x39508A), Bone = Hex(0xC9C0AE),
-        Cream = Hex(0xD9B78C), Coral = Hex(0xC9584E), Teal = Hex(0x2E8288), Glass = Hex(0x1A2447), Tyre = Hex(0x1C1024),
-        Gravel = Hex(0x5A3A48), GravelDark = Hex(0x43293C), Lamp = Hex(0xF2C68A),
-        Cyan = Hex(0x55D0E0), Pink = Hex(0xE060C4), Red = Hex(0xE04A50);
+        Timber = Hex(0xC25A2C), TimberDark = Hex(0x8C3830), TimberLight = Hex(0xEE8C3C), Rail = Hex(0x6E2C30),
+        Steel = Hex(0x6A5578), Frame = Hex(0x3A2048), Bone = Hex(0xC9C0AE),
+        Screen = Hex(0xC9A29E), ScreenLit = Hex(0xE0BCA8),
+        Cream = Hex(0xE6D2C4), Coral = Hex(0xD23A48), Teal = Hex(0x1F8C98), Glass = Hex(0x26305C), Tyre = Hex(0x1C1024),
+        Gravel = Hex(0x5A3A48), GravelDark = Hex(0x43293C), Lamp = Hex(0xF2C68A), Gold = Hex(0xF2BC40),
+        Cyan = Hex(0x48D0D8), TealLight = Hex(0x2FA8B0), Pink = Hex(0xE060C4), CarPink = Hex(0xD8427A), Red = Hex(0xE04A50);
 
     /// Where the desert floor lies beside the road, about, below the road itself.
     const float Ground = -0.65f;
@@ -93,7 +94,7 @@ public class DriveInTheme : SceneryTheme
         void Limb(Vector3 from, Vector3 to, float r)
         {
             mesh.Prism(at, from, to, r, r, 5, turn, Cactus, CactusDark);
-            mesh.Prism(at, to, to + Vector3.up * r * 0.8f, r, r * 0.35f, 5, turn, Cactus, CactusDark); // the rounded tip
+            mesh.Prism(at, to, to + Vector3.up * r * 0.8f, r, r * 0.35f, 5, turn, CactusLight, Cactus); // the rounded tip
         }
         Limb(new Vector3(0f, -RouteScenery.Deep, 0f), new Vector3(0f, height, 0f), thick);
         var arms = random.Next(4) == 0 ? 0 : random.Next(1, 3);
@@ -107,6 +108,11 @@ public class DriveInTheme : SceneryTheme
             Limb(elbow, elbow + Vector3.up * height * Between(random, 0.22f, 0.4f), thick * 0.72f);
         }
         if (random.Next(4) == 0) mesh.Clump(at, new Vector3(0f, height + thick * 0.9f, 0f), thick * 0.55f, turn, Bloom);
+        if (random.Next(3) != 0) return;
+        // Now and then, orange rocks and a tuft of grass round its foot.
+        var foot = new Vector3(radius * 0.45f, Ground - 0.3f, -radius * 0.2f);
+        mesh.Prism(at, foot, foot + Vector3.up * (0.3f + radius * radius * 0.5f), radius * 0.34f, radius * 0.17f, 5, turn, RockLight, Rock);
+        Tuft(mesh, at.position + at.rotation * new Vector3(-0.45f * radius, Ground, 0.1f), 0.8f, 0.16f, 4, random, Cactus, CactusLight);
     }
 
     static void AddRocks(SceneryMesh mesh, Pose at, float radius, System.Random random)
@@ -119,6 +125,7 @@ public class DriveInTheme : SceneryTheme
         }
         Block(new Vector3(0f, Ground, 0f), radius * 0.75f, Between(random, 0.8f, 1.7f), Rock, RockDark);
         Block(new Vector3(radius * 0.55f, Ground, radius * 0.45f), radius * 0.45f, Between(random, 0.4f, 0.9f), RockDark, Rock);
+        if (random.Next(6) == 0) Tuft(mesh, at.position + at.rotation * new Vector3(-radius * 0.6f, Ground, 0f), 0.6f, 0.14f, 4, random, Cactus, CactusLight);
     }
 
     static void AddBrush(SceneryMesh mesh, Pose at, float radius, System.Random random)
@@ -153,14 +160,16 @@ public class DriveInTheme : SceneryTheme
             shape = (mesh, random) =>
             {
                 var here = new Pose(Vector3.zero, Quaternion.identity);
-                Vector3 Point()
+                // Rings of twigs wound round a darker heart, so it reads as a ball from across the road.
+                mesh.Clump(here, Vector3.zero, 0.3f, 0f, BrushDark);
+                for (var ring = 0; ring < 6; ring++)
                 {
-                    float z = Between(random, -1f, 1f), a = Between(random, 0f, 6.28f), r = Mathf.Sqrt(1f - z * z);
-                    return new Vector3(r * Mathf.Cos(a), r * Mathf.Sin(a), z) * Between(random, 0.5f, 0.72f);
+                    var tilt = Quaternion.Euler(Between(random, -90f, 90f), Between(random, -90f, 90f), Between(random, 0f, 360f));
+                    var size = Between(random, 0.5f, 0.72f);
+                    Vector3 At(int i) => tilt * new Vector3(Mathf.Cos(i * 0.698f), Mathf.Sin(i * 0.698f), (i % 2) * 0.12f) * size;
+                    var color = ring % 3 == 1 ? Brush : Straw;
+                    for (var i = 0; i < 9; i++) mesh.Bar(here, At(i), At(i + 1), 0.06f, color);
                 }
-                // A tangle of twigs round a darker heart, so it reads as a ball from across the road.
-                mesh.Clump(here, Vector3.zero, 0.27f, 0f, BrushDark);
-                for (var i = 0; i < 34; i++) mesh.Bar(here, Point(), Point(), 0.045f, i % 3 == 0 ? Straw : i % 3 == 1 ? Brush : BrushDark);
             },
         }, weeds, s.Solid));
         drifting.Add(new SceneryDrift(s, room, new SceneryDrift.Kind
@@ -232,6 +241,10 @@ public class DriveInTheme : SceneryTheme
         foreach (var side in new[] { -1f, 1f })
             foreach (var (x, z, r, top) in new[] { (3.4f, -2.2f, 1.1f, 1.8f), (4.9f, 0.8f, 1.5f, 2.9f), (2.6f, 2.4f, 0.8f, 1.1f) })
                 mesh.Prism(pose, new Vector3(side * (leg + x), deep, z), new Vector3(side * (leg + x), top, z), r * 1.15f, r * 0.55f, 6, x, Rock, RockLight);
+        var grass = new System.Random(21);
+        foreach (var side in new[] { -1f, 1f })
+            foreach (var (x, z) in new[] { (1.6f, -2.3f), (4.2f, -2.4f), (6.2f, 0f) })
+                Tuft(mesh, pose.position + pose.rotation * new Vector3(side * (leg + x), -0.7f, z), 1.3f, 0.26f, 8, grass, Cactus, CactusLight);
         s.Add(mesh, "rock arch", s.LandmarkGroup, s.Solid);
     }
 
@@ -257,9 +270,9 @@ public class DriveInTheme : SceneryTheme
                     wood.Prism(pose, At(x + side * 0.35f, -RouteScenery.Deep, z * 1.2f), At(x, under, z), 0.26f, 0.22f, 4, 0.78f, Timber, TimberDark);
                     if (bent > 0)
                     {
-                        wood.Bar(pose, At(previous, 0.4f, z), At(x, under - 0.6f, z), 0.16f, Timber);
-                        wood.Bar(pose, At(previous, under - 0.6f, z), At(x, 0.4f, z), 0.16f, Timber);
-                        wood.Bar(pose, At(previous, 3f, z), At(x, 3f, z), 0.2f, TimberDark);
+                        // A K to each bay: two braces from halfway up the post nearer the road.
+                        wood.Bar(pose, At(previous, 3.2f, z), At(x, under - 0.5f, z), 0.22f, TimberLight);
+                        wood.Bar(pose, At(previous, 3.2f, z), At(x, 0.3f, z), 0.22f, Timber);
                     }
                 }
                 wood.Bar(pose, At(x, 0.6f, -wide), At(x, under - 0.6f, wide), 0.14f, TimberDark);
@@ -357,24 +370,29 @@ public class DriveInTheme : SceneryTheme
         look.y = 0f;
         var screen = new Pose(place, Quaternion.LookRotation(look));
         const float wide = 11f, tall = 6.2f, low = 2.2f;
-        foreach (var x in new[] { -wide * 0.36f, wide * 0.36f })
+        foreach (var x in new[] { -wide * 0.4f, wide * 0.4f })
         {
-            solid.Box(screen, new Vector3(x, (low - RouteScenery.Deep) / 2f, -0.3f), new Vector3(0.4f, low + RouteScenery.Deep, 0.4f), Steel);
+            solid.Box(screen, new Vector3(x, (low - RouteScenery.Deep) / 2f, -0.3f), new Vector3(0.4f, low + RouteScenery.Deep, 0.4f), Frame);
+            foreach (var spread in new[] { -1.3f, 1.3f })
+                solid.Bar(screen, new Vector3(x + spread, -0.9f, -0.5f), new Vector3(x, low + 0.4f, -0.45f), 0.28f, Frame);
             solid.Bar(screen, new Vector3(x, -0.4f, -2.4f), new Vector3(x, low + tall * 0.6f, -0.4f), 0.25f, Frame);
         }
         solid.Box(screen, new Vector3(0f, low + tall / 2f, -0.2f), new Vector3(wide + 0.7f, tall + 0.7f, 0.35f), Frame);
-        glow.Box(screen, new Vector3(0f, low + tall * 0.66f, 0f), new Vector3(wide, tall * 0.68f, 0.04f), Night);
-        glow.Box(screen, new Vector3(0f, low + tall * 0.16f, 0f), new Vector3(wide, tall * 0.32f, 0.04f), NightLow);
-        AddBone(glow, screen, new Vector3(0f, low + tall * 0.54f, 0.06f), wide * 0.68f, Bone);
-        foreach (var (x, y) in new[] { (-4.4f, 0.84f), (-2.9f, 0.92f), (3.6f, 0.88f), (4.6f, 0.74f), (1.4f, 0.93f) })
-            glow.Disc(screen, new Vector3(x, low + tall * y, 0.05f), 0.09f, 6, Bone);
-        // A string of neon round the frame.
-        float x0 = -wide / 2f - 0.2f, x1 = wide / 2f + 0.2f, y0 = low - 0.2f, y1 = low + tall + 0.2f;
-        foreach (var (a, b) in new[] { ((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0)) })
-            glow.Bar(screen, new Vector3(a.Item1, a.Item2, 0f), new Vector3(b.Item1, b.Item2, 0f), 0.16f, Pink);
+        glow.Box(screen, new Vector3(0f, low + tall / 2f, 0f), new Vector3(wide, tall, 0.04f), Screen);
+        // Three lamps hung out over the top, each with its pool of light on the blank screen.
+        var ahead = screen.rotation * Vector3.forward;
+        Vector3 On(float x, float y) => screen.position + screen.rotation * new Vector3(x, y, 0.035f);
+        foreach (var x in new[] { -wide * 0.3f, 0f, wide * 0.3f })
+        {
+            var head = new Vector3(x, low + tall + 0.65f, 0.9f);
+            solid.Bar(screen, new Vector3(x, low + tall + 0.3f, -0.2f), head + Vector3.up * 0.4f, 0.14f, Frame);
+            solid.Prism(screen, head + Vector3.up * 0.4f, head, 0.18f, 0.5f, 8, 0f, Frame, Frame);
+            glow.Disc(new Pose(screen.position, screen.rotation), head + Vector3.down * 0.05f, 0.3f, 10, Gold);
+            glow.Facing(On(x - 0.25f, low + tall), On(x + 0.25f, low + tall), On(x + 1.4f, low + tall * 0.45f), On(x - 1.4f, low + tall * 0.45f), ahead, ScreenLit);
+        }
 
         // Two rows of cars nosed toward the screen, with speaker posts between them.
-        var paint = new[] { Teal, Cream, Coral, Teal, Coral, Cream };
+        var paint = new[] { Teal, CarPink };
         var n = 0;
         for (var row = 0; row < 2; row++)
             for (var m = from + 3f + row * 3f; m < to - 9f; m += 6.5f, n++)
@@ -396,16 +414,20 @@ public class DriveInTheme : SceneryTheme
     /// A round-backed old car on the lot, its nose along `at`'s forward.
     static void AddCar(SceneryMesh solid, SceneryMesh glow, Pose at, Color32 paint)
     {
-        solid.Box(at, new Vector3(0f, 0.3f, 0f), new Vector3(1.75f, 0.55f, 3.7f), paint);
-        solid.Box(at, new Vector3(0f, 0.78f, -0.3f), new Vector3(1.5f, 0.45f, 1.7f), Glass);
-        solid.Box(at, new Vector3(0f, 1.06f, -0.4f), new Vector3(1.56f, 0.14f, 1.45f), paint);
-        foreach (var x in new[] { -0.82f, 0.82f })
+        // Outlines of the body and cabin seen from the side: along the car, and up.
+        var profile = new Pose(at.position, at.rotation * Quaternion.Euler(0f, -90f, 0f));
+        Extrude(solid, profile, new Vector2[] { new(-1.85f, 0.15f), new(1.8f, 0.15f), new(1.9f, 0.45f), new(1.55f, 0.72f), new(-1.5f, 0.78f), new(-1.9f, 0.5f) }, -0.88f, 0.88f, paint);
+        Extrude(solid, profile, new Vector2[] { new(-1.3f, 0.7f), new(0.85f, 0.7f), new(0.45f, 1.2f), new(-0.85f, 1.2f) }, -0.72f, 0.72f, Glass);
+        Extrude(solid, profile, new Vector2[] { new(-0.95f, 1.15f), new(0.55f, 1.15f), new(0.35f, 1.34f), new(-0.75f, 1.34f) }, -0.76f, 0.76f, paint);
+        foreach (var x in new[] { -1f, 1f })
         {
             foreach (var z in new[] { -1.2f, 1.2f })
-                solid.Box(at, new Vector3(x, 0f, z), new Vector3(0.24f, 0.6f, 0.62f), Tyre);
-            solid.Prism(at, new Vector3(x * 0.9f, 0.56f, -1.2f), new Vector3(x * 0.9f, 0.86f, -1.8f), 0.14f, 0.02f, 4, 0.78f, paint, paint); // tail fin
-            glow.Box(at, new Vector3(x * 0.75f, 0.38f, -1.87f), new Vector3(0.28f, 0.16f, 0.05f), Red);
+            {
+                solid.Prism(at, new Vector3(x * 0.68f, 0.08f, z), new Vector3(x * 0.96f, 0.08f, z), 0.38f, 0.38f, 6, 0f, Tyre, Tyre);
+            }
+            glow.Box(at, new Vector3(x * 0.6f, 0.5f, -1.89f), new Vector3(0.3f, 0.2f, 0.05f), Red);
         }
+        solid.Box(at, new Vector3(0f, 0.25f, -1.9f), new Vector3(1.7f, 0.14f, 0.1f), Cream);
     }
 
     /// A roadside fuel stop edged in neon: a flat canopy over two pumps, a lit kiosk and a tall sign with a bone on it.
@@ -423,13 +445,13 @@ public class DriveInTheme : SceneryTheme
         roof.rotation *= Quaternion.Euler(0f, -side * 18f, 0f);
         foreach (var z in new[] { -3.4f, 3.4f })
         {
-            solid.Box(roof, new Vector3(0f, (4.4f - RouteScenery.Deep) / 2f, z), new Vector3(0.45f, 4.4f + RouteScenery.Deep, 0.45f), Cream);
+            solid.Box(roof, new Vector3(0f, (4.4f - RouteScenery.Deep) / 2f, z), new Vector3(0.45f, 4.4f + RouteScenery.Deep, 0.45f), Frame);
             glow.Box(roof, new Vector3(-side * 0.25f, 2.4f, z), new Vector3(0.08f, 3.8f, 0.12f), Cyan);
         }
         solid.Box(roof, new Vector3(0f, 4.95f, 0f), new Vector3(6.8f, 1.1f, 10f), Cream);
-        solid.Box(roof, new Vector3(0f, 5.65f, 0f), new Vector3(5.6f, 0.3f, 8.6f), Coral);
+        solid.Box(roof, new Vector3(0f, 5.65f, 0f), new Vector3(5.6f, 0.3f, 8.6f), Pink);
         // A deep lit edge all round: cream like a light box, with a tube of neon above and below it.
-        foreach (var (y, tall, proud, color) in new[] { (4.95f, 0.62f, 0.02f, Lamp), (5.44f, 0.18f, 0.05f, Pink), (4.46f, 0.18f, 0.05f, Cyan) })
+        foreach (var (y, tall, proud, color) in new[] { (4.95f, 0.66f, 0.02f, TealLight), (5.42f, 0.26f, 0.05f, Pink), (4.5f, 0.2f, 0.05f, Cyan), (4.95f, 0.1f, 0.08f, Cream) })
         {
             foreach (var x in new[] { -3.4f - proud, 3.4f + proud }) glow.Box(roof, new Vector3(x, y, 0f), new Vector3(0.05f, tall, 10f + proud * 2f), color);
             foreach (var z in new[] { -5f - proud, 5f + proud }) glow.Box(roof, new Vector3(0f, y, z), new Vector3(6.8f + proud * 2f, tall, 0.05f), color);
@@ -443,32 +465,49 @@ public class DriveInTheme : SceneryTheme
         foreach (var z in new[] { -2f, 2f })
         {
             solid.Box(roof, new Vector3(road, 1.1f, z), new Vector3(0.8f, 2.2f, 1f), Coral);
-            glow.Box(roof, new Vector3(road, 1.55f, z - 0.53f), new Vector3(0.6f, 0.8f, 0.04f), Lamp);
-            glow.Box(roof, new Vector3(road - side * 0.43f, 1.55f, z), new Vector3(0.04f, 0.8f, 0.75f), Lamp);
-            solid.Box(roof, new Vector3(road, 2.35f, z), new Vector3(0.18f, 0.3f, 0.18f), Steel);
-            glow.Prism(roof, new Vector3(road, 2.45f, z), new Vector3(road, 2.75f, z), 0.22f, 0.36f, 8, 0f, Cyan, Cyan);
-            glow.Prism(roof, new Vector3(road, 2.75f, z), new Vector3(road, 3.05f, z), 0.36f, 0.18f, 8, 0f, Cyan, Cyan);
+            solid.Box(roof, new Vector3(road, 0.1f, z), new Vector3(0.96f, 0.22f, 1.16f), Frame);
+            glow.Box(roof, new Vector3(road, 1.55f, z - 0.53f), new Vector3(0.6f, 0.8f, 0.04f), Cream);
+            glow.Box(roof, new Vector3(road - side * 0.43f, 1.55f, z), new Vector3(0.04f, 0.8f, 0.75f), Cream);
+            solid.Box(roof, new Vector3(road, 2.3f, z), new Vector3(0.9f, 0.18f, 1.1f), Cream);
+            glow.Prism(roof, new Vector3(road, 2.39f, z), new Vector3(road, 2.75f, z), 0.42f, 0.38f, 8, 0f, Gold, Lamp);
+            glow.Prism(roof, new Vector3(road, 2.75f, z), new Vector3(road, 2.98f, z), 0.38f, 0.14f, 8, 0f, Gold, Lamp);
+            // The hose, looped down the side that faces a rider coming up.
+            Vector3[] hose = { new(road, 1.9f, z - 0.52f), new(road - 0.3f, 1.5f, z - 0.7f), new(road - 0.34f, 0.6f, z - 0.7f), new(road, 0.35f, z - 0.62f), new(road + 0.18f, 1f, z - 0.55f) };
+            for (var i = 0; i + 1 < hose.Length; i++) solid.Bar(roof, hose[i], hose[i + 1], 0.11f, Tyre);
         }
 
         var kiosk = At(to - 3f, 13.2f);
         solid.Box(kiosk, new Vector3(0f, (3.2f - RouteScenery.Deep) / 2f, 0f), new Vector3(3.4f, 3.2f + RouteScenery.Deep, 6f), Teal);
-        solid.Box(kiosk, new Vector3(0f, 3.35f, 0f), new Vector3(4f, 0.3f, 6.6f), Cream);
+        solid.Box(kiosk, new Vector3(0f, 3.45f, 0f), new Vector3(4f, 0.5f, 6.6f), Coral);
         var front = -side * 1.73f; // the face toward the road
-        glow.Box(kiosk, new Vector3(front, 1.5f, 0.7f), new Vector3(0.05f, 1.5f, 3.4f), Lamp);
-        glow.Box(kiosk, new Vector3(front, 0.85f, -2.1f), new Vector3(0.05f, 2.2f, 0.9f), Lamp);
-        glow.Box(kiosk, new Vector3(front - side * 0.02f, 3.05f, 0f), new Vector3(0.06f, 0.12f, 6f), Cyan);
+        glow.Box(kiosk, new Vector3(front, 1.95f, 0.5f), new Vector3(0.05f, 1.6f, 4.2f), Gold);
+        foreach (var z in new[] { -0.9f, 0.5f, 1.9f })
+            solid.Box(kiosk, new Vector3(front, 1.95f, z), new Vector3(0.12f, 1.6f, 0.14f), Frame);
+        glow.Box(kiosk, new Vector3(front, 1.1f, -2.3f), new Vector3(0.05f, 2.2f, 0.9f), Gold);
+        glow.Box(kiosk, new Vector3(front - side * 0.3f, 3.45f, 0f), new Vector3(0.06f, 0.16f, 6.4f), Pink);
 
         // The sign stands first, facing the rider, so it is read from far off.
         var foot = At(from + 1f, 2.6f);
         var back = RouteScenery.Upright(s.Track, from - 30f).position - foot.position;
         back.y = 0f;
         var sign = new Pose(foot.position, Quaternion.LookRotation(back));
-        solid.Box(sign, new Vector3(0f, (6f - RouteScenery.Deep) / 2f, -0.1f), new Vector3(0.28f, 6f + RouteScenery.Deep, 0.28f), Steel);
-        solid.Box(sign, new Vector3(0f, 7f, -0.1f), new Vector3(3.5f, 2.3f, 0.3f), Frame);
-        AddBone(glow, sign, new Vector3(0f, 7f, 0.09f), 2.6f, Pink);
-        foreach (var (a, b) in new[] { ((-1.66f, 5.96f), (1.66f, 5.96f)), ((1.66f, 5.96f), (1.66f, 8.04f)), ((1.66f, 8.04f), (-1.66f, 8.04f)), ((-1.66f, 8.04f), (-1.66f, 5.96f)) })
-            glow.Bar(sign, new Vector3(a.Item1, a.Item2, 0.08f), new Vector3(b.Item1, b.Item2, 0.08f), 0.13f, Cyan);
-        glow.Disc(sign, new Vector3(0f, 8.5f, 0.06f), 0.28f, 8, Lamp);
+        // A rounded board on two posts, a bone in pink neon inside a cyan rim, with rocks and grass below.
+        var grass = new System.Random(33);
+        foreach (var x in new[] { -1.15f, 1.15f })
+        {
+            solid.Box(sign, new Vector3(x, (6f - RouteScenery.Deep) / 2f, -0.15f), new Vector3(0.3f, 6f + RouteScenery.Deep, 0.3f), Frame);
+            solid.Prism(sign, new Vector3(x, -1f, 0.2f), new Vector3(x, 0.15f, 0.2f), 0.75f, 0.35f, 6, x, RockLight, Rock);
+            Tuft(solid, sign.position + sign.rotation * new Vector3(x * 1.55f, -0.7f, 0.2f), 1.1f, 0.2f, 8, grass, Cactus, CactusLight);
+        }
+        Vector2[] board = { new(-1.45f, 5.7f), new(1.45f, 5.7f), new(1.95f, 6.2f), new(1.95f, 7.9f), new(1.45f, 8.4f), new(-1.45f, 8.4f), new(-1.95f, 7.9f), new(-1.95f, 6.2f) };
+        Extrude(solid, sign, board, -0.3f, 0.04f, Frame);
+        var middle = new Vector2(0f, 7.05f);
+        for (var i = 0; i < board.Length; i++)
+        {
+            Vector2 a = Vector2.Lerp(board[i], middle, 0.08f), b = Vector2.Lerp(board[(i + 1) % board.Length], middle, 0.08f);
+            glow.Bar(sign, new Vector3(a.x, a.y, 0.09f), new Vector3(b.x, b.y, 0.09f), 0.15f, Cyan);
+        }
+        AddBone(glow, sign, new Vector3(0f, 7.05f, 0.09f), 2.7f, Pink);
 
         s.Add(solid, "fuel stop", s.LandmarkGroup, s.Solid);
         s.Add(glow, "fuel stop lights", s.LandmarkGroup, s.Glow);

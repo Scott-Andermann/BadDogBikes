@@ -1,0 +1,16 @@
+# Rainforest vines
+
+The built-in image generator used the [rainforest concept](../../../../docs/concepts/rainforest.png) as its reference. The exported PNG has three columns and two rows of 512 × 512 cells. The export removed faint background pixels and centered each vine with 32 pixels of clearance at the top. A normalized Unity pivot of (0.5, 0.9375) aligns the tops of the sprites.
+
+## Generation prompt
+
+Use the provided rainforest concept image as the art reference. The ONLY asset to riff on is the second cutout from the left in its bottom row, the drooping loop of leafy green lianas. Draw six distinct variations of that vine in a clean transparent production game sprite sheet. True alpha transparent PNG, landscape 3:2, a precise grid of THREE equally spaced columns and TWO equally spaced rows of square cells with no visible dividers. EXACTLY SIX separate floating cutouts. One isolated vine swag in each cell. There is generous transparent space between all six sprites, and safe margins on all edges. All hanging tips fully visible. No sprites touch. No background, ground, shadows, haze, light halos, text, UI, labels, frames, trees or branches.
+
+Every sprite hangs freely between TWO attachment points, one at its upper left and one at its upper right, both high ends at the SAME level. Broad graceful U-shaped sweeps held up by their ends, open air above the sag and between strands. Loose trailing vines and tapered moss dangle vertically with gravity. Use substantial green cord-like stems, angular tapered bright-green moss ribbons, delicate curling tendrils and small alternating chartreuse heart-shaped leaves, just like the reference. Clear silhouettes at small size with distinctive rhythms. Each fills most of its own square horizontally and up to 85 percent vertically. Aim for different silhouettes, from delicate open loops to dense lush clumps.
+Top left: the reference's iconic double U, two layered arcs at different heights with fresh heart leaves along the lower rope and a long slender leafy tail slightly left of center.
+Top middle: one heavy low-slung deep U of twisting dark green liana, scattered large lime leaves on the right, wispy hanging moss and a few curling tips on the left.
+Top right: shallow wide mossy swoop like a green hammock with a waterfall of straight dangling uneven fine vines of different lengths, two with pendants of leaves.
+Bottom left: asymmetric crossover, two distinct swooping green vines crossing just right of center, leafy end clump on the left and an extra long dangling leafy streamer to the right.
+Bottom middle: one elegant thinner sweeping garland of luminous heart leaves with a dramatic long central vertical chain of progressively smaller heart leaves falling from its low point, short hanging side strands.
+Bottom right: lush wild layered triple loops with a thick dark rope and a thinner vine interlaced, tufts of sharp bright tropical foliage near the attachment points, ragged trailing moss and a coiled tendril.
+Use exactly the reference style, broad clean faceted low-poly cel-shaded shapes with flat bands of rich petrol green, vibrant emerald, grassy green, bright yellow-green sunlit edges from the upper left. Crisp stylized silhouettes. No outlines, no fine veins, no photorealism or painterly texture. Only green hanging plants, no flowers or other props.

@@ -3,6 +3,7 @@ import type { createRideRecorder } from '../core/ride-recorder'
 import { payLevel } from '../racing/difficulty'
 import type { RampView } from '../game/rampSession'
 import { dogOf, placeOf, raceOver, standings, type RaceState } from '../racing/raceSim'
+import { riddenMeters } from '../race/routes'
 import { rideMeters, startMeters, type RouteState } from '../route/routeSim'
 import type { RampRide, RaceResult } from './profile'
 import type { RouteRideEnd } from './RouteRideScreen'
@@ -16,6 +17,7 @@ export function raceResult({ race, track, laps, lapMeters, lapTimes, warmupSecon
   onTrainer: boolean; recorder: Recorder | null; virtualDistanceMeters: number
 }): RaceResult {
   const seconds = dogOf(race).finishedAt ?? race.t
+  const traps = dogOf(race).traps.results
   return {
     track, laps, lapMeters, finished: raceOver(race), place: placeOf(race, 'dog'), seconds, warmupSeconds,
     cardsEnabled: race.cardsEnabled, cardsPlayed: race.cardsPlayed, difficulty: payLevel(race.levelSeconds, race.difficulty), lapTimes: [...lapTimes],
@@ -24,6 +26,7 @@ export function raceResult({ race, track, laps, lapMeters, lapTimes, warmupSecon
     trainerDistanceMeters: recorder?.distanceMeters(),
     virtualDistanceMeters,
     recording: recorder?.recording(),
+    ...(traps.length > 0 && { traps }),
   }
 }
 
@@ -37,11 +40,12 @@ export function addLapTimes(lapTimes: number[], previous: RouteState, next: Rout
   }
 }
 
-export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainerDistanceMeters, recording, record = { bestLapSeconds: null, attempts: 0 } }: {
+export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainerDistanceMeters, recording, ghostBefore, record = { bestLapSeconds: null, attempts: 0 } }: {
   state: RouteState; forfeited: boolean; lapTimes: readonly number[]; onTrainer: boolean
   /** A Time Trial's records as the Ride ends. */
   record?: { bestLapSeconds: number | null; attempts: number }
   trainerDistanceMeters: number | undefined; recording: RouteRideEnd['recording']
+  ghostBefore?: RouteRideEnd['ghostBefore']
 }): RouteRideEnd {
   const finished = !forfeited && s.finished
   // A Time Trial's run-up counts as a lap of the simulation: it is neither timed nor part of the distance chosen.
@@ -59,11 +63,15 @@ export function routeRideEnd({ state: s, forfeited, lapTimes, onTrainer, trainer
       climbMeters: s.layout.climbMeters * laps,
       trainerActiveSeconds: onTrainer ? s.seconds : undefined,
       trainerDistanceMeters,
-      virtualDistanceMeters: s.meters - startMeters(s),
+      virtualDistanceMeters: riddenMeters(s.layout, s.meters - startMeters(s)),
       ...(trial && { timeTrial: { finished, ...record } }),
+      // lapTimes leaves the run-up out, so its time goes on its own: the best lap starts after it.
+      ...(trial && lapTimes.length > 0 && { runUpSeconds: lapTimes[0] }),
     },
     traps: s.traps.results,
     recording,
+    ghostBefore,
+    courseEnd: { rideSeconds: s.seconds, courseMeters: s.meters },
   }
 }
 

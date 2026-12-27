@@ -3,7 +3,22 @@ import type { TrainerTelemetry } from './trainer-link'
 
 const minimumDurationMs = 1000
 
-export type RideSample = TrainerTelemetry & { distanceMeters?: number; distanceOnly?: boolean }
+/** What the game knew when a sample was taken. It is for the charts: a FIT file holds none of it. */
+export type SampleContext = {
+  targetWatts?: number
+  /** The Ride or Race clock, and meters along the course on the same scale as its laps. Absent in a Race's warm-up. */
+  rideSeconds?: number
+  courseMeters?: number
+  speedKmh?: number
+  elevationMeters?: number
+  gapSeconds?: number
+  place?: number
+}
+export type MomentKind =
+  'challenge' | 'recovery' | 'shortcut' | 'card' | 'rivalAttack' | 'spill' | 'trap'
+export type RideMoment = { kind: MomentKind; atMs: number; label?: string }
+export type RideSample = TrainerTelemetry &
+  SampleContext & { distanceMeters?: number; distanceOnly?: boolean }
 
 /** What a Ride leaves behind for export. All times are on one clock. */
 export type RideRecording = Readonly<{
@@ -11,6 +26,7 @@ export type RideRecording = Readonly<{
   samples: readonly RideSample[]
   distanceMeters?: number
   pauses: readonly FitPause[]
+  moments?: readonly RideMoment[]
 }>
 
 export type RideFit = Readonly<{ fileName: string; bytes: Uint8Array }>
