@@ -307,6 +307,14 @@ describe('the best lap after a Ride', () => {
     expect(await bestLapView(later, load)).toEqual(view)
   })
 
+  it('averages the speed ridden on a fast track, not the speed its road went by', async () => {
+    const fast = raceCourse('route-overdrive' as never).lapMeters
+    const lap = { ...lapOf(90, true), lapMeters: fast, road: roadOf('route-overdrive' as never)! }
+    const entry = route(2, 90, { routeId: 'route-overdrive', bestLap: lap })
+    const view = await bestLapView(saved(entry, [], null), noChart)
+    expect(view!.now.averageKmh).toBeCloseTo((fast / 2 / 90) * 3.6)
+  })
+
   it('adds the best solo lap when a solo Ride is up against a Race lap', async () => {
     const view = await bestLapView(saved(route(3, 48), [route(1, 50), race(2, 45)], null), noChart)
     expect(view).toMatchObject({ best: { ride: { id: 2 } }, bestSolo: { ride: { id: 1 } } })

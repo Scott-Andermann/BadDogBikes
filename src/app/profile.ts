@@ -8,6 +8,7 @@ import { tuning } from '../progression/tuning'
 import type { ChallengeResult } from '../game/ledger'
 import { validFtp } from '../game/rampTest'
 import type { RaceTrackId } from '../race/protocol'
+import { riddenMeters, routeById } from '../race/routes'
 import { clampDifficulty, difficultyTuning } from '../racing/difficulty'
 import type { TrapResult } from '../route/speedTraps'
 import { freshAchievements, restoreAchievements, type AchievementId, type Achievements } from './achievements'
@@ -297,7 +298,7 @@ export function applyRouteRide(profile: Profile, ride: RouteResult, rideDay: str
   const finish = ride.finishSeconds
   const isBest = finish !== null && (previousBest === null || finish < previousBest)
   const route = ride.timeTrial?.finished || finish !== null
-    ? { km: ride.lengthMeters / 1000, climbMeters: ride.climbMeters, beatBest: isBest && previousBest !== null }
+    ? { km: riddenMeters(routeById(ride.routeId), ride.lengthMeters) / 1000, climbMeters: ride.climbMeters, beatBest: isBest && previousBest !== null }
     : undefined
   const { profile: next, earnings } = earn(profile, {
     records: [],

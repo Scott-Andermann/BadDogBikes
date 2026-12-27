@@ -23,6 +23,7 @@ SCENERY = ROOT / 'assets/scenery'
 GENERATED = ROOT / 'src/race/routes.generated.ts'
 REVISION = 'v1'
 STEP_METERS = 10
+MOST_TRAVEL_SCALE = 4
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(KIT))
@@ -92,6 +93,19 @@ def install(stage, items):
         raise
 
 
+def travel_scale(identifier):
+    """Meters of road ridden past for each meter the rider rides, from the Route's scenery settings."""
+    path = SCENERY / f'{identifier}.json'
+    try:
+        settings = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return 1
+    scale = settings.get('travelScale', 1)
+    if type(scale) not in (int, float) or not 1 <= scale <= MOST_TRAVEL_SCALE:
+        raise RouteError(f'{path.relative_to(ROOT).as_posix()} has a "travelScale", which has to be a number from 1 to {MOST_TRAVEL_SCALE}.')
+    return scale
+
+
 def look_for(identifier):
     """The look the Route's scenery settings ask for, as keys of route.json. Settings that can't be used stop the import."""
     path = SCENERY / f'{identifier}.json'
@@ -134,7 +148,7 @@ def remove_route(identifier):
     print(f'Removed {identifier}. Sync Unity to remove its copy.')
 
 
-def stage_build(identifier, name, line, traps, width, look, stage):
+def stage_build(identifier, name, line, traps, width, look, scale, stage):
     source = stage / 'source' / REVISION
     runtime = stage / 'runtime' / REVISION
     source.mkdir(parents=True)
@@ -147,6 +161,7 @@ def stage_build(identifier, name, line, traps, width, look, stage):
         'id': identifier, 'name': name, 'loop': line.loop, 'lengthMeters': line.length, 'climbMeters': line.climb,
         'stepMeters': STEP_METERS, 'slopes': slopes(line, STEP_METERS),
         'traps': [{k: v for k, v in trap.items() if k != 'side'} for trap in traps],
+        **({'travelScale': scale} if scale != 1 else {}),
     })
     write_json(runtime / 'racing-line.json', {
         'closed': line.loop, 'theme': look['theme'], 'lengthMeters': line.length, 'widthMeters': width,
@@ -178,11 +193,12 @@ def import_route(args):
     if not NARROWEST <= args.width <= WIDTH:
         raise RouteError(f'--width has to be between {NARROWEST:g} and {WIDTH:g} meters.')
     look = look_for(identifier)
+    scale = travel_scale(identifier)
     line = clean_line(read_gpx(args.file), args.from_km, args.to_km, args.width)
     if line.length > MAX_KM * 1000:
         raise RouteError(f'The cleaned route exceeds the {MAX_KM} km limit. Trim it with --from-km and --to-km.')
-    line = place_line(line)
-    traps = find_traps(line)
+    line = place_line(line, scale)
+    traps = find_traps(line, scale)
     steepest = max(abs(slope) for slope in slopes(line, 2))
     grade = steepest / math.sqrt(max(1 - steepest ** 2, 1e-9))
     print(f'{name} · {line.length / 1000:.2f} km{" loop" if line.loop else ""} · {line.climb:.0f} m climb · {grade:.0%} steepest grade · {len(traps)} Speed Traps')
@@ -201,7 +217,7 @@ def import_route(args):
         if not args.replace and (registered or (SOURCE / identifier).exists() or (RUNTIME / identifier).exists()):
             raise RouteError(f'{identifier} already exists. Choose another name or pass --replace.')
         stage = Path(tmp)
-        stage_build(identifier, name, line, traps, args.width, look, stage)
+        stage_build(identifier, name, line, traps, args.width, look, scale, stage)
         entry = {'id': identifier, 'name': name, 'folder': folder, 'theme': look['theme']}
         catalog = [entry if route['id'] == identifier else route for route in catalog]
         if not registered:

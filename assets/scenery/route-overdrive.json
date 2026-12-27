@@ -1,0 +1,12 @@
+{
+  "theme": "race-night",
+  "travelScale": 2,
+  "landmarks": [
+    { "type": "grandstand", "fromMeters": 90, "toMeters": 145 },
+    { "type": "floodlight", "atMeters": 390 },
+    { "type": "arch", "atMeters": 560 },
+    { "type": "footbridge", "atMeters": 900 },
+    { "type": "floodlight", "atMeters": 1150 },
+    { "type": "grandstand", "fromMeters": 1500, "toMeters": 1565 }
+  ]
+}

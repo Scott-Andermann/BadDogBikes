@@ -74,8 +74,20 @@ export const ghostGap = (lap: GhostLap, meters: number, elapsed: number): number
   elapsed - between(lap.samples, 'meters', 't', meters)
 
 /** Changes whenever the road a lap was ridden on does. */
-export function layoutRevision({ lengthMeters, stepMeters, slopes, traps }: RouteLayout): string {
-  const road = JSON.stringify([lengthMeters, stepMeters, slopes, traps])
+export function layoutRevision({
+  lengthMeters,
+  stepMeters,
+  slopes,
+  traps,
+  travelScale,
+}: RouteLayout): string {
+  const road = JSON.stringify([
+    lengthMeters,
+    stepMeters,
+    slopes,
+    traps,
+    ...(travelScale ? [travelScale] : []),
+  ])
   let hash = 0x811c9dc5
   for (let i = 0; i < road.length; i++) hash = Math.imul(hash ^ road.charCodeAt(i), 0x01000193)
   return (hash >>> 0).toString(16)

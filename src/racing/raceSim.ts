@@ -3,7 +3,7 @@
 // After changing how riders move, run `npm run race:sweep` (docs/race-sweep.md).
 import { card, cardTuning, earn, type CardId } from './cards'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
-import type { RouteLayout } from '../race/routes'
+import { travelScale, type RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
 import {
   brakePoint,
@@ -502,10 +502,13 @@ function stepOnRoad({
   const slope = routeSlope(road.layout, x.meters)
   const me = trapRider(r, x)!
 
+  const scale = travelScale(road.layout)
   const enter = (speed: number, taken: TrapState) => {
-    const meters = x.meters + speed * dt
+    const meters = x.meters + speed * scale * dt
     const finishedAt =
-      meters >= r.raceMeters ? r.t + (r.raceMeters - x.meters) / Math.max(speed, 0.01) : null
+      meters >= r.raceMeters
+        ? r.t + (r.raceMeters - x.meters) / (Math.max(speed, 0.01) * scale)
+        : null
     const { traps } = judgeTraps({ ...me, traps: taken, speed, meters, seconds: t })
     const late =
       traps.next !== x.traps.next && x.profile
@@ -595,7 +598,7 @@ function stepOnRoad({
   let used = want
   let free = Math.max(0, x.speed + pull(road, x.speed, counted, slope, left) * dt)
   if (!wide && !changedFiles && ahead && near.gap < drafting.wheel * 4) {
-    const onWheel = Math.max(0, ahead.speed + (near.gap - drafting.wheel) * 0.6)
+    const onWheel = Math.max(0, ahead.speed + ((near.gap - drafting.wheel) * 0.6) / scale)
     if (onWheel < free) {
       free =
         onWheel < x.speed
@@ -645,6 +648,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   const route = r.road?.layout
   const lap =
     r.widthMeters === undefined ? undefined : route?.loop ? route.lengthMeters : r.lapMeters
+  const scale = travelScale(route)
   const ride = (x: Racer, file?: FileStep): Racer => {
     const near = around(r.racers, x, lap)
     const isDog = x.style === null
@@ -652,10 +656,11 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     if (x.finishedAt !== null) {
       const road = trapRider(r, x)
       const fall = road && tumble({ ...road, trainer: false, power: 0 }, dt)
-      if (fall) return { ...x, ...fall, meters: x.meters + fall.speed * dt, draft: 0, wide: false }
+      if (fall)
+        return { ...x, ...fall, meters: x.meters + fall.speed * scale * dt, draft: 0, wide: false }
       const roll = r.road ? Math.min(x.speed, 5) : speedAt(0.4)
       const speed = x.speed + (roll - x.speed) * Math.min(1, dt / raceTuning.coast)
-      return { ...x, speed, meters: x.meters + speed * dt, draft: 0, wide: false }
+      return { ...x, speed, meters: x.meters + speed * scale * dt, draft: 0, wide: false }
     }
 
     const reach = drafting.reach * (isDog && slip ? cardTuning.slipstreamReach : 1)
@@ -842,6 +847,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           },
           lap,
           (x) => stalled(r, x, effort),
+          scale,
         )(ride)
       : r.racers.map((x) => ride(x))
 

@@ -17,11 +17,22 @@ export type RouteLayout = {
   stepMeters: number
   slopes: number[]
   traps: SpeedTrap[]
+  /** Meters of road the Dog covers for each meter ridden; 1 when left out. */
+  travelScale?: number
 }
 
+export const travelScale = (layout: Pick<RouteLayout, 'travelScale'> | null | undefined): number =>
+  layout?.travelScale ?? 1
+
+/** Meters actually ridden to cover `meters` of this road: what gets recorded and rewarded. */
+export const riddenMeters = (layout: Pick<RouteLayout, 'travelScale'> | null | undefined, meters: number): number =>
+  meters / travelScale(layout)
+
 const lines: Record<string, { widthMeters?: number } | undefined> = routeLines
-export const routes: RouteLayout[] = routeLayouts.map((layout) => ({
+export const routes: RouteLayout[] = (routeLayouts as RouteLayout[]).map((layout) => ({
   ...layout,
+  // A fast Route says so wherever its name shows.
+  name: travelScale(layout) > 1 ? `${layout.name} ${travelScale(layout)}×` : layout.name,
   widthMeters: lines[layout.id]?.widthMeters,
 }))
 

@@ -1,5 +1,5 @@
 // Route Ride physics: the TypeScript simulation owns speed, distance and time; Unity draws the distance it is sent.
-import { maxLaps, type RouteLayout } from '../race/routes'
+import { maxLaps, travelScale, type RouteLayout } from '../race/routes'
 import { routeTuning as t } from './routeTuning'
 import { routeSlope } from './slope'
 import { brakedSpeed, judgeTraps, startTraps, tumble, type TrapState } from './speedTraps'
@@ -118,7 +118,8 @@ function slice(s: RouteState, h: number, input: RouteInput): RouteState {
   const speed = fall?.speed ?? Math.min(t.maxKmh / 3.6, brakedSpeed(pushed, free, slope, h))
   const traps = fall?.traps ?? s.traps
   const length = rideMeters(s)
-  const reach = s.meters + speed * h
+  const along = speed * travelScale(s.layout)
+  const reach = s.meters + along * h
   if (reach < length)
     return judgeTraps({
       ...pushed,
@@ -127,7 +128,7 @@ function slice(s: RouteState, h: number, input: RouteInput): RouteState {
       meters: reach,
       seconds: s.seconds + h,
     })
-  const used = speed > 0 ? (length - s.meters) / speed : 0
+  const used = along > 0 ? (length - s.meters) / along : 0
   return judgeTraps({
     ...pushed,
     speed,

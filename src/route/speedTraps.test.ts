@@ -94,7 +94,8 @@ describe('Speed Trap judging', () => {
       }
       const braking = finish(0)
       for (const over of [3, 9, 16, 25]) expect(finish(over)).toBeGreaterThan(braking)
-      expect(finish(80)).toBeGreaterThan(braking + 10)
+      // A lone corner can only cost one Spill.
+      expect(finish(80)).toBeGreaterThan(braking + Math.min(10, 5 * route.traps.length))
     },
   )
 

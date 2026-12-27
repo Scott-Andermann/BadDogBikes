@@ -58,5 +58,11 @@
     "name": "Caldera",
     "folder": "route-caldera/v1",
     "theme": "hothouse"
+  },
+  {
+    "id": "route-overdrive",
+    "name": "Overdrive",
+    "folder": "route-overdrive/v1",
+    "theme": "race-night"
   }
 ]

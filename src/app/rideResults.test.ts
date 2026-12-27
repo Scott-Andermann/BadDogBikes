@@ -42,3 +42,14 @@ describe('a Time Trial result', () => {
     expect(ended([]).runUpSeconds).toBeUndefined()
   })
 })
+
+describe('a Route Ride on a track with a travelScale', () => {
+  it('records the distance ridden, and keeps the road for laps and map', () => {
+    const layout = { ...routes.find((r) => r.loop)!, travelScale: 2 }
+    const state = { ...startRoute(layout, { ftp: 200, riderKg: 75 }, 2), meters: 1000 }
+    const end = routeRideEnd({ state, forfeited: true, lapTimes: [], onTrainer: true, trainerDistanceMeters: undefined, recording: undefined })
+    expect(end.result.virtualDistanceMeters).toBe(500)
+    expect(end.result.lengthMeters).toBe(layout.lengthMeters * 2)
+    expect(end.courseEnd!.courseMeters).toBe(1000)
+  })
+})
