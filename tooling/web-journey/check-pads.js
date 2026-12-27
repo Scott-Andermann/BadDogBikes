@@ -1,3 +1,4 @@
+/* global navigator, window */
 // Fails if a web export lets anyone ride without a trainer: node tooling/web-journey/check-pads.js [export folder]
 // It drives the export rather than searching it, as the pads' wording is bundled even where they are switched off.
 // Every Ride type must ask for a trainer, then start on the same screen once the harness's fake one is connected.
