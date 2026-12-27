@@ -4,7 +4,7 @@
 import { answerAttacks, attacking, markAttacks, type Attack, type Sense } from './attacks'
 import { freeloaded, markBreakaway, nextDeal, partnersOf, roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
-import { chasingRole, markChase, type Chase } from './chase'
+import { chaseNews, chasingRole, markChase, type Chase, type ChaseNews } from './chase'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import { travelScale, type RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
@@ -123,6 +123,8 @@ export type Racer = {
   letGoUntil: number
   /** Behind a breakaway: whether this rider works to bring it back, and how its group stands. */
   chase: Chase | null
+  /** The news of that chase, kept for the rider's Dog only. */
+  chaseNews: ChaseNews | null
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -317,6 +319,7 @@ export function createRace(
     attack: null,
     letGoUntil: 0,
     chase: null,
+    chaseNews: null,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
@@ -1007,6 +1010,9 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           scale,
         )(ride)
       : r.racers.map((x) => ride(x))
+  const dog = racers[0]!
+  const chasers = roadGroups(racers).find((g) => g.includes(dog)) ?? []
+  racers[0] = { ...dog, chaseNews: chaseNews(dog, chasers, r.raceMeters - dog.meters, t) }
 
   const earned =
     !r.cardsEnabled || autopilot || raceOver(r)

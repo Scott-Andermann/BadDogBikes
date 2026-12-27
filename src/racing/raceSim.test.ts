@@ -647,6 +647,7 @@ function chased(gap: number, npcs = 3, width = 0, seed = 1): RaceState {
               gap,
               since: 200,
               gaveUp: false,
+              began: 200,
               tail: 'dog',
               gone: null,
             },
@@ -721,5 +722,47 @@ describe('a chase', () => {
     expect(s.racers.some((x) => x.move.inChase)).toBe(true)
     s = stepRace({ ...s, raceMeters: dogOf(s).meters + tactics.truce - 200 }, 0.1, 1.3)
     expect(s.racers.some((x) => x.move.inChase)).toBe(false)
+  })
+})
+
+describe('the chase call-outs', () => {
+  /** Call-outs as each first comes up, over `seconds` with the rider in the chasing group. */
+  const heard = (s: RaceState, seconds: number) => {
+    const said: string[] = []
+    let last: string | null = null
+    for (let i = 0; i < seconds * 10; i++) {
+      s = stepRace(s, 0.1, 0.9)
+      const now = callout(s)
+      if (now && now !== last && /chas|pull/.test(now)) said.push(now)
+      last = now
+    }
+    return said
+  }
+  /** One NPC up the road, the rider and two others behind it. */
+  const dropped = (works: boolean): RaceState => {
+    const start = chased(100)
+    return {
+      ...start,
+      racers: start.racers.map((x, i) => ({
+        ...x,
+        meters: [1896.6, 2000, 1900, 1893.2][i]!,
+        chase: i === 1 ? null : { ...start.racers[2]!.chase!, works },
+        ...(i === 1 && {
+          profile: { ...x.profile!, ftp: 1.5, durability: 1e6 },
+          move: { ...x.move, kind: 'pull', effort: 1, least: 1e9, until: 1e9 },
+        }),
+      })),
+    }
+  }
+
+  it('says once that they are chasing while the workers take turns', () => {
+    const said = heard(dropped(true), 20)
+    expect(said).toHaveLength(1)
+    expect(said[0]).toMatch(/chasing$/)
+  })
+
+  it('says after 10 seconds that nobody will pull', () => {
+    expect(heard(dropped(false), 9)).toEqual([])
+    expect(heard(dropped(false), 30)).toEqual(['Nobody will pull'])
   })
 })

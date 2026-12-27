@@ -10,6 +10,8 @@ export type Chase = {
   gap: number
   since: number
   gaveUp: boolean
+  /** Race time its group started chasing. */
+  began: number
   /** The breakaway's last rider, whom the gap is to. */
   tail: string
   /** Race time the breakaway went, or null while there is one. */
@@ -37,13 +39,24 @@ export const chaseTuning = {
   easy: 1,
 }
 
+/** What the chasing group as a whole is doing, to tell the rider. */
+export type ChaseNews = {
+  state: 'working' | 'refusing' | 'done'
+  at: number
+  /** Race time someone in the group was last working. */
+  worked?: number
+}
+
+/** Seconds with nobody working, or since a chase began, before it is said that nobody will pull. */
+const settling = 10
+
 export const chaseOdds = (style: Style, legs: number, tired: boolean): number => {
   const { fresh, spent } = coverTuning
   if (tired) return 0
   return chaseTuning.odds[style] * Math.min(1, Math.max(0, (legs - spent) / (fresh - spent)))
 }
 
-type Shared = Pick<Chase, 'gap' | 'since' | 'gaveUp' | 'tail'>
+type Shared = Pick<Chase, 'gap' | 'since' | 'gaveUp' | 'began' | 'tail'>
 
 /** The group's standing now, from what it had. `gap` is from its head to the breakaway's last rider. */
 function judge(had: Chase | null, head: Racer, tail: Racer, t: number): Shared {
@@ -52,11 +65,12 @@ function judge(had: Chase | null, head: Racer, tail: Racer, t: number): Shared {
   const fresh = !had || had.tail !== tail.id
   let { gap: best, since } = fresh ? { gap, since: t } : had
   let gaveUp = had?.gaveUp ?? false
+  const began = had?.began ?? t
   if (gaveUp) {
     const shrinking = gap <= best - shrink
     if (shrinking || gap > best) best = gap
-    if (shrinking && gap < retry) return { gap, since: t, gaveUp: false, tail: tail.id }
-    return { gap: best, since, gaveUp, tail: tail.id }
+    if (shrinking && gap < retry) return { gap, since: t, gaveUp: false, began, tail: tail.id }
+    return { gap: best, since, gaveUp, began, tail: tail.id }
   }
   // There is no chase in the neutral start, so nothing is running out.
   if (gap <= best - shrink || head.meters < tactics.neutralMeters) {
@@ -65,8 +79,8 @@ function judge(had: Chase | null, head: Racer, tail: Racer, t: number): Shared {
   }
   gaveUp = gap > hopeless || t - since >= stall - 1e-9
   return gaveUp
-    ? { gap, since: t, gaveUp, tail: tail.id }
-    : { gap: best, since, gaveUp, tail: tail.id }
+    ? { gap, since: t, gaveUp, began, tail: tail.id }
+    : { gap: best, since, gaveUp, began, tail: tail.id }
 }
 
 /** Sets `chase` on every rider behind a breakaway and clears it on the rest. Call after `markBreakaway`. */
@@ -127,4 +141,19 @@ export function chasingRole(x: Racer, group: Racer[], left: number, t: number): 
     !legs ||
     unhelped(x, others, unansweredFor(profile.style), t)
   return stopped ? 'sit' : 'work'
+}
+
+/** The rider's news of its group's chase, which keeps its time until its state changes. */
+export function chaseNews(dog: Racer, group: Racer[], left: number, t: number): ChaseNews | null {
+  const { chase, chaseNews: had } = dog
+  if (!chase) return null
+  const chasing = chase.gone === null && group.length > 1
+  if (!chasing || left <= tactics.truce || dog.meters < tactics.neutralMeters) return had
+  // Workers swap, answer Attacks and recover, so a short lull is not news.
+  const working = group.some((x) => x.move.inChase)
+  const worked = working ? t : had?.worked
+  const lull = !working && t - Math.max(chase.began, worked ?? 0) < settling
+  if (!chase.gaveUp && lull) return had
+  const state = chase.gaveUp ? 'done' : working ? 'working' : 'refusing'
+  return had?.state === state ? { ...had, worked } : { state, at: t, worked }
 }

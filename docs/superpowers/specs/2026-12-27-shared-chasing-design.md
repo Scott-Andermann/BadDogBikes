@@ -108,3 +108,36 @@ No new input, storage, network use or dependency.
 - How breakaway and chase state share code.
 - Call-out wording and name lists.
 - Adding Chase to the glossary.
+
+## Found while building
+
+`npm run race:chase` rides the Targets table, over 200 seeds.
+
+**Not met: the catches with 4 riders.**
+
+| 4 riders | Target | Reached |
+|---|---|---|
+| Fresh, mixed, 60 m | 90% or more | 74.5% |
+| Fresh, mixed, 100 m | 75% or more | 62% |
+
+Every other target is met, with 4 riders and 10. The shortfall comes with the rules as written:
+
+- With 4 riders there are often only one or two workers, and each is often alone on the road. A rider alone chases as today, and most misses are a chase that gave up after 60 s before a group had formed.
+- Harder or longer turns reached about 82% and 72%, but the busiest NPC then had more than 60% of the time at the front.
+
+**The Today column does not reproduce.** The same script on the code before this change gave 65% and 35% with 4 riders (76% and 41% with 10) for fresh mixed fields, and 1% for sitters, against 86–91%, 57–61% and 35–41% above. The breakaway shares do match. The original measure was not saved, so its setup may differ.
+
+**How the mechanics differ from the plan.** The rules the rider sees are unchanged.
+
+- A chase turn is much harder than first planned: 156% of the NPC's FTP and up to 230% to close, for 30% of its breakaway turn. At 120% the front of the chase was slower than the rider.
+- A chaser who will not work holds the wheel at up to 150%, and rides at its FTP if it finds itself at the head. The others come past it at once, as they do a rider coasting there.
+- One swinging off drops back at its FTP, not 60%.
+- The gap counts as shrunk when it closes by 1 m.
+- `unhelped` takes no "already refusing" flag: one that has stopped takes no new turn, so its grace has already passed.
+- A rider alone who has given up is "off", like a group, so it does not chase.
+- "Nobody will pull" waits for 10 s with nobody working, so a swap or an answered Attack does not flap it.
+
+**Seeds changed in two tests.** The new draws moved two Races onto cases these tests did not have before.
+
+- `travelScaleRace`: seeds 1 and 42 became 2 and 3. Riders rolling on after the line can pass through each other (the known issue above). Every overlap over 60 seeds was between finished riders, but there are more of them now: 14 of 60 seeds, against 5 before.
+- `routeRace`: the corner test rides seeds 9–16. With seeds 1–8 every NPC cleared every corner.

@@ -21,10 +21,13 @@ Each Race is also ridden in single file with the same seed. "Held up" is only th
 
 ## Known failures
 
-All are ten riders, and each is the Dog held up, with wheels ahead of it in the files it could use.
+All are ten riders, and each is the Dog held up, with wheels ahead of it in the files it could use. These are as of 2026-12-27, with shared chasing.
 
-- With the default seeds, none fails. None holds the Dog up more than 24 s longer than single file.
-- With `--seeds 15`, four fail, all easy then hard: flat 6 m seed 4 holds the Dog up for 73 s and seed 10 for 69 s, and Rattlesnake seed 4 for 75 s and seed 6 for 72 s.
-- Over `--seeds 40` (5,280 Races), eleven fail: those four, flat 6 m seed 39 (69 s), Rattlesnake seed 17 (90 s) and seed 36 (64 s), and Lighthouse Road seed 21 (103 s, easy then hard), seed 23 (100 s, steady), seeds 27 and 37 (70 and 77 s, late start). 21 Races are held up over 30 s.
-- On the climbs, part of the cause is NPCs answering Attacks: several covering around the Dog can push it to the outer line, where it sticks behind pulling NPCs. That took the Races held up over 30 s from 10 to 18.
-- Ignoring a rider who is slowing as an Attacker (momentum at the foot of a climb) changes which Races hit it. Without that rule, `--seeds 40` has six failures and 18 Races held up over 30 s.
+- With the default seeds, none fails. None holds the Dog up more than 20 s longer than single file.
+- With `--seeds 15`, two fail, both easy then hard: flat 6 m seed 4 holds the Dog up for 73 s and seed 10 for 69 s.
+- Over `--seeds 40` (5,280 Races), seven fail: those two, flat 6 m seed 39 (69 s), Caldera seed 29 (77 s), Rattlesnake seed 36 (86 s), and Lighthouse Road seed 23 (97 s, steady) and seed 37 (76 s, late start). 19 Races are held up over 30 s.
+- On the climbs, part of the cause is NPCs answering Attacks: several covering around the Dog can push it to the outer line, where it sticks behind pulling NPCs.
+
+## The chase
+
+`npm run race:chase` checks how often a chase catches a rider who is clear, against the targets in [the shared-chasing spec](superpowers/specs/2026-12-27-shared-chasing-design.md). It takes about a minute, and is not part of `npm run check`. It fails on the two misses the spec records.

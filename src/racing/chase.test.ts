@@ -1,4 +1,4 @@
-import { chaseOdds, chasingRole, markChase, unhelped } from './chase'
+import { chaseNews, chaseOdds, chasingRole, markChase, unhelped } from './chase'
 import { markBreakaway } from './breakaway'
 import { createRace, type Racer } from './raceSim'
 
@@ -159,5 +159,19 @@ describe('what a chaser does', () => {
     expect(role({ meters: 499 })).toBeNull()
     expect(role({ chase: { ...me!.chase!, gone: 99 } })).toBeNull()
     expect(role({ chase: { ...me!.chase!, gaveUp: true } }, [me!])).toBe('off')
+  })
+})
+
+describe('news of the chase', () => {
+  const [, me, a, b] = mark(at(2000, 1900, 1897, 1894), 100)
+  const group = (working: boolean) => [me!, { ...a!, move: { ...a!.move, inChase: working } }, b!]
+
+  it('is not changed by a lull of under 10 seconds in the work', () => {
+    const working = chaseNews(me!, group(true), 5000, 130)
+    expect(working).toMatchObject({ state: 'working', at: 130 })
+    const lull = chaseNews({ ...me!, chaseNews: working }, group(false), 5000, 139)
+    expect(lull).toMatchObject({ state: 'working', at: 130 })
+    const over = chaseNews({ ...me!, chaseNews: lull }, group(false), 5000, 140)
+    expect(over).toMatchObject({ state: 'refusing', at: 140 })
   })
 })

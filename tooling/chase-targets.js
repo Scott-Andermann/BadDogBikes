@@ -131,7 +131,11 @@ async function main() {
     new Promise((resolve, reject) => {
       const child = fork(__filename, args, { env: { ...process.env, CHASE_WORKER: '1' } })
       let job
-      const next = () => ((job = jobs.shift()) ? child.send(job) : child.disconnect())
+      const next = () => {
+        job = jobs.shift()
+        if (job) child.send(job)
+        else child.disconnect()
+      }
       child.on('message', (result) => {
         results.set(key(job), [...(results.get(key(job)) ?? []), ...result])
         next()
