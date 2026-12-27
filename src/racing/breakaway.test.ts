@@ -53,9 +53,9 @@ describe('sitting on', () => {
   const [me, partner] = at(1030, 1027, 900, 897)
   it('is spotted after that many turns with none back, and forgiven after one', () => {
     const self = { ...me!, pulls: [20, 60] }
-    expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 2)).toBe(true)
-    expect(freeloaded(self, [{ ...partner!, turnAt: 30 }], 2)).toBe(false)
-    expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 3)).toBe(false)
+    expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 2, 100)).toBe(true)
+    expect(freeloaded(self, [{ ...partner!, turnAt: 30 }], 2, 100)).toBe(false)
+    expect(freeloaded(self, [{ ...partner!, turnAt: 10 }], 3, 100)).toBe(false)
   })
 
   it('is spotted in one partner even while another works', () => {
@@ -64,12 +64,20 @@ describe('sitting on', () => {
       { ...partner!, turnAt: 30 },
       { ...partner!, turnAt: 10 },
     ]
-    expect(freeloaded(self, partners, 1)).toBe(true)
+    expect(freeloaded(self, partners, 1, 100)).toBe(true)
+  })
+
+  it('gives a partner time to answer the latest turn, unless already refusing', () => {
+    const self = { ...me!, pulls: [20, 60] }
+    const idle = [{ ...partner!, turnAt: 10 }]
+    expect(freeloaded(self, idle, 2, 74)).toBe(false)
+    expect(freeloaded(self, idle, 2, 75)).toBe(true)
+    expect(freeloaded({ ...self, deal: { state: 'refusing', at: 70 } }, idle, 2, 61)).toBe(true)
   })
 
   it('ignores a partner who has finished', () => {
     const self = { ...me!, pulls: [20] }
-    expect(freeloaded(self, [{ ...partner!, turnAt: 10, finishedAt: 100 }], 1)).toBe(false)
+    expect(freeloaded(self, [{ ...partner!, turnAt: 10, finishedAt: 100 }], 1, 100)).toBe(false)
   })
 })
 

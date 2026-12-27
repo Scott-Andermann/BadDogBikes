@@ -4,7 +4,12 @@ import type { Racer } from './raceSim'
 
 export type Deal = { state: 'working' | 'refusing' | 'done'; at: number }
 
-export const breakawayTuning = { clear: 25, turnSeconds: 5 } as const
+export const breakawayTuning = {
+  clear: 25,
+  turnSeconds: 5,
+  /** Seconds a partner has to take its turn after the rider's latest one. */
+  answerSeconds: 15,
+} as const
 
 /** The groups on the road, leading group first and each head first. Finished, spilled and aside riders are in none. */
 export function roadGroups(racers: Racer[]): Racer[][] {
@@ -51,8 +56,18 @@ export function partnersOf(racers: Racer[], self: Racer): Racer[] {
   return group ? group.filter((x) => x !== self) : []
 }
 
-/** Whether some partner still racing has had no turn since the rider's `unanswered`th-last one. */
-export function freeloaded(self: Racer, partners: Racer[], unanswered: number): boolean {
+/**
+ * Whether some partner still racing has had no turn since the rider's `unanswered`th-last one. Nobody is
+ * judged while there is still time to answer the latest turn, unless the rider has already stopped pulling.
+ */
+export function freeloaded(self: Racer, partners: Racer[], unanswered: number, t: number): boolean {
+  const latest = self.pulls[self.pulls.length - 1]
+  if (
+    self.deal?.state !== 'refusing' &&
+    latest !== undefined &&
+    t - latest < breakawayTuning.answerSeconds
+  )
+    return false
   const since = self.pulls[self.pulls.length - unanswered]
   const racing = partners.filter((x) => x.finishedAt === null)
   return since !== undefined && racing.some((x) => x.turnAt < since)

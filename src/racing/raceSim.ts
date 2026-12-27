@@ -706,7 +706,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         partners: partners.length,
         breakaway: x.inBreakaway,
         leaderSeconds: headSince === null ? 0 : r.t - headSince,
-        freeloaded: freeloaded(x, partners, unansweredFor(x.profile.style)),
+        freeloaded: freeloaded(x, partners, unansweredFor(x.profile.style), r.t),
       }
       const view = road ? flatView(road, flat) : flat
       // A move that has done its job ends early: the chaser is back on, or the swapped rider is at the back.

@@ -210,14 +210,41 @@ describe('riding away with an NPC', () => {
     expect(led).toBeGreaterThan(100)
   })
 
-  it('stops pulling for a rider who only sits on', () => {
-    let s = away()
+  /** Every state the deal passes through while the rider pedals as `effort` says. */
+  const deals = (seed: number, effort: (s: RaceState) => number) => {
+    let s = away(seed)
     const states = new Set<string>()
     for (let i = 0; i < 1800; i++) {
-      s = stepRace(s, 0.1, s.racers[1]!.move.kind === 'swap' ? 0.3 : 0.95)
+      s = stepRace(s, 0.1, effort(s))
       if (s.racers[1]!.deal) states.add(s.racers[1]!.deal!.state)
     }
-    expect(states).toContain('refusing')
+    return states
+  }
+
+  it('stops pulling for a rider who only sits on', () => {
+    const wheelsucker = (s: RaceState) => (dogOf(s).meters > s.racers[1]!.meters ? 0 : 0.95)
+    expect(deals(1, wheelsucker)).toContain('refusing')
+  })
+
+  it('never stops pulling for a rider who holds a steady effort', () => {
+    for (const seed of [1, 2, 3, 4, 5]) expect(deals(seed, () => 1)).not.toContain('refusing')
+  })
+
+  it('does not make an NPC wait to attack after the partnership ends', () => {
+    const start = away()
+    const breaking = { kind: 'break' as const, from: 200, least: 200, until: 200, effort: 1.08 }
+    let s: RaceState = {
+      ...start,
+      raceMeters: 3020,
+      racers: start.racers.map((x, i) =>
+        i === 1 ? { ...x, move: { ...breaking, inBreak: true } } : x,
+      ),
+    }
+    s = ride(s, 10, 1)
+    const npc = s.racers[1]!
+    expect(npc.meters).toBeGreaterThan(s.raceMeters - tactics.truce)
+    expect(npc.move.inBreak).toBeFalsy()
+    expect(npc.lastAttackEnd).toBe(-999)
   })
 
   it('rides on without a rider who stops', () => {
