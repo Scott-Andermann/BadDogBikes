@@ -17,6 +17,7 @@ EXPECTED = {  # width, km, climb in m, Speed Traps, loop
     'route-dog-bone': (10, 3.24, 14, 7, True),
     'route-lighthouse-road': (10, 19.99, 400, 0, False),
     'route-caldera': (9, 6.53, 298, 4, False),
+    'route-overdrive': (12, 1.61, 0, 1, True),
 }
 
 

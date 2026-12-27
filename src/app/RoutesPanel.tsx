@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { color, radius, space } from '../design/theme'
-import { maxLaps, type RouteLayout } from '../race/routes'
+import { maxLaps, travelScale, type RouteLayout } from '../race/routes'
 import { loadGhost } from './ghostStore'
 import { routeBestKey } from './profile'
 import { formatKm, formatLaps, formatTime } from './routeFormat'
@@ -37,6 +37,7 @@ export function RoutesPanel({ routes, bests, selectedId, onSelect, laps, onLaps,
               style={{ gap: space.xs, backgroundColor: color.raised, borderRadius: radius.control, padding: space.md, borderWidth: 2, borderColor: chosen ? color.primary : color.raised }}>
               <Text style={{ color: color.text, fontSize: 17, fontWeight: '800' }}>{chosen ? '✓ ' : ''}{route.name}</Text>
               {route.id === 'route-hairpin-hill' && <P dim style={{ fontSize: 13 }}>Synthetic demo</P>}
+              {travelScale(route) > 1 && <P style={{ fontSize: 13, color: color.warning }}>The road goes by {travelScale(route)}× as fast as you ride it</P>}
               <P dim>{formatKm(route.lengthMeters * count)} · {Math.round(route.climbMeters * count)} m climb{route.traps.length > 0 ? ` · ${route.traps.length} Speed Trap${route.traps.length > 1 ? 's' : ''}${route.loop ? ' a lap' : ''}` : ''}</P>
               <Text style={{ color: best === undefined ? color.secondary : color.warning, fontSize: 14, fontWeight: '700' }}>{best === undefined ? 'No time yet' : `Best ${formatTime(best)}`}{count > 1 ? ` · ${formatLaps(count)}` : ''}</Text>
             </Pressable>

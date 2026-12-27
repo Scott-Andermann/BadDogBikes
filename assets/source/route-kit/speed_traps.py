@@ -45,10 +45,10 @@ def _corners(line):
 def _target(radius): return max(FLOOR, math.floor(math.sqrt(GRIP * radius) * 3.6))
 def _slow(fast, slow): return max(0.0, ((fast / 3.6) ** 2 - (slow / 3.6) ** 2) / (2 * BRAKING))
 
-def place_line(line):
+def place_line(line, scale=1):
     """A loop whose start is in a corner starts on the road just before it instead, so riders meet the banner head on."""
     if not line.loop: return line
-    across = [t for t in find_traps(line) if t['exitMeters'] > line.length]
+    across = [t for t in find_traps(line, scale) if t['exitMeters'] > line.length]
     if not across: return line
     k = max(1, min(range(len(line.points)), key=lambda i: abs(line.stations[i] - across[0]['cornerMeters'] + RUN_IN)))
     points = line.points[k:-1] + line.points[:k + 1]
@@ -56,17 +56,17 @@ def place_line(line):
     points = [(a - x, b - y, z) for a, b, z in points]
     return Line(points, _along(points), line.drawn[k:-1] + line.drawn[:k + 1], line.warnings, True)
 
-def find_traps(line):
+def find_traps(line, scale=1):
     """Speed Traps in riding order. On a loop, a zone may begin before the line (negative meters) and a corner may end past it."""
-    if not line.loop: return _find(line)
+    if not line.loop: return _find(line, scale)
     lap = line.length
     laps = Line(line.points + 2 * line.points[1:], line.stations + [s + lap * k for k in (1, 2) for s in line.stations[1:]],
                 line.drawn + 2 * line.drawn[1:], [])
-    found = [t for t in _find(laps) if lap <= t['cornerMeters'] < 2 * lap]
+    found = [t for t in _find(laps, scale) if lap <= t['cornerMeters'] < 2 * lap]
     return [{**t, 'id': f'trap-{n}', **{k: round(t[k] - lap, 1) for k in ('brakeMeters', 'cornerMeters', 'exitMeters')}}
             for n, t in enumerate(found, 1)]
 
-def _find(line):
+def _find(line, scale):
     """Traps of one pass over the line: {id, brakeMeters, cornerMeters, exitMeters, targetKmh, side}. side 1 is the outside on the rider's right."""
     groups = []
     for c in _corners(line):
@@ -80,7 +80,7 @@ def _find(line):
         first, slowest = g[0], min(g, key=lambda c: c['target'])
         target = slowest['target']
         approach = min(FASTEST, FAST + PER_DESCENT * max(0.0, -_slope(line, first['start'] - DESCENT_LOOK, first['start'])) * 100)
-        brake = max(done, first['start'] - _slow(approach, target) - REACTION * approach / 3.6, 0.0)
+        brake = max(done, first['start'] - (_slow(approach, target) + REACTION * approach / 3.6) * scale, 0.0)
         done = g[-1]['end']
         traps.append(dict(id=f'trap-{len(traps) + 1}', brakeMeters=round(brake, 1), cornerMeters=round(first['start'], 1), exitMeters=round(done, 1),
                           targetKmh=target, side=1 if slowest['turn'] > 0 else -1))

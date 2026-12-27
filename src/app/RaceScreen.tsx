@@ -23,6 +23,7 @@ import { fieldTraits, npcTint, rivalLook, rivalRigs } from '../racing/rivalGear'
 import { createTrainerRider, type TrainerRider } from '../racing/trainerRider'
 import { useVoiceCards } from '../voice/useVoiceCards'
 import { routeElevation, routeSlope } from '../route/slope'
+import { riddenMeters } from '../race/routes'
 import { nearingCorner, trapSigns, wallUp } from '../route/speedTraps'
 import type { PairedTrainer, Sensors } from '../ble/sensors'
 import { CourseMinimap } from './CourseMinimap'
@@ -253,7 +254,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
       if (phase !== 'race') {
         if (phase === 'warmup' && !raceOver(r)) {
           warmup.current = stepRace(r, tick / clockRate, riderRef.current.effort)
-          virtualDistance.current += Math.max(0, dogOf(warmup.current).meters - dogOf(r).meters)
+          virtualDistance.current += riddenMeters(course.route, Math.max(0, dogOf(warmup.current).meters - dogOf(r).meters))
           recorder.current?.setDistance(virtualDistance.current)
           recorder.current?.setContext({ speedKmh: dogOf(warmup.current).speed * 3.6 })
         }
@@ -273,7 +274,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
       if (onRoad) hearTraps(onRoad)
       const corners = dogOf(raceRef.current).traps.results
       if (corners.length > dogOf(r).traps.results.length) popups.offer(liveAchievements(corners, choice.track, profile.achievements))
-      virtualDistance.current += Math.max(0, dogOf(raceRef.current).meters - dogOf(r).meters)
+      virtualDistance.current += riddenMeters(course.route, Math.max(0, dogOf(raceRef.current).meters - dogOf(r).meters))
       recorder.current?.setDistance(virtualDistance.current)
       const previousLaps = lapTimer.times.length
       lapTimer.record(r, raceRef.current)
@@ -363,7 +364,7 @@ export function RaceScreen({ profile, choice, trainer, sensors, pendingRideSaves
   const cells: Cell[] = warmingUp ? [
     { label: 'Warm-up', value: clock(Math.ceil(start.phase === 'warmup' ? start.left : 0)), tint: color.warning },
     { label: 'Power', value: `${Math.round(rider.effort * profile.ftp)} W`, tint: color.text },
-    { label: 'Ridden', value: `${(solo.meters / 1000).toFixed(1)} km`, tint: color.text },
+    { label: 'Ridden', value: `${(riddenMeters(course.route, solo.meters) / 1000).toFixed(1)} km`, tint: color.text },
   ] : [
     { label: 'Position', value: `${place} / ${race.racers.length}`, tint: place === 1 ? color.connected : color.text },
     // No reading takes no room: a silent trainer's last watts would look like now.

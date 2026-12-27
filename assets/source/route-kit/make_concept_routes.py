@@ -1,4 +1,4 @@
-"""Draws the six made-up tracks of docs/superpowers/specs/2026-12-22-tracks-and-environments-design.md as GPX files.
+"""Draws the seven made-up tracks of docs/superpowers/specs/2026-12-22-tracks-and-environments-design.md as GPX files.
 No real place or ride is in here.
 
     python3 assets/source/route-kit/make_concept_routes.py <new folder>
@@ -140,8 +140,30 @@ def caldera():
     return climb + pen.points[1:]
 
 
+def overdrive():
+    """Ridden at twice the speed (its scenery settings), so its straights are long: a braking hairpin, a 90° flick
+    right, a 90° sweeper left and a long 180° back onto the main straight."""
+    def draw(main, back, end):
+        pen = Pen()
+        pen.go(main * .55)  # the start line is a little past halfway along the main straight
+        pen.arc(11, 180)
+        pen.go(190)
+        pen.arc(65, -90)
+        pen.go(20)
+        pen.arc(95, 90)
+        pen.go(back)
+        pen.arc(end, 180)
+        pen.go(main * .45)
+        return pen.points
+    end = draw(0, 0, 0)[-1][1] / 2  # as wide as it takes to come back onto the main straight
+    main = 578
+    back = main + draw(0, 0, end)[-1][0]
+    return [(x, y, 0) for x, y, _ in draw(main, back, end)]
+
+
 TRACKS = {'Barricade': barricade, 'Tailspin': tailspin, 'Rattlesnake': rattlesnake, 'Dog Bone': dog_bone,
-          'Lighthouse Road': lighthouse_road, 'Caldera': caldera}
+          'Lighthouse Road': lighthouse_road, 'Caldera': caldera,
+          'Overdrive': overdrive}
 
 
 def main():
