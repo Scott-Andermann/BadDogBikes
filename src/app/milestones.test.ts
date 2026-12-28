@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { parseEntry } from './backupSchema'
+import { parseEntry, parseProfile } from './backupSchema'
 import * as milestones from './milestones'
 import { describeMilestone, milestonesOf, type Milestone, type MilestoneKind } from './milestones'
-import { applyRide, newProfile, type RideResult } from './profile'
+import { applyRide, setChainGoal, newProfile, type Profile, type RideResult } from './profile'
 import { raceCourse, raceCourses } from './raceCourse'
 import { roadOf } from './bestLap'
 import { keepRide, loadRides, trainingEntry, type RideEntry } from './rideHistory'
@@ -268,6 +268,79 @@ describe('the weekly Chain goal', () => {
     expect(applyRide(before, quick, '2026-12-22').report.rep).toEqual(
       applyRide({ ...before, chainGoal: 7 }, quick, '2026-12-22').report.rep,
     )
+  })
+
+  /** Rides the days of one week in order, changing the goal before a Ride where a number is given. */
+  function week(start: number, days: (number | 'ride')[], from: Profile = newProfile()) {
+    let profile = setChainGoal(from, start, '2026-12-21')
+    let day = 21
+    const met: boolean[] = []
+    for (const step of days) {
+      const date = `2026-12-${day}`
+      if (step === 'ride') {
+        const result = applyRide(profile, quick, date)
+        profile = result.profile
+        met.push(result.report.chainGoalMet ?? false)
+        day++
+      } else profile = setChainGoal(profile, step, date)
+    }
+    return { profile, met }
+  }
+  /** A Chain that was kept up last week, so this week is not the free first one. */
+  const running = (): Profile => ({
+    ...newProfile(),
+    chain: {
+      length: 3,
+      lastRideDay: '2026-12-18',
+      week: { monday: '2026-12-14', rides: 3, goal: 1, target: 1, met: true },
+    },
+  })
+
+  it('is not met a second time when the goal is raised after it was met', () => {
+    expect(week(2, ['ride', 'ride', 3, 'ride', 'ride'], running()).met).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ])
+  })
+
+  it('is met by the next Ride when the goal is lowered to days already ridden', () => {
+    expect(week(4, ['ride', 'ride', 2, 'ride', 'ride'], running()).met).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ])
+  })
+
+  it('keeps this week’s goal when it is raised before it is met', () => {
+    expect(week(2, ['ride', 4, 'ride', 'ride'], running()).met).toEqual([false, true, false])
+  })
+
+  it('asks for the goal the rider set in the free first week of a Chain', () => {
+    expect(week(3, ['ride', 'ride', 'ride', 'ride']).met).toEqual([false, false, true, false])
+  })
+
+  it('is met once in a week saved before the app noted it', () => {
+    const before = (rides: number): Profile => ({
+      ...newProfile(),
+      chain: {
+        length: 3,
+        lastRideDay: '2026-12-20',
+        week: { monday: '2026-12-21', rides, goal: 2 },
+      },
+    })
+    expect(week(2, ['ride', 'ride'], before(1)).met).toEqual([true, false])
+    expect(week(2, ['ride'], before(2)).met).toEqual([false])
+  })
+
+  it('stays marked through a Backup', () => {
+    const { profile } = week(2, ['ride', 'ride'], running())
+    expect(parseProfile(JSON.parse(JSON.stringify(profile)), 'profile').chain.week).toMatchObject({
+      target: 2,
+      met: true,
+    })
   })
 
   it('is worded as the length of the Chain, which counts days and not Rides', () => {

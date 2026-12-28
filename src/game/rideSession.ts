@@ -446,6 +446,8 @@ export function createRideSession({
         choice: null,
       }
     },
+    /** A time on the Ride's clock as the recording dates it. */
+    realTimeMs: (clockMs: number) => clockMs + toRealMs,
     pause() {
       engine.pause()
       step()

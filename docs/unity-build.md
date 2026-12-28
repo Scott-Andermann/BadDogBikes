@@ -168,6 +168,8 @@ export EXPO_ASC_ISSUER_ID="<issuer id>"
 
 When Apple finishes processing the build, install it from the TestFlight app.
 
+Before inviting external testers or submitting to the App Store, follow [App Review without a smart trainer](app-review.md).
+
 To build on EAS servers instead, run `npm ci` and `npm run unity:ios`, set the variables above plus `EXPO_APPLE_TEAM_ID` and `EXPO_APPLE_TEAM_TYPE` (`INDIVIDUAL` or `COMPANY_OR_ORGANIZATION`), then run `eas build --platform ios --profile preview --auto-submit`.
 
 #### Send a JavaScript change without a build

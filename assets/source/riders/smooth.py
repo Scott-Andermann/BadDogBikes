@@ -293,7 +293,8 @@ def arm(s, coat, lit, shaggy):
 
 
 def legs(coat, lit, shaggy):
-    """Pedaling legs: thigh, shin and foot keyed to the crank."""
+    """Build crank-keyed legs and return the two haunch meshes in side order."""
+    haunches = []
     for s in (-1, 1):
         hip = V((s * .165, -.243, .936))
         pieces = []
@@ -303,6 +304,7 @@ def legs(coat, lit, shaggy):
             n = V((s * sin(a), cos(a), 0))
             lock(n * [.12, .125, .12, .095, .095, .1][j] + V((0, 0, z)), (0, .25, 1), n, .13, .043, lit if j % 2 else coat, .2)
         pieces.append(finish('Haunch'))
+        haunches.append(pieces[0])
         tube([(0, 0, -.05, .03), (0, 0, -.01, .074), (0, .012, .09, .078), (0, .012, .19, .055), (0, 0, .23, .035)], coat, 7, 10)
         tube([(0, .01, .1, .05), (0, .012, .2, .052), (0, .004, .3, .043), (0, 0, .4, .05)], CREAM, 6, 10)
         for j in range(8 if shaggy else 0):
@@ -332,6 +334,7 @@ def legs(coat, lit, shaggy):
                     prev[j] = o.rotation_euler.copy()
                     o.scale.z = v.length / BONE
                 key(o, f)
+    return haunches
 
 
 def key(o, f):

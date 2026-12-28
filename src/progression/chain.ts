@@ -1,7 +1,17 @@
 import { tuning } from './tuning'
 
-/** The last week with a qualifying Ride. `goal` is the fewest ride days that keep the Chain through it. */
-export type ChainWeek = { monday: string; rides: number; goal: number }
+/**
+ * The last week with a qualifying Ride. `goal` is the fewest ride days that keep the Chain through it. `target` is the
+ * rider's goal for it, which the free first week of a Chain has too, and `met` says that reaching it has been marked.
+ * A week saved before the app noted these has neither.
+ */
+export type ChainWeek = {
+  monday: string
+  rides: number
+  goal: number
+  target?: number
+  met?: boolean
+}
 
 /** Days are local calendar dates as YYYY-MM-DD. `length` counts ride days; weeks run Monday to Sunday. */
 export type Chain = { length: number; lastRideDay: string | null; week: ChainWeek | null }
@@ -58,21 +68,48 @@ export function updateChain(
   const monday = mondayOf(rideDay)
   const week: ChainWeek =
     kept === 0
-      ? { monday, rides: 1, goal: 1 } // A Chain can start on any day, so its first week is always met.
+      ? { monday, rides: 1, goal: 1, target: goal } // A Chain can start on any day, so its first week is always met.
       : chain.week!.monday === monday
         ? { ...chain.week!, rides: chain.week!.rides + 1 }
-        : { monday, rides: 1, goal }
+        : { monday, rides: 1, goal, target: goal }
   return { chain: { length: kept + 1, lastRideDay: rideDay, week }, bonusEligible: true }
 }
 
 /** Lowering the goal helps this week at once; raising it counts from the next week. Past weeks keep theirs. */
-export const changeChainGoal = (chain: Chain, goal: number, today: string): Chain =>
-  chain.week?.monday === mondayOf(today)
-    ? { ...chain, week: { ...chain.week, goal: Math.min(chain.week.goal, goal) } }
-    : chain
+export function changeChainGoal(chain: Chain, goal: number, today: string): Chain {
+  const { week } = chain
+  if (week?.monday !== mondayOf(today)) return chain
+  return {
+    ...chain,
+    week: {
+      ...week,
+      goal: Math.min(week.goal, goal),
+      ...(week.target !== undefined && { target: Math.min(week.target, goal) }),
+    },
+  }
+}
 
 export const ridesThisWeek = (chain: Chain, today: string): number =>
   chain.week?.monday === mondayOf(today) ? chain.week.rides : 0
+
+/**
+ * Whether the qualifying Ride that turned `before` into `after` is the one to mark the week's goal as met: once a week,
+ * however the goal is changed. `goal` is the rider's setting, for a week saved without its own.
+ */
+export function meetGoal(
+  before: Chain,
+  after: Chain,
+  rideDay: string,
+  goal: number,
+): { chain: Chain; met: boolean } {
+  const { week } = after
+  if (week?.monday !== mondayOf(rideDay) || week.met) return { chain: after, met: false }
+  const met =
+    week.target === undefined
+      ? ridesThisWeek(before, rideDay) < goal && week.rides >= goal
+      : week.rides >= week.target
+  return { chain: met ? { ...after, week: { ...week, met } } : after, met }
+}
 
 export const validChainGoal = (goal: unknown): goal is number =>
   Number.isInteger(goal) &&

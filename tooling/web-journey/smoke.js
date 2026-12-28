@@ -1,8 +1,19 @@
 // Proves the driver still matches the app: npm run web:smoke [export folder]
-const { openGame, savedProfile, startRace, screenshot, tripleSpeed } = require('./driver')
+// It rides on the pads, so without a folder it makes an export that has them.
+const {
+  exportWeb,
+  padsDir,
+  openGame,
+  savedProfile,
+  startRace,
+  screenshot,
+  tripleSpeed,
+} = require('./driver')
 
 async function main() {
-  const game = await openGame({ dist: process.argv[2] })
+  let dist = process.argv[2]
+  if (!dist) exportWeb((dist = padsDir), { pads: true })
+  const game = await openGame({ dist })
   try {
     await tripleSpeed(game.page)
     const profile = await savedProfile(game.page)

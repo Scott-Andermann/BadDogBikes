@@ -11,6 +11,7 @@ import type {
 import {
   deleteRide,
   fillInPeaks,
+  followRides,
   fitFileName,
   keepRide,
   keyPrefix,
@@ -23,6 +24,7 @@ import {
   trainingEntry,
   type RideFiles,
 } from './rideHistory'
+import { roadOf } from './bestLap'
 import { recordsFromRides } from './recordsHall'
 import { chartFileName, loadChart } from './rideChart'
 import { buildRideFit } from '../core/ride-fit'
@@ -140,6 +142,42 @@ describe('entry builders', () => {
       minutesRidden: 2,
       averageWatts: 200,
     })
+  })
+})
+
+describe('the best lap a Race saves', () => {
+  const race = (change: object = {}) =>
+    ({
+      track: 'furnace',
+      laps: 3,
+      lapMeters: 1000,
+      lapTimes: [92, 88, 90],
+      finished: true,
+      place: 1,
+      seconds: 270,
+      warmupSeconds: 0,
+      standings: [{}],
+      recording: recording([200]),
+      trainerActiveSeconds: 270,
+      ...change,
+    }) as unknown as RaceResult
+
+  it('is its fastest lap, placed after the laps before it, on the road as it is now', () => {
+    expect(raceEntry(race(), earnings(10), 5).bestLap).toEqual({
+      seconds: 88,
+      startSeconds: 92,
+      startMeters: 1000,
+      lapMeters: 1000,
+      solo: false,
+      road: roadOf('furnace'),
+    })
+  })
+
+  it.each([
+    ['left early', { finished: false }],
+    ['ridden on the pads', { trainerActiveSeconds: undefined }],
+  ])('is not kept for a Race %s', (_why, change) => {
+    expect(raceEntry(race(change), earnings(10), 5).bestLap).toBeUndefined()
   })
 })
 
@@ -393,6 +431,14 @@ describe('fillInPeaks', () => {
   }
   const peaksById = async () =>
     Object.fromEntries((await loadRides()).map((ride) => [ride.id, ride.peaks]))
+
+  it('shows the Rides at once, then again once the older ones have been read', async () => {
+    const { files } = fakeFiles()
+    await oldRide(files, 1, 150)
+    const shown: unknown[] = []
+    await followRides((rides) => shown.push(rides[0]!.peaks?.[60]), files)
+    expect(shown).toEqual([undefined, 150])
+  })
 
   it('works out the peaks, marks a damaged file, and reads nothing the second time', async () => {
     const { files, written } = fakeFiles()

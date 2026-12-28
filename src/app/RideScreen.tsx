@@ -212,13 +212,6 @@ export function RideScreen({ profile, ride, rider, pendingRideSaves, onFinish }:
         await trainer.connect(device!.id)
       }
       if (gone) return
-      // The session reads the time as it starts and after each pause, to put its recording in real time. The same seconds are heard here.
-      let toRealMs = -Infinity
-      const now = () => {
-        const atMs = Date.now()
-        toRealMs = Math.max(toRealMs, atMs - clock.nowMs())
-        return atMs
-      }
       sessionRef.current = createRideSession({
         ride,
         rig: profile.rig,
@@ -226,10 +219,11 @@ export function RideScreen({ profile, ride, rider, pendingRideSaves, onFinish }:
         trainer,
         clock,
         random: Math.random,
-        now,
+        now: Date.now,
       })
       stopHearing = hardware?.link.subscribeTelemetry(({ powerWatts, timestampMs }) => {
-        const best = liveWatts.hear(powerWatts, timestampMs + toRealMs)
+        // The seconds the recording will have.
+        const best = liveWatts.hear(powerWatts, sessionRef.current!.realTimeMs(timestampMs))
         if (best && best.seconds >= (heldBest.current?.seconds ?? 0)) heldBest.current = best
       })
       stopClock = driveRideClock(clock, 1, onTick)

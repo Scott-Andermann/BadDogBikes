@@ -13,6 +13,7 @@ import { RaceSetup, type RacePick } from './RaceSetup'
 import { raceCourse } from './raceCourse'
 import { RoutesPanel } from './RoutesPanel'
 import { PlanPreview } from './PlanPreview'
+import { padsAllowed } from './pads'
 import { ftpNote, type Profile } from './profile'
 import { buildRide, rideDurations, rideTypes, type RideType } from './ridePlan'
 import { Button, H, P, Panel, ScreenHeader, s } from './ui'
@@ -81,6 +82,8 @@ export function RideSetupScreen({ profile, sensors, onBack, onStart, onDifficult
   const startLabel = mode === 'race' ? 'Start Race' : 'Start Ride'
 
   function start(trainer: PairedTrainer | null) {
+    // No browser Bluetooth, or a trainer lost since setup: without the pads there is nothing to ride on.
+    if (!trainer && !padsAllowed) return setStep('connect')
     if (mode === 'training') onStart({ mode, type, minutes: rideDurations[type][length]!, trainer })
     else if (mode === 'race')
       onStart({

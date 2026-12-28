@@ -1,6 +1,6 @@
 # Time Trial
 
-Verifies #72. The on-screen pads are enough; no trainer is needed. The 2D fallback shows the ghost as a faded rider on the hill profile and a pale dot on the map. The Unity ghost needs a real iPhone.
+Verifies #72. The on-screen pads are enough (a `--pads` export or a development build); no trainer is needed. The 2D fallback shows the ghost as a faded rider on the hill profile and a pale dot on the map. The Unity ghost needs a real iPhone.
 
 Use Sizzle. It has a Speed Trap just past the line and another in the run-up.
 

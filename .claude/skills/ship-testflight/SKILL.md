@@ -17,6 +17,10 @@ description: Ships the latest Bad Dog Bikes code to TestFlight, as an EAS Update
    - **Build:** Apple processes it, then emails; install it from the TestFlight app.
    - **Nothing to do:** say so.
 
+## External testers and the App Store
+
+These need Apple's review, and a reviewer has no smart trainer. Follow [docs/app-review.md](../../../docs/app-review.md).
+
 ## If it fails
 
 - The script names what is missing (submit variables, disk space, tools). Setup is in [docs/unity-build.md](../../../docs/unity-build.md). Ask before deleting anything to free space.

@@ -1,6 +1,6 @@
 # Speed Trap cues
 
-Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough; no trainer is needed. All but the last section can run in the web build.
+Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough (a `--pads` export or a development build); no trainer is needed. All but the last section can run in the web build.
 
 ## Route Ride
 

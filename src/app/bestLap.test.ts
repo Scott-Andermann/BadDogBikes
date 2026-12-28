@@ -1,3 +1,4 @@
+import { layoutRevision } from '../route/ghost'
 import type { RideSecond } from '../core/ride-seconds'
 import {
   bestLapOf,
@@ -10,7 +11,7 @@ import {
   type BestLap,
   type LapTrace,
 } from './bestLap'
-import { raceCourse } from './raceCourse'
+import { raceCourse, raceCourses } from './raceCourse'
 import type { RideChart } from './rideChart'
 import type { RideEntry, SavedRide } from './rideHistory'
 
@@ -37,6 +38,15 @@ describe('the best lap', () => {
 
   it('is null without a finished lap', () => {
     expect(bestLapOf({ ...ride, lapTimes: [] })).toBeNull()
+  })
+})
+
+describe('the road a lap was ridden on', () => {
+  it('tells flat courses by length and Routes by their layout, and knows nothing of a lost course', () => {
+    expect(roadOf('furnace')).toBe(`flat-${raceCourse('furnace').lapMeters}`)
+    const route = raceCourses.find((course) => course.route)!
+    expect(roadOf(route.id)).toBe(layoutRevision(route.route!))
+    expect(roadOf('gone' as never)).toBeNull()
   })
 })
 
@@ -308,6 +318,24 @@ describe('the best lap after a Ride', () => {
     expect(view!.comparison!.gaps.at(-1)!.seconds).toBeCloseTo(5)
     const later = saved(second, [race(3, 40), first], chart(2, 45, 220))
     expect(await bestLapView(later, load)).toEqual(view)
+  })
+
+  it('averages the watts and heart rate of the lap’s own seconds, skipping what was not read', async () => {
+    // Seconds 11 to 14 are the lap; the rows either side would change every average.
+    const lapRows: [watts: number | null, heartRateBpm: number | null][] = [
+      [100, 120],
+      [200, null],
+      [null, 150],
+      [330, 159],
+    ]
+    const rows = chart(2, 20).rows.map((row) => {
+      const [watts, heartRateBpm] = lapRows[row.t - 11] ?? [999, 10]
+      return { ...row, watts, heartRateBpm }
+    })
+    const entry = race(2, 4, { bestLap: { ...lapOf(4), startSeconds: 10, lapMeters: length } })
+    const own = { ...chart(2, 20), rows: rows.map((r) => ({ ...r, courseMeters: r.t * 10 })) }
+    const view = await bestLapView(saved(entry, [], own), noChart)
+    expect(view!.now).toMatchObject({ averageWatts: 210, averageHeartRate: 143 })
   })
 
   it('averages the speed ridden on a fast track, not the speed its road went by', async () => {

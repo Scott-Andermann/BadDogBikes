@@ -1,0 +1,56 @@
+{
+  "id": "dog-terrier",
+  "revision": "v7",
+  "changes": [
+    "Continuous cheek, brow and muzzle contours",
+    "Swept arms and integrated paws",
+    "Tucked hip joints with a shaped pelvis"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.8179,
+    1.9745,
+    1.3953
+  ],
+  "triangles": 12718,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#180F24",
+    "#3D2E40",
+    "#4E3A4C",
+    "#8C7187",
+    "#E3BC98",
+    "#EF9284",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFE3BB"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender refinement of the sheet-based Terrier"
+}

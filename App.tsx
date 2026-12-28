@@ -68,6 +68,7 @@ import {
   rememberTrainer,
   saveProfile,
 } from './src/app/storage'
+import { padsAllowed } from './src/app/pads'
 import { buildRide, type BuiltRide } from './src/app/ridePlan'
 import { RaceHostProvider } from './src/race/RaceHost'
 import { routeById } from './src/race/routes'
@@ -179,8 +180,9 @@ export default function App() {
     )
   }
 
-  /** Without a trainer, a Race rides on the demo's pads. */
+  /** A Race without a trainer rides on the pads, where the build has them; elsewhere it asks for one. */
   const startRace = (pick: RacePick, trainer: PairedTrainer | null) => {
+    if (!trainer && !padsAllowed) return setScreen({ name: 'connectRace', pick })
     const clock = !trainer && demo.fastRace && !raceCourse(pick.track).route ? 3 : 1 // Braking points need real time.
     setScreen({
       name: 'race',
@@ -205,7 +207,7 @@ export default function App() {
     setScreen({ name: 'ramp', trainer, key: Date.now() })
   const rampTest = () => {
     const trainer = sensors.trainer()
-    if (sensors.available && !trainer) setScreen({ name: 'connectRamp' })
+    if (!trainer && (sensors.available || !padsAllowed)) setScreen({ name: 'connectRamp' })
     else startRamp(trainer)
   }
   const finishRamp = (ride: RampRide) => {

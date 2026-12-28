@@ -1,0 +1,59 @@
+{
+  "id": "dog-terrier",
+  "revision": "v9",
+  "changes": [
+    "Almond-shaped lids and round irises seated on a shared curved eye surface"
+  ],
+  "role": "dog",
+  "bounds": [
+    0.8179,
+    1.9745,
+    1.3973
+  ],
+  "triangles": 13853,
+  "sockets": [
+    "paw_left",
+    "paw_right",
+    "seat_anchor",
+    "socket_head",
+    "socket_neck"
+  ],
+  "nodes": [
+    "Arm L",
+    "Arm R",
+    "Body",
+    "Ear L",
+    "Ear R",
+    "Foot",
+    "Foot.001",
+    "Haunch",
+    "Haunch.001",
+    "Head",
+    "Jaw",
+    "Shin",
+    "Shin.001",
+    "Tail"
+  ],
+  "actions": [
+    "pedal"
+  ],
+  "paletteRoles": {},
+  "colors": [
+    "#100915",
+    "#170E1C",
+    "#180F24",
+    "#3D2E40",
+    "#4E3A4C",
+    "#50313D",
+    "#8C7187",
+    "#A27865",
+    "#E3BC98",
+    "#EF9284",
+    "#F5F0FA",
+    "#FF5A6E",
+    "#FFE3BB",
+    "#FFF7E7"
+  ],
+  "fitConvention": "See assets/source/riders/README.md",
+  "provenance": "Blender refinement of the sheet-based Terrier"
+}

@@ -39,8 +39,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx expo export --platform web
+      - run: npx expo export --platform web --clear
       - run: node tooling/web-harness/check-absent.js dist
+      - name: No way to ride without a trainer
+        run: node tooling/web-journey/check-pads.js dist
 
   route-kit:
     runs-on: ubuntu-latest

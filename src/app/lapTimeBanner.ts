@@ -19,12 +19,16 @@ export function visibleLapTime(
 /** Tenths, as the banner shows a lap time. */
 const shown = (seconds: number) => Math.round(seconds * 10)
 
-/** "Lap 2 · 3:33.0 · 246 W · +6.6 s", without what isn't known. `best` is the Best lap from before this Ride. */
+/**
+ * "Lap 2 · 3:33.0 · 246 W · +6.6 s", without what isn't known. `best` is the Best lap from before this Ride.
+ * `name` says what it is, where another time on screen could be taken for it.
+ */
 export function lapBannerText(
   lap: number,
   seconds: number,
   averageWatts: number | null,
   best: number | null | undefined,
+  name?: string,
 ): string {
   const tenths = shown(seconds)
   const parts = [`Lap ${lap}`, `${clock(Math.floor(tenths / 10))}.${tenths % 10}`]
@@ -32,9 +36,9 @@ export function lapBannerText(
   if (best != null) {
     // Between the times as shown, so it always adds up.
     const apart = tenths - shown(best)
-    parts.push(
-      apart === 0 ? 'level' : `${apart < 0 ? '−' : '+'}${(Math.abs(apart) / 10).toFixed(1)} s`,
-    )
+    const gap =
+      apart === 0 ? 'level' : `${apart < 0 ? '−' : '+'}${(Math.abs(apart) / 10).toFixed(1)} s`
+    parts.push(name ? `${gap} ${apart === 0 ? 'with' : 'on'} ${name}` : gap)
   }
   return parts.join(' · ')
 }
