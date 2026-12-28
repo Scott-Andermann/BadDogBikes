@@ -28,14 +28,19 @@ export const chaseTuning = {
   shrink: 0.2,
   /** Meters it must close by, under `retry`, before a chase that gave up starts again. */
   retryShrink: 5,
-  /** Least share of its FTP at the head of a chase. Its style's snap caps every chase effort. */
-  effort: 1.28,
+  /** Least share of its FTP at the head of a chase. */
+  effort: 1.6,
+  /** The hardest each style rides in a chase turn, as a share of its FTP. Never past its own sprint. */
+  most: { attacker: 1.75, engine: 1.6, sitter: 1.4 },
+  /** Below this share of its Legs a chaser holds back, so a tired group can't spend all in one pull. */
+  tiredLegs: 0.6,
+  tiredEffort: 1.15,
   /** Share of its FTP one that won't work finds to hold a chaser's wheel. */
-  hold: 1.45,
-  /** Share of its breakaway turn a chaser spends at the head. */
-  turnShare: 0.4,
+  hold: 1.5,
+  /** Seconds a chaser spends at the head before it swings off. */
+  turn: { attacker: 20, engine: 26, sitter: 12 },
   /** Share of its FTP one that won't work rides at when it finds itself at the head. */
-  easy: 0.8,
+  easy: 0.75,
 }
 
 /** What the chasing group as a whole is doing, to tell the rider. */

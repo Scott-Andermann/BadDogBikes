@@ -113,44 +113,41 @@ No new input, storage, network use or dependency.
 
 `npm run race:chase` rides the Targets table over 200 seeds, on the setup the Today column came from: a 20 km Race, which sets how strong the NPCs are. On the code before this change it gives that column again.
 
-One limit was added: no chase effort is harder than the rider's style's snap (125% of its FTP for an engine, 140% a sitter, 145% an attacker).
+**Proposed, for the user to accept or reject: chasers ride up to their sprint.** No chaser rides past its own finishing sprint. Within that, each style has its own limit (engine 160% of its FTP, attacker 175%, sitter 140%), and below 60% Legs any chaser is held to 115%. No target has been changed, so `race:chase` still fails on three misses:
 
-**Not met: the catches of a fresh, mixed field. They are now well below today's.**
+| Missed | Target | 4 riders | 10 riders |
+|---|---|---|---|
+| Fresh, mixed, 60 m | 90% or more | 87.5% | met (90.5%) |
+| Busiest NPC's time at the front, median | 60% or less | 62.3% | 67.4% |
 
-| Fresh, mixed | Target | Today, 4 / 10 riders | Reached, 4 / 10 riders |
+Every other target is met, the Legs 40% one with nothing to spare (10.0%).
+
+- With no limit but its sprint, a four-rider field reaches about 89% at 60 m, and then catches far more when tired or with sitters.
+- About 400 settings were tried, and none met the busiest NPC's target for both field sizes.
+
+**The alternative: nobody rides past its style's snap** (engine 125%, sitter 140%, attacker 145%), as at commit `beda6be`. That meets the front-time target and every other one except the fresh catches, which fall well below today's:
+
+| Fresh, mixed | Target | Today, 4 / 10 riders | Snap limit, 4 / 10 riders |
 |---|---|---|---|
 | 60 m | 90% or more | 86% / 91% | 64.5% / 56% |
 | 100 m | 75% or more | 61% / 57% | 29.5% / 27% |
 
-Every other target is met. This goes against the intent that fresh, willing chasers reel you in faster than today.
+At its snap the head of a chase gains only about 0.5 m/s on a rider holding 115%.
 
-- At its snap the head of a chase gains about 0.5 m/s on a rider holding 115%. In 2 minutes that does not close 100 m unless an attacker or sitter is at the head nearly all the time.
-- Today every dropped NPC chases, sitters included. Now most sitters and some others sit on.
-- Each swing-off costs the group a few meters, and each worker stops after its unhelped turns.
-
-What it would take, measured over 50 seeds with the snap limit kept:
-
-| Change | 60 m, 4 / 10 | 100 m, 4 / 10 |
-|---|---|---|
-| Nobody swings off, and a chase is not given up for a stall | 76% / 76% | 60% / 42% |
-| The same, and every NPC willing | 86% / 90% | 74% / 54% |
-
-Neither keeps the other targets: the first puts one NPC on the front all the time, and the second also has sitters chase. So it takes a harder effort than snap, different odds or turn rules, or lower targets.
-
-**Why a tired group caught more than before with harder turns.** A first tuning let chase turns reach 230% of FTP, and a field on 40% Legs then caught 22% to 31%, against 12% to 17% today. Willing NPCs, engines most often, spent what Legs they had in one very hard pull, which was enough for 60 m. With the snap limit it is 9.5%. Most catches that remain are an attacker alone, on its Attack or the chase it had before this change.
+**Why the Legs limit.** With hard turns and no limit, willing NPCs on 40% Legs spend what they have in one pull, which is enough for 60 m.
 
 **How the mechanics differ from the plan.** The rules the rider sees are unchanged.
 
-- A chase turn is 128% of the NPC's FTP or whatever closes on the breakaway, up to its snap, for 40% of its breakaway turn.
-- A chaser who will not work holds a wheel at up to its snap, and rides easy (80%) at the head. The others come past it at once, as they do a rider coasting there.
+- A chase turn is 160% of the NPC's FTP or whatever closes on the breakaway, up to the limits above. It lasts 20 s for an attacker, 26 s for an engine and 12 s for a sitter.
+- A chaser who will not work holds a wheel at up to 150% (within the same limits), and rides easy (75%) at the head. The others come past it at once, as they do a rider coasting there.
 - The gap counts as shrunk when it closes by 0.2 m. A chase that gave up starts again only once it has closed by 5 m, so that it does not stop and start on a gap that is hardly moving.
 - `unhelped` takes no "already refusing" flag: one that has stopped takes no new turn, so its grace has already passed.
 - A rider alone who has given up is "off", like a group, so it does not chase.
 - "Nobody will pull" waits for 10 s with nobody working, so a swap or an answered Attack does not flap it.
 
-**Left as it was.** Out of a corner on a Route, a rider dropped alone still sprints at up to 150% of its FTP as it chases, past its snap. That is today's corner push, shared with Attacks, and not a chase turn.
-
 **Seeds changed in two tests.** The new draws moved two Races onto cases these tests did not have before.
 
 - `travelScaleRace`: seeds 1 and 42 became 2 and 4. Riders rolling on after the line can pass through each other (the known issue above). Every overlap over 60 seeds checked was between finished riders, but there are more of them than before: 13 of 60 seeds, against 5.
 - `routeRace`: the corner test rides seeds 9–16. With seeds 1–8 every NPC cleared every corner.
+
+**One test's watts changed.** Harder chases give the smart scripted rider more wheels to push after, and its mean effort rose to 97.1% of FTP. In "rewards drafting and timing over riding alone", the solo rider now rides at 97.5% instead of 95%, and the smart one must average less than that.

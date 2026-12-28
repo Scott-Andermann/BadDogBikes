@@ -235,8 +235,9 @@ describe('a chase', () => {
 
   it('takes a turn at its head, and swings off once it has had it', () => {
     expect(next(move('sit'), work)).toBe('work')
-    expect(next(move('work'), { ...work, frontSeconds: 7 })).toBe('swap')
-    expect(next(move('work'), { ...work, frontSeconds: 7, atHead: false })).toBe('work')
+    expect(next(move('work'), { ...work, frontSeconds: 13 })).toBe('swap')
+    expect(next(move('work'), { ...work, frontSeconds: 11 })).toBe('work')
+    expect(next(move('work'), { ...work, frontSeconds: 13, atHead: false })).toBe('work')
   })
 
   it('only sits for one that will not work', () => {
@@ -252,20 +253,35 @@ describe('a chase', () => {
         )
   })
 
-  const effort = (seen: Partial<View>, now: Move = move('work')) =>
-    rideMove(nova, { ...view, ...work, ...seen }, now, 0.7).effort / nova.ftp
+  const effort = (seen: Partial<View>, now: Move = move('work'), profile: RivalProfile = nova) =>
+    rideMove(profile, { ...view, ...work, ...seen }, now, 0.7).effort / profile.ftp
+  const engine = field.engine[0]
 
-  it('pulls at 128% or whatever closes on the breakaway, never past its snap', () => {
-    expect(effort({ speedAhead: 8 })).toBeCloseTo(1.28)
+  it('pulls at 160% or whatever closes on the breakaway, up to its style’s limit', () => {
+    expect(effort({ speedAhead: 8 }, move('work'), engine)).toBeCloseTo(
+      Math.min(1.6, engine.sprint),
+    )
     expect(effort({ speedAhead: 30 })).toBeCloseTo(1.4)
+  })
+
+  it('never pulls past the NPC’s own sprint', () => {
+    for (const npc of Object.values(field).flat())
+      expect(effort({ speedAhead: 30 }, move('work'), npc)).toBeLessThanOrEqual(npc.sprint + 1e-9)
+  })
+
+  it('rides no harder than 115% on less than 60% Legs', () => {
+    const wheel = { atHead: false, gapAhead: 3.4 }
+    expect(effort({ speedAhead: 30, legs: 0.59 }, move('work'), engine)).toBeCloseTo(1.15)
+    expect(effort({ speedAhead: 30, legs: 0.6 }, move('work'), engine)).toBeGreaterThan(1.5)
+    expect(effort({ ...wheel, chasing: 'sit', legs: 0.59 }, move('sit'), engine)).toBeCloseTo(1.15)
   })
 
   it('comes past a leader who has had its turn', () => {
     const behind = { atHead: false, speedAhead: 30, gapAhead: 3.4 }
     const working = { ...move('work'), effort: 1.2 }
-    expect(effort({ ...behind, leaderSeconds: 6 }, working)).toBeCloseTo(1.2)
+    expect(effort({ ...behind, leaderSeconds: 12 }, working)).toBeCloseTo(1.2)
     expect(
-      rideMove(nova, { ...view, ...work, ...behind, leaderSeconds: 7 }, working, 0.7).follow,
+      rideMove(nova, { ...view, ...work, ...behind, leaderSeconds: 13 }, working, 0.7).follow,
     ).toBe(false)
   })
 })

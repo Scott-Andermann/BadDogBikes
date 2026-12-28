@@ -77,9 +77,6 @@ const styles: Record<Style, StyleTraits> = {
   },
 }
 
-/** The hardest a style rides to close a gap, as a share of the NPC's FTP. */
-export const snapFor = (style: Style): number => styles[style].snap
-
 export const unansweredFor = (style: Style): number => styles[style].unanswered
 
 export type RivalId =
@@ -312,7 +309,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
       v.atHead &&
       v.gapBehind !== null &&
       v.gapBehind <= 12 &&
-      v.frontSeconds > s.turn * chaseTuning.turnShare
+      v.frontSeconds > chaseTuning.turn[profile.style]
     const next = turnDone ? begin('swap', 0.6, 4, 25) : begin('work', chaseTuning.effort, 6, 12)
     return { ...next, inChase: true }
   }
@@ -432,6 +429,11 @@ export function rideMove(
     effort: Math.min(share, cap, held) * profile.ftp,
     follow,
   })
+  // The hardest it rides for the chase: never past its sprint, and much less on tired Legs.
+  const limit = Math.min(
+    profile.sprint,
+    v.legs < chaseTuning.tiredLegs ? chaseTuning.tiredEffort : chaseTuning.most[profile.style],
+  )
   const onWheel = () => v.gapAhead !== null && v.gapAhead < drafting.wheel + 4
   const sit = () =>
     out(v.gapAhead === null ? 0.74 : onWheel() && v.legs > 0.3 ? 1.08 : move.effort, true)
@@ -441,7 +443,7 @@ export function rideMove(
       // One that won't work finds itself at the head of a chase and lets the pace go.
       if (v.chasing !== 'sit') return sit()
       if (v.atHead) return out(chaseTuning.easy, true)
-      return onWheel() && v.legs > 0.3 ? out(Math.min(s.snap, chaseTuning.hold), true) : sit()
+      return onWheel() && v.legs > 0.3 ? out(Math.min(limit, chaseTuning.hold), true) : sit()
     case 'cover': {
       if (!v.target) return sit()
       if (v.target.onWheel) return out(s.snap, true)
@@ -462,11 +464,10 @@ export function rideMove(
     }
     case 'work': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, 1) / profile.ftp
-      // No chase effort is harder than its style's snap.
-      const hard = Math.min(s.snap, Math.max(chaseTuning.effort, needed))
+      const hard = Math.min(limit, Math.max(chaseTuning.effort, needed))
       if (v.atHead) return out(hard, false)
-      if (v.leaderSeconds <= s.turn * chaseTuning.turnShare)
-        return out(Math.min(s.snap, move.effort), true)
+      if (v.leaderSeconds <= chaseTuning.turn[profile.style])
+        return out(Math.min(limit, move.effort), true)
       return out(hard, false)
     }
     case 'chase': {

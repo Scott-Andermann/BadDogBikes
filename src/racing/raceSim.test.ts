@@ -15,7 +15,7 @@ import {
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
 import { attacking } from './attacks'
-import { field, snapFor, tactics } from './tactics'
+import { field, tactics } from './tactics'
 
 /** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
 function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
@@ -430,11 +430,11 @@ describe('whole Races', () => {
   })
 
   it('rewards drafting and timing over riding alone at the same watts, and lets every style win', () => {
-    const alone = seeds.map((seed) => rideRace(lap, seed, steady(0.95)))
+    const alone = seeds.map((seed) => rideRace(lap, seed, steady(0.975)))
     const smart = seeds.map((seed) => rideRace(lap, seed, tactical))
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
     const wins = (logs: typeof smart) => logs.filter((l) => placeOf(l.race, 'dog') === 1).length
-    expect(mean(smart.map((l) => l.meanEffort))).toBeLessThan(0.97)
+    expect(mean(smart.map((l) => l.meanEffort))).toBeLessThan(0.975)
     expect(wins(alone)).toBeLessThanOrEqual(2)
     expect(wins(smart)).toBeGreaterThanOrEqual(7)
     expect(wins(smart)).toBeLessThanOrEqual(28)
@@ -718,7 +718,7 @@ describe('a chase', () => {
   })
 
   it.each(['a flat road', 'a Route with corners'])(
-    'never has a chaser past its style’s snap on %s',
+    'never has a chaser past its own sprint on %s',
     (course) => {
       const layout = routes.find((x) => x.id === 'route-crit')!
       const flat = chased(60)
@@ -736,7 +736,7 @@ describe('a chase', () => {
         for (const npc of s.racers.slice(1)) {
           if (!npc.move.inChase && npc.move.kind !== 'chase') continue
           chasing++
-          expect(npc.effort / npc.profile!.ftp).toBeLessThanOrEqual(snapFor(npc.style!) + 1e-9)
+          expect(npc.effort / npc.profile!.ftp).toBeLessThanOrEqual(npc.profile!.sprint + 1e-9)
         }
       }
       expect(chasing).toBeGreaterThan(0)

@@ -21,12 +21,12 @@ Each Race is also ridden in single file with the same seed. "Held up" is only th
 
 ## Known failures
 
-All are ten riders, and each is the Dog held up, with wheels ahead of it in the files it could use. These are as of 2026-12-27, with shared chasing.
+All are ten riders, and each is the Dog held up. These are as of 2026-12-27, with shared chasing and chasers riding up to their sprint.
 
-- With the default seeds, none fails. None holds the Dog up more than 14 s longer than single file.
-- With `--seeds 15`, two fail, both easy then hard: flat 6 m seed 4 holds the Dog up for 73 s and seed 10 for 69 s.
-- Over `--seeds 40` (5,280 Races), eight fail: those two, flat 6 m seed 39 (69 s), Rattlesnake seed 15 (67 s), seed 31 (100 s) and seed 35 (69 s), and Lighthouse Road seed 23 (97 s, steady) and seed 37 (76 s, late start). 19 Races are held up over 30 s.
-- On the climbs, part of the cause is NPCs answering Attacks: several covering around the Dog can push it to the outer line, where it sticks behind pulling NPCs.
+- With the default seeds, none fails. None holds the Dog up more than 16 s longer than single file.
+- With `--seeds 15`, seven fail. Easy then hard: flat 6 m seed 4 (73 s) and seed 10 (69 s), Caldera seed 8 (62 s), Rattlesnake seed 6 (72 s) and seed 9 (175 s). Late start: Caldera seed 7 (79 s, and 85 s of it beside open road).
+- Over `--seeds 40` (5,280 Races), twelve fail: those, flat 6 m seed 39 (69 s), Rattlesnake seed 20 (66 s), and Lighthouse Road seed 23 (97 s, steady), seed 34 (84 s, steady) and seed 37 (76 s, late start). 22 Races are held up over 30 s.
+- On the climbs, the Dog is boxed in a bunch that rides at about its speed. In Caldera seed 7 and Rattlesnake seed 9 it sits in a block three files wide while most of the bunch is sitting in.
 
 ## The chase
 
