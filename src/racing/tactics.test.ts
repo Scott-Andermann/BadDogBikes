@@ -261,7 +261,7 @@ describe('a chase', () => {
     expect(effort({ speedAhead: 8 }, move('work'), engine)).toBeCloseTo(
       Math.min(1.6, engine.sprint),
     )
-    expect(effort({ speedAhead: 30 })).toBeCloseTo(1.4)
+    expect(effort({ speedAhead: 30 })).toBeCloseTo(1.3)
   })
 
   it('never pulls past the NPC’s own sprint', () => {
@@ -274,6 +274,16 @@ describe('a chase', () => {
     expect(effort({ speedAhead: 30, legs: 0.59 }, move('work'), engine)).toBeCloseTo(1.15)
     expect(effort({ speedAhead: 30, legs: 0.6 }, move('work'), engine)).toBeGreaterThan(1.5)
     expect(effort({ ...wheel, chasing: 'sit', legs: 0.59 }, move('sit'), engine)).toBeCloseTo(1.15)
+  })
+
+  it('gets back to its group’s wheel when it loses it by a few meters', () => {
+    for (const chasing of ['sit', 'off'] as const) {
+      const lost = { chasing, atHead: false, speedAhead: 12, gapAhead: 10 }
+      const sitting = { ...move('sit'), effort: 0.92 }
+      expect(effort(lost, sitting, engine)).toBeGreaterThan(1.08)
+      // Much further than that is not its own group's wheel.
+      expect(effort({ ...lost, gapAhead: 60 }, sitting, engine)).toBeCloseTo(0.92)
+    }
   })
 
   it('comes past a leader who has had its turn', () => {

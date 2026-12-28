@@ -76,7 +76,7 @@ describe('giving up', () => {
     // Given up for not closing at 80 m: a gap that grows stays given up, however small.
     const stalled = later(chasing(80), 80, 160)
     expect(gaveUp(later(stalled, 99, 170))).toBe(true)
-    expect(gaveUp(later(stalled, 74, 170))).toBe(false)
+    expect(gaveUp(later(stalled, 70, 170))).toBe(false)
   })
 
   it('does not run the clock in the neutral start', () => {
@@ -97,10 +97,20 @@ describe('giving up', () => {
     expect(gaveUp(merged)).toBe(false)
   })
 
-  it('starts the baseline again when the last rider of the breakaway changes', () => {
-    const racers = mark(at(2000, 1960, 1880, 1877), 100)
-    const two = mark(move(racers, 2003, 2000, 1880, 1877), 159)
-    expect(two[2]!.chase!.since).toBe(159)
+  it('keeps the clock running when the breakaway’s last rider changes', () => {
+    let racers = mark(at(2000, 1997, 1920, 1917), 100)
+    // The two clear swap places twice, and the two behind never get closer.
+    racers = mark(move(racers, 1997, 2000, 1920, 1917), 130)
+    expect(racers[2]!.chase!.since).toBe(100)
+    racers = mark(move(racers, 2000, 1997, 1920, 1917), 160)
+    expect(racers[2]!.chase!.gaveUp).toBe(true)
+  })
+
+  it('does not count a rider joining the breakaway’s tail as the gap shrinking', () => {
+    let racers = mark(at(2000, 1960, 1880, 1877), 100)
+    racers = mark(move(racers, 2003, 2000, 1880, 1877), 159)
+    expect(racers[2]!.chase!.since).toBe(100)
+    expect(racers[2]!.chase!.gap).toBeCloseTo(117)
   })
 
   it('counts the whole distance behind, not the way round a looped course', () => {
@@ -173,5 +183,19 @@ describe('news of the chase', () => {
     expect(lull).toMatchObject({ state: 'working', at: 130 })
     const over = chaseNews({ ...me!, chaseNews: lull }, group(false), 5000, 140)
     expect(over).toMatchObject({ state: 'refusing', at: 140 })
+  })
+
+  it('holds what it has said for 10 seconds', () => {
+    const said = chaseNews(me!, group(false), 5000, 130)
+    const soon = chaseNews({ ...me!, chaseNews: said }, group(true), 5000, 139)
+    expect(soon).toMatchObject({ state: 'refusing', at: 130 })
+    const later = chaseNews({ ...me!, chaseNews: soon }, group(true), 5000, 140)
+    expect(later).toMatchObject({ state: 'working', at: 140 })
+  })
+
+  it('keeps the names it said while others come and go', () => {
+    const said = chaseNews(me!, group(true), 5000, 130)
+    const both = group(true).map((x) => ({ ...x, move: { ...x.move, inChase: true } }))
+    expect(chaseNews({ ...me!, chaseNews: said }, both, 5000, 132)!.names).toEqual([a!.name])
   })
 })

@@ -209,6 +209,8 @@ export const tactics = {
   pullThrough: 1.2,
   /** A gap bigger than this is too far to see as a wheel to ride back to. */
   giveUpGap: 170,
+  /** A wheel up to this far ahead of one sitting on a chase is one it has just lost. */
+  lostWheel: 25,
   tiredCap: 0.88,
   /** Out of a corner an NPC gets back up to speed at this share of its FTP, or more when it is racing hard. */
   cornerKick: 1.2,
@@ -440,6 +442,18 @@ export function rideMove(
   switch (move.kind) {
     // On the front with no wish to work, the pace drops until someone else takes over.
     case 'sit':
+      // Sitting on or given up, it still gets back to its group's wheel when that slips a few meters.
+      if (
+        v.chasing !== null &&
+        v.chasing !== 'work' &&
+        !v.atHead &&
+        !onWheel() &&
+        v.gapAhead !== null &&
+        v.gapAhead < tactics.lostWheel
+      ) {
+        const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp
+        return out(Math.min(limit, Math.max(1.1, needed)), true)
+      }
       // One that won't work finds itself at the head of a chase and lets the pace go.
       if (v.chasing !== 'sit') return sit()
       if (v.atHead) return out(chaseTuning.easy, true)

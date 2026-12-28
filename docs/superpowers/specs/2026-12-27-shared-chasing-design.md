@@ -113,19 +113,18 @@ No new input, storage, network use or dependency.
 
 `npm run race:chase` rides the Targets table over 200 seeds, on the setup the Today column came from: a 20 km Race, which sets how strong the NPCs are. On the code before this change it gives that column again.
 
-**Proposed, for the user to accept or reject: chasers ride up to their sprint.** No chaser rides past its own finishing sprint. Within that, each style has its own limit (engine 160% of its FTP, attacker 175%, sitter 140%), and below 60% Legs any chaser is held to 115%. No target has been changed, so `race:chase` still fails on three misses:
+**Proposed, for the user to accept or reject: chasers ride up to their sprint.** No chaser rides past its own finishing sprint. Within that, each style has its own limit (engine 160% of its FTP, attacker 175%, sitter 130%), and below 60% Legs any chaser is held to 115%. No target has been changed, so `race:chase` still fails on three misses:
 
 | Missed | Target | 4 riders | 10 riders |
 |---|---|---|---|
-| Fresh, mixed, 60 m | 90% or more | 87.5% | met (90.5%) |
-| Busiest NPC's time at the front, median | 60% or less | 62.3% | 67.4% |
+| Legs 40%, mixed, 60 m | 10% or less | 11.0% | met (7.5%) |
+| Busiest NPC's time at the front, median | 60% or less | 62.9% | 68.2% |
 
-Every other target is met, the Legs 40% one with nothing to spare (10.0%).
+Every other target is met, several with nothing to spare: fresh 60 m (90.0% and 90.5%) and sitters (20.0% with four riders). Over 200 seeds these move by about a point with any change to the Race, including ones outside the chase.
 
-- With no limit but its sprint, a four-rider field reaches about 89% at 60 m, and then catches far more when tired or with sitters.
 - About 400 settings were tried, and none met the busiest NPC's target for both field sizes.
 
-**The alternative: nobody rides past its style's snap** (engine 125%, sitter 140%, attacker 145%), as at commit `beda6be`. That meets the front-time target and every other one except the fresh catches, which fall well below today's:
+**The alternative: nobody rides past its style's snap** (engine 125%, sitter 140%, attacker 145%), as at commit `beda6be`, measured before the fixes below. That met the front-time target and every other one except the fresh catches, which fell well below today's:
 
 | Fresh, mixed | Target | Today, 4 / 10 riders | Snap limit, 4 / 10 riders |
 |---|---|---|---|
@@ -140,10 +139,14 @@ At its snap the head of a chase gains only about 0.5 m/s on a rider holding 115%
 
 - A chase turn is 160% of the NPC's FTP or whatever closes on the breakaway, up to the limits above. It lasts 20 s for an attacker, 26 s for an engine and 12 s for a sitter.
 - A chaser who will not work holds a wheel at up to 150% (within the same limits), and rides easy (75%) at the head. The others come past it at once, as they do a rider coasting there.
-- The gap counts as shrunk when it closes by 0.2 m. A chase that gave up starts again only once it has closed by 5 m, so that it does not stop and start on a gap that is hardly moving.
+- The gap counts as shrunk when it closes by 0.2 m. A chase that gave up starts again only once it has closed by 10 m, so that it does not stop and start on a gap that is hardly moving.
 - `unhelped` takes no "already refusing" flag: one that has stopped takes no new turn, so its grace has already passed.
 - A rider alone who has given up is "off", like a group, so it does not chase.
-- "Nobody will pull" waits for 10 s with nobody working, so a swap or an answered Attack does not flap it.
+- "Nobody will pull" waits for 10 s with nobody working, so a swap or an answered Attack does not flap it. What has been said, names included, then holds for 10 s.
+- A new last rider of the breakaway does not restart the 60 s: the best gap moves with it. The plan asked for a restart, which meant a breakaway taking turns was never given up.
+- A lone rider who has given up is on the front only with nobody ahead in any file, so it rides on for its place.
+- A chaser sitting on or given up gets back to a wheel that slips up to 25 m ahead.
+- One that will not work does not ease off at the head while the rider is boxed in on its wheel.
 
 **Seeds changed in two tests.** The new draws moved two Races onto cases these tests did not have before.
 

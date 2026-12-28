@@ -717,6 +717,71 @@ describe('a chase', () => {
     }
   })
 
+  it.each([
+    ['in one file', 0],
+    ['in another file from those ahead', 6],
+  ])('has a lone rider who has given up race on for its place, %s', (_, width) => {
+    const start = chased(250, 1, width)
+    const nova = field.sitter[1]
+    let s = {
+      ...start,
+      // A Race has at least four riders, so the others are taken out.
+      racers: start.racers.slice(0, 2).map((x) =>
+        x.style
+          ? {
+              ...x,
+              style: nova.style,
+              profile: nova,
+              ...(width && { lateral: -1.1, file: -1.1 }),
+            }
+          : x,
+      ),
+    }
+    let softest = Infinity
+    for (let i = 0; i < 2000; i++) {
+      s = stepRace(s, 0.1, 1)
+      const [, npc] = s.racers
+      expect(npc!.chase!.gaveUp).toBe(true)
+      if (i > 100) softest = Math.min(softest, npc!.effort / npc!.profile!.ftp)
+    }
+    // Not the dawdle of one who has swung off the front of a group.
+    expect(softest).toBeGreaterThan(0.85)
+  })
+
+  it('has one that will not work ride on while the rider is boxed in behind it', () => {
+    const start = chased(80, 3, 6)
+    const [dog, head, beside, clear] = start.racers
+    const chase = {
+      works: false,
+      gap: 80,
+      since: start.t,
+      began: start.t,
+      gaveUp: false,
+      tail: clear!.id,
+      gone: null,
+    }
+    // One clear; at the head of the rest, one with the rider on its wheel and another alongside.
+    const place = (x: Racer, meters: number, lateral: number): Racer => ({
+      ...x,
+      meters,
+      lateral,
+      file: lateral,
+      chase,
+    })
+    let s = {
+      ...start,
+      racers: [
+        place(dog!, 1916.6, 1.1),
+        place(head!, 1920, 1.1),
+        place(beside!, 1919, -1.1),
+        { ...clear!, meters: 2000 },
+      ],
+    }
+    s = ride(s, 3, 1.2)
+    const [, npc] = s.racers
+    expect(npc!.effort / npc!.profile!.ftp).toBeGreaterThanOrEqual(tactics.racePace - 1e-9)
+  })
+
   it.each(['a flat road', 'a Route with corners'])(
     'never has a chaser past its own sprint on %s',
     (course) => {

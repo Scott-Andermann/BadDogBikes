@@ -18,9 +18,8 @@ const said: Record<Deal['state'], string> = {
 /** What the riders chasing with the rider are doing. Nothing for a rider who is clear or alone. */
 function chased(r: RaceState, dog: Racer): { at: number; text: string }[] {
   const { chase, chaseNews: news } = dog
-  const partners = partnersOf(r.racers, dog)
-  if (!news || !chase || chase.gone !== null || partners.length === 0) return []
-  const names = partners.flatMap((x) => (x.move.inChase ? [x.name] : []))
+  if (!news || !chase || chase.gone !== null || partnersOf(r.racers, dog).length === 0) return []
+  const { names } = news
   const text =
     news.state === 'refusing'
       ? 'Nobody will pull'

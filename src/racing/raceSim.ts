@@ -780,18 +780,25 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     // coming past has to keep sight of the wheel it is passing, or it gives up and drops back.
     const wholePack =
       x.wide || x.move.kind === 'break' || x.move.kind === 'work' || x.move.kind === 'cover'
-    const seen = file && wholePack ? around(r.racers, x, lap, true) : near
     const group = groups.find((g) => g.includes(x)) ?? []
     const chasing = chasingRole(x, group, r.raceMeters - x.meters, r.t)
+    // One that has given up alone heads no group: whoever is up the road, in any file, is ahead of it.
+    const offAlone = chasing === 'off' && group.length < 2
+    const seen = file && (wholePack || offAlone) ? around(r.racers, x, lap, true) : near
     // In a chase the head of the group is on the front, however far up the road the breakaway is.
-    const chaseHead = chasing !== null && x === group[0]
-    const atHead = chasing !== null ? chaseHead : seen.ahead === null
+    const heads = chasing !== null && !offAlone
+    const chaseHead = heads && x === group[0]
+    const atHead = heads ? chaseHead : seen.ahead === null
     const frontSince = atHead ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd, pulls, deal } = x
     let want = effort,
       follow = false
     const dropping = () =>
       !!file && !isDog && move.kind === 'swap' && (x.wide || chaseHead || near.ahead === null)
+    const riderOnWheel = () => near.gapBehind < drafting.wheel * 1.6 && near.behind!.style === null
+    // Sitting on at the head of a chase it eases off too, and the rider may be on its wheel.
+    const idling = () =>
+      !!file && !isDog && chasing === 'sit' && chaseHead && move.kind === 'sit' && riderOnWheel()
     if (x.profile) {
       const partners = partnersOf(r.racers, x)
       // A head that isn't working has no turn to finish, so a chaser comes past it at once.
@@ -876,9 +883,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       follow = ridden.follow && !stoppedDog(near.ahead)
       // Nobody eases off in front of a rider who can't get by, or holds back the Dog pushing on their
       // wheel: they ride on at its effort, as hard as a turn taken past a partner, until there is room.
-      if (dropping() && !file!.canDrop()) {
-        const onWheel = near.gapBehind < drafting.wheel * 1.6 && near.behind!.style === null
-        const pushed = onWheel && !x.tired ? near.behind!.effort : 0
+      if ((dropping() || idling()) && !file!.canDrop()) {
+        const pushed = riderOnWheel() && !x.tired ? near.behind!.effort : 0
         want = Math.max(
           want,
           x.profile.ftp * tactics.racePace,

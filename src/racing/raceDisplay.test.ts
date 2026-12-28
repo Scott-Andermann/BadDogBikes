@@ -136,7 +136,7 @@ describe('what the chase is doing', () => {
           meters: 1000,
           inBreakaway,
           chase: inBreakaway ? null : chase,
-          chaseNews: { state, at: 100 },
+          chaseNews: { state, at: 100, names: names.slice(0, working) },
         },
         ...npcs.map((x, i) => ({
           ...x,
