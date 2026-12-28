@@ -45,8 +45,8 @@
 
 **Interfaces (on `DraftEnvelope : MonoBehaviour`):**
 
-- `static float Strength(float draft)`: `0` at or below `0.005`; otherwise from `0.35` up to `1` at `0.38` and above.
-- `static int Leader(Pack.Spot[] riders, int follower, float lap)`: index of the nearest rider ahead who is `present`, not `wide`, not `down` and, when `hasLateral`, within `0.6` m sideways. `-1` if none, or if the follower is `wide` or `down`.
+- `static float Strength(float draft)`: `0` unless `draft > 0.005f` (so NaN is `0`); otherwise from `0.35` up to `1` at `0.38` and above.
+- `static int Leader(Pack.Spot[] riders, int follower, float lap)`: index of the nearest rider ahead who is `present`, not `wide`, not `down` and, when `hasLateral`, less than `1` m sideways, as `raceSim` does. `-1` if none, or if the follower is `wide` or `down`.
 - `static void Strands(Pose leaderWheel, Pose follower, float half, Vector3[] left, Vector3[] right)`: fills both, running from the leader's wheel along a curve that takes each rider's heading, opening to `half` beside the follower and ending behind them.
 - `static DraftEnvelope Build(Transform parent)` and `void Show(Pose leaderWheel, Pose follower, Color color, float strength, bool reducedMotion)`; `strength` `0` fades it out.
 - `Rider` gains `Pose TrailPose` (the `socket_trail` position and the rider's rotation; the rider's own position if the bike has no socket) and `Color TrailColor`.
@@ -56,12 +56,13 @@
   - `Strands_PassBothSidesOfTheFollower`: at the point nearest `z = 0`, `left.x <= -0.7f` and `right.x >= 0.7f`.
   - `Strands_EndBehindTheFollower`: both last points have `z < 0`.
   - `Strands_NeverCrossToTheOtherSide`: every `left.x <= 0` and `right.x >= 0`.
-  - `Strength_FollowsTheWattsSaved`: `0 -> 0`, `0.01 -> ≥0.35`, `0.19 < 0.38`, `0.45 -> 1`.
-  - `Leader_IsTheNearestRiderInLine`: nearest ahead wins; a `wide`, `down`, absent or `1` m sideways rider is skipped; a `wide` follower gets `-1`; on a `400` m lap a leader at `2` is found from a follower at `398`.
+  - `Strength_FollowsTheWattsSaved`: `0 -> 0`, `NaN -> 0`, `0.01 -> ≥0.35`, `0.19 < 0.38`, `0.45 -> 1`.
+  - `Leader_IsTheNearestRiderInLine`: nearest ahead wins; a `wide`, `down`, absent or `1.2` m sideways rider is skipped, and one `0.8` m sideways is not; a `wide` follower gets `-1`; on a `400` m lap a leader at `2` is found from a follower at `398`.
 - [ ] Run the Unity EditMode tests (`docs/unity-build.md`). Expected: compile failure on `DraftEnvelope`.
 - [ ] Implement `DraftEnvelope`. Follow `RideAir` for the mesh and material (`RaceLook.Make`, outline `0`, both windings, destroy in `OnDestroy`). Strands are thin and low, about wheel to saddle height. A shimmer moves back along them unless `reducedMotion`. Fade in and out over about `0.3` s.
 - [ ] Rivals get a Trail: in `RaceDirector`, pass `new RaceMessages.Part { id = "plain", color = r.tint }` to `Rider.Build`. The `default` case of `TrailEffect.Draw` already draws it.
-- [ ] In `RaceDirector.Update`, after riders are placed: one envelope for each follower index (`0` the Dog). Show it when `f.inLine`, `Leader` finds someone, follower or leader is the Dog, both riders are active, and no Spill or snap is in progress. Strength is the follower's `Strength(draft)`; color is the leader's `TrailColor`.
+- [ ] In `RaceDirector.Update`, after riders are placed: one envelope for each follower index (`0` the Dog). Show it when `f.inLine`, `Leader` finds someone, follower or leader is the Dog, both riders are active, and no Spill or snap is in progress. Strength is the follower's `Strength(draft)`; color is the leader's `TrailColor`. With no valid pair, call `Show` with strength `0`: it fades from the last poses and color it stored, and no rider is read at index `-1`.
+- [ ] Destroy and rebuild the envelopes in `GatherPack`, so a new rig with fewer rivals leaves none behind.
 - [ ] Run EditMode tests: all pass. Commit.
 
 ### Task 3: Build and check in the web build
