@@ -41,7 +41,7 @@ import { routeSlope } from '../route/slope'
 import { riddenMeters } from '../race/routes'
 import { nearingCorner, trapSigns, wallUp } from '../route/speedTraps'
 import type { PairedTrainer, Sensors } from '../ble/sensors'
-import { CourseMinimap } from './CourseMinimap'
+import { CourseMinimap, ElevationStrip, stripHeight, useElevationStrip } from './CourseMinimap'
 import { createNotices, lapBannerText, visibleLapTime } from './lapTimeBanner'
 import { recordMoment } from './raceMoment'
 import { calloutText, createLiveWatts, recordLive } from './peakWatch'
@@ -66,7 +66,6 @@ import {
 import { raceResult } from './rideResults'
 import { trapCard } from './trapCard'
 import { belowCard, TrapCardView, useCardCoversCorners } from './TrapCardView'
-import { SpeakerButton } from './TrapSoundControls'
 import { useRideRecords } from './useRideRecords'
 import { AchievementPopup } from './AchievementPopup'
 import { AchievementPopupsContext } from './achievementPopups'
@@ -170,6 +169,7 @@ export function RaceScreen({
   const reducedMotion = useRef(reduceMotion)
   reducedMotion.current = reduceMotion
   const cardCovers = useCardCoversCorners()
+  const strip = useElevationStrip()
   // The clock keeps the first `finish`, but the profile can change on the way: the rider may mute the sounds.
   const report = useRef(onFinish)
   report.current = onFinish
@@ -541,6 +541,19 @@ export function RaceScreen({
         { label: 'Lap', value: `${lap} / ${choice.laps}`, tint: color.text },
       ]
 
+  const onCourse = {
+    courseId: choice.track,
+    meters: warmingUp ? solo.meters : dog.meters,
+    rivals: warmingUp
+      ? []
+      : race.racers.slice(1).map((rival) => ({
+          id: rival.id,
+          meters: rival.meters,
+          tint: npcTint(rival.profile!.id),
+        })),
+  }
+  const showStrip = strip?.shown && !paused.current
+
   return (
     <View style={{ flex: 1 }}>
       <RaceView
@@ -625,22 +638,10 @@ export function RaceScreen({
           display: covered ? 'none' : 'flex',
         }}
       >
-        <CourseMinimap
-          courseId={choice.track}
-          meters={warmingUp ? solo.meters : dog.meters}
-          align="flex-end"
-          rivals={
-            warmingUp
-              ? []
-              : race.racers.slice(1).map((rival) => ({
-                  id: rival.id,
-                  meters: rival.meters,
-                  tint: npcTint(rival.profile!.id),
-                }))
-          }
-        />
+        <CourseMinimap {...onCourse} align="flex-end" strip={strip} />
       </View>
 
+      {showStrip && <ElevationStrip {...onCourse} />}
       <NoticeVoice said={notice.said} />
       <NoticeVoice said={endBest ?? ''} />
       {meter && racing && (
@@ -663,13 +664,6 @@ export function RaceScreen({
       )}
       {racing && race.t < goSeconds * clockRate && (
         <Countdown key="GO!" value="GO!" still={reduceMotion} />
-      )}
-
-      {course.route && (
-        <SpeakerButton
-          on={profile.trapSounds}
-          onPress={() => onSettings({ trapSounds: !profile.trapSounds })}
-        />
       )}
 
       {paused.current ? (
@@ -695,7 +689,7 @@ export function RaceScreen({
             position: 'absolute',
             left: space.sm,
             right: space.sm,
-            bottom: space.sm,
+            bottom: space.sm + (showStrip ? stripHeight : 0),
             gap: space.sm,
           }}
         >

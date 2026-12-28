@@ -27,7 +27,7 @@ import {
 import { createRouteTrainer } from '../route/routeTrainer'
 import { routeElevation } from '../route/slope'
 import { nearingCorner, nearTrap, type TrapResult } from '../route/speedTraps'
-import { CourseMinimap } from './CourseMinimap'
+import { CourseMinimap, ElevationStrip, stripHeight, useElevationStrip } from './CourseMinimap'
 import { openGhost } from './ghostStore'
 import { createNotices, lapBannerText, visibleLapTime } from './lapTimeBanner'
 import { calloutText, createLiveWatts, recordLive } from './peakWatch'
@@ -50,13 +50,12 @@ import { formatGap, formatKm, formatTime, routeProfile } from './routeFormat'
 import { addLapTimes, routeRideEnd } from './rideResults'
 import { trapCard } from './trapCard'
 import { TrapCardView, useCardCoversCorners } from './TrapCardView'
-import { SpeakerButton } from './TrapSoundControls'
 import { useRideRecords } from './useRideRecords'
 import { AchievementPopup } from './AchievementPopup'
 import { AchievementPopupsContext } from './achievementPopups'
 import { liveAchievements } from './achievements'
 import { useTrapSounds } from './useTrapSounds'
-import { Bar, Button, H } from './ui'
+import { Bar, Button, H, Toggle } from './ui'
 
 /** What the Route Ride hands back: the result the profile needs, plus the trap results the summary shows. */
 /** How far before the line a Time Trial starts, so every timed lap is a rolling one. */
@@ -144,6 +143,7 @@ export function RouteRideScreen({
   const reducedMotion = useRef(reduceMotion)
   reducedMotion.current = reduceMotion
   const cardCovers = useCardCoversCorners()
+  const strip = useElevationStrip()
   const done = useRef(false)
   const distance = useRef(createRideDistance()).current
   const recorder = useRef<ReturnType<typeof createRideRecorder> | null>(null)
@@ -365,6 +365,14 @@ export function RouteRideScreen({
     { label: 'Time', value: formatTime(s.seconds), tint: color.text },
   ]
 
+  const onCourse = {
+    courseId: trackId,
+    meters: s.meters,
+    rivals:
+      chasing?.meters == null ? [] : [{ id: 'ghost', meters: chasing.meters, tint: ghostTint }],
+  }
+  const showStrip = strip?.shown && !paused.current
+
   return (
     <View style={{ flex: 1 }}>
       <RaceView
@@ -440,29 +448,24 @@ export function RouteRideScreen({
           display: card && !paused.current && cardCovers ? 'none' : 'flex',
         }}
       >
-        <CourseMinimap
-          courseId={trackId}
-          meters={s.meters}
-          rivals={
-            chasing?.meters == null
-              ? []
-              : [{ id: 'ghost', meters: chasing.meters, tint: ghostTint }]
-          }
-        />
+        <CourseMinimap {...onCourse} strip={strip} />
       </View>
 
       <TrapCardView card={paused.current ? null : card} reducedMotion={reduceMotion} />
       <NoticeVoice said={notice.said} />
-      <SpeakerButton
-        on={profile.trapSounds}
-        onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })}
-      />
+      {showStrip && <ElevationStrip {...onCourse} />}
 
       {paused.current ? (
         <Sheet>
           <H>{connected ? 'Paused' : 'Trainer disconnected'}</H>
           <Button label="Resume" disabled={!connected} onPress={resume} />
           <Button kind="secondary" label="Quit Ride" onPress={() => finish(true)} />
+          <Toggle
+            label="Speed Trap sounds"
+            on={profile.trapSounds}
+            onPress={() => onTrapSounds({ trapSounds: !profile.trapSounds })}
+            note="Hear a Speed Trap coming, and whether you cleared it."
+          />
         </Sheet>
       ) : (
         <View
@@ -470,7 +473,7 @@ export function RouteRideScreen({
             position: 'absolute',
             left: space.sm,
             right: space.sm,
-            bottom: space.sm,
+            bottom: space.sm + (showStrip ? stripHeight : 0),
             gap: space.sm,
           }}
         >
