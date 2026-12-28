@@ -37,6 +37,7 @@ public class RaceDirector : MonoBehaviour
     Pack.Spot[] spots;
     readonly Balance dogBalance = new();
     readonly List<Rival> rivals = new();
+    DraftEnvelope[] envelopes = new DraftEnvelope[0]; // by follower: the Dog, then each rival
     ChaseCamera cam;
     readonly FrameBuffer frames = new(delay: 0.2f);
     float lastFrameAt = -99f, attractMeters = 230f, lastDogMain;
@@ -229,7 +230,7 @@ public class RaceDirector : MonoBehaviour
         foreach (var r in rig.rivals)
         {
             var rim = ColorUtility.TryParseHtmlString(r.tint, out var c) ? c : new Color(0.67f, 0.54f, 1f);
-            rivals.Add(new Rival { rider = Rider.Build("Rival" + (rivals.Count == 0 ? "" : rivals.Count + 1), r.dog, r.bike, r.head, null, null, rim) });
+            rivals.Add(new Rival { rider = Rider.Build("Rival" + (rivals.Count == 0 ? "" : rivals.Count + 1), r.dog, r.bike, r.head, null, new RaceMessages.Part { id = "plain", color = r.tint }, rim) });
         }
         GatherPack();
     }
@@ -238,6 +239,30 @@ public class RaceDirector : MonoBehaviour
     {
         pack = new Pack(track, rivals.Count + 1, pack);
         spots = new Pack.Spot[rivals.Count + 1];
+        foreach (var old in envelopes) Destroy(old.gameObject);
+        envelopes = new DraftEnvelope[rivals.Count + 1];
+        for (var i = 0; i < envelopes.Length; i++) envelopes[i] = DraftEnvelope.Build(transform);
+    }
+
+    /// Wraps each pair in a Draft that has the Dog in it.
+    void ShowDrafts(RaceFrame f, float lap, bool snap)
+    {
+        for (var i = 0; i < envelopes.Length; i++)
+        {
+            var leader = f.inLine && !snap ? DraftEnvelope.Leader(spots, i, lap) : -1;
+            Rider ahead = null, behind = null;
+            var strength = 0f;
+            if (leader >= 0 && (i == 0 || leader == 0))
+            {
+                ahead = leader == 0 ? dog : rivals[leader - 1].rider;
+                behind = i == 0 ? dog : rivals[i - 1].rider;
+                var draft = i == 0 ? f.draft : spots[i].present ? f.rivals[i - 1].draft : 0f;
+                if (ahead.gameObject.activeSelf && behind.gameObject.activeSelf) strength = DraftEnvelope.Strength(draft);
+            }
+            if (strength > 0f)
+                envelopes[i].Show(ahead.TrailPose, new Pose(behind.transform.position, behind.transform.rotation), ahead.TrailColor, strength, f.reducedMotion);
+            else envelopes[i].Show(default, default, default, 0f, f.reducedMotion);
+        }
     }
 
     /// Where rider `i` is on its own path `lead` meters further on. The Dog may be on a Shortcut.
@@ -411,6 +436,7 @@ public class RaceDirector : MonoBehaviour
             r.rider.transform.localScale = Vector3.one * RiderScale * r.fade;
         }
 
+        ShowDrafts(f, lap, snap);
         if (ghost) ghost.Follow(track, pack, f, BendReach, cam.transform.position, snap);
 
         var lively = routeEffects && !dogDown;
