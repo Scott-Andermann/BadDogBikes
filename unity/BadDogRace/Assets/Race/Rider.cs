@@ -9,6 +9,8 @@ public class Rider : MonoBehaviour
     Animation dogAnim, bikeAnim;
     Transform[] wheels = new Transform[0];
     TrailEffect trail;
+    Transform trailSocket;
+    public Color TrailColor { get; private set; }
     Material solid;
     Transform stunt, body; // stunt carries poses; body carries the model's own placement
     DogJoints joints;
@@ -31,6 +33,7 @@ public class Rider : MonoBehaviour
         root.stunt.SetParent(root.transform, false);
         root.body = new GameObject("body").transform;
         root.body.SetParent(root.stunt, false);
+        root.TrailColor = RaceMessages.ColorOf(trail, rim);
 
         var bikeGo = root.Spawn("bike", bike, rim);
         var dogGo = root.Spawn("dog", dog, rim);
@@ -53,7 +56,7 @@ public class Rider : MonoBehaviour
             var bounds = root.body.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
             root.body.position += Vector3.up * -bounds.min.y;
             root.wheels = bikeGo.GetComponentsInChildren<Transform>().Where(t => t.name.EndsWith("wheel") && t.name.Contains(" ")).ToArray();
-            var socket = Find(bikeGo, "socket_trail");
+            var socket = root.trailSocket = Find(bikeGo, "socket_trail");
             if (RaceMessages.IsSet(trail) && socket) root.trail = TrailEffect.Attach(socket, trail.id, RaceMessages.ColorOf(trail, Color.cyan));
         }
         if (dogGo)
@@ -157,6 +160,9 @@ public class Rider : MonoBehaviour
             if (parts.TryGetValue(slot, out var t) && t) t.localScale = partScale[slot] * Mathf.Max(0.05f, size);
         if (u >= 1) popping = new string[0];
     }
+
+    /// Where the Trail leaves the Bike, facing as the rider does.
+    public Pose TrailPose => new Pose(trailSocket ? trailSocket.position : transform.position, transform.rotation);
 
     public Vector3 PartPosition(string slot) =>
         slot == "trail" && trail ? trail.transform.position

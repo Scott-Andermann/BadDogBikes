@@ -284,12 +284,14 @@ export function RaceScreen({
       dogMeters: me.meters,
       inLine: true,
       wide: me.wide,
+      draft: me.draft,
       ...(me.lateral !== undefined && { hasLateral: true, lateral: me.lateral }),
       rivals: r.racers.slice(1).map((x) => ({
         meters: x.meters,
         cadence: waiting ? 0 : 70 + 25 * Math.min(1.4, x.effort),
         wide: x.wide,
         lateral: x.lateral,
+        draft: x.draft,
         ...spillFrame(x.traps),
       })),
       cadence:

@@ -15,6 +15,7 @@ Run them as [the skill](../SKILL.md#2-run-the-web-build) says. The iOS matrix is
 | [Time Trial](time-trial.md)                         | On-screen pads         |
 | [Speed Trap cues](speed-trap-cues.md)               | Unity build            |
 | [Race field size](race-field-size.md)               | Race lab, Unity build  |
+| [Draft envelope](draft-envelope.md)                 | Harness, Unity build   |
 | [Two-wide drafting](race-files.md)                  | Race lab, Unity and 2D |
 
 ## Others

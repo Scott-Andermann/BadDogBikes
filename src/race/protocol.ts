@@ -60,6 +60,8 @@ export type RivalFrame = {
   cadence: number
   wide: boolean
   lateral?: number
+  /** Share of air drag the Draft saves this rider; left out or 0 when not drafting. */
+  draft?: number
 } & SpillFrame
 
 export type FrameMsg = {
@@ -78,6 +80,8 @@ export type FrameMsg = {
   inLine: boolean
   /** Out of the line and passing, in Race mode. */
   wide: boolean
+  /** Share of air drag the Draft saves the Dog; left out or 0 when not drafting. */
+  draft?: number
   hasFinish?: boolean
   /** Projected finish on the same absolute main-road distance scale as dogMeters. */
   finishMeters?: number
