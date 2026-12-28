@@ -9,7 +9,7 @@ import { chipText, glass } from './RideHud'
 const width = 184
 const height = 120
 const profileHeight = 44
-export const stripHeight = 56
+export const stripHeight = 76
 const gradeLegend = 'Grade runs from blue at minus 15 percent to red at plus 15 percent.'
 const square = 3
 const finishWidth = square * 6
