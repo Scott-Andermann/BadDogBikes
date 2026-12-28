@@ -47,7 +47,7 @@
 
 - `static float Strength(float draft)`: `0` unless `draft > 0.005f` (so NaN is `0`); otherwise from `0.35` up to `1` at `0.38` and above.
 - `static int Leader(Pack.Spot[] riders, int follower, float lap)`: index of the nearest rider ahead who is `present`, not `down`, not `wide` unless at least `2.04` m ahead and, when `hasLateral`, less than `1` m sideways, as `raceSim` does. `-1` if none, or if the follower is `wide` or `down`.
-- `static void Strands(Pose leaderWheel, Pose follower, float half, Func<float, Vector3> road, Vector3[] left, Vector3[] right)`: fills both, running from the leader's wheel along the road between the riders (`road(0)` at the follower, `road(1)` at the wheel), opening to `half` beside the follower and ending behind them.
+- `static void Strands(Pose leaderWheel, Pose follower, float half, Func<float, Vector3> road, Vector3[] left, Vector3[] right)`: fills both, running from the leader's wheel along the road between the riders (`road(0)` at the follower, `road(1)` at the wheel), opening to `half` beside the follower and carrying on straight back behind them at that width.
 - `static DraftEnvelope Build(Transform parent)` and `void Show(Pose leaderWheel, Pose follower, Func<float, Vector3> road, Color color, float strength, bool reducedMotion)`; `strength` `0` fades it out.
 - `Rider` gains `Pose TrailPose` (the `socket_trail` position and the rider's rotation; the rider's own position if the bike has no socket) and `Color TrailColor`.
 
@@ -55,6 +55,7 @@
   - `Strands_StartAtTheLeadersWheel`: `left[0]` and `right[0]` equal the wheel.
   - `Strands_PassBothSidesOfTheFollower`: at the point nearest `z = 0`, `left.x <= -0.7f` and `right.x >= 0.7f`.
   - `Strands_EndBehindTheFollower`: both last points have `z < 0`.
+  - `Strands_RunStraightBackWithoutClosingIn`: both last points are as far out as beside the follower.
   - `Strands_NeverCrossToTheOtherSide`: every `left.x <= 0` and `right.x >= 0`.
   - `Strength_FollowsTheWattsSaved`: `0 -> 0`, `NaN -> 0`, `0.01 -> ≥0.35`, `0.19 < 0.38`, `0.45 -> 1`.
   - `Leader_IsTheNearestRiderInLine`: nearest ahead wins; a `wide` rider less than `2.04` m ahead, or a `down`, absent or `1.2` m sideways rider, is skipped, and one `0.8` m sideways is not; a `wide` follower gets `-1`; on a `400` m lap a leader at `2` is found from a follower at `398`.

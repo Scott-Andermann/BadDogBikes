@@ -45,12 +45,12 @@ public class DraftEnvelope : MonoBehaviour
         return leader;
     }
 
-    /// Fills both strands, from the leader's wheel, opening to `half` beside the follower and ending behind them.
+    /// Fills both strands, from the leader's wheel, opening to `half` beside the follower and carrying on behind them.
     /// `road` is the way between them: 0 is at the follower and 1 at the leader's wheel.
     public static void Strands(Pose leaderWheel, Pose follower, float half, System.Func<float, Vector3> road, Vector3[] left, Vector3[] right)
     {
         var head = left.Length - Tail;
-        var back = follower.rotation * Vector3.forward;
+        var forward = follower.rotation * Vector3.forward;
         // The road, moved by what it takes to start at the wheel and pass over the follower.
         var from = follower.position + Vector3.up * Height - road(0f);
         var to = leaderWheel.position - road(1f);
@@ -61,16 +61,16 @@ public class DraftEnvelope : MonoBehaviour
             centre[i] = road(u) + Vector3.Lerp(from, to, u);
         }
         for (var i = head; i < left.Length; i++)
-            centre[i] = centre[head - 1] - back * (TailLength * (i - head + 1f) / Tail);
+            centre[i] = centre[head - 1] - forward * (TailLength * (i - head + 1f) / Tail);
         var before = centre[0];
         for (var i = 0; i < left.Length; i++)
         {
             var at = centre[i];
-            var along = before - centre[Mathf.Min(i + 1, left.Length - 1)];
+            // Behind the follower they run on parallel to its heading.
+            var along = i < head ? before - centre[Mathf.Min(i + 1, left.Length - 1)] : forward;
             before = at;
-            // Wide soon after the wheel, so the Dog does not hide the way to it; closing a little at the end.
-            var v = Mathf.Max(0f, (i - head + 1f) / Tail);
-            var open = i < head ? Mathf.Sin(Mathf.Min(1f, 2.2f * i / (head - 1f)) * Mathf.PI / 2f) : 1f - 0.45f * v * v;
+            // Wide soon after the wheel, so the Dog does not hide the way to it, and it stays wide.
+            var open = Mathf.Sin(Mathf.Min(1f, 2.2f * i / (head - 1f)) * Mathf.PI / 2f);
             var side = Vector3.Cross(Vector3.up, along).normalized * (half * open);
             left[i] = at - side;
             right[i] = at + side;

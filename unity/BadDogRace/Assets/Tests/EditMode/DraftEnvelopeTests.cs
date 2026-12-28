@@ -51,6 +51,14 @@ public class DraftEnvelopeTests
     }
 
     [Test]
+    public void Strands_RunStraightBackWithoutClosingIn()
+    {
+        var (left, right) = Straight();
+        Assert.That(left[^1].x, Is.EqualTo(Beside(left).x).Within(0.001f));
+        Assert.That(right[^1].x, Is.EqualTo(Beside(right).x).Within(0.001f));
+    }
+
+    [Test]
     public void Strands_NeverCrossToTheOtherSide()
     {
         var (left, right) = Straight();
