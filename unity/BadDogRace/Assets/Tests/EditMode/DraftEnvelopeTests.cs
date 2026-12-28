@@ -18,9 +18,9 @@ public class DraftEnvelopeTests
 
     static (Vector3[] left, Vector3[] right) Straight()
     {
-        var left = new Vector3[24];
-        var right = new Vector3[24];
-        DraftEnvelope.Strands(new Pose(Wheel, Quaternion.identity), new Pose(Vector3.zero, Quaternion.identity), 0.8f, left, right);
+        var left = new Vector3[48];
+        var right = new Vector3[48];
+        DraftEnvelope.Strands(new Pose(Wheel, Quaternion.identity), new Pose(Vector3.zero, Quaternion.identity), 0.8f, u => Wheel * u, left, right);
         return (left, right);
     }
 
@@ -59,19 +59,25 @@ public class DraftEnvelopeTests
     }
 
     [Test]
-    public void Strands_FollowATightBend()
+    public void Strands_FollowTheRoadRoundAHairpin()
     {
-        // Both riders on a 10 m radius bend, with the leader's wheel a third of the way round.
-        const float radius = 10f;
-        Pose On(float degrees) => new(Quaternion.Euler(0f, degrees, 0f) * new Vector3(-radius, 0f, 0f), Quaternion.Euler(0f, degrees, 0f));
-        float Out(Vector3 p) => new Vector2(p.x, p.z).magnitude;
-        var left = new Vector3[24];
-        var right = new Vector3[24];
-        DraftEnvelope.Strands(On(120f), On(0f), 0.8f, left, right);
-        for (var i = 0; i < left.Length - 5; i++)
+        // Overgrowth's hairpin near 865 m, at the longest Slipstream gap.
+        var track = new RaceTrack(Resources.Load<TextAsset>("Tracks/route-sizzle/racing-line").text, "route-sizzle");
+        var road = Enumerable.Range(3200, 800).Select(i => track.RoadPose(i / 4f).position).ToArray();
+        float Off(Vector3 p) => road.Min(q => new Vector2(p.x - q.x, p.z - q.z).magnitude);
+        var left = new Vector3[48];
+        var right = new Vector3[48];
+        for (var from = 835f; from <= 865f; from += 3f)
         {
-            Assert.That(Out((left[i] + right[i]) / 2f), Is.EqualTo(radius).Within(0.5f), $"off the bend at point {i}");
-            Assert.That(Out(left[i]), Is.GreaterThanOrEqualTo(Out(right[i]) - 0.001f), $"crossed at point {i}");
+            var wheel = track.RoadPose(from + 25f);
+            wheel.position += Vector3.up * 0.5f;
+            DraftEnvelope.Strands(wheel, track.RoadPose(from), 0.85f, u => track.RoadPose(from + 25f * u).position, left, right);
+            for (var i = 0; i < left.Length - 8; i++)
+            {
+                Assert.That(Off((left[i] + right[i]) / 2f), Is.LessThan(0.3f), $"off the road from {from} m, point {i}");
+                Assert.That(Off(left[i]), Is.LessThan(1.1f), $"left strand from {from} m, point {i}");
+                Assert.That(Off(right[i]), Is.LessThan(1.1f), $"right strand from {from} m, point {i}");
+            }
         }
     }
 
@@ -90,14 +96,22 @@ public class DraftEnvelopeTests
 
     static int Leader(params Pack.Spot[] riders) => DraftEnvelope.Leader(riders, 0, 0f);
 
+    /// As in the Race sim: a rider out wide is a wheel once clear ahead, by 2.04 m.
+    [Test]
+    public void Leader_CountsAWideRiderOnlyOnceClearAhead()
+    {
+        Pack.Spot Wide(float meters) { var spot = At(meters); spot.wide = true; return spot; }
+        Assert.That(Leader(At(100f), Wide(102.1f), At(106f)), Is.EqualTo(1));
+        Assert.That(Leader(At(100f), Wide(102f), At(106f)), Is.EqualTo(2));
+        Assert.That(Leader(Wide(100f), At(106f)), Is.EqualTo(-1));
+    }
+
     [Test]
     public void Leader_IsTheNearestRiderInLine()
     {
         Assert.That(Leader(At(100f), At(110f), At(104f), At(96f)), Is.EqualTo(2));
-        var wide = At(103f); wide.wide = true;
         var down = At(103f); down.down = true;
         var gone = At(103f); gone.present = false;
-        Assert.That(Leader(At(100f), wide, At(106f)), Is.EqualTo(2));
         Assert.That(Leader(At(100f), down, At(106f)), Is.EqualTo(2));
         Assert.That(Leader(At(100f), gone, At(106f)), Is.EqualTo(2));
         Assert.That(Leader(At(100f), At(103f, 1.2f), At(106f)), Is.EqualTo(2));

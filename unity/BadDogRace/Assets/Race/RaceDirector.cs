@@ -259,9 +259,19 @@ public class RaceDirector : MonoBehaviour
                 var draft = i == 0 ? f.draft : spots[i].present ? f.rivals[i - 1].draft : 0f;
                 if (ahead.gameObject.activeSelf && behind.gameObject.activeSelf) strength = DraftEnvelope.Strength(draft);
             }
-            if (strength > 0f)
-                envelopes[i].Show(ahead.TrailPose, new Pose(behind.transform.position, behind.transform.rotation), ahead.TrailColor, strength, f.reducedMotion);
-            else envelopes[i].Show(default, default, default, 0f, f.reducedMotion);
+            if (strength <= 0f)
+            {
+                envelopes[i].Show(default, default, null, default, 0f, f.reducedMotion);
+                continue;
+            }
+            var wheel = ahead.TrailPose;
+            var gap = RivalPlacement.Gap(spots[i].meters, spots[leader].meters, lap);
+            // Meters of road from the follower to the leader's wheel, which is behind the leader.
+            var span = Mathf.Max(0f, gap - Vector3.Dot(ahead.transform.position - wheel.position, ahead.transform.forward));
+            var follower = i;
+            // Each point lies between the two riders' own paths, so the strands follow the road and cross over gradually.
+            Vector3 Road(float u) => Vector3.Lerp(PathAt(follower, f, u * span).position, PathAt(leader, f, u * span - gap).position, u);
+            envelopes[i].Show(wheel, new Pose(behind.transform.position, behind.transform.rotation), Road, ahead.TrailColor, strength, f.reducedMotion);
         }
     }
 

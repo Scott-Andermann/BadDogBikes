@@ -37,7 +37,7 @@ For the build there is one sensible way: extend the Unity trail (`TrailEffect`).
 
 - Rivals get a plain trail in their own tint.
 - While a rider behind is drafting, the leader's trail runs as two strands from the leader's rear wheel, past both sides of the follower, ending just behind them. It follows the road through bends.
-- The leader is the nearest rider ahead in line. A rider who is out wide or in a Spill neither leads nor is wrapped.
+- The leader is the nearest rider ahead in line. A rider who is out wide is not wrapped, and leads only once clear ahead, as in the Race simulation. A rider in a Spill neither leads nor is wrapped.
 - Only the pair directly in line is joined. In a line of three or more, this applies to each pair that includes you.
 - Your Trail keeps its own style behind you. Its envelope strands use the Trail's color.
 - Strength comes from the Draft the race simulation already works out, sent to Unity with each frame. This covers the Slipstream Card's longer reach and both riders' Stats, which distance alone would miss.
