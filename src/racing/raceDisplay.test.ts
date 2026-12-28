@@ -116,3 +116,50 @@ describe('the answer to the rider’s Attack', () => {
     expect(say([false, false], { unanswered: true, endedAt: 103 })).toBeNull()
   })
 })
+
+describe('what the chase is doing', () => {
+  const race = createRace(1e5, 1)
+  const [dog, ...npcs] = race.racers
+  const names = npcs.map((x) => x.name)
+  const chase = { works: true, gap: 80, since: 0, began: 0, gaveUp: false, tail: 'x', gone: null }
+  type Told = { working?: number; inBreakaway?: boolean; together?: boolean }
+  const say = (
+    state: 'working' | 'refusing' | 'done',
+    { working = 0, inBreakaway = false, together = true }: Told = {},
+  ) =>
+    callout({
+      ...race,
+      t: 101,
+      racers: [
+        {
+          ...dog!,
+          meters: 1000,
+          inBreakaway,
+          chase: inBreakaway ? null : chase,
+          chaseNews: { state, at: 100, names: names.slice(0, working) },
+        },
+        ...npcs.map((x, i) => ({
+          ...x,
+          meters: together ? 996.6 - i * 3.4 : 500 - i * 100,
+          move: { ...x.move, inChase: i < working },
+        })),
+      ],
+    })
+
+  it('names who is chasing', () => {
+    const [a, b] = names
+    expect(say('working', { working: 1 })).toBe(`${a} is chasing`)
+    expect(say('working', { working: 2 })).toBe(`${a} and ${b} are chasing`)
+    expect(say('working', { working: 3 })).toBe('3 rivals are chasing')
+  })
+
+  it('says when nobody will pull, and when the chase has given up', () => {
+    expect(say('refusing')).toBe('Nobody will pull')
+    expect(say('done')).toBe('The chase has given up')
+  })
+
+  it('says nothing to a rider who is clear, or dropped alone', () => {
+    expect(say('refusing', { inBreakaway: true })).toBeNull()
+    expect(say('done', { together: false })).toBeNull()
+  })
+})

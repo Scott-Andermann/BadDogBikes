@@ -311,3 +311,12 @@ describe('answering an Attack', () => {
     expect(racers[1]!.attack!.answers).toEqual([])
   })
 })
+
+describe('a chase turn', () => {
+  it('is not an Attack, though it pulls through 8% faster than the group', () => {
+    const racers = bunch(1.08, 1, 1, 1).map((x, i) =>
+      i ? x : { ...x, move: { ...x.move, kind: 'work' as const, inChase: true } },
+    )
+    expect(attacks(run(racers, 0, 5))).toEqual(nobody)
+  })
+})

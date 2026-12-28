@@ -42,6 +42,8 @@ const view: View = {
   dropped: 2,
   letGo: false,
   target: null,
+  chasing: null,
+  atHead: true,
 }
 const next = (now: Move, seen: Partial<View> = {}, profile: RivalProfile = nova) =>
   chooseMove(profile, { ...view, ...seen }, now, () => 0.5).kind
@@ -224,5 +226,72 @@ describe('answering an Attack', () => {
     expect(rideMove(nova, behind, cover, 0.7)).toEqual(
       rideMove(nova, behind, { ...cover, kind: 'sit' }, 0.7),
     )
+  })
+})
+
+describe('a chase', () => {
+  const chaser: Partial<View> = { partners: 2, breakaway: false, clear: false, gapAhead: 80 }
+  const work: Partial<View> = { ...chaser, chasing: 'work' }
+
+  it('takes a turn at its head, and swings off once it has had it', () => {
+    expect(next(move('sit'), work)).toBe('work')
+    expect(next(move('work'), { ...work, frontSeconds: 13 })).toBe('swap')
+    expect(next(move('work'), { ...work, frontSeconds: 11 })).toBe('work')
+    expect(next(move('work'), { ...work, frontSeconds: 13, atHead: false })).toBe('work')
+  })
+
+  it('only sits for one that will not work', () => {
+    for (const gapAhead of [8, 80, 200])
+      expect(next(move('sit'), { ...chaser, chasing: 'sit', gapAhead, atHead: false })).toBe('sit')
+  })
+
+  it('is not ridden once given up', () => {
+    for (const gapAhead of [8, 40, 100])
+      for (const meters of [4000, 7000])
+        expect(next(move('sit'), { ...chaser, chasing: 'off', gapAhead, meters })).not.toMatch(
+          /chase|work/,
+        )
+  })
+
+  const effort = (seen: Partial<View>, now: Move = move('work'), profile: RivalProfile = nova) =>
+    rideMove(profile, { ...view, ...work, ...seen }, now, 0.7).effort / profile.ftp
+  const engine = field.engine[0]
+
+  it('pulls at 160% or whatever closes on the breakaway, up to its style’s limit', () => {
+    expect(effort({ speedAhead: 8 }, move('work'), engine)).toBeCloseTo(
+      Math.min(1.6, engine.sprint),
+    )
+    expect(effort({ speedAhead: 30 })).toBeCloseTo(1.3)
+  })
+
+  it('never pulls past the NPC’s own sprint', () => {
+    for (const npc of Object.values(field).flat())
+      expect(effort({ speedAhead: 30 }, move('work'), npc)).toBeLessThanOrEqual(npc.sprint + 1e-9)
+  })
+
+  it('rides no harder than 115% on less than 60% Legs', () => {
+    const wheel = { atHead: false, gapAhead: 3.4 }
+    expect(effort({ speedAhead: 30, legs: 0.59 }, move('work'), engine)).toBeCloseTo(1.15)
+    expect(effort({ speedAhead: 30, legs: 0.6 }, move('work'), engine)).toBeGreaterThan(1.5)
+    expect(effort({ ...wheel, chasing: 'sit', legs: 0.59 }, move('sit'), engine)).toBeCloseTo(1.15)
+  })
+
+  it('gets back to its group’s wheel when it loses it by a few meters', () => {
+    for (const chasing of ['sit', 'off'] as const) {
+      const lost = { chasing, atHead: false, speedAhead: 12, gapAhead: 10 }
+      const sitting = { ...move('sit'), effort: 0.92 }
+      expect(effort(lost, sitting, engine)).toBeGreaterThan(1.08)
+      // Much further than that is not its own group's wheel.
+      expect(effort({ ...lost, gapAhead: 60 }, sitting, engine)).toBeCloseTo(0.92)
+    }
+  })
+
+  it('comes past a leader who has had its turn', () => {
+    const behind = { atHead: false, speedAhead: 30, gapAhead: 3.4 }
+    const working = { ...move('work'), effort: 1.2 }
+    expect(effort({ ...behind, leaderSeconds: 12 }, working)).toBeCloseTo(1.2)
+    expect(
+      rideMove(nova, { ...view, ...work, ...behind, leaderSeconds: 13 }, working, 0.7).follow,
+    ).toBe(false)
   })
 })

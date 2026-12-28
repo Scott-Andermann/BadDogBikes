@@ -1,10 +1,24 @@
 // How an NPC races. Each one scores the moves open to it from what it can see (gaps, speeds, who has been on
 // the front) plus its own legs, weighted by its style. Speed always comes from watts its legs can pay for.
+import { chaseTuning } from './chase'
 import { drafting, effortFor, speedAt } from './physics'
 
 export type Style = 'attacker' | 'engine' | 'sitter'
 export type MoveKind =
-  'sit' | 'pull' | 'swap' | 'attack' | 'surge' | 'break' | 'chase' | 'recover' | 'sprint' | 'cover'
+  | 'sit'
+  | 'pull'
+  | 'swap'
+  | 'attack'
+  | 'surge'
+  | 'break'
+  | 'work'
+  | 'chase'
+  | 'recover'
+  | 'sprint'
+  | 'cover'
+
+/** A rider's part in chasing a breakaway: taking turns, sitting on, or given up. */
+export type Chasing = 'work' | 'sit' | 'off' | null
 
 export type Move = {
   kind: MoveKind
@@ -16,6 +30,8 @@ export type Move = {
   effort: number
   /** Part of a breakaway, which a turn on the front or easing back to the group doesn't end. */
   inBreak?: boolean
+  /** Part of a turn in a chase. */
+  inChase?: boolean
   /** On an attack: how many riders were already dropped when it began. */
   dropped?: number
   /** On a cover: the attacker's id. */
@@ -193,6 +209,8 @@ export const tactics = {
   pullThrough: 1.2,
   /** A gap bigger than this is too far to see as a wheel to ride back to. */
   giveUpGap: 170,
+  /** A wheel up to this far ahead of one sitting on a chase is one it has just lost. */
+  lostWheel: 25,
   tiredCap: 0.88,
   /** Out of a corner an NPC gets back up to speed at this share of its FTP, or more when it is racing hard. */
   cornerKick: 1.2,
@@ -234,6 +252,9 @@ export type View = {
   letGo: boolean
   /** The attacker being covered, or null unless covering. */
   target: { onWheel: boolean; speed: number } | null
+  chasing: Chasing
+  /** At the head of its group, however far ahead the next rider is. */
+  atHead: boolean
 }
 
 export const coverTuning = {
@@ -251,7 +272,8 @@ export const coverOdds = (style: Style, legs: number, tired: boolean): number =>
   return odds[style] * Math.min(1, Math.max(0, (legs - spent) / (fresh - spent)))
 }
 
-const sustained = (kind: MoveKind) => kind === 'attack' || kind === 'surge' || kind === 'break'
+const sustained = (kind: MoveKind) =>
+  kind === 'attack' || kind === 'surge' || kind === 'break' || kind === 'work'
 export const isHard = (kind: MoveKind): boolean =>
   sustained(kind) || kind === 'chase' || kind === 'sprint' || kind === 'cover'
 /** The moves ridden flat out from a corner's exit, not just back up to speed. */
@@ -281,6 +303,18 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
   if (v.t < now.least && !(v.tired && isHard(now.kind)) && !turnOnPartner) return now
   if (v.tired) return begin('recover', 0.7, 6, 20)
   if (now.kind === 'cover' && v.t < now.until && v.legs > tactics.breakLegs) return now
+  if (v.chasing === 'sit') return begin('sit', 0.92, 3, 12)
+  if (v.chasing === 'work') {
+    if (now.kind === 'swap' && v.t < now.until) return now
+    const turnDone =
+      now.kind === 'work' &&
+      v.atHead &&
+      v.gapBehind !== null &&
+      v.gapBehind <= 12 &&
+      v.frontSeconds > chaseTuning.turn[profile.style]
+    const next = turnDone ? begin('swap', 0.6, 4, 25) : begin('work', chaseTuning.effort, 6, 12)
+    return { ...next, inChase: true }
+  }
 
   const front = v.gapAhead === null
   const lost = !front && v.gapAhead! > tactics.giveUpGap
@@ -356,7 +390,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
     {
       // Patient riders let the others close it first; nobody waits for long near the finish.
       score:
-        dropped && !lost && !v.letGo && v.legs > 0.15
+        v.chasing !== 'off' && dropped && !lost && !v.letGo && v.legs > 0.15
           ? 0.72 +
             v.legs * 0.5 +
             progress * 0.3 +
@@ -397,19 +431,33 @@ export function rideMove(
     effort: Math.min(share, cap, held) * profile.ftp,
     follow,
   })
+  // The hardest it rides for the chase: never past its sprint, and much less on tired Legs.
+  const limit = Math.min(
+    profile.sprint,
+    v.legs < chaseTuning.tiredLegs ? chaseTuning.tiredEffort : chaseTuning.most[profile.style],
+  )
+  const onWheel = () => v.gapAhead !== null && v.gapAhead < drafting.wheel + 4
   const sit = () =>
-    out(
-      v.gapAhead === null
-        ? 0.74
-        : v.gapAhead < drafting.wheel + 4 && v.legs > 0.3
-          ? 1.08
-          : move.effort,
-      true,
-    )
+    out(v.gapAhead === null ? 0.74 : onWheel() && v.legs > 0.3 ? 1.08 : move.effort, true)
   switch (move.kind) {
     // On the front with no wish to work, the pace drops until someone else takes over.
     case 'sit':
-      return sit()
+      // Sitting on or given up, it still gets back to its group's wheel when that slips a few meters.
+      if (
+        v.chasing !== null &&
+        v.chasing !== 'work' &&
+        !v.atHead &&
+        !onWheel() &&
+        v.gapAhead !== null &&
+        v.gapAhead < tactics.lostWheel
+      ) {
+        const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp
+        return out(Math.min(limit, Math.max(1.1, needed)), true)
+      }
+      // One that won't work finds itself at the head of a chase and lets the pace go.
+      if (v.chasing !== 'sit') return sit()
+      if (v.atHead) return out(chaseTuning.easy, true)
+      return onWheel() && v.legs > 0.3 ? out(Math.min(limit, chaseTuning.hold), true) : sit()
     case 'cover': {
       if (!v.target) return sit()
       if (v.target.onWheel) return out(s.snap, true)
@@ -427,6 +475,14 @@ export function rideMove(
         return out(move.effort, v.gapAhead !== null)
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, 1) / profile.ftp
       return out(Math.min(tactics.pullThrough, Math.max(move.effort, needed)), false)
+    }
+    case 'work': {
+      const needed = effortFor(v.speedAhead * 1.04 + 0.2, 1) / profile.ftp
+      const hard = Math.min(limit, Math.max(chaseTuning.effort, needed))
+      if (v.atHead) return out(hard, false)
+      if (v.leaderSeconds <= chaseTuning.turn[profile.style])
+        return out(Math.min(limit, move.effort), true)
+      return out(hard, false)
     }
     case 'chase': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, drag) / profile.ftp
