@@ -1,96 +1,9 @@
-// Muting and turning down the Speed Trap sounds: the button on the ride screen and the slider in Settings.
+// Turning down the Speed Trap sounds.
 import { useRef, useState } from 'react'
-import { PanResponder, Pressable, Text, View } from 'react-native'
+import { PanResponder, Text, View } from 'react-native'
 import { color, touch } from '../design/theme'
-import { glass } from './RideHud'
 import { volumeAt, volumeSteps } from './trapVolume'
 import { P } from './ui'
-
-/** Always on the ride screen, clear of the Dog, the top panels and the controls at the bottom. */
-export function SpeakerButton({ on, onPress }: { on: boolean; onPress: () => void }) {
-  const tint = on ? color.text : color.secondary
-  const wave = (size: number) =>
-    ({
-      position: 'absolute',
-      left: 24 - size / 2,
-      top: 14 - size / 2,
-      width: size,
-      height: size,
-      borderRadius: size / 2,
-      borderWidth: 2.5,
-      borderColor: 'transparent',
-      borderRightColor: tint,
-    }) as const
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel="Speed Trap sounds"
-      onPress={onPress}
-      style={{
-        position: 'absolute',
-        right: 8,
-        top: '46%',
-        width: 56,
-        height: 56,
-        borderRadius: 16,
-        borderWidth: 2,
-        borderColor: tint,
-        backgroundColor: glass,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <View style={{ width: 34, height: 28 }}>
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 9,
-            width: 7,
-            height: 10,
-            backgroundColor: tint,
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: 2,
-            top: 2,
-            borderTopWidth: 12,
-            borderBottomWidth: 12,
-            borderRightWidth: 13,
-            borderTopColor: 'transparent',
-            borderBottomColor: 'transparent',
-            borderRightColor: tint,
-          }}
-        />
-        {on ? (
-          <>
-            <View style={wave(11)} />
-            <View style={wave(21)} />
-          </>
-        ) : (
-          ['45deg', '-45deg'].map((rotate) => (
-            <View
-              key={rotate}
-              style={{
-                position: 'absolute',
-                left: 18,
-                top: 12.5,
-                width: 16,
-                height: 3,
-                borderRadius: 1.5,
-                backgroundColor: tint,
-                transform: [{ rotate }],
-              }}
-            />
-          ))
-        )}
-      </View>
-    </Pressable>
-  )
-}
 
 /** `onDone` gets the volume once the rider lets go. */
 export function VolumeSlider({
