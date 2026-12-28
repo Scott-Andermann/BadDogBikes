@@ -52,7 +52,7 @@ function race(scale: number, seed: number) {
 }
 
 describe('a Race on a Route with a travelScale', () => {
-  it.each([2, 7919, 3])(
+  it.each([2, 7919, 4])(
     'gets everyone round twice the road in about the same time without riding through each other (seed %i)',
     (seed) => {
       const plain = race(1, seed)

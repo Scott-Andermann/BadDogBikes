@@ -15,7 +15,7 @@ import {
 } from './raceSim'
 import { rideRace, steady, tactical } from './riders'
 import { attacking } from './attacks'
-import { field, tactics } from './tactics'
+import { field, snapFor, tactics } from './tactics'
 
 /** The Dog `gap` meters behind one NPC that holds `lead` (share of FTP) all day. */
 function behindOne(gap: number, lead: number, hand: CardId[] = []): RaceState {
@@ -665,7 +665,7 @@ describe('a chase', () => {
     const backed = new Set<string>()
     let was = ''
     for (let i = 0; i < 1200; i++) {
-      s = stepRace(s, 0.1, 1.35)
+      s = stepRace(s, 0.1, 1.2)
       if (s.racers[1]!.chase?.gaveUp || !s.racers[0]!.inBreakaway) break
       const lead = head(s).id
       seconds[lead] = (seconds[lead] ?? 0) + 0.1
@@ -717,6 +717,32 @@ describe('a chase', () => {
     }
   })
 
+  it.each(['a flat road', 'a Route with corners'])(
+    'never has a chaser past its style’s snap on %s',
+    (course) => {
+      const layout = routes.find((x) => x.id === 'route-crit')!
+      const flat = chased(60)
+      let s =
+        course === 'a flat road'
+          ? flat
+          : {
+              ...createRouteRace(layout, 8, { ftp: 250, riderKg: 75 }, 1),
+              t: 200,
+              racers: flat.racers,
+            }
+      let chasing = 0
+      for (let i = 0; i < 900; i++) {
+        s = stepRace(s, 0.1, 1.3)
+        for (const npc of s.racers.slice(1)) {
+          if (!npc.move.inChase && npc.move.kind !== 'chase') continue
+          chasing++
+          expect(npc.effort / npc.profile!.ftp).toBeLessThanOrEqual(snapFor(npc.style!) + 1e-9)
+        }
+      }
+      expect(chasing).toBeGreaterThan(0)
+    },
+  )
+
   it('drops the chase turn from a move ended by the finish coming up', () => {
     let s = ride(chased(100), 10, 1.3)
     expect(s.racers.some((x) => x.move.inChase)).toBe(true)
@@ -763,6 +789,6 @@ describe('the chase call-outs', () => {
 
   it('says after 10 seconds that nobody will pull', () => {
     expect(heard(dropped(false), 9)).toEqual([])
-    expect(heard(dropped(false), 30)).toEqual(['Nobody will pull'])
+    expect(heard(dropped(false), 18)).toEqual(['Nobody will pull'])
   })
 })

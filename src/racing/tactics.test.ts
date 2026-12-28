@@ -235,8 +235,8 @@ describe('a chase', () => {
 
   it('takes a turn at its head, and swings off once it has had it', () => {
     expect(next(move('sit'), work)).toBe('work')
-    expect(next(move('work'), { ...work, frontSeconds: 5 })).toBe('swap')
-    expect(next(move('work'), { ...work, frontSeconds: 5, atHead: false })).toBe('work')
+    expect(next(move('work'), { ...work, frontSeconds: 7 })).toBe('swap')
+    expect(next(move('work'), { ...work, frontSeconds: 7, atHead: false })).toBe('work')
   })
 
   it('only sits for one that will not work', () => {
@@ -255,17 +255,17 @@ describe('a chase', () => {
   const effort = (seen: Partial<View>, now: Move = move('work')) =>
     rideMove(nova, { ...view, ...work, ...seen }, now, 0.7).effort / nova.ftp
 
-  it('pulls at 156% or whatever closes on the breakaway, up to 230%', () => {
-    expect(effort({ speedAhead: 8 })).toBeCloseTo(1.56)
-    expect(effort({ speedAhead: 30 })).toBeCloseTo(2.3)
+  it('pulls at 128% or whatever closes on the breakaway, never past its snap', () => {
+    expect(effort({ speedAhead: 8 })).toBeCloseTo(1.28)
+    expect(effort({ speedAhead: 30 })).toBeCloseTo(1.4)
   })
 
   it('comes past a leader who has had its turn', () => {
     const behind = { atHead: false, speedAhead: 30, gapAhead: 3.4 }
     const working = { ...move('work'), effort: 1.2 }
-    expect(effort({ ...behind, leaderSeconds: 4 }, working)).toBeCloseTo(1.2)
+    expect(effort({ ...behind, leaderSeconds: 6 }, working)).toBeCloseTo(1.2)
     expect(
-      rideMove(nova, { ...view, ...work, ...behind, leaderSeconds: 5 }, working, 0.7).follow,
+      rideMove(nova, { ...view, ...work, ...behind, leaderSeconds: 7 }, working, 0.7).follow,
     ).toBe(false)
   })
 })

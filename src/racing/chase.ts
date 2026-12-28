@@ -25,18 +25,17 @@ export const chaseTuning = {
   retry: 100,
   stall: 60,
   /** Meters the gap must close by to count as shrunk. */
-  shrink: 1,
-  /** Least share of its FTP at the head of a chase, and the most it takes to close on the breakaway. */
-  effort: 1.56,
-  most: 2.3,
-  /** Share of its FTP one swinging off drops back at. */
-  swap: 1,
+  shrink: 0.2,
+  /** Meters it must close by, under `retry`, before a chase that gave up starts again. */
+  retryShrink: 5,
+  /** Least share of its FTP at the head of a chase. Its style's snap caps every chase effort. */
+  effort: 1.28,
   /** Share of its FTP one that won't work finds to hold a chaser's wheel. */
-  hold: 1.5,
+  hold: 1.45,
   /** Share of its breakaway turn a chaser spends at the head. */
-  turnShare: 0.3,
+  turnShare: 0.4,
   /** Share of its FTP one that won't work rides at when it finds itself at the head. */
-  easy: 1,
+  easy: 0.8,
 }
 
 /** What the chasing group as a whole is doing, to tell the rider. */
@@ -67,7 +66,7 @@ function judge(had: Chase | null, head: Racer, tail: Racer, t: number): Shared {
   let gaveUp = had?.gaveUp ?? false
   const began = had?.began ?? t
   if (gaveUp) {
-    const shrinking = gap <= best - shrink
+    const shrinking = gap <= best - chaseTuning.retryShrink
     if (shrinking || gap > best) best = gap
     if (shrinking && gap < retry) return { gap, since: t, gaveUp: false, began, tail: tail.id }
     return { gap: best, since, gaveUp, began, tail: tail.id }

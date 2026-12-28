@@ -77,6 +77,9 @@ const styles: Record<Style, StyleTraits> = {
   },
 }
 
+/** The hardest a style rides to close a gap, as a share of the NPC's FTP. */
+export const snapFor = (style: Style): number => styles[style].snap
+
 export const unansweredFor = (style: Style): number => styles[style].unanswered
 
 export type RivalId =
@@ -310,9 +313,7 @@ export function chooseMove(profile: RivalProfile, v: View, now: Move, random: ()
       v.gapBehind !== null &&
       v.gapBehind <= 12 &&
       v.frontSeconds > s.turn * chaseTuning.turnShare
-    const next = turnDone
-      ? begin('swap', chaseTuning.swap, 4, 25)
-      : begin('work', chaseTuning.effort, 6, 12)
+    const next = turnDone ? begin('swap', 0.6, 4, 25) : begin('work', chaseTuning.effort, 6, 12)
     return { ...next, inChase: true }
   }
 
@@ -440,7 +441,7 @@ export function rideMove(
       // One that won't work finds itself at the head of a chase and lets the pace go.
       if (v.chasing !== 'sit') return sit()
       if (v.atHead) return out(chaseTuning.easy, true)
-      return onWheel() && v.legs > 0.3 ? out(chaseTuning.hold, true) : sit()
+      return onWheel() && v.legs > 0.3 ? out(Math.min(s.snap, chaseTuning.hold), true) : sit()
     case 'cover': {
       if (!v.target) return sit()
       if (v.target.onWheel) return out(s.snap, true)
@@ -461,9 +462,11 @@ export function rideMove(
     }
     case 'work': {
       const needed = effortFor(v.speedAhead * 1.04 + 0.2, 1) / profile.ftp
-      const hard = Math.min(chaseTuning.most, Math.max(chaseTuning.effort, needed))
+      // No chase effort is harder than its style's snap.
+      const hard = Math.min(s.snap, Math.max(chaseTuning.effort, needed))
       if (v.atHead) return out(hard, false)
-      if (v.leaderSeconds <= s.turn * chaseTuning.turnShare) return out(move.effort, true)
+      if (v.leaderSeconds <= s.turn * chaseTuning.turnShare)
+        return out(Math.min(s.snap, move.effort), true)
       return out(hard, false)
     }
     case 'chase': {

@@ -64,7 +64,7 @@ describe('field size', () => {
     ])
     expect(
       standings(finish(frontGrid(createRace(5000, 7)))).map((x) => x.finishedAt!.toFixed(2)),
-    ).toEqual(['337.90', '343.61', '343.80', '359.32'])
+    ).toEqual(['338.03', '342.84', '343.03', '355.02'])
   })
 
   it('starts the rider in every grid slot about equally often', () => {

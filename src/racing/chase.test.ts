@@ -63,8 +63,8 @@ describe('giving up', () => {
 
   it('is after 60 s without the gap shrinking', () => {
     const start = chasing(80)
-    expect(gaveUp(later(start, 79.5, 159.9))).toBe(false)
-    expect(gaveUp(later(start, 79.5, 160))).toBe(true)
+    expect(gaveUp(later(start, 79.9, 159.9))).toBe(false)
+    expect(gaveUp(later(start, 79.9, 160))).toBe(true)
     expect(gaveUp(later(later(start, 70, 130), 70, 189.9))).toBe(false)
   })
 
