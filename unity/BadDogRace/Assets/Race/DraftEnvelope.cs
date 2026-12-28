@@ -54,7 +54,7 @@ public class DraftEnvelope : MonoBehaviour
         // The road, moved by what it takes to start at the wheel and pass over the follower.
         var from = follower.position + Vector3.up * Height - road(0f);
         var to = leaderWheel.position - road(1f);
-        var centre = new Vector3[left.Length];
+        var centre = right; // the middle line first, then each point splits to its two sides
         for (var i = 0; i < head; i++)
         {
             var u = 1f - i / (head - 1f); // 1 at the leader's wheel, 0 beside the follower
@@ -62,15 +62,18 @@ public class DraftEnvelope : MonoBehaviour
         }
         for (var i = head; i < left.Length; i++)
             centre[i] = centre[head - 1] - back * (TailLength * (i - head + 1f) / Tail);
+        var before = centre[0];
         for (var i = 0; i < left.Length; i++)
         {
-            var along = centre[Mathf.Max(i - 1, 0)] - centre[Mathf.Min(i + 1, left.Length - 1)];
+            var at = centre[i];
+            var along = before - centre[Mathf.Min(i + 1, left.Length - 1)];
+            before = at;
             // Wide soon after the wheel, so the Dog does not hide the way to it; closing a little at the end.
             var v = Mathf.Max(0f, (i - head + 1f) / Tail);
             var open = i < head ? Mathf.Sin(Mathf.Min(1f, 2.2f * i / (head - 1f)) * Mathf.PI / 2f) : 1f - 0.45f * v * v;
             var side = Vector3.Cross(Vector3.up, along).normalized * (half * open);
-            left[i] = centre[i] - side;
-            right[i] = centre[i] + side;
+            left[i] = at - side;
+            right[i] = at + side;
         }
     }
 

@@ -244,6 +244,16 @@ public class RaceDirector : MonoBehaviour
         for (var i = 0; i < envelopes.Length; i++) envelopes[i] = DraftEnvelope.Build(transform);
     }
 
+    // The pair `Road` is between, kept here so that one delegate serves every frame.
+    int roadFollower, roadLeader;
+    RaceFrame roadFrame;
+    float roadSpan, roadGap;
+    System.Func<float, Vector3> road;
+
+    /// Each point lies between the two riders' own paths, so the strands follow the road and cross over gradually.
+    Vector3 Road(float u) => Vector3.Lerp(PathAt(roadFollower, roadFrame, u * roadSpan).position,
+        PathAt(roadLeader, roadFrame, u * roadSpan - roadGap).position, u);
+
     /// Wraps each pair in a Draft that has the Dog in it.
     void ShowDrafts(RaceFrame f, float lap, bool snap)
     {
@@ -268,10 +278,8 @@ public class RaceDirector : MonoBehaviour
             var gap = RivalPlacement.Gap(spots[i].meters, spots[leader].meters, lap);
             // Meters of road from the follower to the leader's wheel, which is behind the leader.
             var span = Mathf.Max(0f, gap - Vector3.Dot(ahead.transform.position - wheel.position, ahead.transform.forward));
-            var follower = i;
-            // Each point lies between the two riders' own paths, so the strands follow the road and cross over gradually.
-            Vector3 Road(float u) => Vector3.Lerp(PathAt(follower, f, u * span).position, PathAt(leader, f, u * span - gap).position, u);
-            envelopes[i].Show(wheel, new Pose(behind.transform.position, behind.transform.rotation), Road, ahead.TrailColor, strength, f.reducedMotion);
+            (roadFollower, roadLeader, roadFrame, roadSpan, roadGap) = (i, leader, f, span, gap);
+            envelopes[i].Show(wheel, new Pose(behind.transform.position, behind.transform.rotation), road ??= Road, ahead.TrailColor, strength, f.reducedMotion);
         }
     }
 
