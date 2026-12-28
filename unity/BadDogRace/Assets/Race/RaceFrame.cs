@@ -8,6 +8,8 @@ public struct RivalFrame
     public float lateral;
     public float cadence;
     public bool wide;
+    /// Share of air drag the Draft saves this rider; 0 when not drafting.
+    public float draft;
     public string spill;
     public float spillAge, spillRepair;
     public int spillTrap;
@@ -38,6 +40,8 @@ public struct RaceFrame
     public bool inLine;
     /// The Dog is out of the line, passing.
     public bool wide;
+    /// Share of air drag the Draft saves the Dog; 0 when not drafting.
+    public float draft;
     public bool hasFinish;
     public float finishMeters;
     public int finishShortcutIndex;
