@@ -4,6 +4,7 @@
 import { answerAttacks, attacking, markAttacks, type Attack, type Sense } from './attacks'
 import { freeloaded, markBreakaway, nextDeal, partnersOf, roadGroups, type Deal } from './breakaway'
 import { card, cardTuning, earn, type CardId } from './cards'
+import { chaseNews, chasingRole, markChase, type Chase, type ChaseNews } from './chase'
 import { clampDifficulty, difficultyTuning, npcStrength } from './difficulty'
 import { travelScale, type RouteLayout } from '../race/routes'
 import { rideMeters, routeSlope, routeTuning } from '../route/routeSim'
@@ -120,6 +121,10 @@ export type Racer = {
   attack: Attack | null
   /** Race time until which this NPC lets an Attack go rather than chase it. */
   letGoUntil: number
+  /** Behind a breakaway: whether this rider works to bring it back, and how its group stands. */
+  chase: Chase | null
+  /** The news of that chase, kept for the rider's Dog only. */
+  chaseNews: ChaseNews | null
 }
 
 export type ActiveCard = { id: CardId; until: number; target?: string; speed?: number }
@@ -313,6 +318,8 @@ export function createRace(
     burst: null,
     attack: null,
     letGoUntil: 0,
+    chase: null,
+    chaseNews: null,
   })
   const npcs = lineUp(fieldSize, random.next).map((profile, i) =>
     racer({ ...profile, ftp: profile.ftp * strength }, i + 1),
@@ -522,6 +529,8 @@ type RoadStep = {
   follow: boolean
   saving: number
   move: Move
+  /** At the head of a chase, where swinging off starts. */
+  chaseHead: boolean
   random: ReturnType<typeof draws>
   file?: FileStep
 }
@@ -542,6 +551,7 @@ function stepOnRoad({
   follow,
   saving,
   move,
+  chaseHead,
   random,
   file,
 }: RoadStep) {
@@ -626,7 +636,8 @@ function stepOnRoad({
     return steadySpeed(road, counted, slope, own) > paceAhead * (x.wide ? 1 : raceTuning.passMargin)
   }
   const faster = close && outpaces(ahead)
-  const swapping = move.kind === 'swap' && (ahead === null || (!!file && x.wide)) && !isDog
+  const swapping =
+    move.kind === 'swap' && (chaseHead || ahead === null || (!!file && x.wide)) && !isDog
   const line = file?.choose(
     r.t > 0 && !follow && faster,
     (wheel) => !follow && outpaces(wheel),
@@ -721,8 +732,8 @@ function sense(r: RaceState): Sense {
 /** Moves the Race on; finished riders coast. `effort` is the rider's measured power as a share of FTP. */
 export function stepRace(r: RaceState, dt: number, effort: number, cadence?: number): RaceState {
   const slopeAt = (x: Racer) => (r.road ? routeSlope(r.road.layout, x.meters) : 0)
-  r = { ...r, racers: markBreakaway(r.racers, r.t, slopeAt) }
   const random = draws(r.seed)
+  r = { ...r, racers: markChase(markBreakaway(r.racers, r.t, slopeAt), r.t, random.next) }
   const marked = markAttacks(r.racers, r.t, sense(r), random.next)
   r = { ...r, racers: answerAttacks(marked, r.t, random.next) }
   const t = r.t + dt
@@ -736,6 +747,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
   const lap =
     r.widthMeters === undefined ? undefined : route?.loop ? route.lengthMeters : r.lapMeters
   const scale = travelScale(route)
+  const groups = roadGroups(r.racers)
   const ride = (x: Racer, file?: FileStep): Racer => {
     const near = around(r.racers, x, lap)
     const isDog = x.style === null
@@ -766,17 +778,34 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
     const turning = road !== null && (x.traps.brakingSince !== null || !!x.traps.spill)
     // Out in the passing line, the front is ahead of the whole pack, not just of that line. A partner
     // coming past has to keep sight of the wheel it is passing, or it gives up and drops back.
-    const wholePack = x.wide || x.move.kind === 'break' || x.move.kind === 'cover'
-    const seen = file && wholePack ? around(r.racers, x, lap, true) : near
-    const frontSince = seen.ahead === null ? (x.frontSince ?? r.t) : null
+    const wholePack =
+      x.wide || x.move.kind === 'break' || x.move.kind === 'work' || x.move.kind === 'cover'
+    const group = groups.find((g) => g.includes(x)) ?? []
+    const chasing = chasingRole(x, group, r.raceMeters - x.meters, r.t)
+    // One that has given up alone heads no group: whoever is up the road, in any file, is ahead of it.
+    const offAlone = chasing === 'off' && group.length < 2
+    const seen = file && (wholePack || offAlone) ? around(r.racers, x, lap, true) : near
+    // In a chase the head of the group is on the front, however far up the road the breakaway is.
+    const heads = chasing !== null && !offAlone
+    const chaseHead = heads && x === group[0]
+    const atHead = heads ? chaseHead : seen.ahead === null
+    const frontSince = atHead ? (x.frontSince ?? r.t) : null
     let { move, nextThink, lastAttackEnd, pulls, deal } = x
     let want = effort,
       follow = false
     const dropping = () =>
-      !!file && !isDog && move.kind === 'swap' && (x.wide || near.ahead === null)
+      !!file && !isDog && move.kind === 'swap' && (x.wide || chaseHead || near.ahead === null)
+    const riderOnWheel = () => near.gapBehind < drafting.wheel * 1.6 && near.behind!.style === null
+    // Sitting on at the head of a chase it eases off too, and the rider may be on its wheel.
+    const idling = () =>
+      !!file && !isDog && chasing === 'sit' && chaseHead && move.kind === 'sit' && riderOnWheel()
     if (x.profile) {
       const partners = partnersOf(r.racers, x)
+      // A head that isn't working has no turn to finish, so a chaser comes past it at once.
+      const idle = chasing !== null && seen.ahead === group[0] && seen.ahead?.workSince === null
       const headSince = seen.ahead?.headSince ?? null
+      // One that has given up races only for the places behind, so its head is on the front.
+      const clearRoad = !seen.ahead || (chasing === 'off' && atHead)
       const target = move.kind === 'cover' ? r.racers.find((o) => o.id === move.target) : undefined
       // Someone else going after the same attacker is as good a wheel as the attacker's.
       const onWheel =
@@ -790,8 +819,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         raceMeters: r.raceMeters,
         legs: x.legs,
         tired: x.tired,
-        gapAhead: seen.ahead ? seen.gap : null,
-        speedAhead: seen.ahead?.speed ?? 0,
+        gapAhead: clearRoad ? null : seen.gap,
+        speedAhead: clearRoad ? 0 : seen.ahead!.speed,
         gapBehind: seen.behind ? seen.gapBehind : null,
         frontSeconds: frontSince === null ? 0 : r.t - frontSince,
         speed: x.speed,
@@ -799,19 +828,25 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         ...groupOf(r.racers, x),
         partners: partners.length,
         breakaway: x.inBreakaway,
-        leaderSeconds: headSince === null ? 0 : r.t - headSince,
+        leaderSeconds: idle ? Infinity : headSince === null ? 0 : r.t - headSince,
         freeloaded: freeloaded(x, partners, unansweredFor(x.profile.style), r.t),
         letGo: r.t < x.letGoUntil,
         target: target ? { onWheel, speed: target.speed } : null,
+        chasing,
+        atHead,
       }
       const view = road ? flatView(road, flat) : flat
       // A move that has done its job ends early: the chaser is back on, the swapped rider is at the back,
       // or there is no longer an Attack to cover. A chase also ends when its rider declines to go with one.
       const done =
+        (move.inChase && chasing !== 'work') ||
+        (move.kind === 'chase' && (chasing === 'sit' || chasing === 'off')) ||
+        (move.kind === 'pull' && chasing === 'sit') ||
         (move.kind === 'chase' && (seen.gap < drafting.wheel + 1.5 || r.t < x.letGoUntil)) ||
         (move.kind === 'swap' &&
           near.gapBehind > drafting.wheel * 1.2 &&
           near.ahead !== null &&
+          !chaseHead &&
           r.t > move.from + 2) ||
         (move.kind === 'cover' &&
           (!target ||
@@ -820,7 +855,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
             x.tired ||
             target.meters - x.meters > tactics.giveUpGap))
       if (done) {
-        move = { ...move, kind: 'sit', effort: 0.92, least: r.t, until: r.t }
+        move = { ...move, kind: 'sit', inChase: false, effort: 0.92, least: r.t, until: r.t }
         nextThink = Math.max(nextThink, r.t + 1)
       } else if (!turning && (r.t >= nextThink || r.t >= move.until)) {
         const next = chooseMove(x.profile, view, move, random.next)
@@ -830,7 +865,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         )
           lastAttackEnd = r.t
         if (partners.length > 0) {
-          if (next.kind === 'swap' && next.inBreak && move.kind !== 'swap')
+          if (next.kind === 'swap' && (next.inBreak || next.inChase) && move.kind !== 'swap')
             pulls = [...pulls, r.t].slice(-3)
           // The end of a partnership is not an attack to recover from.
           if (move.inBreak && !next.inBreak && view.left <= tactics.truce) lastAttackEnd = -999
@@ -848,9 +883,8 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
       follow = ridden.follow && !stoppedDog(near.ahead)
       // Nobody eases off in front of a rider who can't get by, or holds back the Dog pushing on their
       // wheel: they ride on at its effort, as hard as a turn taken past a partner, until there is room.
-      if (dropping() && !file!.canDrop()) {
-        const onWheel = near.gapBehind < drafting.wheel * 1.6 && near.behind!.style === null
-        const pushed = onWheel && !x.tired ? near.behind!.effort : 0
+      if ((dropping() || idling()) && !file!.canDrop()) {
+        const pushed = riderOnWheel() && !x.tired ? near.behind!.effort : 0
         want = Math.max(
           want,
           x.profile.ftp * tactics.racePace,
@@ -873,6 +907,7 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
         follow,
         saving,
         move,
+        chaseHead,
         random,
         file,
       })
@@ -981,6 +1016,9 @@ export function stepRace(r: RaceState, dt: number, effort: number, cadence?: num
           scale,
         )(ride)
       : r.racers.map((x) => ride(x))
+  const dog = racers[0]!
+  const chasers = roadGroups(racers).find((g) => g.includes(dog)) ?? []
+  racers[0] = { ...dog, chaseNews: chaseNews(dog, chasers, r.raceMeters - dog.meters, t) }
 
   const earned =
     !r.cardsEnabled || autopilot || raceOver(r)

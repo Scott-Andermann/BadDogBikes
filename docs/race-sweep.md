@@ -21,10 +21,23 @@ Each Race is also ridden in single file with the same seed. "Held up" is only th
 
 ## Known failures
 
-All are ten riders, and each is the Dog held up, with wheels ahead of it in the files it could use.
+All are ten riders, and each is the Dog held up. These are as of 2026-12-28, with shared chasing.
 
-- With the default seeds, none fails. None holds the Dog up more than 24 s longer than single file.
-- With `--seeds 15`, four fail, all easy then hard: flat 6 m seed 4 holds the Dog up for 73 s and seed 10 for 69 s, and Rattlesnake seed 4 for 75 s and seed 6 for 72 s.
-- Over `--seeds 40` (5,280 Races), eleven fail: those four, flat 6 m seed 39 (69 s), Rattlesnake seed 17 (90 s) and seed 36 (64 s), and Lighthouse Road seed 21 (103 s, easy then hard), seed 23 (100 s, steady), seeds 27 and 37 (70 and 77 s, late start). 21 Races are held up over 30 s.
-- On the climbs, part of the cause is NPCs answering Attacks: several covering around the Dog can push it to the outer line, where it sticks behind pulling NPCs. That took the Races held up over 30 s from 10 to 18.
-- Ignoring a rider who is slowing as an Attacker (momentum at the foot of a climb) changes which Races hit it. Without that rule, `--seeds 40` has six failures and 18 Races held up over 30 s.
+- With the default seeds, none fails.
+- With `--seeds 15`, three fail, all easy then hard: flat 6 m seed 4 (73 s) and seed 10 (69 s), and Rattlesnake seed 4 (68 s).
+- Over `--seeds 40` (5,280 Races), eight fail: those three, flat 6 m seed 39 (69 s), Rattlesnake seed 19 (67 s), and Lighthouse Road seed 23 (97 s, steady), seed 37 (76 s, late start) and seed 39 (83 s, steady). 21 Races are held up over 30 s.
+- On Rattlesnake and Lighthouse Road the Dog is in an outer line on a climb, at walking to jogging pace, inside a bunch several files wide that rides at about its speed.
+- On flat 6 m it is at racing speed with riders ahead of it in both files, into the finish sprint.
+
+## The chase
+
+`npm run race:chase` checks how often a chase catches a rider who is clear, against the targets in [the shared-chasing spec](superpowers/specs/2026-12-27-shared-chasing-design.md). It is not part of `npm run check`, and fails on any target missed, including those the spec records. By default it rides the whole table over 200 seeds. While tuning, ride less:
+
+```sh
+npm run race:chase -- --quick --seeds 50   # the four catch cases, chase on: about 5 seconds
+npm run race:chase -- --case sitters       # only the cases whose name holds this, without the long Races
+npm run race:chase -- --skip-no-chase      # without the runs that switch chasing off
+npm run race:chase -- --skip-breakaways    # without the long Races that measure time with a breakaway
+```
+
+`--quick` skips both the no-chase runs and the long Races. Confirm any result with the full run.

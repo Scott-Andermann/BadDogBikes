@@ -38,15 +38,19 @@ export function markBreakaway(
   t: number,
   slopeAt: (rider: Racer) => number = () => 0,
 ): Racer[] {
-  const [lead = [], next] = roadGroups(racers)
+  const [lead = [], ...rest] = roadGroups(racers)
+  const next = rest[0]
   const racing = racers.filter((x) => x.finishedAt === null).length
   const away =
     lead.length <= racing / 2 &&
     (lead.some((x) => x.inBreakaway) ||
       (next !== undefined &&
         lead[lead.length - 1]!.meters - next[0]!.meters >= breakawayTuning.clear))
+  // Behind a breakaway, every group is chasing it, with turns of its own.
+  const chasing = away ? rest.filter((g) => g.length > 1) : []
   return racers.map((x) => {
     const inBreakaway = away && lead.includes(x)
+    const group = chasing.find((g) => g.includes(x))
     const paired = inBreakaway && lead.length > 1
     // What the pair had is put by when it splits, and picked up again if it is quick to re-form.
     const apart =
@@ -55,10 +59,12 @@ export function markBreakaway(
       paired && !x.paired && apart && t - apart.since <= breakawayTuning.rejoinSeconds
         ? apart
         : null
-    const head = inBreakaway && x === lead[0]
+    const head = group ? x === group[0] : inBreakaway && x === lead[0]
     const headSince = head ? (x.headSince ?? t) : null
-    const working =
-      head && (x.effort >= breakawayTuning.turnEffort || slopeAt(x) < breakawayTuning.coastingSlope)
+    const pedaling =
+      x.effort >= breakawayTuning.turnEffort || slopeAt(x) < breakawayTuning.coastingSlope
+    // In a chase an NPC has a turn only while working, so easing along is never one.
+    const working = head && (group && x.style ? x.move.kind === 'work' : pedaling)
     const workSince = working ? (x.workSince ?? t) : null
     const turned = workSince !== null && t - workSince >= breakawayTuning.turnSeconds
     // It goes back to work too: what it did while dropped would read as giving up. A sprint is for itself.
@@ -73,7 +79,7 @@ export function markBreakaway(
       workSince,
       turnAt: turned ? t : back ? back.turnAt : inBreakaway && !x.inBreakaway ? t : x.turnAt,
       deal: paired ? (back ? back.deal : x.deal) : null,
-      pulls: back ? back.pulls : paired ? x.pulls : [],
+      pulls: back ? back.pulls : paired || (group && !x.inBreakaway) ? x.pulls : [],
     }
   })
 }

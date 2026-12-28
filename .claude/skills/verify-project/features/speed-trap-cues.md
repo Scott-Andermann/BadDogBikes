@@ -13,14 +13,16 @@ Verifies #76. Needs a build with the Unity scene. The on-screen pads are enough 
 
 ## Mute and restart
 
-1. Tap the speaker button during the ride. Later traps make no sound, and the card is unchanged.
-2. Tap it again. The next cue plays.
-3. Mute, finish the ride, and relaunch the app. The button and Settings still show the sounds off, with the same volume.
+A Route Ride only has a pause menu with a trainer, so use the web harness's fake one.
+
+1. Pause, turn off **Speed Trap sounds** and resume. Later traps make no sound, and the card is unchanged.
+2. Pause, turn it on again and resume. The next cue plays.
+3. Mute, finish the ride, and relaunch the app. The pause menu and Settings still show the sounds off, with the same volume.
 
 ## Race
 
-1. Race on Sizzle. The card, badge and speaker button work as above, and rivals' traps make no sound.
-2. Pause at a warning, wait, and resume. No earlier sound plays. (A Route Ride only has a pause with a trainer.)
+1. Race on Sizzle. The card, badge and pause menu switch work as above, and rivals' traps make no sound.
+2. Pause at a warning, wait, and resume. No earlier sound plays.
 3. Mute during the Race and finish it. The sounds are still off on the next ride.
 
 ## Reduce Motion

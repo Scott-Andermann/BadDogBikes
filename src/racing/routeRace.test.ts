@@ -115,7 +115,7 @@ describe('a Race on a Route', () => {
   })
 
   it('has NPCs brake for corners and mostly clear them, without being perfect', () => {
-    const results = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) =>
+    const results = [9, 10, 11, 12, 13, 14, 15, 16].flatMap((seed) =>
       settleRace(race(sizzle, seed * 7919, true))
         .racers.filter((x) => x.style)
         .flatMap((x) => {

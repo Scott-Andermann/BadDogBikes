@@ -122,3 +122,35 @@ describe('a deal', () => {
     expect(nextDeal(null, false, false, 16)).toBeNull()
   })
 })
+
+describe('turns in a chase', () => {
+  /** One away, the rider and two NPCs behind it. */
+  const chase = () => at(1900, 2000, 1897, 1894)
+  const move = (kind: 'sit' | 'work') => ({ kind, from: 0, least: 0, until: 0, effort: 1 })
+  const headTurn = (racers: Racer[]) =>
+    markBreakaway(markBreakaway(racers, 10), 15).map((x) => x.turnAt)
+
+  it('counts the rider’s pedaling at its head, as in a breakaway', () => {
+    expect(headTurn(chase())[0]).toBe(15)
+    expect(headTurn(chase().map((x) => ({ ...x, effort: 0.5 })))[0]).toBe(0)
+  })
+
+  it('counts an NPC only on a work move, however hard it rides', () => {
+    const npc = (kind: 'sit' | 'work') =>
+      at(1897, 2000, 1900, 1894).map((x, i) => (i === 2 ? { ...x, move: move(kind) } : x))
+    expect(headTurn(npc('sit'))[2]).toBe(0)
+    expect(headTurn(npc('work'))[2]).toBe(15)
+  })
+
+  it('forgets breakaway turns when a rider is dropped into it, then keeps its chase turns', () => {
+    const together = markBreakaway(at(1030, 1027, 900, 897), 10)
+    together[1] = { ...together[1]!, pulls: [9] }
+    const dropped = markBreakaway(
+      together.map((x, i) => (i === 1 ? { ...x, meters: 903 } : x)),
+      20,
+    )
+    expect(dropped[1]!.pulls).toEqual([])
+    dropped[1] = { ...dropped[1]!, pulls: [21] }
+    expect(markBreakaway(dropped, 22)[1]!.pulls).toEqual([21])
+  })
+})

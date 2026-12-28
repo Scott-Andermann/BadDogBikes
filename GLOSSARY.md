@@ -137,6 +137,9 @@ _Avoid_: Attack
 Riders, no more than half of those racing, who get clear at the front. NPCs in one share the work with each other and the rider until near the finish. An NPC that Attacks and gets away alone is also in one.
 _Avoid_: Break (in prose), escape
 
+**Chase**:
+The riders behind a Breakaway working to bring it back. Those in a group take turns or sit on, and give it up when it is hopeless.
+
 **Difficulty**:
 The level from 1 to 10 the rider picks for how strong a Race's NPCs are.
 _Avoid_: Level (that is a Trait's), mode
