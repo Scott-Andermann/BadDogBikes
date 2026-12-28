@@ -6,8 +6,8 @@ public class DraftEnvelope : MonoBehaviour
     /// Points along a strand; the last `Tail` of them are behind the follower.
     const int Points = 24, Tail = 5, Verts = Points * 4;
     /// How far behind the follower the strands end, and how high they pass, in meters.
-    const float TailLength = 1.4f, Height = 0.6f;
-    const float Half = 0.8f, Thick = 0.055f, FadeSeconds = 0.3f, Glow = 0.5f, Brighter = 0.9f;
+    const float TailLength = 1.4f, Height = 0.75f;
+    const float Half = 0.85f, Thick = 0.065f, FadeSeconds = 0.3f, Glow = 0.4f, Brighter = 0.6f;
     /// The shimmer: waves per meter, and how fast they run back from the leader in waves a second.
     const float Ripple = 0.55f, RippleSpeed = 2.2f;
 
@@ -63,7 +63,7 @@ public class DraftEnvelope : MonoBehaviour
                 float t = 1f - u, t2 = t * t, t3 = t2 * t;
                 at = (2 * t3 - 3 * t2 + 1) * from + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * to + (t3 - t2) * m1;
                 along = (6 * t2 - 6 * t) * from + (3 * t2 - 4 * t + 1) * m0 + (-6 * t2 + 6 * t) * to + (3 * t2 - 2 * t) * m1;
-                open = Mathf.Sin(u * Mathf.PI / 2f);
+                open = Mathf.Sin(Mathf.Min(1f, 1.6f * u) * Mathf.PI / 2f); // wide early, so the Dog does not hide it
             }
             else
             {
